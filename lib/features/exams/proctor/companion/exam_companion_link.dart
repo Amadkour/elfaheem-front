@@ -6,8 +6,9 @@
 // It is the [CompanionFeed] the companion camera and microphone read, and the device check hands it on to the sitting
 // in the pass, so the room stays up between the two screens.
 //
-// Health: a ping on the `companion` data topic every 3 s, answered by the phone with a pong; the round trip and the
-// missed count feed [CompanionHealth]. The "everything works" step needs a round trip under [kPhoneRttLimitMs].
+// Health: a ping on the `companion` data topic every 3 s, answered by the phone with a pong (and the phone's own
+// pings answered here, so its page does not count us as gone); the round trip and the missed count feed
+// [CompanionHealth]. The "everything works" step needs a round trip under [kPhoneRttLimitMs].
 //
 // The room's audio is never played here: each audio track the room attaches is muted at once
 // (`companionSetPlayback`), the microphone meter reads the track itself.
@@ -82,7 +83,8 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
         _core = core ?? CompanionApi();
 
   final int examId;
-  final int? attemptId;
+  /// The attempt the link belongs to; the sitting sets it, so "link another phone" asks for this attempt (E4).
+  int? attemptId;
 
   /// What the phone was asked to be (camera and / or microphone).
   final Set<CompanionSource> sources;
@@ -332,7 +334,11 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
     _connecting = true;
     final room = Room(roomOptions: const RoomOptions(adaptiveStream: false, dynacast: false));
     _listener = room.createListener()
-      ..on<ParticipantConnectedEvent>((_) => _onChange())
+      ..on<ParticipantConnectedEvent>((e) {
+        // the phone came in: measure the round trip now, not 3 s later (the start waits on it)
+        if (e.participant.identity == _phoneIdentity && _pinger != null) _ping();
+        _onChange();
+      })
       ..on<ParticipantDisconnectedEvent>((_) => _onChange())
       ..on<TrackSubscribedEvent>((e) {
         final tr = e.track;
@@ -408,6 +414,7 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
     _stopPings();
     health.reset();
     _pinger = Timer.periodic(CompanionTimings.pingEvery, (_) => _ping());
+    _ping(); // a phone already in the room gets its first ping at once
   }
 
   void _stopPings() {
@@ -433,6 +440,22 @@ class ExamCompanionSession extends ChangeNotifier implements CompanionFeed {
   void _onData(DataReceivedEvent e) {
     if (e.topic != kCompanionTopic || e.participant?.identity != _phoneIdentity) return;
     final m = companionFromPacket(e.data);
+    // The phone pings too (both ways, plan §4.4): answer it, or the phone counts us as gone after 4 pings.
+    final ping = companionBeatNumber(m, 'ping');
+    if (ping != null) {
+      final me = _room?.localParticipant;
+      final to = e.participant?.identity;
+      if (me != null && to != null) {
+        unawaited(me
+            .publishData(companionPongPacket(ping), reliable: true, destinationIdentities: [to], topic: kCompanionTopic)
+            .catchError((Object err) => log('[EXAM] companion pong: $err')));
+      }
+      return;
+    }
+    if (m?['t'] == 'bye') {
+      unawaited(_poll()); // the phone left: the server's row says how
+      return;
+    }
     final n = companionBeatNumber(m, 'pong');
     if (n == null) return;
     final at = _pingAt.remove(n);

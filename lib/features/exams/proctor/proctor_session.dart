@@ -10,6 +10,11 @@
 //     camera does not open; the engine never counts it, it flags the attempt for the reviewer.
 //   - Counted face events get an evidence photo through [EvidenceQueue] when the options allow it.
 //
+//   - The phone as the camera (companion plan §4.5): a phone that DROPS is [ProctorFaceStatus.reconnecting], a soft
+//     state: the face rules pause (no `no_face` from a frozen or black picture) and start over when it is back. A
+//     link that ENDS is `cameraLost` with no `camera_off`: the server counts the phone's losses itself
+//     (`companion_lost`), so the app never adds a penalty of its own.
+//
 // [calibrateFrom] / [ProctorSession.calibrate] are for the device check (C4): a few samples, exactly one face in
 // each, → the neutral pose to hand back in as `calibration`.
 library;
@@ -18,6 +23,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:flutter_education_app/features/exams/proctor/companion/companion_camera.dart' show CompanionProctorCamera;
 import 'package:flutter_education_app/features/exams/proctor/face/face_logic.dart';
 import 'package:flutter_education_app/features/exams/proctor/face/face_probe.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_camera.dart';
@@ -61,6 +67,9 @@ enum ProctorFaceStatus {
 
   /// The camera's track ended during the sitting.
   cameraLost,
+
+  /// The phone that is the camera dropped and may come back: the face rules pause (companion plan §4.5).
+  reconnecting,
 }
 
 /// What the self view and the warnings read.
@@ -139,6 +148,7 @@ class ProctorSession {
   bool _stopped = false;
   bool _sentUnavailable = false;
   bool _sentCameraOff = false;
+  bool _paused = false;
   final ValueNotifier<ProctorSessionState> _state = ValueNotifier(const ProctorSessionState());
 
   ValueListenable<ProctorSessionState> get state => _state;
@@ -148,6 +158,25 @@ class ProctorSession {
 
   /// The face part runs during this sitting.
   bool get watches => config.usesCamera;
+
+  /// The camera is the student's phone (its losses are the server's to count).
+  bool get viaCompanion => camera is CompanionProctorCamera;
+
+  /// The phone dropped (true) or came back (false). While dropped no sample counts and nothing is sent; on the way
+  /// back the rules start over, so a pause never adds up to a `no_face`.
+  void softLoss(bool lost) {
+    if (_stopped || _sentCameraOff || lost == _paused) return;
+    _paused = lost;
+    _watch?.reset();
+    final st = _state.value.status;
+    if (lost) {
+      if (st == ProctorFaceStatus.running || st == ProctorFaceStatus.starting) {
+        _set(ProctorSessionState(status: ProctorFaceStatus.reconnecting, reason: _state.value.reason));
+      }
+    } else if (st == ProctorFaceStatus.reconnecting) {
+      _set(ProctorSessionState(status: _watch == null ? ProctorFaceStatus.starting : ProctorFaceStatus.running, reason: _state.value.reason));
+    }
+  }
 
   Future<void> start() async {
     if (_started || !watches) return;
@@ -166,6 +195,11 @@ class ProctorSession {
     }
     if (_stopped) return;
     camera.onEnded = _cameraEnded;
+    final cam = camera;
+    if (cam is CompanionProctorCamera) {
+      cam.onSoftLoss = softLoss;
+      if (cam.reconnecting) softLoss(true);
+    }
     final probe = _probe ??= createFaceProbe();
     FaceProbeIssue? issue;
     try {
@@ -180,7 +214,9 @@ class ProctorSession {
     }
     _watch = FaceWatch(look: config.look, calibration: calibration, watchLook: config.look.enabled);
     _sub = probe.samples.listen(_onSample, onError: (_) {});
-    if (_state.value.status == ProctorFaceStatus.starting) _set(_state.value.copyWith(status: ProctorFaceStatus.running));
+    if (_state.value.status == ProctorFaceStatus.starting) {
+      _set(_state.value.copyWith(status: _paused ? ProctorFaceStatus.reconnecting : ProctorFaceStatus.running));
+    }
   }
 
   /// A fresh neutral pose from the running probe (exactly one face in each sample); also used from now on.
@@ -201,6 +237,8 @@ class ProctorSession {
     await _sub?.cancel();
     _sub = null;
     camera.onEnded = null;
+    final cam = camera;
+    if (cam is CompanionProctorCamera) cam.onSoftLoss = null;
     try {
       await _probe?.stop();
     } catch (_) {}
@@ -241,13 +279,15 @@ class ProctorSession {
     unawaited(_sub?.cancel());
     _sub = null;
     _watch?.reset();
-    _set(_state.value.copyWith(status: ProctorFaceStatus.cameraLost));
-    _emit(FaceEvent.cameraOff, const {});
+    _paused = false;
+    _set(ProctorSessionState(status: ProctorFaceStatus.cameraLost, reason: _state.value.reason));
+    // the phone's link ended: the server writes `companion_lost {ended}` from the core's answer, not this device
+    if (!viaCompanion) _emit(FaceEvent.cameraOff, const {});
   }
 
   void _onSample(FaceSample s) {
     final watch = _watch;
-    if (watch == null || _stopped || _sentCameraOff) return;
+    if (watch == null || _stopped || _sentCameraOff || _paused) return;
     final events = watch.add(s);
     final faces = watch.last?.faces;
     if (faces != _state.value.faces) {

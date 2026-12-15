@@ -5,6 +5,10 @@
 //   - FullscreenAskBar: the exam wants full screen and the page left it (web);
 //   - C4: ProctorStatusPill (camera / mic dots + the self view), LookAwayWarning (a counted face warning from the
 //     server), CameraLostOverlay (the camera stopped, with a retry; never covers the paper).
+//   - Companion K11: the pill v2 is the always-visible capture indicator (camera dot + mic dot, the source word
+//     "this device" / "your phone", one short line from the server's capture facts, a tap opens «ما الذي نسجّله؟»,
+//     capture_info_sheet.dart); CompanionLostOverlay (the phone dropped: the SERVER's grace countdown; ended: link
+//     another phone). Neither ever covers the paper.
 // The screen (exam_taking_screen.dart) owns the timers and the calls; nothing here decides a lock.
 // The copy says "you left the exam page", never "you opened site X": the app cannot know which site was opened.
 import 'package:flutter/material.dart';
@@ -56,6 +60,7 @@ const Map<String, (String, String)> kProctorOverlayWords = {
   'px_cam_lost_title': ('توقفت الكاميرا', 'Your camera stopped'),
   'px_cam_lost_body': ('شغّلها مرة أخرى لتواصل؛ يُبلَّغ معلمك بتوقفها.', 'Start it again to carry on; your teacher is told it stopped.'),
   'px_cam_retry': ('تشغيل الكاميرا', 'Start the camera'),
+  'px_reconnecting': ('جارٍ إعادة الاتصال', 'Reconnecting'),
 };
 
 String pxw(String key) {
@@ -309,6 +314,9 @@ enum PillSensor {
 
   /// It stopped.
   lost,
+
+  /// The phone that provides it dropped and may come back.
+  reconnecting,
 }
 
 String _cameraWord(PillSensor s) => pxw(switch (s) {
@@ -316,12 +324,19 @@ String _cameraWord(PillSensor s) => pxw(switch (s) {
       PillSensor.on => 'px_cam_on',
       PillSensor.limited => 'px_cam_limited',
       PillSensor.lost => 'px_cam_lost',
+      PillSensor.reconnecting => 'px_reconnecting',
     });
 
-String _micWord(PillSensor s) => pxw(s == PillSensor.lost ? 'px_mic_lost' : 'px_mic_on');
+String _micWord(PillSensor s) => pxw(switch (s) {
+      PillSensor.lost => 'px_mic_lost',
+      PillSensor.reconnecting => 'px_reconnecting',
+      _ => 'px_mic_on',
+    });
 
-/// The camera / microphone dots and a small self view. The student may collapse the picture (the camera keeps
-/// running) but never switch the camera off: there is no such button.
+/// The always-visible capture indicator (companion plan §3.6): the camera / microphone dots with where each comes
+/// from ("this device" / "your phone"), one short line of what is kept, and a small self view. A tap opens
+/// «ما الذي نسجّله؟» ([onInfo]). The student may collapse the picture (the camera keeps running) but never switch
+/// the camera off: there is no such button.
 class ProctorStatusPill extends StatelessWidget {
   const ProctorStatusPill({
     super.key,
@@ -330,9 +345,14 @@ class ProctorStatusPill extends StatelessWidget {
     this.selfView,
     this.expanded = true,
     this.onToggle,
+    this.cameraFromPhone = false,
+    this.micFromPhone = false,
+    this.line,
+    this.onInfo,
   });
 
-  final PillSensor camera;
+  /// Null: the sitting uses no camera (no dot).
+  final PillSensor? camera;
 
   /// Null: the sitting does not use the microphone (no dot).
   final PillSensor? mic;
@@ -342,33 +362,51 @@ class ProctorStatusPill extends StatelessWidget {
   final bool expanded;
   final VoidCallback? onToggle;
 
+  /// The source word of each sensor.
+  final bool cameraFromPhone;
+  final bool micFromPhone;
+
+  /// The one short line under the dots (`capturePillLine`); null: none.
+  final String? line;
+
+  /// Opens «ما الذي نسجّله؟».
+  final VoidCallback? onInfo;
+
+  /// The words a screen reader says, and the tests read.
+  static String labelOf({PillSensor? camera, PillSensor? mic, bool cameraFromPhone = false, bool micFromPhone = false, String? line}) => [
+        if (camera != null) '${_cameraWord(camera)} (${captureSourceWord(phone: cameraFromPhone)})',
+        if (mic != null) '${_micWord(mic)} (${captureSourceWord(phone: micFromPhone)})',
+        ?line,
+      ].join(' · ');
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final k = c.kit;
     Color dot(PillSensor s) => switch (s) {
           PillSensor.on => k.ok.color,
-          PillSensor.limited || PillSensor.starting => k.warn.color,
+          PillSensor.limited || PillSensor.starting || PillSensor.reconnecting => k.warn.color,
           PillSensor.lost => k.error.color,
         };
-    Widget sensor(IconData icon, PillSensor s, String word) => Row(mainAxisSize: MainAxisSize.min, children: [
+    // the visible word: the source while it runs, the state otherwise (the colour is never the only signal)
+    Widget sensor(IconData icon, PillSensor s, String stateWord, bool phone) => Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: dot(s), shape: BoxShape.circle)),
           const SizedBox(width: AppSpace.xxs),
-          Icon(icon, size: AppIconSize.sm, color: c.textMedium, semanticLabel: word),
+          Icon(icon, size: AppIconSize.sm, color: c.textMedium),
+          const SizedBox(width: AppSpace.xxs),
+          Flexible(
+            child: Text(s == PillSensor.on ? captureSourceWord(phone: phone) : stateWord,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textDark)),
+          ),
         ]);
+    final cam = camera, mc = mic;
     final showView = expanded && selfView != null;
-    final label = [_cameraWord(camera), if (mic != null) _micWord(mic!)].join(' · ');
-    return Semantics(
-      container: true,
-      label: label,
-      child: Container(
-        key: const ValueKey('proctor.pill'),
+    final label = labelOf(camera: cam, mic: mc, cameraFromPhone: cameraFromPhone, micFromPhone: micFromPhone, line: line);
+    final bad = cam == PillSensor.lost || mc == PillSensor.lost;
+    final body = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: AppTouch.min, maxWidth: AppWidth.form.max),
+      child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.xs, AppSpace.xxs, AppSpace.xxs, AppSpace.xxs),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(AppRadius.control),
-          border: Border.all(color: camera == PillSensor.lost ? k.error.color : c.textMedium.withValues(alpha: 0.25)),
-        ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (showView) ...[
             ClipRRect(
@@ -379,11 +417,23 @@ class ProctorStatusPill extends StatelessWidget {
             const SizedBox(width: AppSpace.xs),
           ],
           Flexible(
-            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              sensor(camera == PillSensor.lost ? Icons.videocam_off_outlined : Icons.videocam_outlined, camera, _cameraWord(camera)),
-              if (mic != null) sensor(mic == PillSensor.lost ? Icons.mic_off_outlined : Icons.mic_none_rounded, mic!, _micWord(mic!)),
-            ]),
+            child: ExcludeSemantics(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if (cam != null)
+                    sensor(cam == PillSensor.lost ? Icons.videocam_off_outlined : Icons.videocam_outlined, cam, _cameraWord(cam), cameraFromPhone),
+                  if (mc != null) sensor(mc == PillSensor.lost ? Icons.mic_off_outlined : Icons.mic_none_rounded, mc, _micWord(mc), micFromPhone),
+                ]),
+                if (line != null)
+                  Text(line!, key: const ValueKey('proctor.pill.line'), maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: AppType.meta(context).copyWith(color: c.textMedium)),
+              ]),
+            ),
           ),
+          if (onInfo != null) ...[
+            const SizedBox(width: AppSpace.xxs),
+            ExcludeSemantics(child: Icon(Icons.info_outline_rounded, size: AppIconSize.sm, color: c.textMedium)),
+          ],
           if (onToggle != null && selfView != null)
             IconButton(
               key: const ValueKey('proctor.pill.toggle'),
@@ -392,6 +442,22 @@ class ProctorStatusPill extends StatelessWidget {
               icon: Icon(expanded ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, size: AppIconSize.sm, color: c.textMedium),
             ),
         ]),
+      ),
+    );
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      side: BorderSide(color: bad ? k.error.color : c.textMedium.withValues(alpha: 0.25)),
+    );
+    return Semantics(
+      container: true,
+      button: onInfo != null,
+      label: onInfo == null ? label : '$label. ${captureInfoTitle()}',
+      child: Material(
+        key: const ValueKey('proctor.pill'),
+        color: c.surface,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: onInfo == null ? body : InkWell(key: const ValueKey('proctor.pill.info'), onTap: onInfo, child: body),
       ),
     );
   }
@@ -513,6 +579,95 @@ class CameraLostOverlay extends StatelessWidget {
                 size: AppButtonSize.sm,
                 busy: retrying,
                 onPressed: retrying ? null : () async => onRetry!(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The phone that is the camera / microphone dropped (companion plan §3.2 step 6): «جارٍ إعادة الاتصال…» with the
+/// SERVER's grace countdown ([graceLeft], null while it has not answered); past the grace, that the teacher is told;
+/// [ended] (the phone is gone for good): «اربط هاتفًا آخر». The paper stays open: only the server decides what a loss
+/// costs, this bar never adds anything.
+class CompanionLostOverlay extends StatelessWidget {
+  const CompanionLostOverlay({super.key, this.graceLeft, this.graceTotal = 0, this.ended = false, this.onRePair, this.rePairing = false});
+
+  /// Seconds left before the server notes the loss, as it counts them; null: no number yet.
+  final int? graceLeft;
+
+  /// The whole grace (`companion.grace_seconds`), for the ring; 0: no ring.
+  final int graceTotal;
+  final bool ended;
+  final VoidCallback? onRePair;
+  final bool rePairing;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.colors.kit;
+    final left = graceLeft;
+    final past = !ended && left != null && left <= 0;
+    final tone = ended || past ? k.error : k.warn;
+    final title = ended ? companionEndedTitle() : companionReconnectingTitle();
+    final body = ended
+        ? companionEndedBody()
+        : past
+            ? companionPastGraceText()
+            : left == null
+                ? companionWaitingText()
+                : '${companionGraceText(left)}. ${pxw('px_leave_server')}';
+    final showRing = !ended && !past && left != null && graceTotal > 0;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        key: ValueKey(ended ? 'proctor.companion_ended' : 'proctor.companion_lost'),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+        decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.control)),
+        child: Wrap(
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (showRing)
+                ExcludeSemantics(
+                  child: SizedBox.square(
+                    key: const ValueKey('proctor.companion_lost.ring'),
+                    dimension: AppTouch.min,
+                    child: Stack(alignment: Alignment.center, children: [
+                      SizedBox.expand(
+                        child: CircularProgressIndicator(
+                          value: (left / graceTotal).clamp(0.0, 1.0),
+                          strokeWidth: AppSpace.xxs,
+                          color: tone.color,
+                          backgroundColor: tone.tint,
+                        ),
+                      ),
+                      Text(leaveSecondsText(left), style: AppType.bodyStrong(context).copyWith(color: tone.ink)),
+                    ]),
+                  ),
+                )
+              else
+                Icon(ended ? Icons.phonelink_erase_rounded : Icons.phonelink_ring_rounded, size: AppIconSize.md, color: tone.ink),
+              const SizedBox(width: AppSpace.xs),
+              Flexible(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(title, style: AppType.bodyStrong(context).copyWith(color: tone.ink)),
+                  Text(body, key: const ValueKey('proctor.companion_lost.body'), style: AppType.meta(context).copyWith(color: tone.ink)),
+                ]),
+              ),
+            ]),
+            if (ended && onRePair != null)
+              AppButton.primary(
+                key: const ValueKey('proctor.companion.repair'),
+                label: companionRePairLabel(),
+                icon: Icons.qr_code_2_rounded,
+                size: AppButtonSize.sm,
+                busy: rePairing,
+                onPressed: rePairing ? null : () async => onRePair!(),
               ),
           ],
         ),

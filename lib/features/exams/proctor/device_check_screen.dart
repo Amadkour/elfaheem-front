@@ -305,7 +305,7 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
 
   Future<void> _showPairSheet(ExamCompanionSession phone) async {
     if (!mounted) return;
-    await showAppSheet<void>(context, (_) => _ExamPairSheet(session: phone));
+    await showAppSheet<void>(context, (_) => ExamPairSheet(session: phone));
     // closed before the phone ever got in: nothing to keep
     if (_phone == phone && !_s.usesPhone && phone.state != CompanionFeedState.live) await _dropPhone();
   }
@@ -467,15 +467,15 @@ class _DeviceCheckScreenState extends State<DeviceCheckScreen> {
 
 /// The pairing sheet over the link: QR and code, the number match, then it closes itself once the phone's picture /
 /// sound arrive (the device check's steps take over).
-class _ExamPairSheet extends StatefulWidget {
-  const _ExamPairSheet({required this.session});
+class ExamPairSheet extends StatefulWidget {
+  const ExamPairSheet({super.key, required this.session});
   final ExamCompanionSession session;
 
   @override
-  State<_ExamPairSheet> createState() => _ExamPairSheetState();
+  State<ExamPairSheet> createState() => _ExamPairSheetState();
 }
 
-class _ExamPairSheetState extends State<_ExamPairSheet> {
+class _ExamPairSheetState extends State<ExamPairSheet> {
   bool _closing = false;
 
   @override
