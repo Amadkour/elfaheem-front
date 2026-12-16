@@ -1,6 +1,7 @@
 // lib/features/org/govorg/go_home_page.dart — the «الكلية» area (UX-R3): the role home with its fixed zones, the
 // organization hub (unit tiles in bands by supervisor, with a search) and the «إدارة الكلية» hub.
-// Zone ③ «طلباتي» and the services card fill from Phase 2; ①, ② and ⑤ show their designed empty line until later.
+// Zone ③ «طلباتي» and the services card fill from Phase 2; ② «مطلوب مني» and the leadership cards from Phase 12
+// (go_ov_pages.dart); ① and ⑤ show their designed empty line until later.
 library;
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import 'go_req_models.dart';
 import 'go_requests_pages.dart';
 import 'go_acad_pages.dart' show GoAcadHomeCards;
 import 'go_space_pages.dart' show GoSpaceHomeCards;
+import 'go_ov_pages.dart' show GoLeadZone, GoOvStaffCards, goOvAdminTiles;
 import 'go_sa_pages.dart' show GoSaJourneyCard;
 import 'go_unit_page.dart';
 import 'go_wizard_page.dart';
@@ -50,6 +52,7 @@ class GoHomePage extends StatelessWidget {
         GoSaJourneyCard(orgId: orgId),
         GoAcadHomeCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
         GoSpaceHomeCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
+        GoOvStaffCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
         AppActionCard(icon: Icons.room_service_rounded, title: gs('services_title'), subtitle: gs('services_new_sub'), onTap: () => goPush(context, GoServicesPage(orgId: orgId))),
         const SizedBox(height: AppSpace.sm),
         AppActionCard(icon: Icons.account_tree_rounded, title: gs('hub_title'), subtitle: gs('hub_sub'), onTap: () => goPush(context, GoHubPage(orgId: orgId))),
@@ -69,7 +72,7 @@ class GoHomePage extends StatelessWidget {
         ],
         const SizedBox(height: AppSpace.lg),
         GoSection(title: gs('zone_unfinished'), child: GoQuiet(gs('zone_unfinished_empty'))),
-        GoSection(title: gs('zone_mine'), child: GoQuiet(gs('zone_mine_empty'))),
+        GoLeadZone(orgId: orgId),
         GoSection(
           title: gs('zone_requests'),
           trailing: AppButton(label: gs('see_all'), variant: AppButtonVariant.link, onPressed: () => goPush(context, GoMyRequestsPage(orgId: orgId))),
@@ -183,6 +186,7 @@ class GoAdminPage extends StatelessWidget {
             GovTileGrid(children: [
               GovTile(icon: Icons.account_tree_rounded, title: gs('hub_title'), description: gs('hub_sub'), onTap: () => goPush(context, GoHubPage(orgId: orgId))),
               GovTile(icon: Icons.workspace_premium_rounded, title: gs('positions_title'), description: gs('positions_sub'), onTap: () => goPush(context, GoPositionsPage(orgId: orgId))),
+              ...goOvAdminTiles(context, orgId),
               if (me.canSetup)
                 GovTile(
                   icon: Icons.fact_check_rounded,
