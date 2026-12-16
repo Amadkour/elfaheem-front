@@ -43,13 +43,20 @@ No blocking conflict was found (section 6).
 
 | Check | Command | Result |
 |---|---|---|
-| Front analyzer (type-check + lint, the CI gate) | `bash D:/platform/hubs_lock.sh flutter analyze --no-fatal-infos --fatal-warnings` | [[ANALYZE]] |
-| Front CI suites | `bash D:/platform/hubs_lock.sh flutter test test/org/ test/export/ test/ui/ test/auth/ test/access/ test/admin/ test/perf/ test/contract/ test/chat/ test/sync/ test/games/` | [[FRONT_TESTS]] |
-| Back, representative subset (SQLite per script, `PYTHONUTF8=1`, `back/.venv312/Scripts/python`) | see 1.3 | [[BACK_TESTS]] |
+| Front analyzer (type-check + lint, the CI gate) | `bash D:/platform/hubs_lock.sh flutter analyze --no-fatal-infos --fatal-warnings` | exit code **0**: 0 errors, 0 warnings, 663 info lints (allowed). Ran 1 015 s |
+| Front CI suites | `bash D:/platform/hubs_lock.sh flutter test test/org/ test/export/ test/ui/ test/auth/ test/access/ test/admin/ test/perf/ test/contract/ test/chat/ test/sync/ test/games/` | exit code 1: **10 329 passed, 21 skipped, 4 failed** (one of the four is a file that does not compile). Ran 105 min |
+| Back, representative subset (SQLite per script, `PYTHONUTF8=1`, `back/.venv312/Scripts/python`) | see 1.3 | **30 of 30 scripts passed** |
 
 Front failing tests at baseline (every one predates this work; none is in gov-org scope):
 
-[[FRONT_FAILS]]
+| # | Test | Reason |
+|---|---|---|
+| 1 | `test/org/proctor_report_test.dart` (whole file, does not load) | compilation: `proctorCompanionBadgeText` / `proctorCompanionLossText` not found (the test is ahead of `lib/` on `origin/production`) |
+| 2 | `test/perf/deferred_tap_guard_test.dart`: "no direct loadLibrary() call" | `lib/features/home/student/dashboard/dashboard_screen.dart` calls `loadLibrary()` directly |
+| 3 | `test/ui/master_detail/master_detail_a11y_test.dart`: "the detail panel (a student, then a course drilled from it)" | a11y guideline failure in the master-detail panel |
+| 4 | `test/ui/t1_wizard_layout_test.dart`: "edit mode: the review with every \"More options\" card open lays out" | layout failure in the course wizard review |
+
+A gov-org phase is green when the same command shows no failure other than these four.
 
 ### 1.3 How back tests run, and what was run
 
@@ -68,7 +75,25 @@ Run for this baseline (30 scripts): `e2e_org_v2`, `e2e_governance`, `e2e_council
 `e2e_advising_foundation`, `e2e_rbac_hardening`, `e2e_grade_cam`, `e2e_feature_guide`, `e2e_export_platform`,
 and from `tests/exam_engine/`: `e2e_mark_sessions`, `e2e_mark_templates`, `grade_log_unit`.
 
-[[BACK_TABLE]]
+| Script | Checks | | Script | Checks |
+|---|---|---|---|---|
+| `e2e_org_v2` | 72 | | `e2e_institutions_v2_p6` | 78 |
+| `e2e_governance` | 324 | | `e2e_teacher_workspace` | 73 |
+| `e2e_councils` | 234 | | `e2e_registrar` | 85 |
+| `e2e_gov_requests` | 253 | | `e2e_student_status` | 251 |
+| `e2e_gov_workflow` | 183 | | `e2e_student_requests` | 177 |
+| `e2e_institutions_s1` | 123 | | `e2e_students_file` | 106 |
+| `e2e_institutions_s2` | 135 | | `e2e_onboarding_a` | pass (own summary line) |
+| `e2e_institutions_s3` | 109 | | `e2e_advising_foundation` | 176 |
+| `e2e_institutions_s4` | 172 | | `e2e_rbac_hardening` | 4 |
+| `e2e_institutions_s5` | 71 | | `e2e_grade_cam` | 71 |
+| `e2e_institutions_v2_p1` | 128 | | `e2e_feature_guide` | 38 |
+| `e2e_institutions_v2_p2` | 114 | | `e2e_export_platform` | 309 |
+| `e2e_institutions_v2_p3` | 68 | | `e2e_mark_sessions` (engine) | 12 |
+| `e2e_institutions_v2_p4` | 107 | | `e2e_mark_templates` (engine) | 10 |
+| `e2e_institutions_v2_p5` | 100 | | `grade_log_unit` (engine) | pass |
+
+All 30 exit 0. No failure to list.
 
 **Not run** (recorded so nobody assumes otherwise): the other ~300 `tests/org_v2` scripts, the rest of
 `tests/exam_engine`, all of `tests/rag`, `tests/mlops`, `tests/ops`, `tests/marksheet`, every PostgreSQL-only test
