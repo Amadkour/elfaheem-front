@@ -1,0 +1,1 @@
+{"detail":{"code":"placement_conflict","message":"المحاضر لديه لقاء في هذا الموعد","message_en":"Instructor busy","rule":"instructor_clash","findings":[{"code":"instructor_clash","severity":"hard","keys":["ga5.1"],"text_ar":"المحاضر لديه لقاء في هذا الموعد","text_en":"Instructor busy","fixes":[]}]}}

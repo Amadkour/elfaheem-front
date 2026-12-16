@@ -1,0 +1,4 @@
+{"revision":4,"key":"ga5.1","activity_id":5,"cells":[
+ {"day":"sun","period_id":1,"status":"ok","room_id":2,"reasons":[]},
+ {"day":"sun","period_id":2,"status":"warn","room_id":2,"reasons":[{"code":"fit","text_ar":"القاعة أكبر من اللازم","text_en":"Room too large"}]},
+ {"day":"mon","period_id":1,"status":"blocked","room_id":null,"reasons":[{"code":"instructor_clash","text_ar":"المحاضر لديه لقاء","text_en":"Instructor busy"}]}]}

@@ -1,0 +1,6 @@
+{
+  "gov_tt_undo": {"ar": "تراجع", "en": "Undo"},
+  "gov_tt_redo": {"ar": "إعادة", "en": "Redo"},
+  "gov_tt_reloaded": {"ar": "تم تعديل الجدول من مستخدم آخر. حُدِّث العرض.", "en": "The timetable was changed by someone else. The view was refreshed."},
+  "gov_tt_refused": {"ar": "لم يُنفَّذ التعديل", "en": "The change was not applied"}
+}
