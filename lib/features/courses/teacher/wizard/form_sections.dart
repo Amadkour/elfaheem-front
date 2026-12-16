@@ -18,8 +18,7 @@ import 'package:flutter_education_app/features/courses/teacher/course_form_provi
 import 'package:flutter_education_app/features/courses/teacher/course_privacy_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart' show wizardKindLabel;
-import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox, WzKindCard, WzOption, WzStepper, WzTagPill, WzUnitField, wzSoft;
-import 'package:flutter_education_app/utils/widget/parent_component.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox, WzKindCard, WzStepper, WzTagPill, WzUnitField, wzSoft;
 import 'package:flutter_education_app/features/quran/quran_api.dart' show quranOff;
 import 'package:flutter_education_app/utils/widget/primary_menue.dart';
 import 'package:flutter_education_app/utils/widget/text_field.dart';
@@ -105,7 +104,8 @@ class CfBasicsFields extends StatelessWidget {
   }
 }
 
-/// The course type as three radio cards (three across on a wide card) and the specialization.
+/// The specialization. The course type ("live / recorded / both") is no longer asked (D-2470): it gated nothing, so a
+/// new course is `both` and an edit keeps its stored value.
 class CfTypeFields extends StatelessWidget {
   const CfTypeFields({super.key, required this.draft});
 
@@ -114,46 +114,14 @@ class CfTypeFields extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CourseFormProvider>();
-    final selected = (provider.selectedTeachingType?['text'] as String?) ?? 'recorded';
-    final options = <(String, String, String)>[
-      ('live', 't1_wz_type_live'.tr, 't1_wz_type_live_sub'.tr),
-      ('recorded', 't1_wz_type_rec'.tr, 't1_wz_type_rec_sub'.tr),
-      ('both', 't1_wz_type_both'.tr, 't1_wz_type_both_sub'.tr),
-    ];
-    Widget option((String, String, String) o) => WzOption(
-          key: ValueKey('wizard.type.${o.$1}'),
-          selected: selected == o.$1,
-          title: o.$2,
-          subtitle: o.$3,
-          onTap: () => provider.onChangeTeachingType(o.$1, draft.typeCtrl),
-        );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ParentComponent(
-        featureKey: 'course_form.course_type',
-        child: LayoutBuilder(builder: (context, box) {
-          if (box.maxWidth < _Pair.from) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), option(options[i])],
-            ]);
-          }
-          return IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.sm), Expanded(child: option(options[i]))],
-            ]),
-          );
-        }),
-      ),
-      const SizedBox(height: AppSpace.md),
-      _Label('Specialization'.tr),
-      MyPrimaryMenu(
-        controller: draft.categoryCtrl,
-        initValue: provider.selectedSpecialization,
-        options: provider.specializations,
-        haveLogo: false,
-        onChange: (i) => provider.onChangeSpecialization(i, draft.categoryCtrl),
-        label: 'choose_specialization'.tr,
-      ),
-    ]);
+    return MyPrimaryMenu(
+      controller: draft.categoryCtrl,
+      initValue: provider.selectedSpecialization,
+      options: provider.specializations,
+      haveLogo: false,
+      onChange: (i) => provider.onChangeSpecialization(i, draft.categoryCtrl),
+      label: 'choose_specialization'.tr,
+    );
   }
 }
 
@@ -282,6 +250,123 @@ class CfPlaceFields extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppSpace.xs),
           child: Text(courseAreaRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
         ),
+      const SizedBox(height: AppSpace.lg),
+      CfInPersonSeats(
+        modes: [for (final m in p.offeredSeatModes) if (m != 'online') m],
+        both: p.offersCenter && p.offersHome,
+        capacityInPerson: p.capacityInPerson,
+        capacityHome: p.capacityHome,
+        missing: p.seatsMissing,
+        onCapacity: p.setSeatCapacity,
+      ),
+    ]);
+  }
+}
+
+/// The available seats of an in-person course («العدد المتاح», D-2470), under the place: one required number per
+/// in-person place it offers (the centre, home visits), in every sub-mode and with the seat requests' kill switch on or
+/// off. Plain values, no provider.
+class CfInPersonSeats extends StatefulWidget {
+  const CfInPersonSeats({
+    super.key,
+    required this.modes,
+    required this.capacityInPerson,
+    required this.capacityHome,
+    required this.onCapacity,
+    this.both = false,
+    this.missing = false,
+  });
+
+  /// `in_person` (the centre) and / or `home`.
+  final List<String> modes;
+  final int? capacityInPerson, capacityHome;
+
+  /// (mode, seats): null = the field was emptied.
+  final void Function(String mode, int? seats) onCapacity;
+
+  /// Both places are offered: each field names its place.
+  final bool both;
+
+  /// The save was refused for want of a number: an empty field says so.
+  final bool missing;
+
+  @override
+  State<CfInPersonSeats> createState() => _CfInPersonSeatsState();
+}
+
+class _CfInPersonSeatsState extends State<CfInPersonSeats> {
+  late final _ctrl = {
+    'in_person': TextEditingController(text: _text(widget.capacityInPerson)),
+    'home': TextEditingController(text: _text(widget.capacityHome)),
+  };
+
+  static String _text(int? n) => n == null ? '' : '$n';
+
+  int? _value(String mode) => mode == 'home' ? widget.capacityHome : widget.capacityInPerson;
+
+  @override
+  void didUpdateWidget(CfInPersonSeats old) {
+    super.didUpdateWidget(old);
+    // the course's detail arrived after the first build (an edit): show its numbers
+    for (final m in _ctrl.keys) {
+      final c = _ctrl[m]!;
+      if (int.tryParse(c.text.trim()) != _value(m)) c.text = _text(_value(m));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _ctrl.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String _label(String mode) => !widget.both
+      ? 'ip_seats_avail'.tr
+      : mode == 'home'
+          ? 'ip_seats_avail_home'.tr
+          : 'ip_seats_avail_center'.tr;
+
+  Widget _field(BuildContext context, String mode) {
+    final missing = widget.missing && _value(mode) == null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      _Label(_label(mode)),
+      AppNumberField.plain(
+        key: ValueKey('wizard.place.seats.$mode'),
+        controller: _ctrl[mode],
+        label: _label(mode),
+        min: 1,
+        max: 100000,
+        required: true,
+        unit: 'seat_unit'.tr,
+        onChanged: (v) => widget.onCapacity(mode, v == null || v < 1 ? null : v.toInt()),
+      ),
+      if (missing)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs),
+          child: Text(seatInPersonRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
+        ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.modes.isEmpty) return const SizedBox.shrink();
+    return Column(key: const ValueKey('wizard.place.seats'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      LayoutBuilder(builder: (context, box) {
+        final fields = [for (final m in widget.modes) _field(context, m)];
+        if (fields.length < 2 || box.maxWidth < MediaQuery.textScalerOf(context).scale(_twoAcross * 2)) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < fields.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), fields[i]],
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < fields.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.md), Expanded(child: fields[i])],
+        ]);
+      }),
+      const SizedBox(height: AppSpace.xs),
+      Text('ip_seats_avail_sub'.tr, style: AppType.meta(context)),
     ]);
   }
 }
@@ -365,6 +450,7 @@ class CfSeatFields extends StatelessWidget {
       onLimited: p.setSeatLimited,
       autoAccept: p.seatAutoAccept,
       onAutoAccept: p.setSeatAutoAccept,
+      inPersonElsewhere: true,
     );
   }
 }
