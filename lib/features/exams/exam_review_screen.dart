@@ -6,6 +6,7 @@
 // one is shown next to its crop.
 import 'dart:typed_data';
 
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show parseSharedInfo;
 import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -113,15 +114,17 @@ Future<void> loadExamStudentNames(int examId, Set<int> want, Map<int, String> na
   if (want.isNotEmpty && roster) {
     final api = ExamAuthoringApi();
     final ex = await api.exam(examId);
-    final courseId = ex.ok ? ExamView.fromJson(ex.map).exam.courseId : null;
-    if (courseId != null) {
-      final r = await api.courseStudents(courseId);
-      if (r.ok) {
-        final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
-        for (final s in list) {
-          final name = '${s['name'] ?? ''}'.trim();
-          if (name.isNotEmpty) names.putIfAbsent(asInt(s['id']), () => name);
-        }
+    final home = ex.ok ? ExamView.fromJson(ex.map).exam.courseId : null;
+    // every course of a shared exam (D-2463): its students sit in any of them
+    final shared = ex.ok ? parseSharedInfo(ex.map['exam'] is Map ? asMap(ex.map['exam']) : ex.map).courseIds : const <int>[];
+    final courses = {if (home != null) home, ...shared};
+    final lists = await Future.wait([for (final id in courses) api.courseStudents(id)]);
+    for (final r in lists) {
+      if (!r.ok) continue;
+      final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
+      for (final s in list) {
+        final name = '${s['name'] ?? ''}'.trim();
+        if (name.isNotEmpty) names.putIfAbsent(asInt(s['id']), () => name);
       }
     }
   }

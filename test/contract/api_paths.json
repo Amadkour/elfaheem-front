@@ -2491,6 +2491,7 @@
   "POST /api/v1/exam/exams/{exam_id:int}/questions/{question_id:int}/void",
   "POST /api/v1/exam/exams/{exam_id:int}/questions/{question_id:int}/void/restore",
   "POST /api/v1/exam/exams/{exam_id:int}/regrade",
+  "POST /api/v1/exam/exams/{exam_id:int}/reopen",
   "POST /api/v1/exam/exams/{exam_id:int}/results/data-lab/apply",
   "POST /api/v1/exam/exams/{exam_id:int}/results/data-lab/preview",
   "POST /api/v1/exam/exams/{exam_id:int}/results/publish",
