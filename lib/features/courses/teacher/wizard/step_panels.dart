@@ -151,9 +151,11 @@ class WizardStepBody extends StatelessWidget {
           featureKey: 'course_form.basic_info',
           child: _card(WzHead(icon: Icons.notes_rounded, title: 't1_wz_basics'.tr), [CfBasicsFields(draft: draft)]),
         ),
+        // no "live / recorded / both" question any more (D-2470): it gated nothing, the teacher goes live and records
+        // freely; the card keeps the specialization
         ParentComponent(
           featureKey: 'course_form.basic_info',
-          child: _card(WzHead(icon: Icons.videocam_outlined, title: 'course_type_label'.tr), [CfTypeFields(draft: draft)]),
+          child: _card(WzHead(icon: Icons.local_offer_outlined, title: 'Specialization'.tr), [CfTypeFields(draft: draft)]),
         ),
       ];
 

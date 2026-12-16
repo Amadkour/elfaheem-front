@@ -10,8 +10,8 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
-/// The bilingual text of the server's 422 `capacity_in_person_required` (and the wizard's own check).
-String seatInPersonRequiredText() => 'seat_cap_in_person_required'.tr;
+/// The bilingual text of the server's 422 `capacity_in_person_required` (and the wizard's own check, D-2470).
+String seatInPersonRequiredText() => 'ip_seats_required'.tr;
 
 /// The seat modes of a delivery choice and an in-person place: `online`, `in_person` (the centre), `home`.
 List<String> seatPlanModes(String deliveryMode, String inPersonPlace) {
@@ -39,7 +39,12 @@ class CourseSeatPlanSection extends StatefulWidget {
     this.onLimited,
     this.autoAccept = false,
     this.onAutoAccept,
+    this.inPersonElsewhere = false,
   });
+
+  /// The in-person seats are asked with the place (the wizard's first step, D-2470): this block draws the remote card
+  /// alone, and an in-person course has requests on and fixed (its set number turns them on).
+  final bool inPersonElsewhere;
 
   /// online | in_person | both, and center | home | both: which seat cards are drawn.
   final String deliveryMode, inPersonPlace;
@@ -85,6 +90,10 @@ class _CourseSeatPlanSectionState extends State<CourseSeatPlanSection> {
   bool _limited(String mode) => widget.limited[mode] ?? mode == 'in_person';
 
   bool get _homeOffered => seatPlanModes(widget.deliveryMode, widget.inPersonPlace).contains('home');
+
+  /// The switch is on and fixed: a home visit is always a request; with [inPersonElsewhere], so is every in-person
+  /// course (its available seats are a set number).
+  bool get _forced => _homeOffered || (widget.inPersonElsewhere && widget.deliveryMode != 'online');
 
   @override
   void didUpdateWidget(CourseSeatPlanSection old) {
@@ -220,7 +229,8 @@ class _CourseSeatPlanSectionState extends State<CourseSeatPlanSection> {
   @override
   Widget build(BuildContext context) {
     final modes = seatPlanModes(widget.deliveryMode, widget.inPersonPlace);
-    final forced = _homeOffered;
+    final cards = widget.inPersonElsewhere ? modes.where((m) => m == 'online').toList() : modes;
+    final forced = _forced;
     final on = widget.byRequest || forced;
     final plain = widget.onLimited == null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -228,14 +238,18 @@ class _CourseSeatPlanSectionState extends State<CourseSeatPlanSection> {
         key: const ValueKey('course_seats.by_request'),
         icon: Icons.event_seat_outlined,
         title: 'seat_plan_switch'.tr,
-        subtitle: forced ? 'r2_seat_forced_home'.tr : 'seat_plan_switch_sub'.tr,
+        subtitle: _homeOffered
+            ? 'r2_seat_forced_home'.tr
+            : forced
+                ? 'ip_seat_forced_center'.tr
+                : 'seat_plan_switch_sub'.tr,
         value: on,
         onChanged: forced ? null : widget.onByRequest,
       ),
       if (on) ...[
-        const SizedBox(height: AppSpace.sm),
-        LayoutBuilder(builder: (context, box) {
-          final fields = [for (final m in modes) plain ? _plainField(context, m) : _modeCard(context, m)];
+        if (cards.isNotEmpty) const SizedBox(height: AppSpace.sm),
+        if (cards.isNotEmpty) LayoutBuilder(builder: (context, box) {
+          final fields = [for (final m in cards) plain ? _plainField(context, m) : _modeCard(context, m)];
           if (fields.length < 2 || box.maxWidth < AppWidth.form.max) {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               for (var i = 0; i < fields.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.md), fields[i]],

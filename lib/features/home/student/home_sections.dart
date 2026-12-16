@@ -139,9 +139,14 @@ class StudentShelfBook {
     this.kindLabel,
     this.imageUrl,
     this.statusTone = StudentShelfTone.warning,
+    this.actions = const [],
   });
 
   final String title;
+
+  /// The book's own menu (the teacher's My courses: edit · publish · weekly slots · copy link · delete), a round ⋮
+  /// at the foot of a face-out cover ([StudentShelfWall.grand]); empty = no menu.
+  final List<StudentShelfAction> actions;
 
   /// The fill of the status sticker ([ribbon]): the warning colour for "Draft" / "In review", a muted grey for "Hidden".
   final StudentShelfTone statusTone;
@@ -185,6 +190,16 @@ class StudentShelfBook {
 
 /// The tone of a book's status sticker.
 enum StudentShelfTone { warning, muted }
+
+/// One entry of a book's ⋮ menu (plain values); [danger] draws it red, ruled off from the rest.
+class StudentShelfAction {
+  const StudentShelfAction({required this.icon, required this.label, required this.onSelected, this.danger = false});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onSelected;
+  final bool danger;
+}
 
 /// Whether book [index] of a shelf of [count] leans (teacher round 2, A3): about one in five, never the first or the
 /// last, never two side by side. [seed] tells the shelves apart. Pure.
@@ -1388,7 +1403,9 @@ class StudentShelfWall extends StatelessWidget {
                     width: g.spine,
                     height: g.rowH - g.headroom,
                     small: phone,
-                    lean: studentShelfLeans(i, n, seed: r * 31) ? studentShelfLeanSide(i, seed: r * 31) * StuHome.grandLeanTurn : 0,
+                    lean: books[from + i].actions.isEmpty && studentShelfLeans(i, n, seed: r * 31)
+                        ? studentShelfLeanSide(i, seed: r * 31) * StuHome.grandLeanTurn
+                        : 0,
                   )
                 else
                 _Spine(
@@ -1468,6 +1485,7 @@ class _CoverState extends State<_Cover> {
     final pad = small ? StuHome.grandCoverPadPhone : StuHome.grandCoverPad;
     final kindFill = book.course ? c.accent2 : c.kit.wood.a;
     final kindInk = book.course ? appInkOnFill(context, c.accent2) : c.kit.wood.dark;
+    final menu = book.actions.isNotEmpty;
     Widget strip(String text, double height, Color bg, Color fg, Key key) => Container(
           key: key,
           height: height,
@@ -1548,7 +1566,7 @@ class _CoverState extends State<_Cover> {
                     ),
                     if (foot != null)
                       Padding(
-                        padding: EdgeInsets.fromLTRB(pad, 0, pad, StuHome.grandFigureGap),
+                        padding: EdgeInsetsDirectional.fromSTEB(menu ? StuHome.coverMenuReserve : pad, 0, pad, StuHome.grandFigureGap),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1585,21 +1603,11 @@ class _CoverState extends State<_Cover> {
         ),
       ),
     );
-    return MergeSemantics(
+    final cover = MergeSemantics(
       child: Semantics(
         button: true,
         label: _shelfBookLabel(book),
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hover = true),
-          onExit: (_) => setState(() => _hover = false),
-          child: _ShelfSlot(
-            gap: widget.gap,
-            onTap: book.onOpen,
-            child: AnimatedSlide(
-              duration: motion.fast,
-              curve: AppMotion.curve,
-              offset: Offset(0, _hover && !motion.off ? -StuHome.hoverRise / widget.height : 0),
-              child: _leaning(Stack(clipBehavior: Clip.none, children: [
+        child: _leaning(Stack(clipBehavior: Clip.none, children: [
                 body,
                 if (book.kindAtFoot)
                   PositionedDirectional(
@@ -1638,9 +1646,89 @@ class _CoverState extends State<_Cover> {
                     ),
                   ),
               ]), motion),
-            ),
+      ),
+    );
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: _ShelfSlot(
+        gap: widget.gap,
+        onTap: book.onOpen,
+        child: AnimatedSlide(
+          duration: motion.fast,
+          curve: AppMotion.curve,
+          offset: Offset(0, _hover && !motion.off ? -StuHome.hoverRise / widget.height : 0),
+          child: !menu
+              ? cover
+              : Stack(clipBehavior: Clip.none, children: [
+                  cover,
+                  PositionedDirectional(
+                    start: StuHome.coverMenuInset,
+                    bottom: StuHome.coverMenuInset,
+                    child: _CoverMenu(book: book, ink: ink, small: small),
+                  ),
+                ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// The round ⋮ at the foot of a face-out cover: a glass disc in the cover's ink, a full touch target around it, and
+/// the book's [StudentShelfBook.actions] in the app's menu (Delete ruled off, in red).
+class _CoverMenu extends StatelessWidget {
+  const _CoverMenu({required this.book, required this.ink, required this.small});
+
+  final StudentShelfBook book;
+  final Color ink;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final actions = book.actions;
+    final disc = small ? StuHome.coverMenuDiscPhone : StuHome.coverMenuDisc;
+    return SizedBox.square(
+      dimension: AppTouch.min,
+      child: PopupMenuButton<int>(
+        key: const ValueKey('home.shelf.menu'),
+        tooltip: '${'course_list_more'.tr}: ${book.title}',
+        padding: EdgeInsets.zero,
+        position: PopupMenuPosition.under,
+        color: c.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
+        icon: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.textDark.withValues(alpha: .32),
+            shape: BoxShape.circle,
+            border: Border.all(color: ink.withValues(alpha: .35), width: AppBorder.hairline),
+          ),
+          child: SizedBox.square(
+            dimension: disc,
+            child: Icon(Icons.more_vert_rounded, size: AppIconSize.sm, color: c.onHero),
           ),
         ),
+        onSelected: (i) => actions[i].onSelected(),
+        itemBuilder: (_) => [
+          for (var i = 0; i < actions.length; i++) ...[
+            if (actions[i].danger && i > 0) const PopupMenuDivider(),
+            PopupMenuItem<int>(
+              value: i,
+              child: Row(children: [
+                Icon(actions[i].icon, size: AppIconSize.sm, color: actions[i].danger ? c.danger : c.textMedium),
+                AppSpace.gapSm,
+                Flexible(
+                  child: Text(
+                    actions[i].label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.row(context).copyWith(color: actions[i].danger ? c.danger : c.textDark),
+                  ),
+                ),
+              ]),
+            ),
+          ],
+        ],
       ),
     );
   }

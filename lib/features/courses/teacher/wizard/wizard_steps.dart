@@ -70,15 +70,17 @@ String? wizardStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormProv
   switch (step) {
     case CourseWizardStep.basics:
       if (!d.hasBasics) return 'cf_title_required'.tr;
-      // the place questions are on the first step (track F): an in-person course needs its area
-      return p.deliveryMode != 'online' && p.area1 == null ? courseAreaRequiredText() : null;
+      // the place questions are on the first step (track F): an in-person course needs its area and its available
+      // seats (D-2470)
+      if (p.deliveryMode != 'online' && p.area1 == null) return courseAreaRequiredText();
+      return p.seatsInPersonMissing ? seatInPersonRequiredText() : null;
     case CourseWizardStep.pricing:
       final v = d.discountPercent.text.trim();
       if (v.isNotEmpty) {
         final n = double.tryParse(v);
         if (n == null || n <= 0 || n > 100) return 'discount_percentage_validator'.tr;
       }
-      return p.seatsInPersonMissing ? seatInPersonRequiredText() : null;
+      return null;
     case CourseWizardStep.audience:
       return p.subjectTargetsValid ? null : courseSubjectTargetRequiredText();
     case CourseWizardStep.review:
@@ -157,13 +159,8 @@ String wizardSummary(CourseWizardStep step, CourseFormDraft d, CourseFormProvide
     case CourseWizardStep.basics:
       final title = (ar ? d.titleAr.text : d.titleEn.text).trim();
       final fallback = (ar ? d.titleEn.text : d.titleAr.text).trim();
-      final type = switch ((p.selectedTeachingType?['text'] as String?) ?? 'recorded') {
-        'live' => 'cf_type_live'.tr,
-        'both' => 'cf_type_both'.tr,
-        _ => 'cf_type_recorded'.tr,
-      };
       final spec = '${p.selectedSpecialization?['text'] ?? ''}';
-      return join([wizardKindLabel(p.programKind), title.isEmpty ? fallback : title, type, spec]);
+      return join([wizardKindLabel(p.programKind), title.isEmpty ? fallback : title, spec]);
     case CourseWizardStep.pricing:
       final y = double.tryParse(d.price.text);
       final six = double.tryParse(d.priceSixMonths.text);
@@ -212,8 +209,9 @@ String wizardSeatsText(int n) => countText(n,
 /// while seats by request are off.
 String wizardDeliveryLine(CourseFormProvider p) {
   final parts = [wizardKindLabel(p.programKind), wizardPlaceText(p)];
-  if (!seatRequestsOff() && p.seatsOn) {
-    final caps = [for (final m in p.offeredSeatModes) p.seatCapacity(m)];
+  if (p.inPerson || (!seatRequestsOff() && p.seatsOn)) {
+    // the in-person seats always count (D-2470); remote's only while seats by request are on
+    final caps = [for (final m in p.offeredSeatModes) if (m != 'online' || !seatRequestsOff()) p.seatCapacity(m)];
     parts.add(caps.every((c) => c != null) ? wizardSeatsText(caps.fold<int>(0, (a, c) => a + c!)) : 'r2_wz_seats_open'.tr);
   }
   return parts.join(' · ');

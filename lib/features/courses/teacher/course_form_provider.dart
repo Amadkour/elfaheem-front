@@ -225,9 +225,9 @@ class CourseFormProvider extends BaseProvider {
   bool autoMeetings = true;
   bool _autoMeetingsStored = false;
 
-  /// Per mode: the teacher chose "a set number" (true) or "no limit". In person starts on a set number (as before),
-  /// remote and home visits on no limit.
-  final Map<String, bool> seatLimited = {'online': false, 'in_person': true, 'home': false};
+  /// Per mode: the teacher chose "a set number" (true) or "no limit". Only remote has the choice: the centre and home
+  /// visits always take a set number (D-2470).
+  final Map<String, bool> seatLimited = {'online': false, 'in_person': true, 'home': true};
 
   /// A place's own prices (`center`, `home`): null = the course's base price.
   final Map<String, PlacePrice?> modePrices = {'center': null, 'home': null};
@@ -253,8 +253,9 @@ class CourseFormProvider extends BaseProvider {
     return deliveryMode == 'both' || places.length > 1 ? places : const [];
   }
 
-  /// Seats by request are on: switched on, or forced by the place (a home visit is always a request).
-  bool get seatsOn => joinByRequest || offersHome;
+  /// Seats by request are on: switched on, or forced by the place. An in-person course always has its available seats
+  /// (D-2470), and a set in-person number turns requests on at the server (0235); a home visit is always a request.
+  bool get seatsOn => joinByRequest || inPerson;
 
   int? seatCapacity(String mode) => switch (mode) {
         'in_person' => capacityInPerson,
@@ -262,11 +263,10 @@ class CourseFormProvider extends BaseProvider {
         _ => capacityOnline,
       };
 
-  /// Seats on, an in-person or home mode on "a set number", and no number yet (remote: empty = no limit).
-  bool get seatsInPersonMissing =>
-      !seatRequestsOff() &&
-      seatsOn &&
-      offeredSeatModes.any((m) => m != 'online' && (seatLimited[m] ?? false) && seatCapacity(m) == null);
+  /// An in-person course without its available seats («العدد المتاح», D-2470): the centre's and the home visits' number
+  /// are required for every place the course offers, with the seat requests' kill switch on or off (remote: empty = no
+  /// limit, on the price step).
+  bool get seatsInPersonMissing => offeredSeatModes.any((m) => m != 'online' && seatCapacity(m) == null);
 
   void setJoinByRequest(bool v) {
     joinByRequest = v;
@@ -340,8 +340,7 @@ class CourseFormProvider extends BaseProvider {
       capacityHome = home is num ? home.toInt() : null;
       seatAutoAccept = j['seat_auto_accept'] == true;
       seatLimited['online'] = capacityOnline != null;
-      seatLimited['in_person'] = capacityInPerson != null || !joinByRequest;
-      seatLimited['home'] = capacityHome != null;
+      seatLimited['in_person'] = seatLimited['home'] = true; // in person: always a set number (D-2470)
     }
     autoMeetings = _autoMeetingsStored = j['auto_meetings'] == true;
     final prices = j['mode_prices'];
@@ -477,6 +476,9 @@ class CourseFormProvider extends BaseProvider {
       // where an in-person class happens and each place's own price (null = the base price; the server drops a row)
       if (inPerson) ...{
         'in_person_place': inPersonPlace,
+        // the available seats of each in-person place, always sent (D-2470; stored with the kill switch off too)
+        'capacity_in_person': offersCenter ? capacityInPerson : null,
+        'capacity_home': offersHome ? capacityHome : null,
         'mode_prices': {
           for (final k in const ['center', 'home'])
             k: priceRowPlaces.contains(k) ? modePrices[k]?.toJson() : null,
@@ -487,8 +489,7 @@ class CourseFormProvider extends BaseProvider {
       if (!seatRequestsOff() && (update ? _seatsDirty : seatsOn)) ...{
         'join_by_request': seatsOn,
         'capacity_online': deliveryMode == 'in_person' ? null : capacityOnline,
-        'capacity_in_person': offersCenter ? capacityInPerson : null,
-        'capacity_home': offersHome ? capacityHome : null,
+        if (!inPerson) ...{'capacity_in_person': null, 'capacity_home': null},
         'seat_auto_accept': seatAutoAccept,
       },
     };
@@ -669,7 +670,9 @@ class CourseFormProvider extends BaseProvider {
   Future<void> initCreate(BuildContext context, {String programKind = 'course'}) async {
     _form = const CourseFormState();
     selectedSpecialization = null;
-    selectedTeachingType = teachingTypes[1]; // recorded
+    // the wizard no longer asks "live / recorded / both" (D-2470): it gated nothing, so a new course is `both` and the
+    // teacher holds live classes and adds recordings as they please; an edit keeps the stored value
+    selectedTeachingType = teachingTypes[2]; // both
     selectedCurrency = AppCurrency.egp;
     defaultPlanIndex = 0;
     selectedNextCourses = [];
@@ -700,7 +703,7 @@ class CourseFormProvider extends BaseProvider {
     seatLimited
       ..['online'] = false
       ..['in_person'] = true
-      ..['home'] = false;
+      ..['home'] = true;
     modePrices
       ..['center'] = null
       ..['home'] = null;

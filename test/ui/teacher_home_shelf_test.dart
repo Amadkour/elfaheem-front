@@ -6,7 +6,7 @@ import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/student/home_hero_panels.dart' show StudentHeroPanels;
-import 'package:flutter_education_app/features/home/student/home_sections.dart' show StudentShelfCard;
+import 'package:flutter_education_app/features/home/student/home_sections.dart' show StudentShelfAction, StudentShelfBook, StudentShelfCard, StudentShelfWall;
 import 'package:flutter_education_app/features/home/teacher/home_screen.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_shelf.dart';
@@ -137,7 +137,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('library page: layout, with the full-list links', (tester) async {
+  testWidgets('library page: layout, with the store link (no All my courses: My courses is the library)', (tester) async {
     final s = TeacherShelf.fromJson(teacherShelfJson(courses: 8, books: 5))!;
     await expectNoLayoutErrors(
       tester,
@@ -147,10 +147,54 @@ void main() {
         coursesTotal: 120,
         booksTotal: 45,
         onNewCourse: () {},
-        onAllCourses: () {},
         onStore: () {},
       ),
     );
+  });
+
+  testWidgets('the knob opens My courses (the library) when the tab is on, never a second list', (tester) async {
+    final s = TeacherShelf.fromJson(teacherShelfJson())!;
+    var opened = 0;
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(
+      child: TeacherShelfSection(shelf: s, onOpenCourse: (_) {}, onAllCourses: () => opened++),
+    )));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('home.library.all')));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+    expect(find.byType(TeacherLibraryView), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('My courses library: covers with a menu, long names, every size', (tester) async {
+    var picked = '';
+    List<StudentShelfBook> books() => [
+          for (var i = 0; i < 9; i++)
+            StudentShelfBook(
+              title: i.isEven ? longAr : longEn,
+              course: true,
+              foot: '1.2M',
+              footIcon: Icons.people_alt_rounded,
+              ribbon: i % 3 == 0 ? 'status_draft'.tr : null,
+              kindAtFoot: true,
+              kindLabel: 'cd_kind_live'.tr,
+              onOpen: () {},
+              actions: [
+                StudentShelfAction(icon: Icons.edit_outlined, label: 'edit', onSelected: () => picked = 'edit'),
+                StudentShelfAction(icon: Icons.delete_outline_rounded, label: longEn, danger: true, onSelected: () => picked = 'delete'),
+              ],
+            ),
+        ];
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: StudentShelfWall(grand: true, books: books())));
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(child: StudentShelfWall(grand: true, books: books()))));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('home.shelf.menu')), findsNWidgets(9));
+    await tester.tap(find.byKey(const ValueKey('home.shelf.menu')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('edit').last);
+    await tester.pumpAndSettle();
+    expect(picked, 'edit');
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('library page: 30 + 30 with long names and totals', (tester) async {
@@ -168,7 +212,6 @@ void main() {
         coursesTotal: 120,
         booksTotal: 45,
         onNewCourse: () {},
-        onAllCourses: () {},
         onStore: () {},
       ),
     );

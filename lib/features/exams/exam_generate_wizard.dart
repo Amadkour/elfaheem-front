@@ -176,8 +176,19 @@ class GenSourcesStep extends StatelessWidget {
     this.warning,
     this.topic,
     this.onUseTopic,
+    this.groups = const [],
+    this.onUploadTo,
+    this.onAll,
   });
   final bool loading;
+
+  /// A multi-course exam (D-2463): the documents and materials of every course, under its name. Non-empty, these
+  /// stand in for [documents] / [materials], and each course gets its own upload ([onUploadTo], or [onUpload]).
+  final List<GenSourceGroup> groups;
+  final ValueChanged<int>? onUploadTo;
+
+  /// "Pick every ready document" (multi-course only); null hides it.
+  final VoidCallback? onAll;
 
   /// Topic-only writing (D-301): the topic field and its button; null hides the option.
   final TextEditingController? topic;
@@ -199,6 +210,7 @@ class GenSourcesStep extends StatelessWidget {
         for (var i = 0; i < 3; i++) const Padding(padding: EdgeInsets.only(bottom: AppSpace.xs), child: AppSkeletonBox(height: 48)),
       ]);
     }
+    if (groups.isNotEmpty) return _grouped(context);
     final free = materials.where((m) => !m.used).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t('مستندات المقرر', 'Course documents'), style: _label(context)),
@@ -224,25 +236,7 @@ class GenSourcesStep extends StatelessWidget {
         Text(t('ملفات المقرر', 'Course materials'), style: _label(context)),
         const SizedBox(height: AppSpace.xxs),
         for (final m in free)
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(children: [
-              Icon(Icons.folder_open_rounded, size: 18, color: c.textMedium),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(m.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13.5, w: FontWeight.w600, c: c.textDark)),
-                  Text([if (m.sessionTitle.isNotEmpty) m.sessionTitle, _sizeText(m.size)].where((e) => e.isNotEmpty).join(' · '),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12, c: c.textMedium)),
-                ]),
-              ),
-              const SizedBox(width: AppSpace.xs),
-              if (busyMaterials.contains(m.id))
-                Text(t('نقرأه…', 'Reading…'), style: appText(12.5, c: c.textMedium))
-              else
-                AppButton.link(label: t('استخدم', 'Use'), onPressed: () => onUseMaterial(m)),
-            ]),
-          ),
+          _materialRow(context, m),
       ],
       const SizedBox(height: AppSpace.sm),
       Align(
@@ -256,6 +250,93 @@ class GenSourcesStep extends StatelessWidget {
       ],
     ]);
   }
+
+  Widget _materialRow(BuildContext context, GenMaterial m) {
+    final c = context.colors;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(children: [
+        Icon(Icons.folder_open_rounded, size: 18, color: c.textMedium),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(m.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(13.5, w: FontWeight.w600, c: c.textDark)),
+            Text([if (m.sessionTitle.isNotEmpty) m.sessionTitle, _sizeText(m.size)].where((e) => e.isNotEmpty).join(' · '),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(12, c: c.textMedium)),
+          ]),
+        ),
+        const SizedBox(width: AppSpace.xs),
+        if (busyMaterials.contains(m.id))
+          Text(t('نقرأه…', 'Reading…'), style: appText(12.5, c: c.textMedium))
+        else
+          AppButton.link(label: t('استخدم', 'Use'), onPressed: () => onUseMaterial(m)),
+      ]),
+    );
+  }
+
+  /// Several courses (D-2463): one block per course, its name first, then its documents, its free materials and an
+  /// upload into it.
+  Widget _grouped(BuildContext context) {
+    final c = context.colors;
+    final empty = groups.every((g) => g.documents.isEmpty);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Text(t('مستندات المقررات', 'Documents of the courses'), style: _label(context))),
+        if (onAll != null && !empty) AppButton.link(label: t('اختر الكل', 'Pick all'), onPressed: onAll),
+      ]),
+      if (empty) ...[
+        const SizedBox(height: AppSpace.xxs),
+        TeaBanner(
+            icon: Icons.upload_file_rounded,
+            color: AppAreaScope.of(context).ink,
+            text: t('لا يوجد مستند لهذه المقررات بعد. استخدم أحد ملفاتها أو ارفع ملفاً، ونكتب الأسئلة منه.',
+                'These courses have no document yet. Use one of their files or upload one, and we write the questions from it.')),
+      ],
+      for (final g in groups) ...[
+        const SizedBox(height: AppSpace.sm),
+        Row(children: [
+          Icon(Icons.school_outlined, size: 18, color: AppAreaScope.of(context).ink),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text(g.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark))),
+        ]),
+        const SizedBox(height: AppSpace.xxs),
+        if (g.documents.isEmpty && !empty)
+          Text(t('ما فيه مستند لهذا المقرر للحين.', 'This course has no document yet.'), style: appText(12.5, c: c.textMedium)),
+        for (final d in g.documents)
+          GenPickRow(
+            icon: Icons.description_outlined,
+            selected: d.selected,
+            onChanged: d.state == 'ready' ? (_) => onToggle(d.id) : null,
+            title: d.title,
+            subtitle: _stateText(d.state),
+          ),
+        for (final m in g.materials.where((m) => !m.used)) _materialRow(context, m),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.link(
+              label: t('ارفع ملف لهذا المقرر', 'Upload a file to this course'),
+              icon: Icons.attach_file_rounded,
+              onPressed: onUploadTo == null ? onUpload : () => onUploadTo!(g.courseId)),
+        ),
+      ],
+      if (warning != null) ...[const SizedBox(height: AppSpace.xs), TeaBanner(icon: Icons.document_scanner_outlined, color: c.warning, text: warning!)],
+      const SizedBox(height: AppSpace.xxs),
+      Text(ragFormatAdvice(picked), style: appText(12, c: c.textLight)),
+      if (topic != null && onUseTopic != null) ...[
+        const SizedBox(height: AppSpace.md),
+        GenTopicCard(topic: topic!, onUse: onUseTopic!, prominent: empty),
+      ],
+    ]);
+  }
+}
+
+/// One course of a multi-course exam in the Sources step (D-2463).
+class GenSourceGroup {
+  const GenSourceGroup({required this.courseId, required this.name, this.documents = const [], this.materials = const []});
+  final int courseId;
+  final String name;
+  final List<GenSourceRow> documents;
+  final List<GenMaterial> materials;
 }
 
 /// "No file? Write from a topic": the model writes from the topic alone (no course passage), which the teacher is told.
@@ -594,8 +675,16 @@ class GenProgressView extends StatelessWidget {
     this.onRetry,
     this.onSettings,
     this.busy = false,
+    this.courseLine,
+    this.readyBefore = 0,
   });
   final GenProgress progress;
+
+  /// A multi-course exam (D-2463): which course is being written now ("Course 2 of 3 · Name"); null hides the line.
+  final String? courseLine;
+
+  /// Questions already written for the earlier courses: the "Add" button hands them over too.
+  final int readyBefore;
   final List<GenWarning> warnings;
 
   /// Null = the first answer has not come yet.
@@ -616,6 +705,7 @@ class GenProgressView extends StatelessWidget {
     final bad = st == GenJobStatus.failed || (st == GenJobStatus.cancelled && progress.readyCount == 0);
     final tone = bad ? c.danger : (st == GenJobStatus.cancelled || st == GenJobStatus.partial ? c.warning : (running ? AppAreaScope.of(context).ink : c.success));
     final readyN = progress.readyCount;
+    final useN = readyN + readyBefore;
     final eta = running ? genEtaText(progress.etaSeconds) : null;
     final label = st == null ? genPhaseLabel(progress.phase) : genJobStatusLabel(st);
     final icon = switch (st) {
@@ -649,6 +739,10 @@ class GenProgressView extends StatelessWidget {
           border: Border.all(color: tone.withValues(alpha: 0.25)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (courseLine != null) ...[
+            Text(courseLine!, maxLines: 2, overflow: TextOverflow.ellipsis, style: appText(12.5, w: FontWeight.w600, c: c.textMedium)),
+            const SizedBox(height: AppSpace.xxs),
+          ],
           Row(children: [
             Icon(icon, size: 20, color: tone),
             const SizedBox(width: AppSpace.xs),
@@ -710,11 +804,11 @@ class GenProgressView extends StatelessWidget {
         if (onBackground != null) AppButton.link(label: t('تابع في الخلفية', 'Keep it running'), onPressed: busy ? null : onBackground),
         if (onStop != null) AppButton.link(label: t('إيقاف', 'Stop'), onPressed: busy ? null : onStop),
         if (onRetry != null) AppPrimaryButton(label: t('حاول مرة أخرى', 'Try again'), icon: Icons.refresh_rounded, onPressed: busy ? null : onRetry),
-        if (onUseReady != null && readyN > 0)
+        if (onUseReady != null && useN > 0)
           AppPrimaryButton(
               label: running
-                  ? countText(readyN, ar1: 'أضف السؤال الجاهز الآن', ar2: 'أضف السؤالين الجاهزين الآن', arFew: 'أضف $readyN أسئلة جاهزة الآن', arMany: 'أضف $readyN سؤالاً جاهزاً الآن', en1: 'Add the 1 ready now', en: 'Add the $readyN ready now')
-                  : countText(readyN, ar1: 'أضف السؤال', ar2: 'أضف السؤالين', arFew: 'أضف $readyN أسئلة', arMany: 'أضف $readyN سؤالاً', en1: 'Add 1 question', en: 'Add $readyN questions'),
+                  ? countText(useN, ar1: 'أضف السؤال الجاهز الآن', ar2: 'أضف السؤالين الجاهزين الآن', arFew: 'أضف $useN أسئلة جاهزة الآن', arMany: 'أضف $useN سؤالاً جاهزاً الآن', en1: 'Add the 1 ready now', en: 'Add the $useN ready now')
+                  : countText(useN, ar1: 'أضف السؤال', ar2: 'أضف السؤالين', arFew: 'أضف $useN أسئلة', arMany: 'أضف $useN سؤالاً', en1: 'Add 1 question', en: 'Add $useN questions'),
               icon: Icons.playlist_add_rounded,
               onPressed: busy ? null : onUseReady),
       ]),
@@ -743,9 +837,13 @@ class GenNavBar extends StatelessWidget {
 
 /// The entry: asks the outline route whether the server has generation v2; an older server gets the old sheet.
 class ExamGenEntry extends StatefulWidget {
-  const ExamGenEntry({super.key, required this.courseId, this.orgId, this.api, this.library, this.pickFile, this.legacyApi, this.avoidPrompts = const []});
+  const ExamGenEntry({super.key, required this.courseId, this.orgId, this.api, this.library, this.pickFile, this.legacyApi, this.avoidPrompts = const [], this.courses = const []});
   final int courseId;
   final int? orgId;
+
+  /// Every course of a multi-course exam (D-2463), the home course first, with its name. Two or more: the wizard
+  /// lists the content of each and runs one job per course; fewer: exactly the one-course wizard.
+  final List<(int, String)> courses;
 
   /// The questions already in the exam (D-301: never written again).
   final List<String> avoidPrompts;
@@ -769,10 +867,14 @@ class _ExamGenEntryState extends State<ExamGenEntry> {
   void initState() {
     super.initState();
     // the outline answers whether the server has v2; the job list (in parallel) whether a job waits for this course
-    Future.wait([_api.outline(widget.courseId), _api.list(widget.courseId)]).then((r) {
+    // several courses: each one's job list, the first job still worth taking is resumed
+    final ids = widget.courses.length > 1 ? [for (final c in widget.courses) c.$1] : [widget.courseId];
+    Future.wait([_api.outline(widget.courseId), for (final id in ids) _api.list(id)]).then((r) {
       if (!mounted) return;
       setState(() {
-        _resume = r[1].ok ? genResumableOf(r[1].map, courseId: widget.courseId) : null;
+        for (var i = 0; i < ids.length && _resume == null; i++) {
+          _resume = r[i + 1].ok ? genResumableOf(r[i + 1].map, courseId: ids[i]) : null;
+        }
         _probe = r[0];
       });
     });
@@ -801,14 +903,18 @@ class _ExamGenEntryState extends State<ExamGenEntry> {
         pickFile: widget.pickFile,
         onOlderServer: _legacy,
         resume: _resume,
-        avoidPrompts: widget.avoidPrompts);
+        avoidPrompts: widget.avoidPrompts,
+        courses: widget.courses);
   }
 }
 
 class ExamGenWizard extends StatefulWidget {
   const ExamGenWizard(
-      {super.key, required this.courseId, this.orgId, this.api, this.library, this.pickFile, this.onOlderServer, this.pollEvery, this.resume, this.avoidPrompts = const []});
+      {super.key, required this.courseId, this.orgId, this.api, this.library, this.pickFile, this.onOlderServer, this.pollEvery, this.resume, this.avoidPrompts = const [], this.courses = const []});
   final int courseId;
+
+  /// See [ExamGenEntry.courses].
+  final List<(int, String)> courses;
 
   /// A job to open on (D-301): the wizard starts on its progress.
   final GenJob? resume;
@@ -862,6 +968,26 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
   /// A job of ANOTHER course blocks this one (409 exam_gen_busy): the banner offers to stop it.
   int? _otherJob;
 
+  // ── several courses (D-2463) ──
+  /// Each course's own materials (one course: only [widget.courseId]).
+  final Map<int, List<GenMaterial>> _materialsOf = {};
+
+  /// The jobs still to start, one per course with picked content (one run per person, so one after another); the
+  /// course being written now and where it stands; the jobs done with their ready questions, handed over together.
+  final List<_GenRun> _runs = [];
+  _GenRun? _run;
+  int _runAt = 0, _runCount = 0;
+  final List<(GenJob, List<(int, QuickQuestion)>)> _taken = [];
+
+  bool get _multi => widget.courses.length > 1;
+  List<int> get _courseIds => _multi ? [for (final c in widget.courses) c.$1] : [widget.courseId];
+  String _courseName(int id) => widget.courses.where((c) => c.$1 == id).map((c) => c.$2).firstOrNull ?? '#$id';
+
+  /// The course whose job is being written now (the home course with one course, or on a resumed job).
+  int get _jobCourse => _run?.courseId ?? _job?.courseId ?? widget.courseId;
+
+  int get _takenCount => _taken.fold(0, (n, x) => n + x.$2.length);
+
   @override
   void initState() {
     super.initState();
@@ -888,20 +1014,29 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
     super.dispose();
   }
 
-  List<RagDocument> get _mine => _docs.where((d) => d.scope == 'course' && d.courseId == widget.courseId && !d.archived).toList();
+  List<RagDocument> get _mine => _docs.where((d) => d.scope == 'course' && _courseIds.contains(d.courseId) && !d.archived).toList();
 
   Future<void> _load() async {
-    final r = await _lib.list(courseId: widget.courseId);
-    final m = await _api.materials(widget.courseId);
+    final got = <(int, EngineResult, EngineResult)>[];
+    for (final id in _courseIds) {
+      final r = await _lib.list(courseId: id);
+      final m = await _api.materials(id);
+      got.add((id, r, m));
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
-      if (!r.ok) {
-        _err = r.unavailable ? t('هذه الميزة تحتاج تحديث الخادم', 'This feature needs a server update') : examGenCodeText(r.code, r.message);
-      } else {
-        _docs = RagLibrary.fromJson(asMap(r.map)).items;
+      final docs = <RagDocument>[];
+      for (final (id, r, m) in got) {
+        if (!r.ok) {
+          _err = r.unavailable ? t('هذي الميزة تحتاج تحديث للسيرفر', 'This feature needs a server update') : examGenCodeText(r.code, r.message);
+        } else {
+          docs.addAll(RagLibrary.fromJson(asMap(r.map)).items.where((d) => !docs.any((x) => x.id == d.id)));
+        }
+        if (m.ok) _materialsOf[id] = genMaterialsOf(m.map);
       }
-      if (m.ok) _materials = genMaterialsOf(m.map);
+      if (got.every((x) => x.$2.ok) || docs.isNotEmpty) _docs = docs;
+      _materials = [for (final id in _courseIds) ...?_materialsOf[id]];
       final ready = _mine.where((d) => d.status == 'ready').map((d) => d.id);
       if (!_seeded) {
         _useDocs.addAll(ready);
@@ -936,17 +1071,19 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
     return (f.name, await f.readAsBytes());
   }
 
-  Future<void> _upload() async {
+  /// [into]: the course the file goes to (several courses); the home course otherwise.
+  Future<void> _upload([int? into]) async {
+    final course = into ?? widget.courseId;
     final got = await (widget.pickFile ?? _pick)();
     if (got == null || !mounted) return;
     final d = RagUploadDraft(title: ragTitleOf(got.$1), scope: 'course', fileName: got.$1, fileBytes: got.$2, onConflict: RagConflictMode.keep);
-    final bad = d.validate(fixedCourseId: widget.courseId);
+    final bad = d.validate(fixedCourseId: course);
     if (bad != null) return setState(() => _err = examGenCodeText(bad, bad));
     setState(() {
       _picked = got.$1;
       _err = null;
     });
-    final r = await _lib.upload(d, courseId: widget.courseId);
+    final r = await _lib.upload(d, courseId: course);
     if (!mounted) return;
     if (!r.ok) return setState(() => _err = ragResultText(r));
     _load();
@@ -957,16 +1094,20 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
       _busyMaterials.add(m.id);
       _err = null;
     });
-    final r = await _api.fromMaterial(widget.courseId, m.id, orgId: widget.orgId);
+    final course = _courseIds.firstWhere((id) => (_materialsOf[id] ?? const []).any((x) => x.id == m.id), orElse: () => widget.courseId);
+    final r = await _api.fromMaterial(course, m.id, orgId: widget.orgId);
     if (!mounted) return;
     if (!r.ok) {
       return setState(() {
         _busyMaterials.remove(m.id);
-        _err = r.unavailable ? t('هذه الميزة تحتاج تحديث الخادم', 'This feature needs a server update') : genV2CodeText(r.code, examGenCodeText(r.code, r.message));
+        _err = r.unavailable ? t('هذي الميزة تحتاج تحديث للسيرفر', 'This feature needs a server update') : genV2CodeText(r.code, examGenCodeText(r.code, r.message));
       });
     }
     _load();
   }
+
+  /// The course a document belongs to (the home course when it is not known).
+  int _courseOfDoc(int id) => _docs.where((d) => d.id == id).map((d) => d.courseId).whereType<int>().firstOrNull ?? widget.courseId;
 
   Future<void> _toChapters() async {
     setState(() {
@@ -974,18 +1115,29 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
       _outlineLoading = true;
       _step = GenWizardStep.chapters;
     });
-    final r = await _api.outline(widget.courseId, documentIds: _useDocs.toList());
+    // one outline per course with picked documents (the route is per course), merged in the courses' order
+    final byCourse = <int, List<int>>{};
+    if (_multi) {
+      for (final id in _useDocs) {
+        byCourse.putIfAbsent(_courseOfDoc(id), () => []).add(id);
+      }
+    } else {
+      byCourse[widget.courseId] = _useDocs.toList();
+    }
+    final order = [for (final id in _courseIds) if (byCourse.containsKey(id)) id];
+    final answers = await Future.wait([for (final id in order) _api.outline(id, documentIds: byCourse[id]!)]);
     if (!mounted) return;
-    if (r.unavailable) return widget.onOlderServer?.call();
+    if (answers.any((r) => r.unavailable)) return widget.onOlderServer?.call();
+    final bad = answers.where((r) => !r.ok).firstOrNull;
     setState(() {
       _outlineLoading = false;
-      if (!r.ok) {
-        _err = genV2CodeText(r.code, examGenCodeText(r.code, r.message));
+      if (bad != null) {
+        _err = genV2CodeText(bad.code, examGenCodeText(bad.code, bad.message));
         _outline = GenOutline.empty;
         return;
       }
       final before = _outline.allSections.map((s) => s.id).toSet();
-      _outline = GenOutline.fromJson(r.map);
+      _outline = GenOutline([for (final r in answers) ...GenOutline.fromJson(r.map).documents]);
       // new sections are ticked; what the person unticked before stays unticked
       final ids = _outline.allSections.map((s) => s.id).toSet();
       _sections
@@ -1049,10 +1201,56 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
         _step = GenWizardStep.values[(_step.index - 1).clamp(0, GenWizardStep.values.length - 1)];
       });
 
+  /// The jobs to run. One course (or a topic): one job, as before. Several courses (D-2463): one per course with
+  /// ticked chapters, each with its own documents, and the question counts shared out so the total stays the asked one.
+  List<_GenRun> _plan() {
+    if (!_multi || _topicMode) {
+      return [
+        _GenRun(widget.courseId,
+            documentIds: _topicMode ? const [] : _outline.documents.map((d) => d.id).toList(),
+            sectionIds: _topicMode ? const [] : _sections.toList(),
+            excludePages: _topicMode ? const {} : _excludeRanges,
+            rows: _rows)
+      ];
+    }
+    final excl = _excludeRanges;
+    final per = <(int, List<int>, List<int>)>[];
+    for (final cid in _courseIds) {
+      final docs = [for (final d in _outline.documents) if (_courseOfDoc(d.id) == cid) d];
+      final secs = [for (final d in docs) for (final s in d.sections) if (_sections.contains(s.id)) s.id];
+      if (secs.isNotEmpty) per.add((cid, [for (final d in docs) d.id], secs));
+    }
+    return [
+      for (var i = 0; i < per.length; i++)
+        if (genTotalQuestions(genSplitRows(_rows, per.length, i)) > 0)
+          _GenRun(per[i].$1,
+              documentIds: per[i].$2,
+              sectionIds: per[i].$3,
+              excludePages: {for (final e in excl.entries) if (per[i].$2.contains(e.key)) e.key: e.value},
+              rows: genSplitRows(_rows, per.length, i))
+    ];
+  }
+
   Future<void> _generate() async {
     final bad = _problem;
     if (bad != null) return setState(() => _err = genV2CodeText(bad, bad));
+    final plan = _plan();
+    if (plan.isEmpty) return setState(() => _err = genV2CodeText('no_sections', 'no_sections'));
+    _runs
+      ..clear()
+      ..addAll(plan);
+    _taken.clear();
+    _runCount = plan.length;
+    _runAt = 0;
+    return _startNext();
+  }
+
+  /// Starts the next course's job (the only one with one course).
+  Future<void> _startNext() async {
+    final run = _runs.removeAt(0);
+    _runAt++;
     setState(() {
+      _run = run;
       _step = GenWizardStep.generate;
       _err = null;
       _otherJob = null;
@@ -1061,36 +1259,43 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
       _warnings = const [];
     });
     final body = examGenV2Body(
-        courseId: widget.courseId,
+        courseId: run.courseId,
         orgId: widget.orgId,
-        documentIds: _topicMode ? const [] : _outline.documents.map((d) => d.id).toList(),
-        sectionIds: _topicMode ? const [] : _sections.toList(),
-        excludePages: _topicMode ? const {} : _excludeRanges,
-        rows: _rows,
+        documentIds: run.documentIds,
+        sectionIds: run.sectionIds,
+        excludePages: run.excludePages,
+        rows: run.rows,
         mix: _mix,
         lang: _lang.name,
         focus: _focus.text,
         speed: _speed,
-        avoidPrompts: widget.avoidPrompts,
+        // the questions of the courses written before are not written again either
+        avoidPrompts: _taken.isEmpty ? widget.avoidPrompts : [...widget.avoidPrompts, for (final x in _taken) for (final (_, q) in x.$2) q.prompt],
         topic: _topicMode ? _topic.text : '');
     final r = await _api.create(body);
     if (!mounted) return;
     if (r.unavailable) return widget.onOlderServer?.call();
     if (!r.ok) {
       final other = r.detail['job_id'];
+      final course = r.detail['course_id'];
       // one run per person: this course's own run is simply followed; another course's can be stopped from here
+      if (r.code == 'exam_gen_busy' && other is num && course is num && course.toInt() == run.courseId) return _watch(other.toInt());
+      final text = genV2CodeText(r.code, examGenCodeText(r.code, r.message));
+      // a later course failed to start: the questions written for the earlier ones are not lost
+      if (_taken.isNotEmpty) {
+        appToast(t('${_courseName(run.courseId)}: $text', '${_courseName(run.courseId)}: $text'));
+        return _runs.isNotEmpty ? _startNext() : _handOver();
+      }
       if (r.code == 'exam_gen_busy' && other is num) {
-        final course = r.detail['course_id'];
-        if (course is num && course.toInt() == widget.courseId) return _watch(other.toInt());
         return setState(() {
           _step = GenWizardStep.language;
           _otherJob = other.toInt();
-          _err = genV2CodeText(r.code, examGenCodeText(r.code, r.message));
+          _err = text;
         });
       }
       setState(() {
         _step = GenWizardStep.language;
-        _err = genV2CodeText(r.code, examGenCodeText(r.code, r.message));
+        _err = text;
       });
       if (r.code == 'no_course_documents') _load();
       return;
@@ -1125,23 +1330,43 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
     }
     final job = GenJob.fromJson(asMap(done.map));
     setState(() => _job = job);
-    if (!job.done) return;
+    if (!job.done || job.cancelled) return;
     final items = genItemsOf(job.questions);
-    if (items.isEmpty || job.cancelled) return;            // the failed / stopped state stays on screen with its actions
+    // the failed state stays on screen with its actions, unless other courses still run or already wrote questions
+    if (items.isEmpty && _runs.isEmpty && _taken.isEmpty) return;
     _finish(job, items);
   }
 
+  /// [job] is over: its questions join the batch; the next course starts, or the whole batch goes to the builder.
   void _finish(GenJob job, List<(int, QuickQuestion)> items) {
-    unawaited(_api.claim(job.id));
-    final left = job.questions.length - items.length;
-    appToast(left > 0
-        ? t('${questionsReadyText(items.length)}، وتعذّر كتابة $left', '${questionsReadyText(items.length)}, $left could not be written')
-        : questionsReadyText(items.length));
-    final notice = [for (final w in job.warnings) if (w.code == 'rules_writer' || w.code == 'topic_only') w.text];
-    Navigator.pop(context, ExamGenResult(job.id, items, notice: notice.isEmpty ? '' : notice.first));
+    if (items.isNotEmpty) _taken.add((job, items));
+    if (_runs.isNotEmpty) {
+      unawaited(_startNext());
+      return;
+    }
+    _handOver();
   }
 
-  /// "Add the N ready now": the rest is stopped, the ready questions go to the builder.
+  /// Every job's ready questions, merged in the courses' order, to the builder (each item keeps its own job).
+  void _handOver() {
+    if (_taken.isEmpty) return;
+    for (final (j, _) in _taken) {
+      unawaited(_api.claim(j.id));
+    }
+    final all = [for (final x in _taken) ...x.$2];
+    final left = _taken.fold(0, (n, x) => n + x.$1.questions.length - x.$2.length);
+    appToast(left > 0
+        ? t('${questionsReadyText(all.length)}، وتعذّر كتابة $left', '${questionsReadyText(all.length)}, $left could not be written')
+        : questionsReadyText(all.length));
+    final notice = [for (final x in _taken) for (final w in x.$1.warnings) if (w.code == 'rules_writer' || w.code == 'topic_only') w.text];
+    Navigator.pop(
+        context,
+        ExamGenResult(_taken.first.$1.id, all,
+            notice: notice.isEmpty ? '' : notice.first, itemDrafts: [for (final x in _taken) for (final _ in x.$2) x.$1.id]));
+  }
+
+  /// "Add the N ready now": the rest is stopped (and the courses not started yet are skipped), the ready questions go
+  /// to the builder.
   Future<void> _useReady() async {
     final job = _job;
     if (job == null) return;
@@ -1152,7 +1377,8 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
     final latest = r.ok ? GenJob.fromJson(asMap(r.map)) : job;
     final items = genItemsOf(latest.questions);
     setState(() => _acting = false);
-    if (items.isEmpty) return setState(() => _err = t('لا توجد أسئلة جاهزة بعد', 'No question is ready yet'));
+    if (items.isEmpty && _taken.isEmpty) return setState(() => _err = t('ما فيه أسئلة جاهزة للحين', 'No question is ready yet'));
+    _runs.clear();
     _finish(latest, items);
   }
 
@@ -1166,6 +1392,7 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
       _acting = false;
       if (r.ok) {
         _watchToken++;
+        _runs.clear();
         _job = GenJob.fromJson(asMap(r.map));
         _progress = _job!.progress;
       } else if (r.code != 'draft_not_running') {
@@ -1198,6 +1425,9 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
         _watchToken++;
         _job = null;
         _err = null;
+        _runs.clear();
+        _taken.clear();
+        _run = null;
         _step = GenWizardStep.language;
       });
 
@@ -1233,6 +1463,18 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
           onToggle: (id) => setState(() => _useDocs.contains(id) ? _useDocs.remove(id) : _useDocs.add(id)),
           onUseMaterial: _useMaterial,
           onUpload: _upload,
+          groups: !_multi
+              ? const []
+              : [
+                  for (final (id, name) in widget.courses)
+                    GenSourceGroup(courseId: id, name: name, materials: _materialsOf[id] ?? const [], documents: [
+                      for (final d in mine)
+                        if (d.courseId == id)
+                          GenSourceRow(id: d.id, title: d.displayTitle, state: d.status == 'ready' ? 'ready' : (d.busy ? 'processing' : 'failed'), selected: _useDocs.contains(d.id))
+                    ])
+                ],
+          onUploadTo: _multi ? (id) => _upload(id) : null,
+          onAll: _multi ? () => setState(() => _useDocs.addAll(mine.where((d) => d.status == 'ready').map((d) => d.id))) : null,
         );
       case GenWizardStep.chapters:
         return GenChaptersStep(
@@ -1276,9 +1518,15 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
           busy: _acting,
           onUseReady: job == null ? null : _useReady,
           onStop: job != null && running ? _stop : null,
-          onBackground: job != null && running ? _keepRunning : null,
-          onRetry: stopped && _progress.readyCount == 0 ? _generate : null,
+          onBackground: job != null && running && _runs.isEmpty && _taken.isEmpty ? _keepRunning : null,
+          onRetry: stopped && _progress.readyCount == 0 && _taken.isEmpty ? _generate : null,
           onSettings: stopped ? _toSettings : null,
+          readyBefore: _takenCount,
+          courseLine: !_multi
+              ? null
+              : (_runCount > 1 && _run != null
+                  ? t('المقرر $_runAt من $_runCount · ${_courseName(_jobCourse)}', 'Course $_runAt of $_runCount · ${_courseName(_jobCourse)}')
+                  : _courseName(_jobCourse)),
         );
     }
   }
@@ -1311,4 +1559,27 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
       ],
     );
   }
+}
+
+/// One course's job of a multi-course exam (D-2463): what it is written from and how many of each type.
+class _GenRun {
+  const _GenRun(this.courseId, {required this.documentIds, required this.sectionIds, required this.excludePages, required this.rows});
+  final int courseId;
+  final List<int> documentIds, sectionIds;
+  final Map<int, List<List<int>>> excludePages;
+  final List<GenTypeRow> rows;
+}
+
+/// Job [i]'s share of [rows] when [n] courses share the questions (D-2463): every type's count split evenly, the
+/// remainder going round the jobs type by type; a type left with none is off for that job.
+List<GenTypeRow> genSplitRows(List<GenTypeRow> rows, int n, int i) {
+  if (n <= 1) return rows;
+  return [
+    for (var k = 0; k < rows.length; k++) _shareOf(rows[k], n, ((i - k) % n + n) % n),
+  ];
+}
+
+GenTypeRow _shareOf(GenTypeRow r, int n, int slot) {
+  final c = r.effectiveCount ~/ n + (slot < r.effectiveCount % n ? 1 : 0);
+  return GenTypeRow(r.type, enabled: c > 0, count: c > 0 ? c : r.count, points: r.points);
 }

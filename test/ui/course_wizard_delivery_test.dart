@@ -7,10 +7,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show kSeatRequestsFeature;
 import 'package:flutter_education_app/features/courses/seats/seat_plan_section.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduArea;
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/form_sections.dart' show CfInPersonSeats;
 import 'package:flutter_education_app/features/courses/teacher/wizard/step_panels.dart' show WizardStepBody, WzMeetingsChoice;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
@@ -79,10 +81,10 @@ void main() {
       expect(p.priceRowPlaces, ['center', 'home']);
       expect(p.seatsOn, isTrue, reason: 'a home visit is always a request');
       p.setModePrice('home', const PlacePrice(fees: 900, priceMonthly: 100));
-      p.setSeatLimited('in_person', false); // the centre: no limit
-      p.setSeatLimited('home', true);
-      expect(p.seatsInPersonMissing, isTrue, reason: 'home on a set number with no number');
+      expect(p.seatsInPersonMissing, isTrue, reason: 'in person: the available seats are required (D-2470)');
       p.setSeatCapacity('home', 4);
+      expect(p.seatsInPersonMissing, isTrue, reason: 'the centre has no number yet');
+      p.setSeatCapacity('in_person', 12);
       expect(p.seatsInPersonMissing, isFalse);
       p.setSeatAutoAccept(true);
       final b = p.setupBodyForTest();
@@ -91,7 +93,7 @@ void main() {
       expect(prices['center'], isNull, reason: 'same as the base price: no row');
       expect(prices['home'], {'fees': 900.0, 'price_monthly': 100.0, 'price_six_months': null});
       expect(b['join_by_request'], isTrue);
-      expect(b['capacity_in_person'], isNull, reason: 'no limit');
+      expect(b['capacity_in_person'], 12);
       expect(b['capacity_home'], 4);
       expect(b['capacity_online'], isNull);
       expect(b['seat_auto_accept'], isTrue);
@@ -115,17 +117,33 @@ void main() {
       AppConfig.disableList = [];
     });
 
-    test('the place rule moved to the first step, the seats to the price step', () {
+    test('the first step asks the place, its area and its available seats (D-2470)', () {
       AppConfig.lang = 'en';
       final p = CourseFormProvider();
       final d = CourseFormDraft(null);
       d.titleEn.text = 'Algebra';
       p.setDeliveryMode('in_person');
       expect(wizardStepIssue(CourseWizardStep.basics, d, p), isNotNull, reason: 'no area yet');
-      p.setJoinByRequest(true);
-      expect(wizardStepIssue(CourseWizardStep.pricing, d, p), isNotNull, reason: 'centre seats on a set number, no number');
+      p.setArea(const EduArea(id: 5, key: 'cairo', nameAr: 'القاهرة', nameEn: 'Cairo', level: 1, hasChildren: false), null);
+      expect(wizardStepIssue(CourseWizardStep.basics, d, p), seatInPersonRequiredText(), reason: 'no available seats yet');
+      p.setSeatCapacity('in_person', 20);
+      expect(wizardStepIssue(CourseWizardStep.basics, d, p), isNull);
+      expect(wizardStepIssue(CourseWizardStep.pricing, d, p), isNull, reason: 'the price step no longer asks in-person seats');
+      for (final place in ['home', 'both']) {
+        p.setInPersonPlace(place);
+        expect(wizardStepIssue(CourseWizardStep.basics, d, p), seatInPersonRequiredText(), reason: '$place: home seats');
+        p.setSeatCapacity('home', 3);
+        p.setSeatCapacity('home', null);
+      }
+      p.setSeatCapacity('home', 3);
+      expect(wizardStepIssue(CourseWizardStep.basics, d, p), isNull);
+      AppConfig.disableList = [kSeatRequestsFeature];
+      expect(p.setupBodyForTest()['capacity_in_person'], 20, reason: 'stored with the seat requests switched off too');
+      expect(p.setupBodyForTest()['capacity_home'], 3);
+      AppConfig.disableList = [];
       d.dispose();
     });
+
   });
 
   group('the wizard', () {
@@ -150,7 +168,11 @@ void main() {
       expect(find.byKey(const ValueKey('wizard.place.home')), findsOneWidget);
       await _tap(t, 'wizard.place.home');
       expect(find.byKey(const ValueKey('wizard.place.area')), findsOneWidget);
-      await t.enterText(find.byType(TextFormField).first, 'Algebra');
+      expect(find.byKey(const ValueKey('wizard.type.recorded')), findsNothing, reason: 'no live / recorded question');
+      expect(find.byKey(const ValueKey('wizard.place.seats.home')), findsOneWidget, reason: 'home visits: available seats');
+      await t.enterText(find.descendant(of: find.byKey(const ValueKey('wizard.place.seats.home')), matching: find.byType(TextFormField)), '3');
+      await t.pump();
+      await t.enterText(find.byType(TextFormField).at(1), 'Algebra'); // after the seats
       await t.pump();
       final p = _provider(t);
       p.setArea(const EduArea(id: 5, key: 'cairo', nameAr: 'القاهرة', nameEn: 'Cairo', level: 1, hasChildren: false), null);
@@ -171,6 +193,8 @@ void main() {
       expect(body!['delivery_mode'], 'in_person');
       expect(body!['in_person_place'], 'home');
       expect(body!['join_by_request'], isTrue);
+      expect(body!['capacity_home'], 3);
+      expect(body!['type'], 'both', reason: 'a new course is live + recorded');
       for (final k in ['capacity_home', 'seat_auto_accept', 'auto_meetings', 'mode_prices']) {
         expect(body!.containsKey(k), isTrue, reason: k);
       }
@@ -237,15 +261,33 @@ void main() {
               )));
     }
 
+    for (final modes in const [['in_person'], ['home'], ['in_person', 'home']]) {
+      testWidgets('available seats ${modes.join('+')}', (t) => expectNoLayoutErrors(
+          t,
+          () => SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: CfInPersonSeats(
+                  modes: modes,
+                  both: modes.length > 1,
+                  capacityInPerson: null,
+                  capacityHome: 100000,
+                  onCapacity: (_, _) {},
+                  missing: true,
+                ),
+              )));
+    }
+
     testWidgets('meetings choice, with and without slots', (t) async {
       await expectNoLayoutErrors(t, () => SingleChildScrollView(child: WzMeetingsChoice(auto: true, hasSlots: false, onChanged: (_) {})));
       await expectNoLayoutErrors(t, () => SingleChildScrollView(child: WzMeetingsChoice(auto: false, hasSlots: true, onChanged: (_) {})));
     });
 
     testWidgets('create: the first step with the place question, the price step with place prices', (t) async {
+      final json = {...t1WizardCourseJson(), 'in_person_place': 'both', 'capacity_in_person': 20, 'capacity_home': 3};
+      await t1WizardSetUp(t1WizardApi(extra: {'GET /api/v1/courses/41': (_) => json}));
       await expectNoLayoutErrors(
         t,
-        () => t1WizardForm(course: TeacherCourse.fromJson({...t1WizardCourseJson(), 'in_person_place': 'both'})),
+        () => t1WizardForm(course: TeacherCourse.fromJson(json)),
         scaffold: false,
         frames: 8,
         act: (t) async {

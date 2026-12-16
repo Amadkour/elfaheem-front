@@ -147,7 +147,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     if (issue != null) {
       if (issue == CourseWizardStep.audience) formProvider.markAudienceMissing();
       if (issue == CourseWizardStep.basics) formProvider.markAreaMissing();
-      if (issue == CourseWizardStep.pricing && formProvider.seatsInPersonMissing) formProvider.markSeatsMissing();
+      if (issue == CourseWizardStep.basics && formProvider.seatsInPersonMissing) formProvider.markSeatsMissing();
       _openMoreIssue(issue);
       final text = wizardStepIssue(issue, _draft, formProvider)!;
       setState(() => _step = issue);
@@ -418,7 +418,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     if (issue != null) {
       if (s == CourseWizardStep.audience) p.markAudienceMissing();
       if (s == CourseWizardStep.basics) p.markAreaMissing();
-      if (s == CourseWizardStep.pricing && p.seatsInPersonMissing) p.markSeatsMissing();
+      if (s == CourseWizardStep.basics && p.seatsInPersonMissing) p.markSeatsMissing();
       _openMoreIssue(s);
       if (s != _step || fieldsOk) _showSnack(issue, context.colors.danger);
     }
@@ -555,7 +555,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       WzPreviewCard(
         subjectKey: wizardSubjectKey(_draft, provider),
         title: title,
-        live: ((provider.selectedTeachingType?['text'] as String?) ?? 'recorded') != 'recorded',
+        live: provider.selectedTeachingType?['text'] == 'live', // as the real card draws it (course_row.dart)
         isPrivate: _draft.isPrivate,
         bytes: _draft.logoBytes,
         url: _draft.coverUrl,
