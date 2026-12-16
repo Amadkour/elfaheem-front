@@ -898,7 +898,7 @@ class GoCasePage extends StatelessWidget {
           onMethod: (m) async {
             final why = m.justification ? await askText(context, title: gs('pw_justification')) : null;
             if (m.justification && (why == null || why.isEmpty)) return;
-            if ((await orgCall(() => api.caseAction(c.id, 'method', {'method': m.method, if (why != null) 'justification': why}), ok: gs('saved'))).ok) await reload();
+            if ((await orgCall(() => api.caseAction(c.id, 'method', {'method': m.method, 'justification': ?why}), ok: gs('saved'))).ok) await reload();
           },
         ),
       ),
