@@ -9,12 +9,12 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 |---|---|
 | Branch | `feature/gov-org` in both repositories, cut from `origin/production` |
 | Worktrees | front `D:/platform/nextbrain/nextbrain-front/_wt/gov-front` · back `D:/platform/nextbrain/back/_wt/gov-back` |
-| Current phase | **6 — Spaces, maintenance, planning and timetabling (B8)** — done, at Checkpoint 6 |
-| Current step | Checkpoint 6 (all Phase 6 steps done) |
-| Last commit that closed a step | front: "Gov-org Phase 5 (front) …" (`git log -1 --format=%h -- docs/gov-org/PROGRESS.md`); back: `d53ae43e` |
+| Current phase | **7 — Controls and examinations (B6)** — Checkpoint 7 (waiting for the lead's review) |
+| Current step | Checkpoint 7 |
+| Last commit that closed a step | front: "Gov-org Phase 7 (front) …" (`git log -1 --format=%h -- docs/gov-org/PROGRESS.md`); back: `48d2ba25` |
 | Feature flag | per organization `settings.gov_org.enabled` (default off, `PUT …/govorg/enabled`, platform admins) AND kill switch `org.gov_org`; nothing is switched on anywhere |
-| Decision numbers | **D-2500 – D-2599 reserved for gov-org in both repositories** (front max was D-2413, back D-2454 on 2026-12-16) |
-| Next core Alembic revision | `0244` (gov-org took `0238_govorg_structure`, `0239_govorg_requests`, `0240_govorg_councils`, `0241_govorg_student_affairs`, `0242_govorg_academic`, `0243_govorg_spaces`) — next is `0244`; re-check after any rebase |
+| Decision numbers | **D-2500 – D-2599 used up; gov-org continues at D-2600 (Phase 7 = D-2600 – D-2609, Q-41)**; originally D-2500 – D-2599 reserved for gov-org in both repositories (front max was D-2413, back D-2454 on 2026-12-16) |
+| Next core Alembic revision | `0245` (gov-org took `0238_govorg_structure`, `0239_govorg_requests`, `0240_govorg_councils`, `0241_govorg_student_affairs`, `0242_govorg_academic`, `0243_govorg_spaces`, `0244_govorg_control`) — next is `0245`; re-check after any rebase |
 
 ## Phase 1 plan (step 1.1, 2026-12-16)
 
@@ -36,6 +36,19 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 | 1.14 | Front: unit shell (eight tabs, designed empty states), members & permissions (members + grid), positions, catalog, register | done, catalog page left for Phase 2 (front Phase 1 commit) |
 | 1.15 | Front tests (layout harness 320 / 1366 / 1400, strings, widgets), E2E-1 up to the unit shell | done: widget level; E2E-1 by the back e2e (front Phase 1 commit) |
 | 1.16 | Phase report (Checkpoint 1) | done (below) |
+
+## Phase 7 plan (2026-12-16)
+
+| Step | What | Status |
+|---|---|---|
+| 7.1 | Re-read B6, D1, DISCOVERY §3.3; both worktrees contain `origin/production` (no drift); Alembic head `0243` → next `0244`; plan | done |
+| 7.2 | Back: revision 0244 — `govorg_*` tables (`data/govorg_ctl_models.py`): exam sessions, Control scopes (coverage, grid state, clerks, formation decision), conflict declarations, presence, work grid, claimed sheets (one per Data Lab column), secret numbers, student exam status, sheet events, round entries, discrepancies, adjustment layers, envelopes + append-only custody events, grading batches, mercy rule sets, result books, roster snapshots, seat numbers, exam committees, invigilation duties, exam papers, cheating reports, exam incidents, exam-timetable state over `OrgExamSchedule`; RLS | done back `48d2ba25` |
+| 7.3 | Back: `control/claims.py` — the Monitoring & Review seam (DISCOVERY §3.3): one `claim(column_id)` lookup, guarded hooks in `api/data_lab.py` (grid masking, cell write → round entry, lock toggle 409 `control_locked`, import 409 `control_claimed`) and `internal_gradebook.py` (values masked, cells → round entry); unclaimed columns run the old path | done back `48d2ba25` |
+| 7.4 | Back: `control/rules.py` + `control/service.py` + router `/govorg/ctl`: sessions, Controls wizard + coverage map (CTL-AC1), declarations (AC2), presence (AC5), grid (AC3, AC4), sheets + windows, entry / review rounds + discrepancies (AC7), statuses (AC12, AC13), secret numbers + two-key vault (CTL-R18, R25), envelopes + custody (AC6), batches, war room, mercy (AC8), book + approvals, handoff to IT over the Phase 5 ResultSet / CustodyTransfer (AC9, AC10, AC11, REG-AC12, AC13), grievances + amendments (AC14, REG-AC15), OMR import exceptions (AC17) | done back `48d2ba25` |
+| 7.5 | Back: `exams/service.py` + router `/govorg/ex`: roster snapshot + seat numbers, exam timetable over `OrgExamSchedule` with clashes (AC15), committees, rota with fairness (AC16), paper checklist (CTL-R2, R33), accommodations from `adv_accommodations`, exam day (attendance, incident, cheating report), student «امتحاناتي»; `EXAM_BLOCK_PROVIDERS` registered (replaces the Phase 6 fallback) | done back `48d2ba25` |
+| 7.6 | Back: seed `control.json` (7 B6 request types, guides) + `b6.*` settings + register items B6-12-1 … 10; e2e `e2e_govorg_control.py` (CTL-AC1 … AC18, REG-AC12/13/15, E2E-8, E2E-9 with the clinic stubbed, flag off, authorization); the existing Data Lab / mark-session / grade-cam / registrar e2e re-run; Postgres up / down; decisions, feature guide, API changes, snapshots | done back `48d2ba25` |
+| 7.7 | Front: `go_ctl_*.dart` (Controls setup, Control home in three bands, war room, grid, presence, envelopes, secret numbers + vault, sheets, mercy, book, handoff, grievances) and `go_exam_*.dart` (Examinations home, timetable, committees + seats, rota, paper desk, exam day, «امتحاناتي»); entries; `gov.ct_*` / `gov.ex_*` strings | done (front Phase 7 commit); grid editor, presence roster editor, envelopes, grievances, committees, papers pages not built (gaps) |
+| 7.8 | Front tests `govorg_phase7_test.dart`, contract snapshots, analyzer gate; Checkpoint 7 report | done (below) |
 
 ## Phase 6 plan (2026-12-16)
 
@@ -115,6 +128,8 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 
 | Phase | Step | What | Commit |
 |---|---|---|---|
+| 7 | 7.2 – 7.6 | Back: control tables (0244), claims seam on Data Lab / engine gradebook, rules, service, routers `/govorg/ctl` + `/govorg/ex`, seed + settings, e2e (297 checks), docs, snapshots | back `48d2ba25` |
+| 7 | 7.7 – 7.8 | Front: `go_ctl_api` / `go_ctl_models` / `go_ctl_pages` (sessions, setup + coverage map, Control home in three bands, sheet, timetable, rota, «امتحاناتي»), entries, 107 `gov.ct_*` / `gov.ex_*` strings, `govorg_phase7_test.dart` | front Phase 7 commit |
 | 6 | 6.0 | Phase 5 leftover: «رغبات التخصص» student screen | back `5b301702`, front `583d03cc1` |
 | 6 | 6.2 – 6.6 | Back: spaces tables (0243), seed + settings, rules, service, router, public QR intake, e2e (381 checks), docs, snapshots | back `d53ae43e` |
 | 6 | 6.7 – 6.8 | Front: spaces, My Spaces, space page, readiness, find-a-room, bookings, QR report, maintenance board, ticket, timetable versions / builder / loads, plans road, entries, ≈ 210 `gov.sp_* / tt_* / pl_*` strings, tests | front Phase 6 commit |
@@ -149,6 +164,15 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 - **Acceptance covered:** GOV-AC1–AC4, AC18 (back e2e); UX-AC for tabs hidden never disabled (server `tabs`), tile anatomy, chip icon + text; E2E-1 as far as the faculty building and the unit shell — server side by the e2e, screens at widget level only (no browser run in this phase).
 - **Known gaps:** zones ① ② ③ ⑤ and tabs ② ③ ④ ⑤ ⑦ show designed empty states (their content is Phase 2+); the «كتالوج الوحدات» page, «لماذا يملك هذه الصلاحية؟» and audit pages exist on the server only; the wizard's «دمج مع…» and head-title per row are not in the UI yet; the layout harness has no 1366 size (columns checked by a unit test); no help ids wired (`HelpInfoButton` not used yet).
 - **Blockers:** none. Q-21 (full migration round trip fails on the base, not gov-org) and Q-20 (full back baseline) are for the lead.
+
+### Phase 7 report (Checkpoint 7)
+
+- **Built (back):** `data/govorg_ctl_models.py` (25 tables) + revision `0244`; `control/claims.py` (a Control claims a Data Lab column; hooks in `api/data_lab.py`, `data_lab_service.teacher_course`, `data_lab_import`, `internal_gradebook` are inert for unclaimed columns); `control/rules.py`, `control/service.py`, `exams/service.py`, `api/govorg_control_router.py` (`…/govorg/ctl`, `…/govorg/ex`); Phase 5 custody now refuses a mismatched receive and the vault has a read-only `GET`; publication hook → registrar grades + amendments + `prereq_failed`; seed `control.json` (7 types) + 11 `b6.*` settings + register B6-12-1 … 10. D-2600 – D-2609.
+- **Built (front):** `go_ctl_api.dart`, `go_ctl_models.dart`, `go_ctl_pages.dart`; unit Overview card for Controls / Examinations, «امتحاناتي» card on the home.
+- **Tests:** back `e2e_govorg_control.py` 297 checks; academic 287 (one assertion follows D-2606), spaces 381, structure 263, students 271, requests 257, data_lab_org_access 4/4, grade_cam 71, registrar 85, mark_sessions 12, exam_hub_identifiers ok; `e2e_grade_visibility.py` fails on an exam-policy `proctoring` key outside this branch's diff (pre-existing). Postgres `0244` up / down / up clean (55 → 80 → 55 → 80 `govorg_*` policies). Front `govorg_phase7_test.dart`; analyzer gate last.
+- **Acceptance covered (back e2e):** CTL-AC1 – AC18, REG-AC12, AC13, AC15, E2E-8, E2E-9 (clinic step stubbed, Q-46), unclaimed course unchanged, flag off, authorization.
+- **Known gaps:** front has no duties-grid editor, presence roster editor, envelope / custody screens, grievances, committees, paper desk or exam-day pages (the server routes exist); no browser run. Q-41 – Q-46 new; Q-34 closed.
+- **Blockers:** none.
 
 ### Phase 6 report (Checkpoint 6)
 
@@ -265,11 +289,12 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 |---|---|---|---|
 | `engine.CLEARANCE_PROVIDERS[key](db, org, user_id)` → cleared / has_dues | 2 (clearance steps) | 9 (custody), others later | none registered: lines without a provider are set by hand; the e2e registers `custody_test` |
 | fee paid / exempt | 2 (`awaiting_payment`) | later (finance) | status exists, no type uses it yet |
-| exam result per enrollment record | 4 (rollover) | 7 (Control) | `PUT …/sa/enrollment/{id}/result` by hand (D-2565) |
+| exam result per enrollment record | 4 (rollover) | 7 (Control) | **provided in Phase 7** (published result sets, D-2606); the hand route stays |
 | medical fitness, fees paid / relief | 4 (readiness) | medical unit, finance | `PUT …/sa/files/{id}/flags` with a proof link (D-2566) |
-| result sets for IT custody | 5 (vault) | 7 (Control) | `POST …/acad/vault` by the leadership with the approval reference (D-2588) |
+| result sets for IT custody | 5 (vault) | 7 (Control) | **provided in Phase 7** (Control hand-over); the leadership hand stays for an organization without a Control |
 | course files | 5 (department workspace) | Quality phase | tile listed only |
-| `EXAM_BLOCK_PROVIDERS` exam blocks on spaces | 6 (bookings, find-a-room) | 7 (Control) | the existing `OrgExamSchedule` / `OrgExamSlot` rows |
+| `EXAM_BLOCK_PROVIDERS` exam blocks on spaces | 6 (bookings, find-a-room) | 7 (Control) | **provided in Phase 7** (`exams.service.exam_block`) |
+| clinic medical excuse | 7 (E2E-9) | 9 (clinic) | the Control head sets `absent_excused` with a reference (Q-46) |
 | `LEAVE_PROVIDERS` instructor leave | 6 (timetable) | 8 (HR) | none (skip, Q-36) |
 | `EMERGENCY_PROVIDERS` emergency plan | 6 (readiness) | safety unit | `building.emergency_plan_ref` typed by hand |
 | space contents | 6 (space page, readiness) | 9 (Warehouses) | imported read-only item list |
@@ -277,8 +302,8 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 
 ## Exact next action
 
-**Checkpoint 6 — wait for the lead's review of the Phase 6 report above.** Then Phase 7:
+**Checkpoint 7 — wait for the lead's review of the Phase 7 report above.** Then Phase 8:
 
-1. Read only the Parts the E2 table lists for Phase 7 (plus D1).
-2. Re-check both worktrees against `origin/production` and the Alembic head (gov-org's next is `0244`).
-3. Write the Phase 7 plan here as numbered steps (REG-AC12, AC13, AC15 are due there; Control replaces the exam-block and IT-custody fallbacks).
+1. Read only the Parts the E2 table lists for Phase 8 (plus D1).
+2. Re-check both worktrees against `origin/production` and the Alembic head (gov-org's next is `0245`).
+3. Write the Phase 8 plan here as numbered steps; the Phase 7 front gaps (grid editor, presence, envelopes, grievances, committees, papers, exam day) go first if the lead asks.
