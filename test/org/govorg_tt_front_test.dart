@@ -71,7 +71,7 @@ void main() {
     }
     AppConfig.lang = 'en';
     expect(govTtCodeTexts()['parity_invalid'], contains('odd'));
-    final s = jsonDecode(File('assets/_sidecar/gov_tt_strings.json').readAsStringSync()) as Map<String, dynamic>;
+    final s = <String, dynamic>{for (final e in (jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>).entries) if (e.key.startsWith('gov_tt_')) e.key: e.value};
     for (final e in s.entries) {
       expect((e.value as Map)['ar'], isNotEmpty, reason: e.key);
       expect((e.value as Map)['en'], isNotEmpty, reason: e.key);

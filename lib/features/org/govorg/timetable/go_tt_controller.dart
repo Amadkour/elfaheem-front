@@ -102,9 +102,10 @@ class GoTtController extends ChangeNotifier {
         {'op': 'set_room', 'key': p.key, 'room_id': roomId}
       ], (b) => _replace(b, p.key, (x) => x.copyWith(roomId: roomId, room: roomName)));
 
+  /// Not optimistic: the tray and the unplaced count come back from the server (a reload).
   Future<bool> unplace(GoTtPlace p) => _write([
         {'op': 'unplace', 'key': p.key}
-      ], (b) => b.copyWith(places: [for (final x in b.places) if (x.key != p.key) x]));
+      ], null);
 
   Future<bool> lock(GoTtPlace p, bool locked) => _write([
         {'op': locked ? 'lock' : 'unlock', 'key': p.key}

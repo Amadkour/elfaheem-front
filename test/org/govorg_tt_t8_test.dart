@@ -46,7 +46,7 @@ void main() {
     expect(j.done, true);
     final s = GoTtBuildSummary.fromResult(j.result);
     expect((s.placed, s.left, s.stopped), (176, 6, true));
-    final side = jsonDecode(File('assets/_sidecar/gov_tt_strings_t8.json').readAsStringSync()) as Map<String, dynamic>;
+    final side = <String, dynamic>{for (final e in (jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>).entries) if (e.key.startsWith('gov_tt_')) e.key: e.value};
     expect(side, isNotEmpty);
     for (final e in side.entries) {
       expect((e.value as Map)['ar'], isNotEmpty, reason: e.key);

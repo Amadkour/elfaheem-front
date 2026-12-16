@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -149,7 +150,7 @@ void main() {
     });
 
     test('sidecar strings have ar + en', () {
-      final s = jsonDecode(File('assets/_sidecar/gov_tt_strings_t7.json').readAsStringSync()) as Map<String, dynamic>;
+      final s = <String, dynamic>{for (final e in (jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>).entries) if (e.key.startsWith('gov_tt_')) e.key: e.value};
       expect(s.length, greaterThan(40));
       for (final e in s.entries) {
         expect((e.value as Map)['ar'], isNotEmpty, reason: e.key);

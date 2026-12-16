@@ -20,6 +20,8 @@ import 'go_space_pages.dart' show GoSpaceHomeCards;
 import 'go_sa_pages.dart' show GoSaJourneyCard;
 import 'go_unit_page.dart';
 import 'go_wizard_page.dart';
+import 'timetable/go_tt_build.dart' show goTtS;
+import 'timetable/go_tt_page.dart' show openGoTtMyWeek;
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
 
@@ -48,6 +50,8 @@ class GoHomePage extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
         ],
         GoSaJourneyCard(orgId: orgId),
+        AppActionCard(icon: Icons.calendar_month_rounded, title: goTtS('gov_tt_my_title', 'جدولي', 'My timetable'), subtitle: goTtS('gov_tt_my_sub', 'محاضراتك هذا الأسبوع من الجدول المنشور', 'Your meetings this week from the published timetable'), onTap: () => openGoTtMyWeek(context, orgId)),
+        const SizedBox(height: AppSpace.sm),
         GoAcadHomeCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
         GoSpaceHomeCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
         AppActionCard(icon: Icons.room_service_rounded, title: gs('services_title'), subtitle: gs('services_new_sub'), onTap: () => goPush(context, GoServicesPage(orgId: orgId))),

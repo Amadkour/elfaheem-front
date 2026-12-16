@@ -45,7 +45,7 @@ void main() {
   });
 
   test('sidecar strings have ar + en and the help id exists', () {
-    final d = jsonDecode(File('assets/_sidecar/gov_tt_strings.json').readAsStringSync()) as Map<String, dynamic>;
+    final d = <String, dynamic>{for (final e in (jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>).entries) if (e.key.startsWith('gov_tt_')) e.key: e.value};
     final mine = d.keys.where((k) => k.startsWith('gov_tt_my_'));
     expect(mine, isNotEmpty);
     for (final k in mine) {

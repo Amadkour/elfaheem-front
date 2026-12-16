@@ -33,6 +33,9 @@ class GoTtApi {
   Future<GoTtOpsResult> redo(int vid, int expectedRevision) async =>
       GoTtOpsResult.fromJson(asMap(await _api.post('$base/versions/$vid/redo', body: {'expected_revision': expectedRevision})));
 
+  /// The wizard's odd / even switch: the org setting `tt.week_parity` (the planner may write it).
+  Future<void> setWeekParity(bool on) async => _api.put('$base/week-parity', body: {'value': on});
+
   /// Up to 5 ready fixes for one finding.
   Future<List<GoTtFix>> fixes(int vid, GoTtFinding f) async {
     final r = asMap(await _api.post('$base/versions/$vid/fixes', body: {'finding': f.raw}));

@@ -17,8 +17,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../ui/layout_harness.dart';
 
-Map<String, dynamic> _board({List<Map<String, dynamic>> findings = const [], int unplaced = 0}) => {
-      'version': {'id': 7, 'status': 'draft'},
+Map<String, dynamic> _board({List<Map<String, dynamic>> findings = const [], int unplaced = 0, String status = 'draft', Map<String, dynamic> review = const {}}) => {
+      'version': {'id': 7, 'status': status},
+      'review': review,
       'revision': 3,
       'days': ['sun', 'mon'],
       'periods': [
@@ -93,12 +94,14 @@ void main() {
   });
 
   testWidgets('TT-F07 publish is off with the reasons while a hard finding exists, and the blocker links to its finding', (tester) async {
-    final b = GoTtBoard.fromJson(_board(findings: [_finding()], unplaced: 2));
+    final b = GoTtBoard.fromJson(_board(findings: [_finding()], unplaced: 2, status: 'approved'));
     GoTtFinding? opened;
     await _pumpHost(tester, GoTtPublishBody(board: b, refCtrl: TextEditingController(), dateCtrl: TextEditingController(), deanCtrl: TextEditingController(), onPublish: () {}, onOpenFinding: (f) => opened = f));
     final btn = tester.widget<AppButton>(find.byKey(const ValueKey('gov_tt_pub_button')).first);
     expect(btn.onPressed, isNull);
     expect(find.text('تعارض محاضر'), findsOneWidget);
+    await tester.ensureVisible(find.text('عالج').last);
+    await tester.pump();
     await tester.tap(find.text('عالج').last);
     expect(opened?.code, 'instructor_clash');
   });
@@ -113,7 +116,7 @@ void main() {
     expect(r2.field, 'council_ref');
     expect(r2.deanAllowed, isTrue);
 
-    final b = GoTtBoard.fromJson(_board());
+    final b = GoTtBoard.fromJson(_board(status: 'approved'));
     final ref = TextEditingController(), date = TextEditingController(), dean = TextEditingController();
     await _pumpHost(tester, GoTtPublishBody(board: b, refCtrl: ref, dateCtrl: date, deanCtrl: dean, refusal: r1, onPublish: () {}));
     expect(find.byKey(const ValueKey('gov_tt_pub_blocked')), findsOneWidget);
@@ -121,6 +124,37 @@ void main() {
     await _pumpHost(tester, GoTtPublishBody(board: b, refCtrl: ref, dateCtrl: date, deanCtrl: dean, refusal: r2, onPublish: () {}));
     expect(find.byKey(const ValueKey('gov_tt_pub_dean')), findsOneWidget);
     expect(find.textContaining('قرار مجلس الكلية'), findsWidgets);
+  });
+
+  testWidgets('review: a blocked draft cannot be sent; a department head signs; the council date is picked, not typed', (tester) async {
+    final draft = GoTtBoard.fromJson(_board(findings: [_finding()], review: {'can_submit': true}));
+    await _pumpHost(tester, GoTtPublishBody(board: draft, refCtrl: TextEditingController(), dateCtrl: TextEditingController(), deanCtrl: TextEditingController(), onSubmit: () {}));
+    expect(tester.widget<AppButton>(find.byKey(const ValueKey('gov_tt_submit')).first).onPressed, isNull);
+    expect(find.text('تعارض محاضر'), findsOneWidget);
+
+    GoTtDeptSign? signed;
+    final dept = GoTtBoard.fromJson(_board(status: 'department_review', review: {
+      'can_to_committee': true,
+      'depts': [
+        {'id': 3, 'name_ar': 'علوم الحاسب', 'name_en': 'CS', 'signed': false, 'can_sign': true},
+        {'id': 4, 'name_ar': 'نظم المعلومات', 'name_en': 'IS', 'signed': true},
+      ],
+    }));
+    await _pumpHost(tester, GoTtPublishBody(board: dept, refCtrl: TextEditingController(), dateCtrl: TextEditingController(), deanCtrl: TextEditingController(), onSign: (d) => signed = d, onToCommittee: () {}));
+    expect(tester.widget<AppButton>(find.byKey(const ValueKey('gov_tt_to_committee')).first).onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('gov_tt_sign_3')));
+    expect(signed?.id, 3);
+
+    final committee = GoTtBoard.fromJson(_board(status: 'committee_review', review: {'can_approve': true}));
+    final date = TextEditingController(text: '2026-12-20');
+    await _pumpHost(tester, GoTtPublishBody(board: committee, refCtrl: TextEditingController(), dateCtrl: date, deanCtrl: TextEditingController(), onApprove: () {}, onPickDate: () {}));
+    expect(find.byKey(const ValueKey('gov_tt_approve')), findsOneWidget);
+    expect(find.text('2026-12-20'), findsOneWidget);
+
+    final approved = GoTtBoard.fromJson({..._board(status: 'approved'), 'version': {'id': 7, 'status': 'approved', 'council_ref': '12/2026', 'council_date': '2026-12-20'}});
+    await _pumpHost(tester, GoTtPublishBody(board: approved, refCtrl: TextEditingController(), dateCtrl: TextEditingController(), deanCtrl: TextEditingController(), onPublish: () {}));
+    expect(find.byKey(const ValueKey('gov_tt_pub_ref')), findsNothing);
+    expect(tester.widget<AppButton>(find.byKey(const ValueKey('gov_tt_pub_button')).first).onPressed, isNotNull);
   });
 
   test('diff payload parses and counts', () {
@@ -140,8 +174,17 @@ void main() {
   testWidgets('layout: drawer, publish and compare at every size and language', (tester) async {
     final hard = GoTtFinding.fromJson(_finding());
     await expectNoLayoutErrors(tester, () => GoTtFindingsBody(findings: [hard, GoTtFinding.fromJson({..._finding(), 'severity': 'soft', 'dates': ['2026-03-12', '2026-03-19']})], unplaced: 3, onRepairAll: () async {}, onApply: (_) async {}, onLocate: (_) {}));
-    final b = GoTtBoard.fromJson(_board(findings: [_finding()], unplaced: 2));
+    final b = GoTtBoard.fromJson(_board(findings: [_finding()], unplaced: 2, status: 'approved'));
     await expectNoLayoutErrors(tester, () => GoTtPublishBody(board: b, refCtrl: TextEditingController(), dateCtrl: TextEditingController(), deanCtrl: TextEditingController(), refusal: GoTtPublishRefusal.from(_apiErr(422, {'code': 'council_decision_required', 'message': 'يلزم قرار مجلس الكلية وتاريخه', 'dean_allowed': true})), onCompare: () {}, onExport: () {}, onPublish: () {}));
+    final dept = GoTtBoard.fromJson(_board(status: 'department_review', review: {
+      'can_to_committee': true,
+      'depts': [
+        {'id': 3, 'name_ar': 'قسم علوم الحاسب والذكاء الاصطناعي التطبيقي', 'name_en': 'Computer Science and Applied Artificial Intelligence', 'signed': false, 'can_sign': true},
+      ],
+    }));
+    await expectNoLayoutErrors(tester, () => GoTtPublishBody(board: dept, refCtrl: TextEditingController(), dateCtrl: TextEditingController(), deanCtrl: TextEditingController(), onSign: (_) {}, onToCommittee: () {}));
+    final committee = GoTtBoard.fromJson(_board(status: 'committee_review', review: {'can_approve': true, 'dean_allowed': true}));
+    await expectNoLayoutErrors(tester, () => GoTtPublishBody(board: committee, refCtrl: TextEditingController(), dateCtrl: TextEditingController(text: '2026-12-20'), deanCtrl: TextEditingController(), onApprove: () {}, onPickDate: () {}));
     await expectNoLayoutErrors(
         tester,
         () => GoTtCompareBody(
@@ -157,7 +200,7 @@ void main() {
   });
 
   test('strings have ar and en', () {
-    final m = jsonDecode(File('assets/_sidecar/gov_tt_strings_t9.json').readAsStringSync()) as Map<String, dynamic>;
+    final m = <String, dynamic>{for (final e in (jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>).entries) if (e.key.startsWith('gov_tt_')) e.key: e.value};
     expect(m, isNotEmpty);
     for (final e in m.entries) {
       final v = e.value as Map<String, dynamic>;

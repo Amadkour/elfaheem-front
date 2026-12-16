@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show translate;
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_badges.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -15,6 +16,7 @@ import '../../../admin/admin_common.dart' show t, asInt, asMap, asMapList, asStr
 import '../../org_page_header.dart' show OrgPushedPage;
 import '../../org_providers.dart' show orgBase;
 import '../../org_v3.dart' show orgErrorText;
+import 'go_tt_controller.dart';
 import 'go_tt_models.dart';
 
 String _s(String key, String ar, String en) {
@@ -87,12 +89,21 @@ class GoTtPublishApi {
       instructors: {for (final p in b.places) ...p.instructorIds}.length,
     );
 
-/// The pushed page. [onOpenFinding] opens the drawer on a blocker; [onPublished] runs after success.
+/// An ISO date (YYYY-MM-DD) of [d] in the user's calendar (the server reads the decision date as an ISO date).
+String goTtIsoDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// The review stages in order (FAC-R1): draft → departments → committee → approved → published.
+const goTtStages = ['draft', 'department_review', 'committee_review', 'approved', 'published'];
+
+/// The pushed page «المراجعة والنشر»: ONE next step per stage, chosen by the server's `review` block. [onAction] runs a
+/// review step (`submit`, `signoff`, `to_committee`, `approve`) and answers true on success; the page then reloads the
+/// board through [controller]. [onOpenFinding] opens the drawer on a blocker; [onPublished] runs after success.
 class GoTtPublishPage extends StatefulWidget {
-  const GoTtPublishPage({super.key, required this.api, required this.board, this.onOpenFinding, this.onPublished, this.onCompare, this.onExport});
+  const GoTtPublishPage({super.key, required this.api, required this.controller, this.onAction, this.onOpenFinding, this.onPublished, this.onCompare, this.onExport});
 
   final GoTtPublishApi api;
-  final GoTtBoard board;
+  final GoTtController controller;
+  final Future<bool> Function(String action, Map<String, dynamic> body)? onAction;
   final void Function(GoTtFinding? f)? onOpenFinding;
   final VoidCallback? onPublished;
   final VoidCallback? onCompare;
@@ -104,7 +115,7 @@ class GoTtPublishPage extends StatefulWidget {
 
 class _PublishState extends State<GoTtPublishPage> {
   final _ref = TextEditingController();
-  final _date = TextEditingController();
+  final _date = TextEditingController(text: goTtIsoDate(DateTime.now()));
   final _dean = TextEditingController();
   GoTtPublishRefusal? _refusal;
   bool _busy = false;
@@ -119,15 +130,23 @@ class _PublishState extends State<GoTtPublishPage> {
     super.dispose();
   }
 
-  Future<void> _publish() async {
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(context: context, firstDate: DateTime(now.year - 2), lastDate: DateTime(now.year + 1), initialDate: DateTime.tryParse(_date.text) ?? now);
+    if (d != null) setState(() => _date.text = goTtIsoDate(d));
+  }
+
+  Future<void> _publish(GoTtBoard b) async {
     setState(() {
       _busy = true;
       _refusal = null;
       _failure = null;
     });
     try {
-      await widget.api.publish(widget.board.versionId, councilRef: _ref.text, councilDate: _date.text, deanRef: _dean.text);
+      final saved = b.councilRef.isNotEmpty && b.councilDate.isNotEmpty;
+      await widget.api.publish(b.versionId, councilRef: saved ? null : _ref.text, councilDate: saved ? null : _date.text, deanRef: saved ? null : _dean.text);
       _done = true;
+      await widget.controller.load();
       widget.onPublished?.call();
     } on Object catch (e) {
       final r = GoTtPublishRefusal.from(e);
@@ -140,23 +159,104 @@ class _PublishState extends State<GoTtPublishPage> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _step(String action, [Map<String, dynamic> body = const {}]) async {
+    final run = widget.onAction;
+    if (run == null) return;
+    setState(() {
+      _busy = true;
+      _refusal = null;
+      _failure = null;
+    });
+    final ok = await run(action, body);
+    if (ok) await widget.controller.load();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _sign(GoTtDeptSign d) async {
+    final ref = TextEditingController();
+    final date = TextEditingController(text: goTtIsoDate(DateTime.now()));
+    final ok = await showAppSheet<bool>(context, (ctx) => StatefulBuilder(
+          builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Text(_s('gov_tt_sign_title', 'توقيع القسم: {d}', 'Department sign-off: {d}').replaceAll('{d}', d.name), style: AppType.section(ctx)),
+            const SizedBox(height: AppSpace.sm),
+            AppField(key: const ValueKey('gov_tt_sign_ref'), controller: ref, label: _s('gov_tt_sign_ref', 'رقم قرار مجلس القسم', 'Department council decision number'), required: true, ltr: true, autofocus: true),
+            const SizedBox(height: AppSpace.sm),
+            _DateField(controller: date, label: _s('gov_tt_pub_date', 'تاريخ القرار', 'Decision date'), onPick: () async {
+              final now = DateTime.now();
+              final x = await showDatePicker(context: ctx, firstDate: DateTime(now.year - 2), lastDate: DateTime(now.year + 1), initialDate: DateTime.tryParse(date.text) ?? now);
+              if (x != null) set(() => date.text = goTtIsoDate(x));
+            }),
+            const SizedBox(height: AppSpace.md),
+            AppButton.primary(key: const ValueKey('gov_tt_sign_ok'), label: _s('gov_tt_sign', 'وقّع عن القسم', 'Sign for the department'), expand: true, onPressed: () => Navigator.of(ctx).pop(ref.text.trim().isNotEmpty)),
+          ]),
+        ));
+    final body = {'dept_id': d.id, 'ref': ref.text.trim(), 'date': date.text.trim()};
+    ref.dispose();
+    date.dispose();
+    if (ok == true) await _step('signoff', body);
+  }
+
   @override
   Widget build(BuildContext context) => OrgPushedPage(
         title: _s('gov_tt_pub_title', 'مراجعة الجدول ونشره', 'Review and publish'),
-        child: GoTtPublishBody(
-          board: widget.board,
-          refCtrl: _ref,
-          dateCtrl: _date,
-          deanCtrl: _dean,
-          refusal: _refusal,
-          failure: _failure,
-          busy: _busy,
-          published: _done,
-          onPublish: _publish,
-          onOpenFinding: widget.onOpenFinding,
-          onCompare: widget.onCompare,
-          onExport: widget.onExport,
+        helpPageId: goTtHelpId,
+        child: ListenableBuilder(
+          listenable: widget.controller,
+          builder: (context, _) {
+            final b = widget.controller.board;
+            if (b == null) return const AppListSkeleton(items: 3, withAvatar: false);
+            return GoTtPublishBody(
+              board: b,
+              refCtrl: _ref,
+              dateCtrl: _date,
+              deanCtrl: _dean,
+              refusal: _refusal,
+              failure: _failure ?? (widget.controller.noticeIsError ? widget.controller.notice : null),
+              busy: _busy,
+              published: _done,
+              onPublish: () => _publish(b),
+              onPickDate: _pickDate,
+              onSubmit: widget.onAction == null ? null : () => _step('submit'),
+              onSign: widget.onAction == null ? null : _sign,
+              onToCommittee: widget.onAction == null ? null : () => _step('to_committee'),
+              onApprove: widget.onAction == null
+                  ? null
+                  : () => _step('approve', {
+                        if (_ref.text.trim().isNotEmpty) 'council_ref': _ref.text.trim(),
+                        if (_date.text.trim().isNotEmpty) 'council_date': _date.text.trim(),
+                        if (_dean.text.trim().isNotEmpty) 'dean_ref': _dean.text.trim(),
+                      }),
+              onOpenFinding: widget.onOpenFinding,
+              onCompare: widget.onCompare,
+              onExport: widget.onExport,
+            );
+          },
         ),
+      );
+}
+
+/// The help page of every timetable screen.
+const goTtHelpId = 'org.timetable';
+
+/// A read-only date with a calendar button (nothing to type; the server takes an ISO date).
+class _DateField extends StatelessWidget {
+  const _DateField({required this.controller, required this.label, this.onPick, this.errorText});
+
+  final TextEditingController controller;
+  final String label;
+  final VoidCallback? onPick;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) => AppField(
+        key: const ValueKey('gov_tt_pub_date'),
+        controller: controller,
+        label: label,
+        ltr: true,
+        readOnly: true,
+        required: true,
+        errorText: errorText,
+        suffix: onPick == null ? null : AppIconButton(icon: Icons.event_rounded, tooltip: _s('gov_tt_pick_date', 'اختر التاريخ', 'Pick the date'), onPressed: onPick),
       );
 }
 
@@ -172,6 +272,11 @@ class GoTtPublishBody extends StatelessWidget {
     this.busy = false,
     this.published = false,
     this.onPublish,
+    this.onPickDate,
+    this.onSubmit,
+    this.onSign,
+    this.onToCommittee,
+    this.onApprove,
     this.onOpenFinding,
     this.onCompare,
     this.onExport,
@@ -186,6 +291,11 @@ class GoTtPublishBody extends StatelessWidget {
   final bool busy;
   final bool published;
   final VoidCallback? onPublish;
+  final VoidCallback? onPickDate;
+  final VoidCallback? onSubmit;
+  final void Function(GoTtDeptSign d)? onSign;
+  final VoidCallback? onToCommittee;
+  final VoidCallback? onApprove;
   final void Function(GoTtFinding? f)? onOpenFinding;
   final VoidCallback? onCompare;
   final VoidCallback? onExport;
@@ -198,10 +308,8 @@ class GoTtPublishBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sum = goTtSummary(board);
-    final hard = board.hard;
     final r = refusal;
-    final blockers = <GoTtFinding>[...hard, if (r != null && r.blocked) for (final f in r.findings) if (!hard.any((h) => h.code == f.code && h.keys.join(',') == f.keys.join(','))) f];
-    final showDean = r?.deanAllowed ?? false;
+    final status = published ? 'published' : board.status;
     return ListView(
       padding: const EdgeInsets.all(AppSpace.md),
       children: [
@@ -209,58 +317,21 @@ class GoTtPublishBody extends StatelessWidget {
           AppStatusBadge(label: _s('gov_tt_pub_meetings', 'لقاءات', 'Meetings') + ': ${sum.meetings}', tone: AppTone.brand, icon: Icons.event_note_rounded),
           AppStatusBadge(label: _s('gov_tt_pub_rooms', 'قاعات', 'Rooms') + ': ${sum.rooms}', tone: AppTone.info, icon: Icons.meeting_room_outlined),
           AppStatusBadge(label: _s('gov_tt_pub_instructors', 'محاضرون', 'Instructors') + ': ${sum.instructors}', tone: AppTone.info, icon: Icons.person_outline_rounded),
-          AppStatusBadge(label: _s('gov_tt_pub_status', 'الحالة', 'Status') + ': ${_status(board.status)}', tone: board.status == 'published' ? AppTone.success : AppTone.neutral),
         ]),
+        const SizedBox(height: AppSpace.sm),
+        _progress(context, status),
         const SizedBox(height: AppSpace.md),
-        if (published || board.status == 'published')
+        if (status == 'published' || status == 'superseded')
           AppEmpty(icon: Icons.verified_rounded, title: _s('gov_tt_pub_done', 'نُشر الجدول', 'The timetable is published'), message: _s('gov_tt_pub_done_body', 'أُبلغ المحاضرون والطلاب، وصارت النسخة السابقة «مُستبدلة».', 'Instructors and students were notified; the previous version is now superseded.'))
-        else ...[
-          AppCard(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Semantics(header: true, child: Text(_s('gov_tt_pub_approval', 'الاعتماد', 'Approval'), style: AppType.section(context))),
-              const SizedBox(height: AppSpace.xxs),
-              Text(_s('gov_tt_pub_approval_hint', 'يعتمد مجلس الكلية الجدول، أو العميد إذا فوّضه المجلس. أدخل رقم القرار وتاريخه.', 'The Faculty Council approves the timetable, or the Dean when the council delegated it. Enter the decision number and date.'), style: AppType.meta(context)),
-              const SizedBox(height: AppSpace.sm),
-              AppField(key: const ValueKey('gov_tt_pub_ref'), controller: refCtrl, label: _s('gov_tt_pub_ref', 'رقم قرار المجلس', 'Council decision number'), required: true, ltr: true, errorText: _fieldError('council_ref')),
-              const SizedBox(height: AppSpace.sm),
-              AppField(key: const ValueKey('gov_tt_pub_date'), controller: dateCtrl, label: _s('gov_tt_pub_date', 'تاريخ القرار', 'Decision date'), hint: 'YYYY-MM-DD', ltr: true, keyboard: TextInputType.datetime, errorText: _fieldError('council_date')),
-              if (showDean) ...[
-                const SizedBox(height: AppSpace.sm),
-                AppField(key: const ValueKey('gov_tt_pub_dean'), controller: deanCtrl, label: _s('gov_tt_pub_dean', 'مرجع اعتماد العميد (بالتفويض)', "Dean's approval reference (delegated)"), ltr: true, errorText: _fieldError('dean_ref')),
-              ],
-            ]),
-          ),
-          const SizedBox(height: AppSpace.md),
-          AppButton.primary(
-            key: const ValueKey('gov_tt_pub_button'),
-            label: _s('gov_tt_pub_button', 'نشر الجدول', 'Publish the timetable'),
-            icon: Icons.publish_rounded,
-            expand: true,
-            busy: busy,
-            onPressed: _localBlocked || onPublish == null ? null : () => onPublish!(),
-          ),
-          if (_localBlocked || (r != null && r.blocked)) ...[
-            const SizedBox(height: AppSpace.sm),
-            Semantics(
-              container: true,
-              label: _s('gov_tt_pub_why', 'أسباب تعذّر النشر', 'Why publishing is off'),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(_s('gov_tt_pub_why', 'أسباب تعذّر النشر', 'Why publishing is off'), style: AppType.label(context)),
-                const SizedBox(height: AppSpace.xs),
-                if (r != null && r.blocked) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: AppStatusBadge(key: const ValueKey('gov_tt_pub_blocked'), label: r.text, tone: AppTone.danger, icon: Icons.block_rounded)),
-                if (board.unplaced > 0 || (r != null && r.reason == 'unplaced'))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                    child: _Blocker(text: _s('gov_tt_pub_unplaced', 'لقاءات بلا موعد: ', 'Unplaced meetings: ') + '${board.unplaced > 0 ? board.unplaced : r!.count}', onOpen: onOpenFinding == null ? null : () => onOpenFinding!(null)),
-                  ),
-                if (r != null && r.reason == 'signoffs_missing') Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: _s('gov_tt_pub_signoffs', 'لم توقّع كل الأقسام المالكة للمقررات بعد.', 'Not every owning department has signed.'))),
-                for (final f in blockers) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: f.text.isEmpty ? f.code : f.text, onOpen: onOpenFinding == null ? null : () => onOpenFinding!(f))),
-              ]),
-            ),
-          ],
-          if (failure != null) Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: AppStatusBadge(label: failure!, tone: AppTone.danger, icon: Icons.error_outline_rounded)),
-        ],
+        else if (status == 'draft')
+          _draft(context)
+        else if (status == 'department_review')
+          _departments(context)
+        else if (status == 'committee_review')
+          _committee(context)
+        else
+          _approved(context, r),
+        if (failure != null) Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: AppStatusBadge(label: failure!, tone: AppTone.danger, icon: Icons.error_outline_rounded)),
         const SizedBox(height: AppSpace.lg),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           if (onCompare != null) AppButton.tonal(label: _s('gov_tt_cmp_title', 'مقارنة النسخ', 'Compare versions'), icon: Icons.compare_arrows_rounded, onPressed: onCompare),
@@ -270,12 +341,161 @@ class GoTtPublishBody extends StatelessWidget {
     );
   }
 
+  /// One progress line: the five stages, the current one marked (icon + text, never colour alone).
+  Widget _progress(BuildContext context, String status) {
+    final at = goTtStages.indexOf(status == 'superseded' ? 'published' : status);
+    return Semantics(
+      container: true,
+      label: _s('gov_tt_pub_stage', 'المرحلة', 'Stage') + ': ${_status(status)}',
+      child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (var i = 0; i < goTtStages.length; i++)
+          AppStatusBadge(
+            label: _status(goTtStages[i]),
+            dense: true,
+            tone: i == at ? AppTone.brand : (i < at ? AppTone.success : AppTone.neutral),
+            icon: i < at ? Icons.check_rounded : (i == at ? Icons.radio_button_checked_rounded : null),
+          ),
+      ]),
+    );
+  }
+
+  Widget _draft(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AppButton.primary(
+          key: const ValueKey('gov_tt_submit'),
+          label: _s('gov_tt_b_review', 'أرسل للمراجعة', 'Send for review'),
+          icon: Icons.send_rounded,
+          expand: true,
+          busy: busy,
+          onPressed: _localBlocked || onSubmit == null || !board.review.canSubmit ? null : onSubmit,
+        ),
+        if (_localBlocked) ...[const SizedBox(height: AppSpace.sm), _blockers(context, null)],
+      ]);
+
+  Widget _departments(BuildContext context) {
+    final rv = board.review;
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(header: true, child: Text(_s('gov_tt_st_dept', 'مراجعة الأقسام', 'Department review'), style: AppType.section(context))),
+        const SizedBox(height: AppSpace.xxs),
+        Text(
+          rv.waiting.isEmpty
+              ? _s('gov_tt_dept_all', 'وقّعت كل الأقسام.', 'Every department has signed.')
+              : _s('gov_tt_dept_wait', 'بانتظار توقيع: {d}', 'Waiting for: {d}').replaceAll('{d}', rv.waiting.map((d) => d.name).join('، ')),
+          style: AppType.meta(context),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        for (final d in rv.depts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(d.name, style: AppType.bodyStrong(context)),
+              AppStatusBadge(
+                label: d.signed ? _s('gov_tt_dept_signed', 'وقّع', 'Signed') : _s('gov_tt_dept_pending', 'لم يوقّع بعد', 'Not signed yet'),
+                tone: d.signed ? AppTone.success : AppTone.warning,
+                icon: d.signed ? Icons.check_rounded : Icons.schedule_rounded,
+                dense: true,
+              ),
+              if (d.canSign && !d.signed && onSign != null)
+                AppButton.tonal(key: ValueKey('gov_tt_sign_${d.id}'), label: _s('gov_tt_sign', 'وقّع عن القسم', 'Sign for the department'), icon: Icons.draw_rounded, onPressed: busy ? null : () => onSign!(d)),
+            ]),
+          ),
+        if (rv.canToCommittee) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppButton.primary(
+            key: const ValueKey('gov_tt_to_committee'),
+            label: _s('gov_tt_do_to_committee', 'أرسل إلى لجنة الجداول', 'Send to the timetable committee'),
+            icon: Icons.send_rounded,
+            expand: true,
+            busy: busy,
+            onPressed: rv.waiting.isEmpty && onToCommittee != null ? onToCommittee : null,
+          ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _decisionFields(BuildContext context, {bool showDean = false}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(header: true, child: Text(_s('gov_tt_pub_approval', 'الاعتماد', 'Approval'), style: AppType.section(context))),
+        const SizedBox(height: AppSpace.xxs),
+        Text(_s('gov_tt_pub_approval_hint', 'يعتمد مجلس الكلية الجدول، أو العميد إذا فوّضه المجلس. أدخل رقم القرار وتاريخه.', 'The Faculty Council approves the timetable, or the Dean when the council delegated it. Enter the decision number and date.'), style: AppType.meta(context)),
+        const SizedBox(height: AppSpace.sm),
+        AppField(key: const ValueKey('gov_tt_pub_ref'), controller: refCtrl, label: _s('gov_tt_pub_ref', 'رقم قرار المجلس', 'Council decision number'), required: true, ltr: true, errorText: _fieldError('council_ref')),
+        const SizedBox(height: AppSpace.sm),
+        _DateField(controller: dateCtrl, label: _s('gov_tt_pub_date', 'تاريخ القرار', 'Decision date'), onPick: onPickDate, errorText: _fieldError('council_date')),
+        if (showDean) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppField(key: const ValueKey('gov_tt_pub_dean'), controller: deanCtrl, label: _s('gov_tt_pub_dean', 'مرجع اعتماد العميد (بالتفويض)', "Dean's approval reference (delegated)"), ltr: true, errorText: _fieldError('dean_ref')),
+        ],
+      ]);
+
+  Widget _committee(BuildContext context) {
+    final rv = board.review;
+    if (!rv.canApprove) {
+      return AppBanner(icon: Icons.hourglass_top_rounded, text: _s('gov_tt_wait_approve', 'الجدول لدى لجنة الجداول بانتظار اعتماد مجلس الكلية.', 'The timetable is with the committee, waiting for the Faculty Council approval.'), color: context.colors.primary);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppCard(padding: const EdgeInsets.all(AppSpace.md), child: _decisionFields(context, showDean: rv.deanAllowed)),
+      const SizedBox(height: AppSpace.md),
+      AppButton.primary(key: const ValueKey('gov_tt_approve'), label: _s('gov_tt_do_approve', 'اعتمد الجدول', 'Approve the timetable'), icon: Icons.verified_outlined, expand: true, busy: busy, onPressed: onApprove),
+    ]);
+  }
+
+  Widget _approved(BuildContext context, GoTtPublishRefusal? r) {
+    final saved = board.councilRef.isNotEmpty && board.councilDate.isNotEmpty;
+    final showDean = (r?.deanAllowed ?? false) || board.review.deanAllowed;
+    final blockedByServer = r != null && r.blocked;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (saved)
+        AppBanner(
+          icon: Icons.gavel_rounded,
+          text: _s('gov_tt_pub_saved', 'قرار مجلس الكلية رقم {r} بتاريخ {d}.', 'Faculty Council decision {r} of {d}.').replaceAll('{r}', board.councilRef).replaceAll('{d}', board.councilDate),
+          color: context.colors.success,
+        )
+      else
+        AppCard(padding: const EdgeInsets.all(AppSpace.md), child: _decisionFields(context, showDean: showDean)),
+      const SizedBox(height: AppSpace.md),
+      AppButton.primary(
+        key: const ValueKey('gov_tt_pub_button'),
+        label: _s('gov_tt_pub_button', 'نشر الجدول', 'Publish the timetable'),
+        icon: Icons.publish_rounded,
+        expand: true,
+        busy: busy,
+        onPressed: _localBlocked || onPublish == null ? null : () => onPublish!(),
+      ),
+      if (_localBlocked || blockedByServer) ...[const SizedBox(height: AppSpace.sm), _blockers(context, r)],
+    ]);
+  }
+
+  /// Why the step is off: each line with its fix link (the drawer).
+  Widget _blockers(BuildContext context, GoTtPublishRefusal? r) {
+    final hard = board.hard;
+    final blockers = <GoTtFinding>[...hard, if (r != null && r.blocked) for (final f in r.findings) if (!hard.any((h) => h.code == f.code && h.keys.join(',') == f.keys.join(','))) f];
+    return Semantics(
+      container: true,
+      label: _s('gov_tt_pub_why', 'أسباب تعذّر النشر', 'Why publishing is off'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(_s('gov_tt_pub_why', 'أسباب تعذّر النشر', 'Why publishing is off'), style: AppType.label(context)),
+        const SizedBox(height: AppSpace.xs),
+        if (r != null && r.blocked) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: AppStatusBadge(key: const ValueKey('gov_tt_pub_blocked'), label: r.text, tone: AppTone.danger, icon: Icons.block_rounded)),
+        if (board.unplaced > 0 || (r != null && r.reason == 'unplaced'))
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: _Blocker(text: _s('gov_tt_pub_unplaced', 'لقاءات بلا موعد: ', 'Unplaced meetings: ') + '${board.unplaced > 0 ? board.unplaced : r!.count}', onOpen: onOpenFinding == null ? null : () => onOpenFinding!(null)),
+          ),
+        if (r != null && r.reason == 'signoffs_missing') Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: _s('gov_tt_pub_signoffs', 'لم توقّع كل الأقسام المالكة للمقررات بعد.', 'Not every owning department has signed.'))),
+        for (final f in blockers) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: f.text.isEmpty ? f.code : f.text, onOpen: onOpenFinding == null ? null : () => onOpenFinding!(f))),
+      ]),
+    );
+  }
+
   String _status(String s) => switch (s) {
         'draft' => _s('gov_tt_st_draft', 'مسودة', 'Draft'),
         'department_review' => _s('gov_tt_st_dept', 'مراجعة الأقسام', 'Department review'),
-        'committee' => _s('gov_tt_st_committee', 'لجنة الجداول', 'Committee'),
+        'committee_review' => _s('gov_tt_st_committee', 'لجنة الجداول', 'Committee'),
         'approved' => _s('gov_tt_st_approved', 'معتمد', 'Approved'),
         'published' => _s('gov_tt_st_published', 'منشور', 'Published'),
+        'superseded' => _s('gov_tt_st_superseded', 'مُستبدل', 'Superseded'),
         _ => s,
       };
 }

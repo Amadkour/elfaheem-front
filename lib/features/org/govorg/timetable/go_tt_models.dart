@@ -115,9 +115,48 @@ class GoTtPlace {
 
 const Object _keep = Object();
 
+/// One owning department of the version's courses and its sign-off.
+class GoTtDeptSign {
+  const GoTtDeptSign({required this.id, this.nameAr = '', this.nameEn = '', this.signed = false, this.canSign = false});
+
+  factory GoTtDeptSign.fromJson(Map<String, dynamic> j) =>
+      GoTtDeptSign(id: asInt(j['id']), nameAr: asStr(j['name_ar']), nameEn: asStr(j['name_en']), signed: asBool(j['signed']), canSign: asBool(j['can_sign']));
+
+  final int id;
+  final String nameAr;
+  final String nameEn;
+  final bool signed;
+  final bool canSign;
+
+  String get name => _pick(nameAr, nameEn);
+}
+
+/// `review` of `GET /tt/versions/{vid}`: who may take which review step now.
+class GoTtReview {
+  const GoTtReview({this.depts = const [], this.canSubmit = false, this.canToCommittee = false, this.canApprove = false, this.canPublish = false, this.deanAllowed = false});
+
+  factory GoTtReview.fromJson(Map<String, dynamic> j) => GoTtReview(
+        depts: [for (final d in asMapList(j['depts'])) GoTtDeptSign.fromJson(d)],
+        canSubmit: asBool(j['can_submit']),
+        canToCommittee: asBool(j['can_to_committee']),
+        canApprove: asBool(j['can_approve']),
+        canPublish: asBool(j['can_publish']),
+        deanAllowed: asBool(j['dean_allowed']),
+      );
+
+  final List<GoTtDeptSign> depts;
+  final bool canSubmit;
+  final bool canToCommittee;
+  final bool canApprove;
+  final bool canPublish;
+  final bool deanAllowed;
+
+  List<GoTtDeptSign> get waiting => [for (final d in depts) if (!d.signed) d];
+}
+
 /// The extended `GET /tt/versions/{vid}` (grid + revision, findings, locks, undo / redo, health).
 class GoTtBoard {
-  const GoTtBoard({required this.versionId, this.revision = 0, this.status = 'draft', this.days = const [], this.periods = const [], this.places = const [], this.tray = const [], this.findings = const [], this.canUndo = false, this.canRedo = false, this.canEdit = false, this.healthHard = 0, this.healthSoft = 0, this.unplaced = 0, this.ready = false});
+  const GoTtBoard({required this.versionId, this.revision = 0, this.status = 'draft', this.days = const [], this.periods = const [], this.places = const [], this.tray = const [], this.findings = const [], this.canUndo = false, this.canRedo = false, this.canEdit = false, this.healthHard = 0, this.healthSoft = 0, this.unplaced = 0, this.ready = false, this.parityEnabled = false, this.councilRef = '', this.councilDate = '', this.review = const GoTtReview(), this.termId});
 
   factory GoTtBoard.fromJson(Map<String, dynamic> j) {
     final v = asMap(j['version']);
@@ -135,6 +174,11 @@ class GoTtBoard {
       canRedo: asBool(j['can_redo'] ?? v['can_redo']),
       canEdit: asBool(j['can_edit']),
       healthHard: asInt(h['hard']), healthSoft: asInt(h['soft']), unplaced: asInt(h['unplaced']), ready: asBool(h['ready']),
+      parityEnabled: asBool(j['parity_enabled']),
+      councilRef: asStr(v['council_ref']),
+      councilDate: asStr(v['council_date']),
+      review: GoTtReview.fromJson(asMap(j['review'])),
+      termId: _intOrNull(v['term_id']),
     );
   }
 
@@ -156,12 +200,28 @@ class GoTtBoard {
   /// Nothing hard, nothing unplaced: the server says the draft can go to review.
   final bool ready;
 
+  /// The org setting `tt.week_parity` (odd / even week meetings; off by default).
+  final bool parityEnabled;
+
+  /// The Faculty Council decision saved at approval (publish needs nothing typed once both are set).
+  final String councilRef;
+  final String councilDate;
+
+  /// The review steps the signed-in person may take (the server decides; the page draws one button each).
+  final GoTtReview review;
+  final int? termId;
+
   bool get isDraft => status == 'draft';
   List<GoTtFinding> get hard => [for (final f in findings) if (f.hard) f];
   List<GoTtFinding> get soft => [for (final f in findings) if (!f.hard) f];
 
-  GoTtBoard copyWith({int? revision, List<GoTtPlace>? places, List<GoTtFinding>? findings, bool? canUndo, bool? canRedo}) => GoTtBoard(
-        versionId: versionId, status: status, days: days, periods: periods, tray: tray, canEdit: canEdit, healthHard: healthHard, healthSoft: healthSoft, unplaced: unplaced, ready: ready,
+  /// A new [findings] list (the whole list, merged after an op) recounts the health, so «نشر» never waits on a stale count.
+  GoTtBoard copyWith({int? revision, List<GoTtPlace>? places, List<GoTtFinding>? findings, bool? canUndo, bool? canRedo, bool? parityEnabled}) => GoTtBoard(
+        versionId: versionId, status: status, days: days, periods: periods, tray: tray, canEdit: canEdit, unplaced: unplaced, councilRef: councilRef, councilDate: councilDate, review: review, termId: termId,
+        healthHard: findings == null ? healthHard : findings.where((f) => f.hard).length,
+        healthSoft: findings == null ? healthSoft : findings.where((f) => !f.hard).length,
+        ready: findings == null ? ready : (unplaced == 0 && !findings.any((f) => f.hard)),
+        parityEnabled: parityEnabled ?? this.parityEnabled,
         revision: revision ?? this.revision,
         places: places ?? this.places,
         findings: findings ?? this.findings,
@@ -260,6 +320,22 @@ Map<String, String> govTtCodeTexts() => {
       'swap_same': _pick('اختر لقاءين مختلفين.', 'Pick two different meetings.'),
       'finding_invalid': _pick('الملاحظة غير صالحة.', 'Invalid finding.'),
       'ops_invalid': _pick('لا توجد عمليات صالحة.', 'No valid operations.'),
+      'build_mode': _pick('طريقة البناء غير معروفة.', 'Unknown build mode.'),
+      'build_engine': _pick('نوع البناء غير معروف.', 'Unknown build engine.'),
+      'limit_invalid': _pick('العدد المطلوب غير صالح.', 'Invalid limit.'),
+      'label_invalid': _pick('وصف الخطوة غير صالح.', 'Invalid step label.'),
+      'dry_run_invalid': _pick('قيمة المعاينة غير صالحة.', 'Invalid preview value.'),
+      'only_legal_invalid': _pick('قيمة «الصالح فقط» غير صالحة.', 'Invalid “legal only” value.'),
+      'rows_too_many': _pick('الملف كبير جدًّا: ألفا صف على الأكثر.', 'Too many rows: 2,000 at most.'),
+      'council_date_invalid': _pick('تاريخ قرار المجلس غير صالح.', 'Invalid council decision date.'),
+      'council_ref_invalid': _pick('رقم القرار غير صالح.', 'Invalid decision reference.'),
+      'dean_ref_invalid': _pick('مرجع اعتماد العميد غير صالح.', "Invalid Dean's reference."),
+      'date_invalid': _pick('التاريخ غير صالح.', 'Invalid date.'),
+      'signoffs_missing': _pick('لم توقّع كل الأقسام المالكة للمقررات بعد.', 'Not every owning department has signed.'),
+      'version_not_clean': _pick('لا تخرج النسخة من المسودة وبها تعارضات حرجة أو لقاءات بلا موعد.', 'Hard conflicts or unplaced meetings remain in the draft.'),
+      'version_wrong_state': _pick('لا يمكن نقل النسخة إلى هذه المرحلة الآن.', 'The version cannot move to this stage now.'),
+      'dept_decision_required': _pick('أدخل رقم قرار مجلس القسم وتاريخه.', 'Enter the department council decision number and date.'),
+      'value_invalid': _pick('قيمة غير صالحة.', 'Invalid value.'),
     };
 
 /// The text of one op the server skipped (`skipped[]` of an auto-place).

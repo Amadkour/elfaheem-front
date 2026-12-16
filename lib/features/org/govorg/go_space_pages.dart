@@ -21,6 +21,7 @@ import 'go_common.dart';
 import 'go_models.dart';
 import 'go_space_api.dart';
 import 'go_space_models.dart';
+import 'timetable/go_tt_page.dart' show GoTtPage;
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
 const _gap = SizedBox(height: AppSpace.sm);
@@ -919,7 +920,7 @@ class GoVersionsPage extends StatelessWidget {
           builder: (context, vs, reload) => GoVersionsBody(
             versions: vs,
             onOpen: (v) async {
-              await goPush(context, GoBuilderPage(orgId: orgId, versionId: v.id));
+              await goPush(context, GoTtPage(orgId: orgId, versionId: v.id, termName: v.name));
               await reload();
             },
           ),

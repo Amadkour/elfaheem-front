@@ -11,7 +11,7 @@ import 'go_tt_build.dart';
 import 'go_tt_models.dart';
 import 'go_tt_wizard.dart';
 
-enum GoTtStep { start, data, build, rest, review, publish, view }
+enum GoTtStep { start, data, build, rest, review, reviewing, publish, view }
 
 /// What the landing card says and does.
 class GoTtNext {
@@ -29,6 +29,13 @@ GoTtNext goTtNext({GoTtBoard? board, int dataMissing = 0, int total = 0}) {
   if (board.status == 'published') {
     return GoTtNext(GoTtStep.view, goTtS('gov_tt_n_pub', 'الجدول منشور — المراجعة {r}.', 'The timetable is published — revision {r}.').replaceAll('{r}', '${board.revision}'), goTtS('gov_tt_b_view', 'عرض الجدول', 'View the timetable'));
   }
+  if (board.status == 'department_review') {
+    final all = board.review.depts.length, done = all - board.review.waiting.length;
+    return GoTtNext(GoTtStep.reviewing, goTtS('gov_tt_n_dept', 'الجدول لدى الأقسام للتوقيع: وقّع {a} من {b}.', 'With the departments for sign-off: {a} of {b} signed.').replaceAll('{a}', '$done').replaceAll('{b}', '$all'), goTtS('gov_tt_b_reviewing', 'تابع المراجعة', 'Continue the review'));
+  }
+  if (board.status == 'committee_review') {
+    return GoTtNext(GoTtStep.reviewing, goTtS('gov_tt_n_committee', 'الجدول لدى لجنة الجداول بانتظار الاعتماد.', 'With the timetable committee, waiting for approval.'), goTtS('gov_tt_b_reviewing', 'تابع المراجعة', 'Continue the review'));
+  }
   if (board.status == 'approved') return GoTtNext(GoTtStep.publish, goTtS('gov_tt_n_appr', 'الجدول معتمد.', 'The timetable is approved.'), goTtS('gov_tt_b_publish', 'انشر الجدول', 'Publish the timetable'));
   if (dataMissing > 0) {
     return GoTtNext(GoTtStep.data, goTtS('gov_tt_n_data', 'ينقص {n} من البيانات قبل البناء.', '{n} data items are missing before the build.').replaceAll('{n}', '$dataMissing'), goTtS('gov_tt_b_data', 'أكمل البيانات', 'Complete the data'));
@@ -36,7 +43,10 @@ GoTtNext goTtNext({GoTtBoard? board, int dataMissing = 0, int total = 0}) {
   if (board.places.isEmpty) {
     return GoTtNext(GoTtStep.build, goTtS('gov_tt_n_ready', 'كل شيء جاهز. {n} لقاءً بانتظار التوزيع.', 'Everything is ready. {n} meetings await placing.').replaceAll('{n}', '${board.unplaced > 0 ? board.unplaced : total}'), goTtS('gov_tt_b_build', 'ابنِ الجدول تلقائيًا', 'Build the timetable'));
   }
-  if (board.unplaced > 0 || board.healthHard > 0) {
+  if (board.unplaced == 0 && board.healthHard > 0) {
+    return GoTtNext(GoTtStep.rest, goTtS('gov_tt_n_hard', 'وُزِّعت كل اللقاءات، وبقي {n} تعارض يجب حلُّه.', 'Every meeting is placed; {n} conflicts must be fixed.').replaceAll('{n}', '${board.healthHard}'), goTtS('gov_tt_b_hard', 'عالج التعارضات', 'Fix the conflicts'));
+  }
+  if (board.unplaced > 0) {
     final all = board.places.length + board.unplaced;
     return GoTtNext(GoTtStep.rest, goTtS('gov_tt_n_left', 'وُزِّع {a} من {b}. بقي {c}.', '{a} of {b} placed. {c} left.').replaceAll('{a}', '${board.places.length}').replaceAll('{b}', '$all').replaceAll('{c}', '${board.unplaced}'), goTtS('gov_tt_b_rest', 'عالج الباقي', 'Fix the rest'));
   }
@@ -91,19 +101,28 @@ class GoTtLandingCard extends StatelessWidget {
 
 /// The page section: loads the board + preflight, draws the landing card and, for the coordinator only, the wizard / build.
 class GoTtHome extends StatefulWidget {
-  const GoTtHome({super.key, required this.orgId, required this.versionId, required this.loadBoard, required this.loadPreflight, required this.buildApi, this.termName = '', this.onOpenGrid, this.onOpenFix, this.onSubmit, this.onPublish, this.onUndo});
+  const GoTtHome({super.key, required this.orgId, required this.versionId, required this.loadBoard, required this.loadPreflight, required this.buildApi, this.board, this.termName = '', this.onOpenGrid, this.onOpenFix, this.onFixRest, this.onSubmit, this.onPublish, this.onUndo, this.onParity});
 
   final int orgId;
   final int versionId;
   final Future<GoTtBoard> Function() loadBoard;
   final Future<GoTtPreflight> Function() loadPreflight;
   final GoTtBuildApi buildApi;
+
+  /// The page's live board (the grid's controller): newer than the one this card loaded, so the sentence follows every move.
+  final GoTtBoard? board;
   final String termName;
   final VoidCallback? onOpenGrid;
   final ValueChanged<GoTtPreflightLine>? onOpenFix;
+
+  /// «عالج الباقي» after a build: the findings drawer (fix buttons), else the grid.
+  final VoidCallback? onFixRest;
   final VoidCallback? onSubmit;
   final VoidCallback? onPublish;
   final Future<void> Function()? onUndo;
+
+  /// Writes the org setting `tt.week_parity` (the switch shows the server's value, never a local one).
+  final Future<void> Function(bool on)? onParity;
 
   @override
   State<GoTtHome> createState() => _GoTtHomeState();
@@ -115,7 +134,6 @@ class _GoTtHomeState extends State<GoTtHome> {
   Object? _error;
   bool _wizard = false;
   int _step = 0;
-  bool _parity = false;
   String _engine = 'greedy';
   String _mode = 'rest';
   int _run = 0;
@@ -158,8 +176,14 @@ class _GoTtHomeState extends State<GoTtHome> {
       case GoTtStep.build:
         _openWizard(mode: 'all');
       case GoTtStep.rest:
-        _openWizard(mode: 'rest');
-      case GoTtStep.review:
+        // meetings left → place the rest; only conflicts left → the findings drawer (one fix button each)
+        final b = widget.board ?? _board;
+        if ((b?.unplaced ?? 1) > 0 || widget.onFixRest == null) {
+          _openWizard(mode: 'rest');
+        } else {
+          widget.onFixRest!();
+        }
+      case GoTtStep.review || GoTtStep.reviewing:
         widget.onSubmit?.call();
       case GoTtStep.publish:
         widget.onPublish?.call();
@@ -170,7 +194,7 @@ class _GoTtHomeState extends State<GoTtHome> {
 
   @override
   Widget build(BuildContext context) {
-    final b = _board;
+    final b = widget.board ?? _board;
     if (_error != null && b == null) return AppErrorState(message: appErrorMessage(_error), onRetry: _load);
     if (b == null) return const SizedBox(height: AppSpace.xxxl * 2, child: AppListSkeleton(items: 2, withAvatar: false));
     final blockers = _pre?.lines.where((l) => l.blocker).length ?? 0;
@@ -178,7 +202,7 @@ class _GoTtHomeState extends State<GoTtHome> {
     // the build is the central coordinator's; anyone else sees the sentence and may open the grid
     final coordinator = b.canEdit;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      GoTtLandingCard(next: next, onPrimary: coordinator || next.step == GoTtStep.view ? () => _primary(next) : null),
+      GoTtLandingCard(next: next, onPrimary: coordinator || next.step == GoTtStep.view || next.step == GoTtStep.reviewing || next.step == GoTtStep.publish ? () => _primary(next) : null),
       if (coordinator && _wizard) ...[
         AppSpace.gapSm,
         AppCard(
@@ -187,8 +211,11 @@ class _GoTtHomeState extends State<GoTtHome> {
             step: _step,
             onStep: (s) => setState(() => _step = s),
             termName: widget.termName,
-            parity: _parity,
-            onParity: (v) => setState(() => _parity = v),
+            parity: b.parityEnabled,
+            onParity: (v) async {
+              await widget.onParity?.call(v);
+              await _load();
+            },
             preflight: _pre,
             onOpenFix: widget.onOpenFix,
             buildStep: GoTtBuildRunner(
@@ -204,7 +231,7 @@ class _GoTtHomeState extends State<GoTtHome> {
                 await widget.onUndo!();
                 await _load();
               },
-              onFixRest: widget.onOpenGrid,
+              onFixRest: widget.onFixRest ?? widget.onOpenGrid,
               onImprove: () => _openWizard(engine: 'improve', mode: 'rest'),
             ),
           ),

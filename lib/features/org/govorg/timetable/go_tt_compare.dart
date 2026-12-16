@@ -100,10 +100,14 @@ class GoTtCompareApi {
 
   String get base => '$orgBase/orgs/$orgId/govorg/tt';
 
+  /// The version list lives on the Phase 6 route (`GET /govorg/sp/tt/versions`; /tt has no list of its own).
   Future<List<GoTtVersionRef>> versions({int? termId}) async {
-    final r = await _api.get('$base/versions${termId == null ? '' : '?term_id=$termId'}');
+    final r = await _api.get('$orgBase/orgs/$orgId/govorg/sp/tt/versions');
     final list = r is List ? r : (r is Map && r['versions'] is List ? r['versions'] as List : const []);
-    return [for (final x in list) GoTtVersionRef.fromJson(asMap(x))];
+    return [
+      for (final x in list)
+        if (termId == null || asMap(x)['term_id'] == null || asMap(x)['term_id'] == termId) GoTtVersionRef.fromJson(asMap(x)),
+    ];
   }
 
   Future<GoTtDiff> diff(int vid, int against) async => GoTtDiff.fromJson(asMap(await _api.get('$base/versions/$vid/diff?against=$against')));
