@@ -81,6 +81,13 @@ Map<String, String> _codeTexts() => {
       'qty_above_award': t('الكمية أكبر من المرسَّى عليه', 'The quantity is more than the award'),
       'offer_invalid': t('هذا العرض لا يخص ملف الشراء', 'This offer does not belong to this procurement file'),
       'asset_qr_rate_limited': t('طلبات كثيرة على بطاقة الأصل؛ حاول بعد دقيقة', 'Too many requests for the asset card; try again in a minute'),
+      // gov-org Phase 10 (B7): the postgraduate journey, research rewards and the library
+      'defense_not_held': t('لم تُعقد المناقشة بعد', 'The defense has not been held yet'),
+      'pg_state': t('لا يسمح وضع القيد الحالي بهذا الإجراء', 'The enrollment status does not allow this action'),
+      'person_not_member': t('الشخص المختار ليس عضوًا في الكلية', 'The chosen person is not a member of the faculty'),
+      'number_invalid': t('أدخل رقمًا صحيحًا', 'Enter a valid number'),
+      'date_invalid': t('التاريخ غير صحيح', 'The date is not valid'),
+      'list_invalid': t('القائمة غير صحيحة', 'The list is not valid'),
       // platform settings (super admin): master switch · creation fee · org features · region
       'orgs_disabled': t('خدمة المؤسسات متوقفة حالياً من إدارة المنصة', 'Organizations are currently unavailable on this platform'),
       'org_fee_required': t('ادفع رسوم إنشاء المؤسسة أولاً ثم أرسل الطلب', 'Pay the organization fee first, then send the request'),

@@ -18,6 +18,7 @@ import 'go_common.dart';
 import 'go_acad_pages.dart' show goAcadUnitCards;
 import 'go_fin_pages.dart' show goFinUnitCards;
 import 'go_hr_pages.dart' show goHrUnitCards;
+import 'go_pg_pages.dart' show goPgUnitCards;
 import 'go_space_pages.dart' show goSpaceUnitCards;
 import 'go_ctl_pages.dart' show goCtlUnitCards;
 import 'go_prw_pages.dart' show goPrwUnitCards;
@@ -115,6 +116,7 @@ class _Overview extends StatelessWidget {
       for (final w in goHrUnitCards(context, orgId, u)) ...[w, const SizedBox(height: AppSpace.sm)],
       for (final w in goFinUnitCards(context, orgId, u)) ...[w, const SizedBox(height: AppSpace.sm)],
       for (final w in goPrwUnitCards(context, orgId, u)) ...[w, const SizedBox(height: AppSpace.sm)],
+      for (final w in goPgUnitCards(context, orgId, u)) ...[w, const SizedBox(height: AppSpace.sm)],
       if (!u.isCouncil)
         GoSection(
           title: u.headTitle.isEmpty ? gs('head') : u.headTitle,
