@@ -13,6 +13,7 @@ import '../governance/gov_ui.dart' show pickGovPerson;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
 import 'go_api.dart';
+import 'go_councils_pages.dart' show GoMemoStrip;
 import 'go_common.dart';
 import 'go_models.dart';
 import 'go_req_models.dart';
@@ -430,6 +431,7 @@ class _GoRequestPageState extends State<GoRequestPage> {
         builder: (context, q, reload) {
           final acts = [for (final a in _order) if (q.can(a)) a];
           return Column(children: [
+            if (q.isStaff && q.status == 'awaiting_council') GoMemoStrip(orgId: widget.orgId, requestId: q.id, onDone: reload),
             Expanded(child: GoRequestBody(request: q, onReferral: (rf, op) => _run(() => _api.referralOp(q.id, rf.id, op)), onLine: (ln, st) => _run(() => _api.setClearance(q.id, ln.id, st)))),
             if (acts.isNotEmpty)
               DecoratedBox(
@@ -630,7 +632,8 @@ class _ReferSheetState extends State<_ReferSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final ok = _external ? _ext.text.trim().isNotEmpty && _out.text.trim().isNotEmpty : (_council || _unit != null);
+    final ok = _external ? _ext.text.trim().isNotEmpty && _out.text.trim().isNotEmpty : _unit != null;
+    final targets = [for (final u in widget.units) if (u.isCouncil == _council) u];
     return AppSheetContent(
       title: gs('act_refer'),
       children: [
@@ -641,14 +644,17 @@ class _ReferSheetState extends State<_ReferSheet> {
             for (final p in const ['for_opinion', 'for_action', 'for_information', 'for_external', 'for_council'])
               DropdownMenuItem(value: p, child: Text(gs('ref_$p'))),
           ],
-          onChanged: (v) => setState(() => _purpose = v ?? _purpose),
+          onChanged: (v) => setState(() {
+            _purpose = v ?? _purpose;
+            _unit = null;
+          }),
         ),
         const SizedBox(height: AppSpace.sm),
-        if (!_external && !_council)
+        if (!_external)
           AppDropdown<int>(
             value: _unit,
-            decoration: InputDecoration(labelText: gs('ref_target')),
-            items: [for (final u in widget.units) DropdownMenuItem(value: u.id, child: Text(u.name))],
+            decoration: InputDecoration(labelText: gs(_council ? 'ref_council' : 'ref_target')),
+            items: [for (final u in targets) DropdownMenuItem(value: u.id, child: Text(u.name))],
             onChanged: (v) => setState(() => _unit = v),
           ),
         if (_external) ...[

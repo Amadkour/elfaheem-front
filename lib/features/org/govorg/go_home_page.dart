@@ -10,6 +10,7 @@ import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 import '../org_page_header.dart' show OrgPushedPage;
 import 'go_api.dart';
 import 'go_common.dart';
+import 'go_councils_pages.dart';
 import 'go_models.dart';
 import 'go_people_pages.dart';
 import 'go_req_models.dart';
@@ -46,6 +47,16 @@ class GoHomePage extends StatelessWidget {
         AppActionCard(icon: Icons.room_service_rounded, title: gs('services_title'), subtitle: gs('services_new_sub'), onTap: () => goPush(context, GoServicesPage(orgId: orgId))),
         const SizedBox(height: AppSpace.sm),
         AppActionCard(icon: Icons.account_tree_rounded, title: gs('hub_title'), subtitle: gs('hub_sub'), onTap: () => goPush(context, GoHubPage(orgId: orgId))),
+        const SizedBox(height: AppSpace.sm),
+        AppActionCard(icon: Icons.gavel_rounded, title: gs('cn_title'), subtitle: gs('cn_sub'), onTap: () => goPush(context, GoCouncilsPage(orgId: orgId))),
+        if (me.units.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppActionCard(icon: Icons.mark_email_read_rounded, title: gs('corr_title'), subtitle: gs('corr_sub'), onTap: () => goPush(context, GoCorrespondencePage(orgId: orgId))),
+        ],
+        if (me.canAdmin || me.delegationUnits.isNotEmpty || me.acting.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppActionCard(icon: Icons.assignment_ind_rounded, title: gs('dlg_title'), subtitle: gs('dlg_sub'), onTap: () => goPush(context, GoDelegationsPage(orgId: orgId))),
+        ],
         if (me.canAdmin) ...[
           const SizedBox(height: AppSpace.sm),
           AppActionCard(icon: Icons.admin_panel_settings_rounded, title: gs('admin_title'), subtitle: gs('admin_sub'), onTap: () => goPush(context, GoAdminPage(orgId: orgId))),
@@ -75,11 +86,14 @@ class GoHomePage extends StatelessWidget {
               ? GoQuiet(gs('zone_units_empty'))
               : GovTileGrid(children: [for (final u in me.units) goUnitTile(context, u, onTap: () => goPush(context, GoUnitPage(orgId: orgId, unitId: u.id)))]),
         ),
-        if (me.positions.isNotEmpty)
+        if (me.positions.isNotEmpty || me.acting.isNotEmpty)
           GoSection(
             title: gs('my_positions'),
             child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              for (final p in me.positions) AppStatusBadge(label: p.title, tone: AppTone.brand, icon: Icons.workspace_premium_rounded),
+              for (final p in me.positions)
+                if (!me.acting.any((a) => a.title == p.title)) AppStatusBadge(label: p.title, tone: AppTone.brand, icon: Icons.workspace_premium_rounded),
+              for (final a in me.acting)
+                AppStatusBadge(label: '${a.label} ${a.title} — ${gs('dlg_until')} ${goDate(a.to)}', tone: AppTone.warning, icon: Icons.swap_horiz_rounded),
             ]),
           ),
         GoSection(title: gs('zone_news'), child: GoQuiet(gs('zone_news_empty'), icon: Icons.campaign_outlined)),

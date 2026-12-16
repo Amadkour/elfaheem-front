@@ -1,4 +1,4 @@
-// lib/features/org/govorg/go_api.dart — the gov-org API (Phase 1 structure, Phase 2 requests), prefix
+// lib/features/org/govorg/go_api.dart — the gov-org API (Phase 1 structure, Phase 2 requests, Phase 3 councils), prefix
 // /api/v1/org/orgs/{id}/govorg.
 // While an organization has not switched gov-org on, every call but [status] answers 403 `gov_org_off`.
 library;
@@ -6,6 +6,7 @@ library;
 import '../../../core/api_client.dart';
 import '../../admin/admin_common.dart' show asMap, asMapList;
 import '../org_providers.dart' show orgBase;
+import 'go_council_models.dart';
 import 'go_models.dart';
 import 'go_req_models.dart';
 
@@ -137,4 +138,55 @@ class GoApi {
   Future<dynamic> addWallet(Map<String, dynamic> body) => _api.post('$base/me/wallet', body: body);
 
   Future<List<Map<String, dynamic>>> accessLog() async => asMapList(asMap(await _api.get('$base/me/access-log'))['entries']);
+
+  // ── Phase 3: delegations ────────────────────────────────────────────────
+  Future<GoDelegations> delegations() async => GoDelegations.fromJson(asMap(await _api.get('$base/delegations')));
+
+  Future<dynamic> delegate(Map<String, dynamic> body) => _api.post('$base/delegations', body: body);
+
+  Future<dynamic> revokeDelegation(int id) => _api.post('$base/delegations/$id/revoke');
+
+  // ── Phase 3: councils and sittings ──────────────────────────────────────
+  Future<List<GoCouncilRef>> councils() async =>
+      [for (final c in asMapList(asMap(await _api.get('$base/councils'))['councils'])) GoCouncilRef.fromJson(c)];
+
+  Future<GoCouncil> council(int id) async => GoCouncil.fromJson(asMap(await _api.get('$base/councils/$id')));
+
+  Future<GoSession> newSession(int councilId, {String? place}) async =>
+      GoSession.fromJson(asMap(await _api.post('$base/councils/$councilId/sessions', body: {'place': ?place})));
+
+  Future<GoSession> session(int id) async => GoSession.fromJson(asMap(await _api.get('$base/sessions/$id')));
+
+  Future<GoSession> addAgenda(int sessionId, String summary, {List<String>? ranks}) async =>
+      GoSession.fromJson(asMap(await _api.post('$base/sessions/$sessionId/agenda', body: {'summary': summary, 'restricted_ranks': ?ranks})));
+
+  /// approve-agenda · open · close · sign-minutes · notify
+  Future<GoSession> sessionOp(int sessionId, String op) async =>
+      GoSession.fromJson(asMap(await _api.post('$base/sessions/$sessionId/$op', body: const {})));
+
+  Future<GoSession> attendance(int sessionId, Map<int, String> rows) async => GoSession.fromJson(asMap(await _api.put(
+      '$base/sessions/$sessionId/attendance',
+      body: {'rows': [for (final e in rows.entries) {'user_id': e.key, 'status': e.value}]})));
+
+  Future<GoSession> decideItem(int agendaId, Map<String, dynamic> body) async =>
+      GoSession.fromJson(asMap(await _api.post('$base/agenda/$agendaId/decide', body: body)));
+
+  Future<List<GoMemo>> memos(int requestId) async =>
+      [for (final m in asMapList(asMap(await _api.get('$base/requests/$requestId/memos'))['memos'])) GoMemo.fromJson(m)];
+
+  Future<dynamic> approveMemo(int memoId, {String? text}) => _api.post('$base/memos/$memoId/approve', body: {'text': ?text});
+
+  Future<dynamic> setRank(int deptId, int userId, String? rank, {String? since}) =>
+      _api.put('$base/units/$deptId/members/$userId/rank', body: {'rank': rank, 'since': ?since});
+
+  // ── Phase 3: correspondence ─────────────────────────────────────────────
+  Future<List<GoLetter>> letters({String? direction, String? q}) async {
+    final qs = [if (direction != null) 'direction=$direction', if (q != null && q.isNotEmpty) 'q=${Uri.encodeQueryComponent(q)}'].join('&');
+    return [for (final l in asMapList(asMap(await _api.get('$base/correspondence${qs.isEmpty ? '' : '?$qs'}'))['items'])) GoLetter.fromJson(l)];
+  }
+
+  Future<dynamic> registerLetter(Map<String, dynamic> body) => _api.post('$base/correspondence', body: body);
+
+  /// circulate {user_ids} · read · archive {ref?}
+  Future<dynamic> letterOp(int id, String op, [Map<String, dynamic> body = const {}]) => _api.post('$base/correspondence/$id/$op', body: body);
 }

@@ -9,12 +9,12 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 |---|---|
 | Branch | `feature/gov-org` in both repositories, cut from `origin/production` |
 | Worktrees | front `D:/platform/nextbrain/nextbrain-front/_wt/gov-front` · back `D:/platform/nextbrain/back/_wt/gov-back` |
-| Current phase | **2 — Foundation: request engine** — done, at Checkpoint 2 (waiting for the lead) |
-| Current step | 2.12 done; next: Phase 3 after the lead's Checkpoint 2 review |
-| Last commit that closed a step | front: "Gov-org Phase 2 (front) …" (`git log -1 --format=%h -- docs/gov-org/PROGRESS.md`); back: `21987d18` + the clearance `unit_name` follow-up |
+| Current phase | **3 — Delegation, councils, memos, correspondence** — done, at Checkpoint 3 (waiting for the lead) |
+| Current step | 3.9 done; next: Phase 4 after the lead's Checkpoint 3 review |
+| Last commit that closed a step | front: "Gov-org Phase 3 (front) …" (`git log -1 --format=%h -- docs/gov-org/PROGRESS.md`); back: `38947434` |
 | Feature flag | per organization `settings.gov_org.enabled` (default off, `PUT …/govorg/enabled`, platform admins) AND kill switch `org.gov_org`; nothing is switched on anywhere |
 | Decision numbers | **D-2500 – D-2599 reserved for gov-org in both repositories** (front max was D-2413, back D-2454 on 2026-12-16) |
-| Next core Alembic revision | `0240` (gov-org took `0238_govorg_structure` and `0239_govorg_requests`) — re-check after any rebase |
+| Next core Alembic revision | `0241` (gov-org took `0238_govorg_structure`, `0239_govorg_requests`, `0240_govorg_councils`) — re-check after any rebase |
 
 ## Phase 1 plan (step 1.1, 2026-12-16)
 
@@ -37,6 +37,20 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 | 1.15 | Front tests (layout harness 320 / 1366 / 1400, strings, widgets), E2E-1 up to the unit shell | done: widget level; E2E-1 by the back e2e (front Phase 1 commit) |
 | 1.16 | Phase report (Checkpoint 1) | done (below) |
 
+## Phase 3 plan (2026-12-16)
+
+| Step | What | Status |
+|---|---|---|
+| 3.1 | Re-read A1 (delegation, councils), A2 (council memo, external referral, correspondence); plan | done |
+| 3.2 | Back: revision 0240 — columns on `org_work_delegations`, `org_council_sessions`, `org_council_agenda_items`, `org_dept_members` (rank); 5 `govorg_*` tables (attendance, decisions, memos, rotations, correspondence) with RLS | done `38947434` |
+| 3.3 | Back: access — acting periods «قائم بعمل» (absence window), live delegations scoped to the unit subtree; audit stamp `acting_ref` / `delegation_id` | done `38947434` |
+| 3.4 | Back: `councils.py` — delegations (create / revoke / suspend on assignment end), sittings (number per year, phases, agenda, attendance, quorum, rank exclusions, decisions with the chair's casting vote, minutes, signing write-back, follow-up), memos, rotation, correspondence | done `38947434` |
+| 3.5 | Back: router `govorg_councils_router.py` (25 routes), hooks in engine (`for_council` drafts the memo), positions (`end` suspends), tick (`minutes_overdue`) | done `38947434` |
+| 3.6 | Back: e2e `e2e_govorg_councils.py` (264 checks), regressions, Postgres check, docs D-2540 – D-2551, feature guide `gov_org_councils`, snapshots | done `38947434` |
+| 3.7 | Front: `go_council_models`, API, delegations page, councils / council / sitting pages, memo strip on the request page, correspondence page; home cards + «قائم بعمل» badge; the referral sheet picks the council for `for_council` | done (front Phase 3 commit) |
+| 3.8 | Front: 98 `gov.*` strings, `test/org/govorg_phase3_test.dart` | done (front Phase 3 commit) |
+| 3.9 | Phase report (Checkpoint 3) | done (below) |
+
 ## Phase 2 plan (2026-12-16)
 
 | Step | What | Status |
@@ -58,6 +72,8 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 
 | Phase | Step | What | Commit |
 |---|---|---|---|
+| 3 | 3.2 – 3.6 | Back: delegations, acting, councils, memos, rotation, correspondence, migration 0240, e2e (264 checks), docs, snapshots | back `38947434` |
+| 3 | 3.7 – 3.9 | Front: delegations, councils, sitting, memo strip, correspondence, 98 `gov.*` strings, tests | front Phase 3 commit |
 | 2 | 2.2 – 2.9 | Back: request engine, services, people, routers, migration 0239, e2e (257 checks), docs, snapshots | back `21987d18` |
 | 2 | 2.10 – 2.12 | Front: services, apply, «طلباتي», request page, unit tabs, Person 360, 136 `gov.*` strings, tests | front Phase 2 commit |
 | 1 | 1.2 – 1.10 | Back: flag + `gov_org_ctx`, revision 0238, models, catalog + loader, wizard, units, positions, memberships, councils' ex-officio seats, grid, settings + register, access, audit, seed, e2e (263 checks), docs, snapshots | back `e8969c18`, `b3fdfa2f`, `2d6c5d01` |
@@ -82,6 +98,15 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 - **Acceptance covered:** GOV-AC1–AC4, AC18 (back e2e); UX-AC for tabs hidden never disabled (server `tabs`), tile anatomy, chip icon + text; E2E-1 as far as the faculty building and the unit shell — server side by the e2e, screens at widget level only (no browser run in this phase).
 - **Known gaps:** zones ① ② ③ ⑤ and tabs ② ③ ④ ⑤ ⑦ show designed empty states (their content is Phase 2+); the «كتالوج الوحدات» page, «لماذا يملك هذه الصلاحية؟» and audit pages exist on the server only; the wizard's «دمج مع…» and head-title per row are not in the UI yet; the layout harness has no 1366 size (columns checked by a unit test); no help ids wired (`HelpInfoButton` not used yet).
 - **Blockers:** none. Q-21 (full migration round trip fails on the base, not gov-org) and Q-20 (full back baseline) are for the lead.
+
+### Phase 3 report (Checkpoint 3)
+
+- **Built (back):** `features/org/govorg/councils.py` + `api/govorg_councils_router.py`; access gains acting periods and delegations, core `audit()` reads the stamp; revision `0240`. D-2540 – D-2551 in `../back/docs/DECISIONS.md`.
+- **Built (front):** `go_council_models.dart`, `go_councils_pages.dart` (delegations given / received with «تفويض جديد» only when `can_create`, councils, council with follow-up, sitting with one next step, attendance, quorum, rank exclusions, decide sheet with the chair's vote on a tie, memo strip, correspondence registers); home cards and the «قائم بعمل» badge; the referral sheet now asks which council.
+- **Tests:** back `e2e_govorg_councils.py` 264 checks; `e2e_govorg_requests` 257, `e2e_govorg_structure` 263, `e2e_org_v2` 72, `e2e_governance` 324, `e2e_councils` 234, `e2e_feature_guide` 38 — no regression; ruff clean; Postgres `0240 ⇄ 0239` clean (22 → 17 → 22 `govorg_*` RLS policies). Front `govorg_phase3_test.dart` + Phase 2 test + contract snapshots; analyzer exit 0 on the changed paths.
+- **Acceptance covered (back e2e):** GOV-AC7, AC8, AC9, AC10, AC12, AC13, AC14, AC15, AC16 (Faculty day 9, Department day 4), AC17; REQ-AC5, AC8; E2E-3 (with `request_general` as the demo type), E2E-14.
+- **Known gaps / deviations:** see deviations 13 – 17; ranks are a manual field until Phase 8; no PDF of the minutes yet (the minutes are JSON on the sitting); legacy D-057 sessions are untouched and not shown in the new pages; correspondence attachments are links.
+- **Blockers:** none. Q-20 / Q-21 still for the lead.
 
 ### Phase 2 report (Checkpoint 2)
 
@@ -109,6 +134,7 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 | D-2510 | front: `gov.*` strings (Q-03) | `docs/DECISIONS.md` |
 | D-2511 | front: Part C blocks over the kit, violet → brand tone | no purple in the product |
 | D-2520 – D-2532 | back: request engine (v2 work items, versioned types, holders, grid caps, working-day SLA, anonymous codes, appeals, referrals, clearance registry, successor + merge, holds / wallet / documents, vault + break-glass, guide) | `../back/docs/DECISIONS.md` |
+| D-2540 – D-2551 | back: acting periods, delegations on `org_work_delegations`, no sub-delegation, suspension on assignment end, gov sittings on the D-057 tables, topic work items, quorum + casting vote, ranks, memo hand-off + write-back on signing, minutes follow-up, rotation, one correspondence table | `../back/docs/DECISIONS.md` |
 | P0-10 | Marks never leave the Data Lab; Control extensions are tables keyed by the Data Lab column with guards inactive for unclaimed columns | B6 §8 mandatory instruction |
 
 ## Deviations from the spec (with reasons)
@@ -124,8 +150,13 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 | 7 | Wizard creates units as it goes | units are created at «التشغيل» (finish), idempotent | a half-done wizard leaves no units |
 | 8 | Restricted units hidden from org admins | technical org admins see them during setup | someone must set them up |
 | 9 | Spec's violet chip | brand tone | no purple |
-| 10 | A council referral creates an agenda item | the request waits in `awaiting_council`; `POST …/council-result` records the outcome | sessions and agendas are Phase 3 |
+| 10 | A council referral creates an agenda item | Phase 3: a memo is drafted, the sending head approves it, one agenda item is added; signing the minutes writes the decision back | done in Phase 3 |
 | 11 | Attachments are uploaded files | Phase 2 screens take a link per document | the upload pipeline is shared; wiring it is UI polish, the engine stores `{key, url}` either way |
+| 13 | Every agenda item has a request behind it or none | a manual topic creates a hidden `council_topic` work item | `org_council_agenda_items.item_id` is NOT NULL; schema changes stay additive |
+| 14 | Correspondence: registers, circulation and archive | one `govorg_correspondence` table (circulation JSON, archive columns) | the three concepts share every field |
+| 15 | Tie rule per council | gov sittings always give the tie to the chair's side | GOV-AC13 is a rule of law; the legacy `tie_rule` stays for D-057 sittings |
+| 16 | «the successor» is notified when delegations are suspended | the position's substitute (`substitute_for`) is notified | there is no successor until someone is appointed |
+| 17 | Delegation end date | stored as `ends_at` = end date + 1 day | the end date is inclusive |
 | 12 | Break-glass by «Org Admins» | Org Admins **by position** (Dean, Vice Deans, Faculty Secretary) and the DPO; a technical org admin is refused | REQ-R31 wording |
 
 ## Open questions
@@ -141,9 +172,8 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 
 ## Exact next action
 
-**Checkpoint 2 — wait for the lead's review of the Phase 2 report above.** Then Phase 3:
+**Checkpoint 3 — wait for the lead's review of the Phase 3 report above.** Then Phase 4:
 
-1. Read the Parts the E2 table lists for Phase 3 only (councils: sessions, agenda, decisions, Delegations).
-2. Re-check both worktrees against `origin/production` and the Alembic head (gov-org's next is `0240`).
-3. Wire `for_council` referrals to agenda items (`engine.council_result` is the return hook) and guard the legacy Governance routes against `engine = v2` items.
-4. Write the Phase 3 plan here as numbered steps.
+1. Read only the Parts the E2 table lists for Phase 4.
+2. Re-check both worktrees against `origin/production` and the Alembic head (gov-org's next is `0241`).
+3. Write the Phase 4 plan here as numbered steps.

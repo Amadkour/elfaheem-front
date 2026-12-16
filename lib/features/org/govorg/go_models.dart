@@ -210,7 +210,15 @@ class GoStructure {
 
 /// `GET /me`: the role home.
 class GoMe {
-  const GoMe({this.status = const GoStatus(), this.positions = const [], this.units = const [], this.canAdmin = false, this.canSetup = false});
+  const GoMe({
+    this.status = const GoStatus(),
+    this.positions = const [],
+    this.units = const [],
+    this.canAdmin = false,
+    this.canSetup = false,
+    this.acting = const [],
+    this.delegationUnits = const [],
+  });
 
   factory GoMe.fromJson(Map<String, dynamic> j) => GoMe(
         status: GoStatus.fromJson(asMap(j['status'])),
@@ -218,7 +226,15 @@ class GoMe {
         units: [for (final u in asMapList(j['units'])) GoUnit.fromJson(u)],
         canAdmin: asBool(j['can_admin']),
         canSetup: asBool(j['can_setup']),
+        acting: [for (final x in asMapList(j['acting'])) (title: asStr(x['title_ar']), label: asStr(x['label_ar'], 'قائم بعمل'), to: asStr(x['to']))],
+        delegationUnits: [for (final x in asMapList(j['delegations'])) asInt(x['dept_id'])],
       );
+
+  /// Phase 3 (GOV-AC7): the positions held «قائم بعمل» right now (only inside the absence window).
+  final List<({String title, String label, String to})> acting;
+
+  /// Phase 3: the units managed now through a live Delegation.
+  final List<int> delegationUnits;
 
   final GoStatus status;
   final List<GoPosition> positions;
