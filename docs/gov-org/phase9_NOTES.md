@@ -61,3 +61,23 @@ member lists · D-2646 the clearance, Person 360 and submit-hook registries.
 - Q-P9-1: an approved `equipment_need` does not create a `need_request` by itself, because the engine has no completion hook. Should it?
 - Q-P9-2: should committees become `adhoc_committee` Units with Council sessions, instead of member lists?
 - Q-P9-3: the Phase 6 Q-39 "missing item" flag is still not turned into a Warehouses request.
+
+## Review (2026-12-16, back D-2647 – D-2653)
+
+Fixed in back:
+- High: a receipt checked only posted quantities, so two provisional receipts could together exceed the order, and inspection could accept more than was delivered. Now checked against what is still owed, with a re-check on posting under a row lock (D-2648).
+- High: `fulfil` took any quantity, which could exceed the request or be negative. An award took any `offer_id`, which could belong to another case or org, and the order then failed with a 500. The order's own lines could exceed the awarded offer. Duplicate `line_ids` summed the estimate twice. All refused now (D-2648).
+- Medium: migration 0246's downgrade dropped tables that hold rows. It now refuses (D-2647).
+- Medium: PRW-R20 says the purchaser may not chair the inspection. Now refused as `buyer_is_chair` (D-2649).
+- Medium: malformed numbers returned a 500. They now return 422 `invalid_input` (D-2652). The public QR card was not rate limited. It now allows 60 a minute per caller (D-2653).
+- Q-P9-1: `engine.COMPLETION_HOOKS`. An approved `equipment_need` opens a DRAFT `need_request` (D-2650).
+- Q-P9-3: a missing or unlisted flag opens a DRAFT `loss_damage_report` or `asset_correction`, linked to the Space (D-2651).
+- Q-P9-2: committees stay member lists. Left for integration.
+
+For the front:
+- `PUT …/sp/items/{id}` now returns `draft_request_id`. Open that draft.
+- Show the new codes: `invalid_input`, `buyer_is_chair`, `accepted_above_delivered`, `qty_above_request`, `qty_above_award`, `offer_invalid`, `asset_qr_rate_limited`.
+
+Open (integration):
+- Submitting a draft `need_request` through the generic engine does not create a `GovPrwNeed`.
+- Reversing an addition voucher does not lower the order's `received`.
