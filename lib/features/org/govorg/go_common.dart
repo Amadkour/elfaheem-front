@@ -10,7 +10,7 @@ import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
 import 'go_models.dart';
 
-void goPush(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+Future<void> goPush(BuildContext context, Widget page) => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
 
 IconData goKindIcon(String kind) => switch (kind) {
       'academic_department' => Icons.school_rounded,
