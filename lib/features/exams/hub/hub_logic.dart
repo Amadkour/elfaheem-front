@@ -13,7 +13,7 @@ import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart' show hubCanDuplicate;
 
 /// Everything a person can do to an exam from the hub.
-enum HubAction { edit, deliver, results, publish, paper, correct, getResult, addDegrees, importDegrees, revision, duplicate }
+enum HubAction { edit, deliver, results, publish, paper, correct, getResult, addDegrees, importDegrees, revision, duplicate, settings }
 
 /// Kill switches the hub respects on its own buttons (the servers refuse them too).
 const kHubImportKey = 'exam.results.import';
@@ -433,6 +433,9 @@ List<HubAction> hubMenuActions(AllExam e, {DateTime? now}) {
   ];
 }
 
+/// «إعدادات الاختبار» (D-2480): every exam the person manages, until it is archived.
+bool hubCanSettings(AllExam e) => e.canManage && e.status != 'archived';
+
 /// The degrees import needs a course (the roster it matches against) and its kill switch on.
 bool hubCanImport(AllExam e) => e.courseId != null && !_off(kHubImportKey);
 
@@ -454,6 +457,7 @@ String hubActionLabel(HubAction a) => switch (a) {
       HubAction.importDegrees => t('استيراد الدرجات من Excel', 'Import grades from Excel'),
       HubAction.revision => t('مراجعة الدرجات', 'Grade review'),
       HubAction.duplicate => t('نسخ الاختبار', 'Duplicate'),
+      HubAction.settings => t('إعدادات الاختبار', 'Exam settings'),
     };
 
 // ─────────────────────────────── the detail panel's steps (D-702) ───────────────────────────────
@@ -466,7 +470,7 @@ enum HubStepState { done, current, upcoming }
 /// Which step an action belongs to.
 HubStep hubStepOfAction(HubAction a) => switch (a) {
       HubAction.edit || HubAction.duplicate => HubStep.questions,
-      HubAction.publish || HubAction.deliver || HubAction.paper => HubStep.send,
+      HubAction.publish || HubAction.deliver || HubAction.paper || HubAction.settings => HubStep.send,
       HubAction.correct || HubAction.addDegrees || HubAction.importDegrees || HubAction.revision => HubStep.grade,
       HubAction.results || HubAction.getResult => HubStep.results,
     };

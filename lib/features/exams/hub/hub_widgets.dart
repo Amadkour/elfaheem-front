@@ -50,6 +50,7 @@ IconData hubActionIcon(HubAction a) => switch (a) {
       HubAction.importDegrees => Icons.upload_file_rounded,
       HubAction.revision => Icons.compare_arrows_rounded,
       HubAction.duplicate => Icons.content_copy_rounded,
+      HubAction.settings => Icons.tune_rounded,
     };
 
 /// "Mathematics · Online": where the exam belongs and how it is sat, to tell two exams of the same name apart.
@@ -582,6 +583,18 @@ class HubExamDetail extends StatelessWidget {
             for (var i = 0; i < figures.length; i++) ...[if (i > 0) AppSpace.gapXs, Expanded(child: figures[i])],
           ]),
         ),
+        if (hubCanSettings(e)) ...[
+          AppSpace.gapSm,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.ghost(
+                key: const ValueKey('exam.hub.detail.settings'),
+                label: hubActionLabel(HubAction.settings),
+                icon: hubActionIcon(HubAction.settings),
+                size: AppButtonSize.sm,
+                onPressed: busy ? null : () => onAction(HubAction.settings)),
+          ),
+        ],
         AppSpace.gapMd,
         for (final s in HubStep.values)
           _StepRow(

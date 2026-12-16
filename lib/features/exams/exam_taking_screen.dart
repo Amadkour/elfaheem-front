@@ -24,6 +24,8 @@ import 'package:flutter_education_app/core/live_focus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t, asMapList;
+import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
+import 'package:flutter_education_app/features/exams/exam_live_settings.dart' show kExamSettingsEventKind;
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/features/exams/exam_consent_screen.dart';
@@ -230,6 +232,10 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   Timer? _pulser;
   bool _pulsing = false;
 
+  /// The teacher changed the exam's time while it runs (D-2480): the engine's `job_updated {kind: exam_settings,
+  /// id: <attempt>}` re-reads the clock at once; the slow poll is only the fallback while the stream is down.
+  EventOrPoll? _settingsWatch;
+
   /// The page has the student's attention (no leave reported since the last return).
   bool _focused = true;
 
@@ -292,6 +298,10 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     }, hall: _proctor.active)..start();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     _saver = Timer.periodic(const Duration(seconds: 4), (_) => _flush());
+    _settingsWatch = EventOrPoll(
+        kind: kExamSettingsEventKind, id: '$_attemptId', every: const Duration(minutes: 1), fallbackEvery: const Duration(minutes: 5),
+        poll: () => _resyncClock(force: true))
+      ..start();
     if (_proctor.active) {
       _pulser = Timer.periodic(Duration(seconds: _proctor.pulseSeconds), (_) => _pulse());
       WidgetsBinding.instance.addPostFrameCallback((_) => _pulse());
@@ -325,6 +335,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _settingsWatch?.dispose();
     _ticker?.cancel();
     _saver?.cancel();
     _pulser?.cancel();
@@ -798,9 +809,11 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
 
   /// Re-reads the attempt's `remaining_seconds` from the server and restarts the clock from it (at most every 10 s,
   /// so an offline phone does not ask every tick; the server ends the attempt at its own deadline anyway).
-  Future<void> _resyncClock() async {
-    if (_resyncing || _finished || !_clock.timed) return;
-    if (_sinceResync.isRunning && _sinceResync.elapsed < const Duration(seconds: 10)) return;
+  /// [force]: the teacher's change event (or its fallback poll), also for an untimed sitting that may just have got a
+  /// deadline, and without the 10 s spacing.
+  Future<void> _resyncClock({bool force = false}) async {
+    if (_resyncing || _finished || (!force && !_clock.timed)) return;
+    if (!force && _sinceResync.isRunning && _sinceResync.elapsed < const Duration(seconds: 10)) return;
     _sinceResync..reset()..start();
     _resyncing = true;
     try {
@@ -811,9 +824,14 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
         _showResult(asMap(r.map['result']));
         return;
       }
-      if (r.map['remaining_seconds'] == null) return;
-      setState(() => _clock = ServerClock(remainingSeconds: asInt(r.map['remaining_seconds']), receivedAt: DateTime.now(),
-          deadlineAt: _clock.deadlineAt, elapsed: ServerClock.monotonic()));
+      if (r.map['remaining_seconds'] == null && !(force && _clock.timed)) return;
+      final to = DateTime.tryParse('${r.map['deadline_at'] ?? ''}');
+      final from = DateTime.tryParse('${r.map['started_at'] ?? ''}');
+      setState(() {
+        _clock = ServerClock(remainingSeconds: r.map['remaining_seconds'] == null ? null : asInt(r.map['remaining_seconds']), receivedAt: DateTime.now(),
+            deadlineAt: to ?? _clock.deadlineAt, elapsed: ServerClock.monotonic());
+        if (from != null && to != null && to.isAfter(from)) _totalSeconds = to.difference(from).inSeconds;
+      });
       if ((_clock.remaining() ?? 1) <= 0) _timeUp();
     } finally {
       _resyncing = false;

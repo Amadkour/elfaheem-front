@@ -4,6 +4,7 @@
 // (delivery paper, any paper_format) always shows its "Paper exam" card on top (`PaperExamEntry`): print, scan /
 // upload, review and results stay reachable before the first scan and after the last paper is graded.
 // Students see only their own result (exam_result_screen.dart, from the student exam list).
+import 'package:flutter_education_app/features/exams/exam_live_settings_screen.dart' show ExamSettingsButton, openExamLiveSettings;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -220,7 +221,11 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
     return T2Scope(
       child: BasePage(
       key: const ValueKey('exam.results'),
-      appBar: AppHeader(title: t('النتائج', 'Results')),
+      appBar: AppHeader(title: t('النتائج', 'Results'), actions: [
+        ExamSettingsButton(onPressed: () async {
+          if (await openExamLiveSettings(context, examId: widget.page.examId, title: widget.page.examTitle)) _load();
+        }),
+      ]),
       child: AppRefresh(
         onRefresh: _load,
         // the redesign (Tea2Exams results): the exam on the teacher's hero with its three figures, the rest riding up
