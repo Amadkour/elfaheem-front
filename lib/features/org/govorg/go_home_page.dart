@@ -16,6 +16,7 @@ import 'go_people_pages.dart';
 import 'go_req_models.dart';
 import 'go_requests_pages.dart';
 import 'go_acad_pages.dart' show GoAcadHomeCards;
+import 'go_slc_pages.dart' show GoSlcHomeCards;
 import 'go_space_pages.dart' show GoSpaceHomeCards;
 import 'go_sa_pages.dart' show GoSaJourneyCard;
 import 'go_unit_page.dart';
@@ -50,6 +51,7 @@ class GoHomePage extends StatelessWidget {
         GoSaJourneyCard(orgId: orgId),
         GoAcadHomeCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
         GoSpaceHomeCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
+        GoSlcHomeCards(orgId: orgId),
         AppActionCard(icon: Icons.room_service_rounded, title: gs('services_title'), subtitle: gs('services_new_sub'), onTap: () => goPush(context, GoServicesPage(orgId: orgId))),
         const SizedBox(height: AppSpace.sm),
         AppActionCard(icon: Icons.account_tree_rounded, title: gs('hub_title'), subtitle: gs('hub_sub'), onTap: () => goPush(context, GoHubPage(orgId: orgId))),
