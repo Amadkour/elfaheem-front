@@ -1104,6 +1104,7 @@
   "GET /api/v1/payments/{payment_id:int}",
   "GET /api/v1/public/certificates/lookup",
   "GET /api/v1/public/certificates/verify/{token}",
+  "GET /api/v1/public/govorg/activation/{code}",
   "GET /api/v1/public/govorg/link/{token}",
   "GET /api/v1/public/govorg/orgs/{org_id:int}/guest/{type_key}",
   "GET /api/v1/public/govorg/track/{code}",

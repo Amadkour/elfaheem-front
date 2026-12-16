@@ -2,6 +2,7 @@
 // and every plain-value Student Affairs body on every screen size.
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
+import 'package:flutter_education_app/features/org/govorg/go_activation.dart';
 import 'package:flutter_education_app/features/org/govorg/go_sa_models.dart';
 import 'package:flutter_education_app/features/org/govorg/go_sa_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -329,6 +330,36 @@ void main() {
       await expectNoLayoutErrors(t, () => GoSaJourneyBody(me: me, onStep: (_) {}, onUpload: (_) {}, onBook: () {}));
       await expectNoLayoutErrors(t, () => const GoSaJourneyBody(me: GoSaMe()));
       await expectNoLayoutErrors(t, () => GoSaActivateBody(onSubmit: (_, _, _, _) async {}));
+    });
+
+    // Q-27: the activation link page's states and its form under the organization's name
+    testWidgets('activation link page', (t) async {
+      for (final k in GoActivationKind.values) {
+        await expectNoLayoutErrors(t, () => GoActivationState(kind: k, message: 'تعذّر الاتصال بالخادم', onAsk: () {}));
+      }
+      await expectNoLayoutErrors(t, () => GoActivationForm(orgName: 'كلية الحاسبات والمعلومات — $_long', onSubmit: (_, _, _, _) async {}));
+    });
+  });
+
+  group('Q-27 activation link', () {
+    test('route parser: with /app/, a query, a trailing slash, bare, lower case; other routes are not it', () {
+      expect(goActivationCodeFromRoute('/gov/activate/12-345-9f3a0c21'), '12-345-9F3A0C21');
+      expect(goActivationCodeFromRoute('/app/gov/activate/12-345-9F3A0C21/?x=1'), '12-345-9F3A0C21');
+      expect(goActivationCodeFromRoute('/gov/activate'), '');
+      expect(goActivationCodeFromRoute('/gov/activate/garbage'), '');
+      expect(goActivationCodeFromRoute('/gov/other/12-345-9F3A0C21'), isNull);
+      expect(goActivationCodeFromRoute('/c/12'), isNull);
+    });
+
+    test('typed codes: spaces dropped, shape checked', () {
+      expect(goCleanActivationCode(' 12 - 345 - 9f3a0c21 '), '12-345-9F3A0C21');
+      expect(goCleanActivationCode('12-345-9F3A0C2'), isNull);
+      expect(goCleanActivationCode(''), isNull);
+    });
+
+    test('a pending code is consumed once', () {
+      GoActivationPending.set('1-2-ABCDEF12');
+      expect(GoActivationPending.code, '1-2-ABCDEF12');
     });
   });
 }

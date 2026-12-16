@@ -105,6 +105,8 @@ class GoSaApi {
   Future<dynamic> saveMyData(Map<String, dynamic> data) => _api.put('$base/me/data', body: {'data': data});
   Future<dynamic> uploadMine(String key, String fileUrl) => _api.post('$base/me/items/$key', body: {'file_url': fileUrl});
   Future<Map<String, dynamic>> book(String onIso) async => asMap(await _api.post('$base/me/appointment', body: {'on': onIso}));
-  Future<dynamic> activate({required String nationalId, required String seatNo, required String total, required String mobile}) =>
-      _api.post('$orgBase/public/$orgId/govorg/sa/activate', body: {'national_id': nationalId, 'seat_no': seatNo, 'total': total, 'mobile': mobile});
+  /// [code] = the activation code of the nomination letter (Q-27), when the person came through it.
+  Future<dynamic> activate({required String nationalId, required String seatNo, required String total, required String mobile, String? code}) =>
+      _api.post('$orgBase/public/$orgId/govorg/sa/activate',
+          body: {'national_id': nationalId, 'seat_no': seatNo, 'total': total, 'mobile': mobile, if (code != null && code.isNotEmpty) 'code': code});
 }

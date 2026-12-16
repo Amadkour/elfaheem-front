@@ -71,6 +71,7 @@ import 'package:flutter_education_app/features/certificates/issue/cert_issue_log
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_logic.dart' show isCertVerifyHomeRoute;
 import 'design/export/export_studio_api.dart' show exportLinkTokenFromRoute;
 import 'package:flutter_education_app/features/exports/export_link_open_page.dart' show ExportLinkPending;
+import 'package:flutter_education_app/features/org/govorg/go_activation.dart' show GoActivationLinkPage, GoActivationPending, goActivationCodeFromRoute;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistantHost;
 import 'features/org/org_invitation_prompt.dart' show OrgInvitationPromptHost;
@@ -580,7 +581,7 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
 
   bool _isLink(String r) =>
       guestLiveTokenFromRoute(r) != null || companionCodeFromRoute(r) != null || certVerifyTokenFromRoute(r) != null || isCertVerifyHomeRoute(r) ||
-      exportLinkTokenFromRoute(r) != null ||
+      exportLinkTokenFromRoute(r) != null || goActivationCodeFromRoute(r) != null ||
       DeepLinkService.parse(r) != null || DeepLinkService.parseProfile(r) != null || AppLink.parse(r) != null ||
       const {'link.org_join', 'link.org_invitation', 'link.onboard'}.contains(AppRoutes.match(r)?.id) ||
       ExploreRequest.matches(r) || isInstitutionRoute(r) || JoinRequest.matches(r) ||
@@ -849,6 +850,16 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
         return _fade(const LoginScreen(), const RouteSettings(name: '/login'));
       }
       return _fade(_Guard(child: deferredExportLinkOpenPage(exportToken)), settings);
+    }
+    // /gov/activate/<code> — a nominated applicant's activation link (gov-org Q-27; the nomination letter carries it):
+    // sign-in required; signed out, the code waits for the sign-in or the new account, then opens (_Guard)
+    final activationCode = goActivationCodeFromRoute(settings.name);
+    if (activationCode != null) {
+      if (!context.read<MyAuthProvider>().isAuthenticated) {
+        if (activationCode.isNotEmpty) GoActivationPending.set(activationCode);
+        return _fade(const LoginScreen(), const RouteSettings(name: '/login'));
+      }
+      return _fade(_Guard(child: GoActivationLinkPage(code: activationCode)), settings);
     }
     final link = DeepLinkService.parse(settings.name); // /c/12?ref=5
     if (link != null) {
@@ -1323,6 +1334,7 @@ class _GuardState extends State<_Guard> {
       }
       DeepLinkService.instance.consumePending(); // link opened while logged out
       ExportLinkPending.consume(Navigator.of(context)); // an export share link, likewise
+      GoActivationPending.consume(Navigator.of(context)); // a gov-org activation link (Q-27), likewise
       SignInReturn.consume(); // any other page opened by URL while signed out (D-170)
       if (!ViewAsState.active) {
         // a guest's "book this course" (D-1324): the course and its checkout, once, also after a page reload

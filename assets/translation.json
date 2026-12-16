@@ -32780,5 +32780,17 @@
   "gov.sa_activate": {"en": "Activate my admission file", "ar": "تفعيل ملف القبول"},
   "gov.sa_activate_body": {"en": "Enter your details exactly as they appear in the nomination list.", "ar": "أدخل بياناتك كما وردت في كشف الترشيح تمامًا."},
   "gov.sa_activated": {"en": "Your file is active", "ar": "تم تفعيل ملفك"},
+  "gov.act_entry": {"en": "Activate a nominated student's account", "ar": "تفعيل حساب طالب مرشّح"},
+  "gov.act_code_hint": {"en": "The activation code from the nomination letter", "ar": "رمز التفعيل الوارد في خطاب الترشيح"},
+  "gov.act_code_bad": {"en": "The activation code is not valid. Please check it or visit the desk.", "ar": "رمز التفعيل غير صحيح. برجاء مراجعته أو التوجه إلى شباك الاستقبال."},
+  "gov.act_code_used": {"en": "This nomination is already activated. Sign in with the account you activated it with.", "ar": "سبق تفعيل هذا الترشيح. سجّل الدخول بالحساب الذي فُعِّل به."},
+  "gov.act_sign_in_first": {"en": "Code accepted for {org}. Sign in or create an account, and the activation opens right after.", "ar": "تم قبول الرمز لدى {org}. سجّل الدخول أو أنشئ حسابًا، وتُفتح صفحة التفعيل بعدها مباشرة."},
+  "gov.act_for_org": {"en": "Activation at {org}", "ar": "التفعيل لدى {org}"},
+  "gov.act_no_code_title": {"en": "Enter your activation code", "ar": "أدخل رمز التفعيل"},
+  "gov.act_no_code_body": {"en": "You will find it in the nomination letter or message sent to you.", "ar": "تجده في خطاب الترشيح أو الرسالة المرسلة إليك."},
+  "gov.act_code_unknown_title": {"en": "Unknown activation code", "ar": "رمز تفعيل غير معروف"},
+  "gov.act_used_title": {"en": "Already activated", "ar": "تم التفعيل من قبل"},
+  "gov.act_error_title": {"en": "The code could not be checked", "ar": "تعذّر التحقق من الرمز"},
+  "gov.act_enter_code": {"en": "Enter the code", "ar": "إدخال الرمز"},
   "gov.sa_mobile": {"en": "Mobile number", "ar": "رقم الهاتف المحمول"}
 }
