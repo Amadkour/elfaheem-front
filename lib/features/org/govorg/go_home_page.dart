@@ -186,7 +186,7 @@ class GoAdminPage extends StatelessWidget {
             GovTileGrid(children: [
               GovTile(icon: Icons.account_tree_rounded, title: gs('hub_title'), description: gs('hub_sub'), onTap: () => goPush(context, GoHubPage(orgId: orgId))),
               GovTile(icon: Icons.workspace_premium_rounded, title: gs('positions_title'), description: gs('positions_sub'), onTap: () => goPush(context, GoPositionsPage(orgId: orgId))),
-              ...goOvAdminTiles(context, orgId),
+              ...goOvAdminTiles(context, orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
               if (me.canSetup)
                 GovTile(
                   icon: Icons.fact_check_rounded,

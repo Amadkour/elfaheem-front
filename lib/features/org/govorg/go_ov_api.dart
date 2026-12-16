@@ -35,6 +35,10 @@ class GoOvApi {
   }
 
   Future<List<(String, List<GoQaAction>)>> board() async => goQaBoard(asMap(await _api.get('$base/qa/board')));
+  Future<List<GoAudit>> audits() async => goAudits(asMap(await _api.get('$base/qa/board')));
+  Future<dynamic> saveAudit(Map<String, dynamic> body, {int? id}) =>
+      id == null ? _api.post('$base/qa/audits', body: body) : _api.put('$base/qa/audits/$id', body: body);
+  Future<List<GoSurvey>> surveys() async => [for (final x in asMapList(asMap(await _api.get('$base/qa/surveys'))['surveys'])) GoSurvey.fromJson(x)];
   Future<dynamic> courseFileAct(int id, String action, Map<String, dynamic> body) => _api.post('$base/qa/course-files/$id/$action', body: body);
 
   // ── legal ─────────────────────────────────────────────────────────────

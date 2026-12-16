@@ -24,6 +24,12 @@ import 'go_requests_pages.dart' show GoRequestPage, goDate;
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
 const _gap = SizedBox(height: AppSpace.sm);
 
+/// A letter due for review: its subject, or the number with «سري» when the subject is withheld (restricted / vault).
+String goDueLetter(String number, String? subject) => subject == null || subject.trim().isEmpty ? '$number — ${gs('ov_confidential')}' : (number.isEmpty ? subject : '$number — $subject');
+
+/// A stuck item's line: the number and title, or the number with «سري» when the title is withheld.
+String goStuckTitle(GoStuckItem i) => i.title.trim().isEmpty ? '${i.number ?? ''} — ${gs('ov_confidential')}'.replaceFirst(RegExp(r'^ — '), '') : '${i.number ?? ''} ${i.title}'.trim();
+
 String goOvStatus(String s) => gs('ov_st_$s') == 'gov.ov_st_$s' ? s : gs('ov_st_$s');
 
 Widget _chip(String status) => GovStatusChip(label: goOvStatus(status), category: goOvChip(status));
@@ -181,10 +187,11 @@ class GoLeadCardsBody extends StatelessWidget {
 }
 
 /// The tiles Phase 12 adds to «إدارة الكلية» (UX-R3).
-List<Widget> goOvAdminTiles(BuildContext context, int orgId) => [
+/// [staff] false hides the evidence shelf (the server answers 403 to anyone who is not staff).
+List<Widget> goOvAdminTiles(BuildContext context, int orgId, {bool staff = true}) => [
       GovTile(icon: Icons.traffic_rounded, title: gs('ov_bn_title'), description: gs('ov_bn_tile'), onTap: () => goPush(context, GoBottleneckPage(orgId: orgId))),
       GovTile(icon: Icons.insights_rounded, title: gs('ov_kpi_title'), description: gs('ov_kpi_sub'), onTap: () => goPush(context, GoKpisPage(orgId: orgId))),
-      GovTile(icon: Icons.verified_rounded, title: gs('ov_qa_title'), description: gs('ov_qa_sub'), onTap: () => goPush(context, GoQualityPage(orgId: orgId))),
+      if (staff) GovTile(icon: Icons.verified_rounded, title: gs('ov_qa_title'), description: gs('ov_qa_sub'), onTap: () => goPush(context, GoQualityPage(orgId: orgId))),
       GovTile(icon: Icons.balance_rounded, title: gs('ov_legal_title'), description: gs('ov_legal_sub'), onTap: () => goPush(context, GoLegalPage(orgId: orgId))),
       GovTile(icon: Icons.privacy_tip_rounded, title: gs('ov_dpo_title'), description: gs('ov_dpo_sub'), onTap: () => goPush(context, GoDpoPage(orgId: orgId))),
     ];
@@ -296,7 +303,7 @@ class GoStuckBody extends StatelessWidget {
             onTap: onOpen == null ? null : () => onOpen!(i),
             padding: const EdgeInsets.all(AppSpace.md),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('${i.number ?? ''} ${i.title}'.trim(), style: AppType.body(context)),
+              Text(goStuckTitle(i), style: AppType.body(context)),
               _gap,
               Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 AppStatusBadge(label: daysText(i.days), tone: i.overdue ? AppTone.danger : AppTone.warning),
@@ -454,6 +461,10 @@ class GoQualityPage extends StatelessWidget {
           AppActionCard(icon: Icons.folder_copy_rounded, title: gs('ov_cf_title'), subtitle: gs('ov_cf_sub'), onTap: () => goPush(context, GoCourseFilesPage(orgId: orgId))),
           _gap,
           AppActionCard(icon: Icons.trending_up_rounded, title: gs('ov_board_title'), subtitle: gs('ov_board_sub'), onTap: () => goPush(context, GoQaBoardPage(orgId: orgId))),
+          _gap,
+          AppActionCard(icon: Icons.fact_check_rounded, title: gs('ov_au_title'), subtitle: gs('ov_au_sub'), onTap: () => goPush(context, GoAuditsPage(orgId: orgId, canEdit: s.canEdit))),
+          _gap,
+          AppActionCard(icon: Icons.poll_rounded, title: gs('ov_sv_title'), subtitle: gs('ov_sv_sub'), onTap: () => goPush(context, GoSurveysPage(orgId: orgId))),
           const SizedBox(height: AppSpace.md),
           GoShelfBody(
             shelf: s,
@@ -526,6 +537,134 @@ class GoQaBoardPage extends StatelessWidget {
         child: GoLoader<List<(String, List<GoQaAction>)>>(
           load: () => GoOvApi(orgId).board(),
           builder: (context, cols, _) => ListView(padding: _pad, children: [GoQaBoardBody(columns: cols)]),
+        ),
+      );
+}
+
+// ═════ audits and surveys ═════
+
+class GoAuditsBody extends StatelessWidget {
+  const GoAuditsBody({super.key, required this.audits, this.onFinish});
+
+  final List<GoAudit> audits;
+  final void Function(GoAudit)? onFinish;
+
+  @override
+  Widget build(BuildContext context) {
+    if (audits.isEmpty) return AppEmpty(icon: Icons.fact_check_rounded, title: gs('ov_au_title'), message: gs('ov_au_empty'));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final a in audits)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: AppCard(
+            variant: AppCardVariant.flat,
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(a.title, style: AppType.body(context)),
+              Text([gs(a.kind == 'external' ? 'ov_au_external' : 'ov_au_internal'), if (a.dept != null) a.dept!, if (a.visitOn != null) goDate(a.visitOn!)].join(' — '), style: AppType.meta(context).copyWith(color: context.colors.textMedium)),
+              _gap,
+              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                _chip(a.status),
+                if (a.findings > 0) AppStatusBadge(label: countText(a.findings, ar1: 'ملاحظة واحدة', ar2: 'ملاحظتان', arFew: 'ملاحظات', arMany: 'ملاحظة', en1: '1 finding', en: '${a.findings} findings'), tone: AppTone.neutral, icon: Icons.rule_rounded),
+              ]),
+              if (a.status != 'done' && onFinish != null) ...[
+                _gap,
+                Align(alignment: AlignmentDirectional.centerStart, child: AppButton(label: gs('ov_au_finish'), variant: AppButtonVariant.secondary, onPressed: () => onFinish!(a))),
+              ],
+            ]),
+          ),
+        ),
+    ]);
+  }
+}
+
+class GoAuditsPage extends StatelessWidget {
+  const GoAuditsPage({super.key, required this.orgId, this.canEdit = false});
+
+  final int orgId;
+  final bool canEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final api = GoOvApi(orgId);
+    return OrgPushedPage(
+      title: gs('ov_au_title'),
+      child: GoLoader<List<GoAudit>>(
+        load: api.audits,
+        builder: (context, list, reload) => ListView(padding: _pad, children: [
+          if (canEdit) ...[
+            AppButton(
+              label: gs('ov_au_add'),
+              onPressed: () async {
+                final title = await askText(context, title: gs('ov_au_ask_title'));
+                if (title == null || title.trim().isEmpty || !context.mounted) return;
+                final external = await appConfirm(context, message: gs('ov_au_ask_external'), confirmLabel: gs('ov_au_external'));
+                if ((await orgCall(() => api.saveAudit({'title': title.trim(), 'kind': external ? 'external' : 'internal'}), ok: gs('saved'))).ok) await reload();
+              },
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          GoAuditsBody(
+            audits: list,
+            onFinish: canEdit
+                ? (a) async {
+                    final url = a.reportUrl ?? await askText(context, title: gs('ov_au_ask_report'));
+                    if (url == null || url.trim().isEmpty) return;
+                    if ((await orgCall(() => api.saveAudit({'status': 'done', 'report_url': url.trim()}, id: a.id), ok: gs('saved'))).ok) await reload();
+                  }
+                : null,
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class GoSurveysBody extends StatelessWidget {
+  const GoSurveysBody({super.key, required this.surveys});
+
+  final List<GoSurvey> surveys;
+
+  @override
+  Widget build(BuildContext context) {
+    if (surveys.isEmpty) return AppEmpty(icon: Icons.poll_rounded, title: gs('ov_sv_title'), message: gs('ov_sv_empty'));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final x in surveys)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.xs),
+          child: AppCard(
+            variant: AppCardVariant.flat,
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(x.title, style: AppType.body(context)),
+              _gap,
+              Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (x.status.isNotEmpty) _chip(x.status),
+                AppStatusBadge(label: countText(x.responses, ar1: 'إجابة واحدة', ar2: 'إجابتان', arFew: 'إجابات', arMany: 'إجابة', en1: '1 response', en: '${x.responses} responses'), tone: AppTone.neutral, icon: Icons.how_to_vote_outlined),
+                AppStatusBadge(label: gs(x.visible ? 'ov_sv_visible' : 'ov_sv_hidden'), tone: x.visible ? AppTone.success : AppTone.neutral, icon: x.visible ? Icons.visibility_outlined : Icons.lock_outline_rounded),
+              ]),
+            ]),
+          ),
+        ),
+    ]);
+  }
+}
+
+class GoSurveysPage extends StatelessWidget {
+  const GoSurveysPage({super.key, required this.orgId});
+
+  final int orgId;
+
+  @override
+  Widget build(BuildContext context) => OrgPushedPage(
+        title: gs('ov_sv_title'),
+        child: GoLoader<List<GoSurvey>>(
+          load: () => GoOvApi(orgId).surveys(),
+          builder: (context, list, _) => ListView(padding: _pad, children: [
+            GoQuiet(gs('ov_sv_note')),
+            _gap,
+            GoSurveysBody(surveys: list),
+          ]),
         ),
       );
 }
@@ -715,6 +854,10 @@ class GoDpoBody extends StatelessWidget {
         AppStatusBadge(label: gs('ov_consents').replaceAll('{a}', '${c.consentsGiven}').replaceAll('{b}', '${c.consentsWithdrawn}'), tone: AppTone.neutral),
         if (c.dueForReview > 0) AppStatusBadge(label: countText(c.dueForReview, ar1: 'ملف واحد مستحق المراجعة', ar2: 'ملفان مستحقا المراجعة', arFew: '{n} ملفات مستحقة المراجعة', arMany: '{n} ملفًا مستحق المراجعة', en1: '1 file due for review', en: '{n} files due for review'), tone: AppTone.warning),
       ]),
+      if (c.dueLetters.isNotEmpty) ...[
+        _gap,
+        for (final (number, subject) in c.dueLetters.take(5)) GoQuiet(goDueLetter(number, subject)),
+      ],
       const SizedBox(height: AppSpace.md),
       GoSection(
         title: gs('ov_breaches'),

@@ -369,7 +369,7 @@ class GoBreach {
 }
 
 class GoDpoConsole {
-  const GoDpoConsole({this.breaches = const [], this.breakGlass = const [], this.consentsGiven = 0, this.consentsWithdrawn = 0, this.dsrTotal = 0, this.dsrLate = 0, this.dsrOnTimePct, this.dueForReview = 0});
+  const GoDpoConsole({this.breaches = const [], this.breakGlass = const [], this.consentsGiven = 0, this.consentsWithdrawn = 0, this.dsrTotal = 0, this.dsrLate = 0, this.dsrOnTimePct, this.dueForReview = 0, this.dueLetters = const []});
 
   final List<GoBreach> breaches;
 
@@ -381,6 +381,9 @@ class GoDpoConsole {
   final int dsrLate;
   final int? dsrOnTimePct;
   final int dueForReview;
+
+  /// Letters due for review as (number, subject): the subject is null for restricted or vault letters.
+  final List<(String, String?)> dueLetters;
 
   factory GoDpoConsole.fromJson(Map<String, dynamic> j) {
     final d = asMap(j['dsr']);
@@ -394,6 +397,7 @@ class GoDpoConsole {
       dsrLate: asMapList(d['requests']).where((r) => asBool(r['late'])).length,
       dsrOnTimePct: _intOrNull(asMap(d['summary'])['on_time_pct']),
       dueForReview: asMapList(asMap(j['retention'])['due_for_review']).length,
+      dueLetters: [for (final x in asMapList(asMap(j['retention'])['due_for_review'])) (asStr(x['number']), asStrOrNull(x['subject']))],
     );
   }
 }
@@ -428,4 +432,50 @@ List<(String, List<GoQaAction>)> goQaBoard(Map<String, dynamic> j) {
   return [
     for (final k in const ['open', 'in_progress', 'done', 'verified']) (k, [for (final a in asMapList(c[k])) GoQaAction.fromJson(a)]),
   ];
+}
+
+/// A quality audit (board payload `audits`, `POST/PUT /qa/audits`).
+class GoAudit {
+  const GoAudit({required this.id, this.title = '', this.kind = 'internal', this.dept, this.visitOn, this.reportUrl, this.status = 'planned', this.findings = 0});
+
+  final int id;
+  final String title;
+  final String kind;
+  final String? dept;
+  final String? visitOn;
+  final String? reportUrl;
+  final String status;
+  final int findings;
+
+  factory GoAudit.fromJson(Map<String, dynamic> j) => GoAudit(
+        id: asInt(j['id']),
+        title: asStr(j['title']),
+        kind: asStr(j['kind'], 'internal'),
+        dept: asStrOrNull(j['dept']),
+        visitOn: asStrOrNull(j['visit_on']),
+        reportUrl: asStrOrNull(j['report_url']),
+        status: asStr(j['status'], 'planned'),
+        findings: j['findings'] is List ? (j['findings'] as List).length : 0,
+      );
+}
+
+List<GoAudit> goAudits(Map<String, dynamic> j) => [for (final a in asMapList(j['audits'])) GoAudit.fromJson(a)];
+
+/// A survey row (`GET /qa/surveys`): `visible` is false under the minimum number of responses.
+class GoSurvey {
+  const GoSurvey({required this.id, this.title = '', this.status = '', this.responses = 0, this.visible = false});
+
+  final int id;
+  final String title;
+  final String status;
+  final int responses;
+  final bool visible;
+
+  factory GoSurvey.fromJson(Map<String, dynamic> j) => GoSurvey(
+        id: asInt(j['id']),
+        title: asStr(j['title']),
+        status: asStr(j['status']),
+        responses: asInt(j['responses']),
+        visible: asBool(j['visible']),
+      );
 }

@@ -56,6 +56,8 @@ final _shelf = GoShelf.fromJson({
 });
 
 void main() {
+  setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
+  tearDownAll(() => translation = {});
   setUp(() => AppConfig.lang = 'ar');
 
   group('readers', () {
@@ -119,10 +121,13 @@ void main() {
         },
         'retention': {
           'due_for_review': [
-            {'id': 1},
+            {'id': 1, 'number': 'و-26-0001', 'subject': null},
           ],
         },
       });
+      expect(d.dueLetters.single, ('و-26-0001', null));
+      expect(goDueLetter('و-26-0001', null), 'و-26-0001 — سري');
+      expect(goDueLetter('و-26-0002', 'موضوع'), 'و-26-0002 — موضوع');
       expect(d.breaches.single.hoursLeft, 9.5);
       expect(d.breaches.single.next, 'assessed');
       expect((d.dsrLate, d.dsrOnTimePct, d.dueForReview), (1, 67, 1));
@@ -134,7 +139,7 @@ void main() {
       final src = File('lib/features/org/govorg/go_ov_pages.dart').readAsStringSync();
       final keys = {for (final m in RegExp(r"gs\('([a-z0-9_]+)'\)").allMatches(src)) m.group(1)!};
       final dynamicKeys = [
-        for (final s in ['not_started', 'spec_submitted', 'spec_approved', 'report_submitted', 'report_approved', 'missing', 'collected', 'approved', 'registered', 'in_progress', 'memo_submitted', 'decided', 'closed', 'detected', 'assessed', 'authority_notified', 'subjects_notified', 'open', 'done', 'verified']) 'ov_st_$s',
+        for (final s in ['not_started', 'spec_submitted', 'spec_approved', 'report_submitted', 'report_approved', 'missing', 'collected', 'approved', 'registered', 'in_progress', 'memo_submitted', 'decided', 'closed', 'detected', 'assessed', 'authority_notified', 'subjects_notified', 'open', 'done', 'verified', 'planned']) 'ov_st_$s',
         for (final i in [0, 1, 2, 3]) 'ov_bucket_$i',
         for (final c in ['a2', 'b1', 'b2', 'b3', 'b6', 'b7', 'b9']) 'ov_ch_$c',
         for (final k in ['investigation', 'legal_opinion', 'lawsuit_followup', 'grievance_review']) 'ov_lk_$k',
@@ -215,6 +220,29 @@ void main() {
       await expectNoLayoutErrors(t, () => _s(GoQaBoardBody(columns: goQaBoard(const {}))));
     });
 
+    testWidgets('a withheld stuck title shows the number with «سري»; the shelf tile is staff only', (t) async {
+      final i = GoStuckItem.fromJson({'id': 1, 'number': 'SEC-26-0007', 'title': null, 'days': 4});
+      expect(goStuckTitle(i), 'SEC-26-0007 — سري');
+      expect(goStuckTitle(GoStuckItem.fromJson({'id': 2, 'number': 'A-1', 'title': 'طلب'})), 'A-1 طلب');
+      late int staffTiles, otherTiles;
+      await t.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+        staffTiles = goOvAdminTiles(c, 1).length;
+        otherTiles = goOvAdminTiles(c, 1, staff: false).length;
+        return const SizedBox();
+      })));
+      expect(otherTiles, staffTiles - 1);
+    });
+
+    testWidgets('audits and surveys', (t) async {
+      final a = GoAudit.fromJson({'id': 1, 'title': _unit, 'kind': 'external', 'dept': _unit, 'visit_on': '2026-12-20', 'findings': [1, 2], 'status': 'planned'});
+      await expectNoLayoutErrors(t, () => _s(GoAuditsBody(audits: [a, a], onFinish: (_) {})));
+      await expectNoLayoutErrors(t, () => _s(const GoAuditsBody(audits: [])));
+      final x = GoSurvey.fromJson({'id': 1, 'title': _unit, 'status': 'published', 'responses': 3, 'visible': false});
+      expect(goAudits({'audits': [{'id': 2}]}).single.status, 'planned');
+      await expectNoLayoutErrors(t, () => _s(GoSurveysBody(surveys: [x, x])));
+      await expectNoLayoutErrors(t, () => _s(const GoSurveysBody(surveys: [])));
+    });
+
     testWidgets('legal register, a case, the DPO console', (t) async {
       final c = GoLegalCase(id: 1, number: 'ق-26-0001', kind: 'investigation', status: 'memo_submitted', subject: 'واقعة إدارية بشأن فقد مستندات من أرشيف شؤون الطلاب', persons: [_long, _long], sessions: ['2026-12-10 — سماع أقوال الشهود ومواجهة المحال للتحقيق'], memo: 'مذكرة بنتيجة التحقيق', decision: 'to_university');
       await expectNoLayoutErrors(t, () => _s(GoLegalBody(cases: [c, c], onOpen: (_) {})));
@@ -233,6 +261,7 @@ void main() {
         dsrLate: 2,
         dsrOnTimePct: 92,
         dueForReview: 140,
+        dueLetters: [('و-26-0001', null), ('و-26-0002', _unit)],
       );
       await expectNoLayoutErrors(t, () => _s(GoDpoBody(console: d, onAdvance: (_) {})));
       await expectNoLayoutErrors(t, () => _s(const GoDpoBody(console: GoDpoConsole())));
