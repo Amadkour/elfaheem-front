@@ -73,6 +73,14 @@ Future<OrgCall> orgCall(Future<dynamic> Function() fn, {String? ok, bool quiet =
 // ═════════════════════════════════════════════════════════════════════════════
 
 Map<String, String> _codeTexts() => {
+      // warehouses and procurement (gov-org Phase 9 review)
+      'invalid_input': t('قيمة غير صالحة؛ راجع الأرقام المكتوبة', 'A value is not valid; check the numbers you typed'),
+      'buyer_is_chair': t('لا يجوز لمن يتولى الشراء أن يرأس لجنة الفحص', 'The purchaser cannot chair the inspection committee'),
+      'accepted_above_delivered': t('الكمية المقبولة أكبر من المسلَّمة', 'The accepted quantity is more than was delivered'),
+      'qty_above_request': t('الكمية أكبر من المطلوب في الطلب', 'The quantity is more than the request asks for'),
+      'qty_above_award': t('الكمية أكبر من المرسَّى عليه', 'The quantity is more than the award'),
+      'offer_invalid': t('هذا العرض لا يخص ملف الشراء', 'This offer does not belong to this procurement file'),
+      'asset_qr_rate_limited': t('طلبات كثيرة على بطاقة الأصل؛ حاول بعد دقيقة', 'Too many requests for the asset card; try again in a minute'),
       // platform settings (super admin): master switch · creation fee · org features · region
       'orgs_disabled': t('خدمة المؤسسات متوقفة حالياً من إدارة المنصة', 'Organizations are currently unavailable on this platform'),
       'org_fee_required': t('ادفع رسوم إنشاء المؤسسة أولاً ثم أرسل الطلب', 'Pay the organization fee first, then send the request'),
