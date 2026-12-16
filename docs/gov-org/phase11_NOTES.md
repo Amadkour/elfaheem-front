@@ -68,3 +68,19 @@ Job postings, survey campaigns (Quality, Phase 12), the evidence pack, the print
 solidarity session screen «one application at a time» (the name-hidden list is there), event wizard UI (create is API
 only), election objections workflow (`election_objection` type is seeded), drill log UI, risk matrix UI, partner
 admin UI. Front: no browser run; layout harness only.
+
+## Review (2026-12-16, back a899a2e2, D-2689 – D-2695)
+
+| Sev | Finding | Fixed |
+|---|---|---|
+| High | 0248 downgrade dropped tables with rows | yes, D-2689 (`refuse_downgrade_if_rows`) |
+| High | `/public/govorg/slc` not rate-limited: GET/reply/host link unlimited; the case intake's `guest_limits` counted guest requests, never cases | yes, D-2694 (60/h per address, 5 reports/h per address+device, shared `auth_attempts`) |
+| High | the exam-excuse medical report reached anyone through the older governance item routes / export (`items.py` `attachments`) | yes, D-2695 (masked) |
+| Med | Q-P11-1: break-glass Dean only | yes, D-2691 (Dean, Vice Deans, DPO; reason; `expires_at`, 1 – 72 h) |
+| Med | clinic card/exam/record accepted any user id (created cards for outsiders) | yes, D-2692 (404) |
+| Med | `int()`/`float()` on bodies → 500 (11 places, public host link too) | yes, D-2690 (422 `number_invalid`) |
+| Low | Q-P11-3 weights in code | yes, D-2693 (`b9.training_weight_*`) |
+
+Checked, fine: case/accommodation ACL lists, 404 for hidden vault records, neutral notifications, Dean/admin see clinic counts only, student-file flag = fitness only, RLS policies on all 19 tables, flag gating via `gov_org_ctx`/`_org`.
+
+Front owed: show 429 `rate_limited` on the public report/follow pages; `can_break_glass` now true for Vice Deans and the DPO; handle 422 `number_invalid {field}`.
