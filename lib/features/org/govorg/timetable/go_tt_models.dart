@@ -250,6 +250,15 @@ Map<String, String> govTtCodeTexts() => {
       'import_illegal_rows': _pick('بعض الصفوف غير صالحة؛ راجع المعاينة.', 'Some rows are not valid; review the preview.'),
       'legal_target': _pick('اختر لقاءً أو نشاطًا لعرض المواعيد المتاحة.', 'Choose a meeting or an activity to see the available slots.'),
       'build_not_found': _pick('عملية البناء غير موجودة.', 'Build job not found.'),
+      'revision_invalid': _pick('رقم المراجعة غير صالح؛ حدِّث الصفحة.', 'The revision number is not valid; reload the page.'),
+      'op_unknown': _pick('عملية غير معروفة.', 'Unknown operation.'),
+      'activity_not_found': _pick('النشاط غير موجود.', 'Activity not found.'),
+      'day_invalid': _pick('اليوم غير معروف.', 'Unknown day.'),
+      'period_not_found': _pick('الفترة غير موجودة.', 'Unknown period.'),
+      'room_invalid': _pick('المكان غير صالح.', 'Invalid room.'),
+      'room_not_found': _pick('المكان غير موجود.', 'Room not found.'),
+      'swap_same': _pick('اختر لقاءين مختلفين.', 'Pick two different meetings.'),
+      'finding_invalid': _pick('الملاحظة غير صالحة.', 'Invalid finding.'),
       'ops_invalid': _pick('لا توجد عمليات صالحة.', 'No valid operations.'),
     };
 

@@ -9,7 +9,6 @@ import '../../../../core/api_client.dart';
 import '../../org_v3.dart' show orgErrorText;
 import 'go_tt_api.dart';
 import 'go_tt_models.dart';
-import 'go_tt_models.dart';
 
 enum GoTtLens { group, room, instructor }
 
@@ -81,7 +80,7 @@ class GoTtController extends ChangeNotifier {
 
   Future<bool> move(GoTtPlace p, String day, int periodId, {int? roomId, String? parity}) => _write([
         {'op': 'move', 'key': p.key, 'day': day, 'period_id': periodId, 'room_id': ?roomId, 'parity': ?parity}
-      ], (b) => _replace(b, p.key, (x) => x.copyWith(day: day, periodIds: [periodId], roomId: roomId ?? x.roomId)));
+      ], (b) => _replace(b, p.key, (x) => x.copyWith(day: day, periodIds: _span(b, periodId, p.periodIds.length), roomId: roomId ?? x.roomId, parity: parity ?? x.parity)));
 
   Future<bool> swap(GoTtPlace a, GoTtPlace b) => _write([
         {'op': 'swap', 'a': a.key, 'b': b.key}
@@ -113,6 +112,14 @@ class GoTtController extends ChangeNotifier {
 
   Future<bool> undo() => _step(true);
   Future<bool> redo() => _step(false);
+
+  /// [n] consecutive periods starting at [first] (a multi-period meeting keeps its length).
+  List<int> _span(GoTtBoard b, int first, int n) {
+    final ids = [for (final q in b.periods) q.id];
+    final i = ids.indexOf(first);
+    if (n <= 1 || i < 0) return [first];
+    return ids.sublist(i, (i + n) > ids.length ? ids.length : i + n);
+  }
 
   GoTtBoard _replace(GoTtBoard b, String key, GoTtPlace Function(GoTtPlace) f) => b.copyWith(places: [for (final x in b.places) x.key == key ? f(x) : x]);
 
