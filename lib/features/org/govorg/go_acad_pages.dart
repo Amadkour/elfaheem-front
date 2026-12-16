@@ -755,6 +755,105 @@ class GoRoundsPage extends StatelessWidget {
   }
 }
 
+// ═════ specialization preferences (the student, REG-R14) ═════
+
+/// The student's rounds: an open round shows the departments in the student's order with up / down moves and one
+/// save; a closed round shows the saved order; a published round shows the placement. Plain values only.
+class GoSpecPrefsBody extends StatelessWidget {
+  const GoSpecPrefsBody({super.key, required this.rounds, required this.orders, this.onMove, this.onSave});
+
+  final List<GoMyRound> rounds;
+  final Map<int, List<int>> orders;
+  final void Function(GoMyRound r, int from, int to)? onMove;
+  final void Function(GoMyRound r)? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rounds.isEmpty) {
+      return ListView(padding: _pad, children: [AppEmpty(icon: Icons.alt_route_rounded, title: gs('acad_spec_none'), message: gs('acad_spec_none_sub'))]);
+    }
+    return ListView(padding: _pad, children: [
+      for (final r in rounds) _round(context, r, orders[r.id] ?? r.startOrder),
+    ]);
+  }
+
+  Widget _round(BuildContext context, GoMyRound r, List<int> order) {
+    final edit = r.canEdit && onMove != null;
+    return _card(context, [
+      Text('${gs('acad_round')} ${r.year}', style: AppType.bodyStrong(context)),
+      _gap,
+      _chips([GovStatusChip(label: gs('acad_round_${r.status}'), category: goAcadChip(r.status))]),
+      _gap,
+      if (r.placedDeptId != null)
+        GoNoticeLine(tone: AppTone.success, icon: Icons.school_rounded, message: '${gs('acad_spec_placed')}: ${r.deptName(r.placedDeptId!)}')
+      else ...[
+        Text(gs(edit ? 'acad_spec_hint' : 'acad_spec_saved'), style: AppType.meta(context)),
+        _gap,
+        for (var i = 0; i < order.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: Row(children: [
+              SizedBox(width: AppSpace.xl, child: Text('${i + 1}', style: AppType.bodyStrong(context))),
+              Expanded(child: Text(r.deptName(order[i]), style: AppType.body(context))),
+              if (edit) ...[
+                IconButton(
+                  tooltip: gs('acad_spec_up'),
+                  icon: const Icon(Icons.arrow_upward_rounded),
+                  onPressed: i == 0 ? null : () => onMove!(r, i, i - 1),
+                ),
+                IconButton(
+                  tooltip: gs('acad_spec_down'),
+                  icon: const Icon(Icons.arrow_downward_rounded),
+                  onPressed: i == order.length - 1 ? null : () => onMove!(r, i, i + 1),
+                ),
+              ],
+            ]),
+          ),
+        if (edit && onSave != null) ...[
+          _gap,
+          AppButton(label: gs('acad_spec_save'), onPressed: () => onSave!(r)),
+        ],
+      ],
+    ]);
+  }
+}
+
+class GoSpecPrefsPage extends StatefulWidget {
+  const GoSpecPrefsPage({super.key, required this.orgId});
+
+  final int orgId;
+
+  @override
+  State<GoSpecPrefsPage> createState() => _GoSpecPrefsPageState();
+}
+
+class _GoSpecPrefsPageState extends State<GoSpecPrefsPage> {
+  final Map<int, List<int>> _orders = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final api = GoAcadApi(widget.orgId);
+    return OrgPushedPage(
+      title: gs('acad_spec_title'),
+      child: GoLoader<List<GoMyRound>>(
+        load: api.myRounds,
+        builder: (context, rs, reload) => GoSpecPrefsBody(
+          rounds: rs,
+          orders: _orders,
+          onMove: (r, from, to) => setState(() {
+            final o = [...(_orders[r.id] ?? r.startOrder)];
+            o.insert(to, o.removeAt(from));
+            _orders[r.id] = o;
+          }),
+          onSave: (r) async {
+            if ((await orgCall(() => api.putPrefs(r.id, _orders[r.id] ?? r.startOrder), ok: gs('saved'))).ok) await reload();
+          },
+        ),
+      ),
+    );
+  }
+}
+
 // ═════ IT custody ═════
 
 class GoVaultBody extends StatelessWidget {
@@ -900,6 +999,13 @@ class GoAcadHomeCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final api = GoAcadApi(orgId);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!staff) _GoSpecCard(orgId: orgId),
+      _regCards(api),
+    ]);
+  }
+
+  Widget _regCards(GoAcadApi api) {
     return FutureBuilder<(GoTerm?, GoAdvisorQueue?)>(
       future: () async {
         try {
@@ -938,4 +1044,36 @@ class GoAcadHomeCards extends StatelessWidget {
       },
     );
   }
+}
+
+/// «رغبات التخصص» on a student's home: shown only while the student has a round (open, closed or published).
+class _GoSpecCard extends StatelessWidget {
+  const _GoSpecCard({required this.orgId});
+
+  final int orgId;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<GoMyRound>>(
+        future: () async {
+          try {
+            return await GoAcadApi(orgId).myRounds();
+          } catch (_) {
+            return const <GoMyRound>[];
+          }
+        }(),
+        builder: (context, s) {
+          final rs = s.data ?? const <GoMyRound>[];
+          if (rs.isEmpty) return const SizedBox.shrink();
+          final r = rs.first;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: AppActionCard(
+              icon: Icons.alt_route_rounded,
+              title: gs('acad_spec_title'),
+              subtitle: gs('acad_round_${r.status}'),
+              onTap: () => goPush(context, GoSpecPrefsPage(orgId: orgId)),
+            ),
+          );
+        },
+      );
 }

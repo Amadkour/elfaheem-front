@@ -831,6 +831,7 @@
   "GET /api/v1/org/orgs/{org_id:int}/govorg/acad/depts/{did:int}/offerings",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/acad/it/students/{uid:int}",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/acad/me/reg",
+  "GET /api/v1/org/orgs/{org_id:int}/govorg/acad/me/spec",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/acad/overview/{did:int}",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/acad/pool",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/acad/pool/preview",

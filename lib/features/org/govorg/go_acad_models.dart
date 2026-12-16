@@ -489,6 +489,35 @@ class GoRound {
   final bool computed;
 }
 
+/// One specialization round as the student sees it (GET /me/spec): the departments on offer, the saved order
+/// (first = most wanted) and, once published, the student's own placement.
+class GoMyRound {
+  const GoMyRound({required this.id, this.year = '', this.status = 'open', this.depts = const [], this.prefs = const [], this.placedDeptId, this.canEdit = false});
+
+  factory GoMyRound.fromJson(Map<String, dynamic> j) => GoMyRound(
+        id: asInt(j['id']),
+        year: asStr(j['year']),
+        status: asStr(j['status'], 'open'),
+        depts: [for (final d in asMapList(j['depts'])) (id: asInt(d['id']), name: asStr(d['name']), seats: asInt(d['seats']))],
+        prefs: [for (final p in (j['prefs'] is List ? j['prefs'] as List : const [])) asInt(p)],
+        placedDeptId: j['placed_dept_id'] == null ? null : asInt(j['placed_dept_id']),
+        canEdit: asBool(j['can_edit']),
+      );
+
+  final int id;
+  final String year;
+  final String status;
+  final List<({int id, String name, int seats})> depts;
+  final List<int> prefs;
+  final int? placedDeptId;
+  final bool canEdit;
+
+  String deptName(int id) => depts.where((d) => d.id == id).map((d) => d.name).firstOrNull ?? '';
+
+  /// The order to show: the saved one, then every department not yet ranked.
+  List<int> get startOrder => [...prefs.where((p) => depts.any((d) => d.id == p)), ...depts.map((d) => d.id).where((d) => !prefs.contains(d))];
+}
+
 // ═════ IT custody ═════
 
 class GoResultSet {

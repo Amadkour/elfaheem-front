@@ -226,6 +226,24 @@ void main() {
       ];
       await expectNoLayoutErrors(t, () => GoRoundsBody(rounds: rounds, onAction: (_, _) {}));
       await expectNoLayoutErrors(t, () => const GoRoundsBody(rounds: []));
+      Map<String, dynamic> my(String s, {int? placed}) => {
+            'id': 3,
+            'year': '2026/2027',
+            'status': s,
+            'depts': [
+              {'id': 5, 'name': _long, 'seats': 3},
+              {'id': 6, 'name': 'هندسة البرمجيات', 'seats': 2},
+              {'id': 7, 'name': 'نظم المعلومات', 'seats': 2},
+            ],
+            'prefs': [6],
+            'placed_dept_id': placed,
+            'can_edit': s == 'open',
+          };
+      final mine = [GoMyRound.fromJson(my('open')), GoMyRound.fromJson(my('closed')), GoMyRound.fromJson(my('published', placed: 6))];
+      expect(mine.first.startOrder, [6, 5, 7], reason: 'the saved order first, then the departments not yet ranked');
+      expect(mine.last.deptName(6), 'هندسة البرمجيات');
+      await expectNoLayoutErrors(t, () => GoSpecPrefsBody(rounds: mine, orders: const {3: [7, 6, 5]}, onMove: (_, _, _) {}, onSave: (_) {}));
+      await expectNoLayoutErrors(t, () => const GoSpecPrefsBody(rounds: [], orders: {}));
       final sets = [
         for (final s in const ['handed', 'received', 'filed', 'published'])
           GoResultSet.fromJson({

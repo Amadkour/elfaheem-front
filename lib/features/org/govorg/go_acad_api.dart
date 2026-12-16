@@ -59,6 +59,9 @@ class GoAcadApi {
 
   // ── specialization ────────────────────────────────────────────────────
   Future<List<GoRound>> rounds() async => [for (final r in asMapList(asMap(await _api.get('$base/rounds'))['rounds'])) GoRound.fromJson(r)];
+  Future<List<GoMyRound>> myRounds() async =>
+      [for (final r in asMapList(asMap(await _api.get('$base/me/spec'))['rounds'])) GoMyRound.fromJson(r)];
+  Future<dynamic> putPrefs(int roundId, List<int> deptIds) => _api.put('$base/rounds/$roundId/prefs', body: {'prefs': deptIds});
   Future<dynamic> roundAction(int id, String action, {String? councilRef}) =>
       _api.post('$base/rounds/$id/$action', body: {'council_ref': ?councilRef});
 
