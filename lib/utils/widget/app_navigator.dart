@@ -190,6 +190,12 @@ class AppNavigator {
     if (!ctx.mounted) return;
     // the Downloads page lives in the phone / desktop app only: on the web such a link stays where it is
     if (!linkAvailableHere(module)) return;
+    // an exam invitation (D-2463, type exam_invite): the exam itself, opened as from the student's list
+    final inviteExam = int.tryParse('${data['exam_id'] ?? ''}') ?? targetId;
+    if (module == 'exam' && (data['type'] == 'exam_invite' || kind == 'exam_invite') && inviteExam != null) {
+      await nav.pushNamed('/exams/$inviteExam');
+      return;
+    }
     switch (module) {
       case 'live_companion': // the phone's push: show whatever is pending now (D-520)
         await CompanionIncoming.instance.check();

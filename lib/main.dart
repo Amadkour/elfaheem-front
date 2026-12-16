@@ -67,6 +67,7 @@ import 'package:flutter_education_app/features/attendance/attendance_push.dart';
 import 'package:flutter_education_app/features/attendance/attendance_store.dart';
 import 'package:flutter_education_app/features/attendance/attendance_teacher_banner.dart';
 import 'package:flutter_education_app/features/guest/guest_live_api.dart' show guestLiveTokenFromRoute, legacyHashRoute;
+import 'package:flutter_education_app/features/exams/guest/exam_invite_page.dart' show ExamInvitePage, ExamLinkOpener, examInviteTokenFromRoute, examLinkIdFromRoute;
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_logic.dart' show certVerifyTokenFromRoute;
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_logic.dart' show isCertVerifyHomeRoute;
 import 'design/export/export_studio_api.dart' show exportLinkTokenFromRoute;
@@ -826,6 +827,12 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
     if (companionCode != null) {
       return _fade(CompanionGuestPage(code: companionCode.isEmpty ? null : companionCode), settings);
     }
+    // /exam-invite#<token> — an invited guest's exam (D-2463): no account, outside _Guard, public routes only
+    final inviteToken = examInviteTokenFromRoute(settings.name);
+    if (inviteToken != null) return _fade(ExamInvitePage(token: inviteToken), settings);
+    // /exams/<id> — a student's exam invitation link: signed in, the exam opens as from the list
+    final examLink = examLinkIdFromRoute(settings.name);
+    if (examLink != null) return _fade(_Guard(child: ExamLinkOpener(examId: examLink)), settings);
     // /live/<token> — a live session's public guest link (web deep link, app link, QR). No account needed:
     // it resolves before login and in guest mode, on purpose outside _Guard.
     final guestToken = guestLiveTokenFromRoute(settings.name);

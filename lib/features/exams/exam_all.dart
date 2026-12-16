@@ -125,8 +125,11 @@ class AllExam {
   /// Appears in course [id]: its home, or one it is linked to.
   bool inCourse(int id) => courseId == id || courseIds.contains(id);
 
-  /// An entry exam is never shared.
+  /// An entry exam (shared ones too since D-2461).
   bool get isEntry => _settings['role'] == 'entry';
+
+  /// Taken by the students the teacher picked (D-2460): more can be added at any time, also while it runs.
+  bool get studentsAudience => asMap(_settings['audience'])['kind'] == 'students';
 
   Map<String, dynamic> get _settings => asMap(raw['settings']);
 
