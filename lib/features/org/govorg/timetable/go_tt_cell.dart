@@ -8,11 +8,13 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../../../../core/app_time.dart';
+import '../../../../core/app_digits.dart' show appDigits;
 import 'go_tt_build.dart' show goTtS;
 import 'go_tt_models.dart';
 
 /// Day code → its name (Saturday first, the faculty week).
-String goTtDayName(String day) => switch (day) {
+/// Takes the short key (`sat`) or the full name the server's org settings use (`saturday`).
+String goTtDayName(String day) => switch (day.length > 3 ? day.substring(0, 3).toLowerCase() : day.toLowerCase()) {
       'sat' => goTtS('gov_tt_d_sat', 'السبت', 'Saturday'),
       'sun' => goTtS('gov_tt_d_sun', 'الأحد', 'Sunday'),
       'mon' => goTtS('gov_tt_d_mon', 'الاثنين', 'Monday'),
@@ -42,9 +44,9 @@ String goTtParityLabel(String? parity) => switch (parity) {
 String goTtSpanLabel(GoTtBoard b, List<int> periodIds) {
   String lab(int id) {
     for (final p in b.periods) {
-      if (p.id == id) return p.label.isEmpty ? '$id' : p.label;
+      if (p.id == id) return appDigits(p.label.isEmpty ? '$id' : p.label);
     }
-    return '$id';
+    return appDigits('$id');
   }
 
   if (periodIds.isEmpty) return '';

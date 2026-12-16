@@ -13,7 +13,6 @@ import '../../../admin/admin_common.dart' show t, asInt, asMap, asMapList, asStr
 import '../../org_providers.dart' show orgBase;
 import '../../org_v3.dart' show orgErrorText;
 import '../../org_page_header.dart' show OrgPushedPage;
-import 'go_tt_models.dart';
 
 String _s(String key, String ar, String en) {
   final v = translate(key);

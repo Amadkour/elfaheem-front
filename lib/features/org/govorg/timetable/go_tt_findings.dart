@@ -13,7 +13,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import '../../../../core/api_client.dart';
 import '../../../admin/admin_common.dart' show t;
 import '../../org_v3.dart' show orgErrorText;
-import 'go_tt_api.dart';
 import 'go_tt_controller.dart';
 import 'go_tt_models.dart';
 

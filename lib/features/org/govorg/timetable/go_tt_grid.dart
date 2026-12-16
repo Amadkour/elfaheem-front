@@ -121,7 +121,7 @@ String goTtCardSemantics(GoTtBoard b, GoTtPlace p) => [
       if ((p.room ?? '').isNotEmpty) p.room!,
       if (p.parity != null) goTtParityLabel(p.parity),
       if (p.locked) goTtS('gov_tt_locked', 'مقفل', 'Locked'),
-    ].join('، ');
+    ].where((s) => s.isNotEmpty).join('، ');
 
 // ── the grid ───────────────────────────────────────────────────────────────
 

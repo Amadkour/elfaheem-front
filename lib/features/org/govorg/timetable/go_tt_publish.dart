@@ -176,9 +176,10 @@ class _PublishState extends State<GoTtPublishPage> {
     final ref = TextEditingController();
     final date = TextEditingController(text: goTtIsoDate(DateTime.now()));
     final ok = await showAppSheet<bool>(context, (ctx) => StatefulBuilder(
-          builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Text(_s('gov_tt_sign_title', 'توقيع القسم: {d}', 'Department sign-off: {d}').replaceAll('{d}', d.name), style: AppType.section(ctx)),
-            const SizedBox(height: AppSpace.sm),
+          builder: (ctx, set) => AppSheetContent(
+            title: _s('gov_tt_sign_title', 'توقيع القسم: {d}', 'Department sign-off: {d}').replaceAll('{d}', d.name),
+            icon: Icons.draw_rounded,
+            children: [
             AppField(key: const ValueKey('gov_tt_sign_ref'), controller: ref, label: _s('gov_tt_sign_ref', 'رقم قرار مجلس القسم', 'Department council decision number'), required: true, ltr: true, autofocus: true),
             const SizedBox(height: AppSpace.sm),
             _DateField(controller: date, label: _s('gov_tt_pub_date', 'تاريخ القرار', 'Decision date'), onPick: () async {
