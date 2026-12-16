@@ -163,9 +163,15 @@ QuickQuestion? _quickOf(Map<String, dynamic> g) {
 
 /// What the sheet hands the quick builder: the draft and its questions with their indexes in the draft.
 class ExamGenResult {
-  const ExamGenResult(this.draftId, this.items, {this.notice = ''});
+  const ExamGenResult(this.draftId, this.items, {this.notice = '', this.itemDrafts = const []});
   final int draftId;
   final List<(int, QuickQuestion)> items;
+
+  /// The draft (job) of each item, in order, when the batch merges several jobs (a multi-course exam, D-2463); empty
+  /// = every item is from [draftId].
+  final List<int> itemDrafts;
+
+  int draftOf(int i) => i < itemDrafts.length ? itemDrafts[i] : draftId;
 
   /// What the teacher should know about the whole batch (written without a model, and why); '' = nothing.
   final String notice;
@@ -245,8 +251,9 @@ class ExamGenReview {
   bool get isEmpty => _items.isEmpty;
 
   void track(ExamGenResult r) {
-    for (final (n, q) in r.items) {
-      _items[q] = GenItemRef(r.draftId, n, genFinalOf(q), serverN: genMetaOf(q)?.n);
+    for (var i = 0; i < r.items.length; i++) {
+      final (n, q) = r.items[i];
+      _items[q] = GenItemRef(r.draftOf(i), n, genFinalOf(q), serverN: genMetaOf(q)?.n);
     }
   }
 

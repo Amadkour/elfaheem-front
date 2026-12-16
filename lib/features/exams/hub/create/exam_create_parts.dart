@@ -286,14 +286,19 @@ class _CreateWhereBodyState extends State<CreateWhereBody> {
         AppSearchField(hint: t('ابحث عن مقرر', 'Search for a course'), onChanged: (v) => setState(() => _q = v)),
         _gap,
       ],
-      for (final p in list) ...[
+      for (final (i, p) in list.indexed) ...[
+        if (_spaceHead(list, i) case final head?) ...[
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: AppSpace.sm, bottom: AppSpace.xs),
+            child: Text(head, style: AppType.label(context)),
+          ),
+        ],
         SetupChoiceTile(
           key: ValueKey('create.place.${p.courseId}.${p.orgId}'),
           icon: p.courseId != null ? Icons.menu_book_rounded : (p.orgId != null ? Icons.apartment_rounded : Icons.person_outline_rounded),
           title: p.name.trim().isNotEmpty ? p.name : (widget.orgNames[p.orgId]?.trim().isNotEmpty ?? false) ? widget.orgNames[p.orgId]! : t('المؤسسة', 'The organization'),
           subtitle: _sub(p),
           selected: _isSelected(p),
-          trailing: widget.multi && p.courseId != null ? _tick(context, _isSelected(p)) : null,
           onTap: () => widget.onPick(p),
         ),
         _gap,
@@ -301,15 +306,22 @@ class _CreateWhereBodyState extends State<CreateWhereBody> {
     ]);
   }
 
+  /// With several courses ticked (D-2463), a header over each space's first course, when there is more than one space.
+  String? _spaceHead(List<NewExamPlace> list, int i) {
+    if (!widget.multi) return null;
+    final p = list[i];
+    if (p.courseId == null) return null;
+    final spaces = {for (final x in list) if (x.courseId != null) x.orgId};
+    if (spaces.length < 2) return null;
+    final first = list.indexWhere((x) => x.courseId != null && x.orgId == p.orgId);
+    if (first != i) return null;
+    return p.orgId == null ? t('دوراتك الشخصية', 'Your own courses') : (widget.orgNames[p.orgId] ?? t('المؤسسة', 'The organization'));
+  }
+
   bool _isSelected(NewExamPlace p) {
     final s = widget.selected;
     if (!widget.multi || p.courseId == null || s == null || s.courseId == null) return s == p;
     return s.orgId == p.orgId && widget.selectedCourseIds.contains(p.courseId);
-  }
-
-  Widget _tick(BuildContext context, bool on) {
-    final c = context.colors;
-    return Icon(on ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: on ? c.primary : c.textLight);
   }
 
   String? _sub(NewExamPlace p) {

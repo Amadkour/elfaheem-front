@@ -91,6 +91,11 @@ Future<void> openExamCreateWizard(BuildContext context, {int? orgId, int? course
 List<NewExamPlace> createPlaces(AllExamsData data, Map<int, String> orgs, {int? orgId}) {
   final courses = newExamPlaces(data);
   final personal = courses.removeLast();
+  // grouped by space (own courses first), by name inside: the «الدورات» step heads each space (D-2463)
+  courses.sort((a, b) {
+    final o = (a.orgId ?? -1).compareTo(b.orgId ?? -1);
+    return o != 0 ? o : a.name.compareTo(b.name);
+  });
   final out = <NewExamPlace>[
     ...courses,
     for (final e in (orgs.entries.toList()..sort((a, b) => a.value.compareTo(b.value)))) (courseId: null, orgId: e.key, name: e.value),
@@ -220,6 +225,12 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     final home = _plan.exam.courseId;
     final cid = p.courseId;
     setState(() {
+      if (_sharedOn && cid != null && home != null && p.orgId != _plan.place?.orgId && _plan.extraCourseIds.isNotEmpty) {
+        // several courses are ticked: a course of another space is refused in words, the ticks stay
+        showAppNotice(t('هذه الدورة في مكان آخر. الاختبار الواحد يجمع دورات من المكان نفسه فقط (دوراتك الشخصية أو دورات مؤسسة واحدة)',
+            'This course is in another space. One exam joins courses of the same space only (your own courses, or one organization\'s)'), error: true);
+        return;
+      }
       if (!_sharedOn || cid == null || home == null || p.orgId != _plan.place?.orgId) {
         _plan.setPlace(p);
         return;
@@ -837,7 +848,9 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   Future<void> _generate() async {
     final q = _plan.exam;
     _genOpen = true;   // the generator follows the job itself while it is open
-    final got = await openExamGenerator(context, courseId: q.courseId!, orgId: q.orgId, avoidPrompts: [for (final x in q.questions) x.prompt]);
+    // several courses (D-2463): the generator lists every course's content and writes from each one picked
+    final got = await openExamGenerator(context,
+        courseId: q.courseId!, orgId: q.orgId, avoidPrompts: [for (final x in q.questions) x.prompt], courses: [for (final c in _chosen) (c.id, c.title)]);
     _genOpen = false;
     if (!mounted) return;
     if (got == null || got.items.isEmpty) {
