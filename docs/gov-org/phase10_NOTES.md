@@ -117,3 +117,4 @@ Not fixed (low): any member can read reward schemes and try drafts; a self-decla
 Front follow-up: show `entitlements == null` gracefully; map `defense_not_held`, `person_not_member`, `dept_not_found`, `number_invalid`, `list_invalid`, `publication_invalid` in `orgErrorText`.
 
 Spec: ethics, projects and agreements are NOT required in Phase 10. The Phase 10 row asks for "All PGR ACs; E2E-10, E2E-11, E2E-12 complete"; none of PGR-AC1 … AC17 or E2E-10/11/12 names EthicsApplication, ResearchProject or Agreement (Agreement belongs to B9).
+- Follow-up fix (back, D-2679): a self-declared Scopus/WoS paper no longer counts toward PGR-R18 until Research verifies it (`POST /publications/{id}/verify`); the checklist names it «بانتظار التحقق». Front: regenerate `test/contract/api_paths.json`, show `status_ar` and a Verify button for Research.
