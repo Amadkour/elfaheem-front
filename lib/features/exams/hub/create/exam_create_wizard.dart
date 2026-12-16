@@ -331,7 +331,10 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       if (fixedCourse != null) {
         final known = places.where((p) => p.courseId == fixedCourse).firstOrNull;
         _plan.setPlace(known ?? (courseId: fixedCourse, orgId: widget.page.orgId, name: ''));
-        _whereNeeded = false;
+        // opened from a course: with shared exams on, the «الدورات» step stays (the course ticked) when the same
+        // space has another course to add
+        final more = known != null && places.any((p) => p.courseId != null && p.courseId != fixedCourse && p.orgId == known.orgId);
+        _whereNeeded = _sharedOn && more;
       } else if (places.length == 1) {
         _plan.setPlace(places.first);
         _whereNeeded = false;
