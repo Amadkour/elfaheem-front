@@ -10,6 +10,7 @@
 //   labels                   membership statuses · cohorts · join methods · solver statuses · conflict types
 library;
 
+import 'package:flutter_education_app/config/app_config.dart' show translate;
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart' show featureDisabledText;
 import 'package:flutter_education_app/design/app_errors.dart' show appSharedFix, showAppError;
@@ -425,6 +426,17 @@ String _orgErrorBase(ApiException e) {
   if (c == 'generation_blocked') {        // schedule_auto.preconditions: the exact reasons, in the user's language
     final rs = asMapList(asMap(ApiException.asMap(e.body)?['detail'])['reasons']);
     if (rs.isNotEmpty) return rs.map((r) => t('${r['text_ar']}', '${r['text_en']}')).join(' · ');
+  }
+  if (e.statusCode == 429 || c == 'rate_limited') {   // the public pages' hourly share (gov-org B9, signed-out routes)
+    return t('كثرت المحاولات؛ برجاء المحاولة مرة أخرى بعد قليل.', 'Too many attempts; please try again a little later.');
+  }
+  if (c == 'number_invalid') {                        // a field-level text: which field wants the whole number
+    final f = asStr(asMap(ApiException.asMap(e.body)?['detail'])['field']);
+    final label = f.isEmpty ? '' : translate('gov.slc_field_$f');
+    if (label.isNotEmpty && label != 'gov.slc_field_$f') {
+      return t('أدخل رقماً صحيحاً في «$label».', 'Enter a whole number in "$label".');
+    }
+    return t('أدخل رقماً صحيحاً.', 'Enter a whole number.');
   }
   if (c == 'feature_disabled') {            // a kill switch the server names: the AI controls by name (D-781)
     final f = asStr(asMap(ApiException.asMap(e.body)?['detail'])['feature']);
