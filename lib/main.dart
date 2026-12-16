@@ -73,6 +73,8 @@ import 'design/export/export_studio_api.dart' show exportLinkTokenFromRoute;
 import 'package:flutter_education_app/features/exports/export_link_open_page.dart' show ExportLinkPending;
 import 'package:flutter_education_app/features/org/govorg/go_activation.dart' show GoActivationLinkPage, GoActivationPending, goActivationCodeFromRoute;
 import 'package:flutter_education_app/features/org/govorg/go_space_pages.dart' show GoQrReportPage, goSpaceLinkFromRoute;
+import 'package:flutter_education_app/features/org/govorg/go_prw_pages.dart' show GoAssetPublicPage;
+import 'package:flutter_education_app/features/org/govorg/go_prw_models.dart' show goAssetLinkFromRoute;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistantHost;
 import 'features/org/org_invitation_prompt.dart' show OrgInvitationPromptHost;
@@ -866,6 +868,11 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
     final spaceLink = goSpaceLinkFromRoute(settings.name);
     if (spaceLink != null) {
       return _fade(GoQrReportPage(orgId: spaceLink.$1, token: spaceLink.$2), settings);
+    }
+    // /gov/asset/<org>/<token> — an asset identity QR (gov-org B3, PRW-AC13): public; name, tag and the fault button only
+    final assetLink = goAssetLinkFromRoute(settings.name);
+    if (assetLink != null) {
+      return _fade(GoAssetPublicPage(orgId: assetLink.$1, token: assetLink.$2), settings);
     }
     final link = DeepLinkService.parse(settings.name); // /c/12?ref=5
     if (link != null) {
