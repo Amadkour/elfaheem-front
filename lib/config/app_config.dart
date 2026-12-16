@@ -44,6 +44,10 @@ class AppConfig {
   /// Set from the theme / platform-settings response (ThemeConfigProvider); true until the server says otherwise.
   static bool orgsEnabled = true;
 
+  /// True when the server says at least one organization has gov-org switched on (D-2721): only then the login screen
+  /// offers «تفعيل حساب طالب مرشّح». The deep link keeps working regardless.
+  static bool govOrgActivation = false;
+
   /// Notifies when [orgsEnabled] flips (the org gate screen and home tabs listen to it).
   static final ValueNotifier<bool> orgsEnabledNotifier = ValueNotifier<bool>(true);
 

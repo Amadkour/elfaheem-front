@@ -326,10 +326,11 @@ class _LoginScreenState extends State<LoginScreen> {
             child: _QuietLink(label: 'cv_entry_title'.tr, onTap: () => openCertVerify(context)),
           ),
           // a nominated student of a faculty (gov-org Q-27): the code of the nomination letter, kept for after sign-in
-          ParentComponent(
-            featureKey: 'org.gov_org',
-            child: _QuietLink(label: 'gov.act_entry'.tr, onTap: () => goAskActivationCode(context)),
-          ),
+          if (AppConfig.govOrgActivation)
+            ParentComponent(
+              featureKey: 'org.gov_org',
+              child: _QuietLink(label: 'gov.act_entry'.tr, onTap: () => goAskActivationCode(context)),
+            ),
           // institutions apply here; the platform team approves them before any dashboard opens
           ParentComponent(
             featureKey: 'register.organization',
