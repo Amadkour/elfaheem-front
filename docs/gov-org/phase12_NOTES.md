@@ -82,3 +82,17 @@ B4 / B5 / B8 already exist but register no KPI provider yet (cheap follow-up: `K
   (`/qa/surveys`), no front list yet.
 - Audits: API + tests only; the front shows the improvement board (`GoQaBoardPage`) read-only — creating audits and
   moving actions is API-only for now.
+
+## Review (2026-12-16, back 91dc3bd0)
+
+Fixed (back): 0249 downgrade now refuses while any oversight table holds rows (D-1697, like 0238/0239); legal
+break-glass checks the permission before the case lookup (the 403/404 split revealed a case id); `lead/nudge` refuses
+a request outside a unit head's `reports.view` scope; `ov/tick` alerts a breach once per state (danger, overdue) via an
+audit marker instead of on every tick; DPO retention «due for review» hides the subject of restricted/vault letters
+(the «رفع لرئيس الجامعة» letter carries an investigation subject). e2e_govorg_oversight: 262/262 on SQLite.
+
+Round 2 (coordinator's decisions): `GET /qa/shelf` is staff only (403 for students and guests); `_pin_source` refuses
+restricted requests too; `bottleneck_cell` shows only the number of a restricted request to an org-wide reader who
+cannot open it; legal `acl_user_ids` must be org members (422 `acl_not_member`); a malformed `detected_at` is 422
+`detected_at_invalid`. e2e_govorg_oversight: 275/275. Front: `due_for_review[].subject` and a bottleneck item's `title`
+may be null (show the number and «سري»); the shelf entry must hide for non-staff.
