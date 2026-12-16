@@ -1,0 +1,234 @@
+{
+ "gov_tt_all_locked": {
+  "ar": "كل هذه اللقاءات مقفلة.",
+  "en": "All these meetings are locked."
+ },
+ "gov_tt_all_slots": {
+  "ar": "كل المواعيد",
+  "en": "Every slot"
+ },
+ "gov_tt_best": {
+  "ar": "أفضل المواعيد",
+  "en": "Best slots"
+ },
+ "gov_tt_best_none": {
+  "ar": "لا يوجد موعد متاح لهذا اللقاء. افتح «الملاحظات» لعرض الحلول.",
+  "en": "No slot is available for this meeting. Open Notes for the fixes."
+ },
+ "gov_tt_close": {
+  "ar": "إغلاق",
+  "en": "Close"
+ },
+ "gov_tt_continues": {
+  "ar": "يستمر: {t}",
+  "en": "Continues: {t}"
+ },
+ "gov_tt_d_fri": {
+  "ar": "الجمعة",
+  "en": "Friday"
+ },
+ "gov_tt_d_mon": {
+  "ar": "الاثنين",
+  "en": "Monday"
+ },
+ "gov_tt_d_sat": {
+  "ar": "السبت",
+  "en": "Saturday"
+ },
+ "gov_tt_d_sun": {
+  "ar": "الأحد",
+  "en": "Sunday"
+ },
+ "gov_tt_d_thu": {
+  "ar": "الخميس",
+  "en": "Thursday"
+ },
+ "gov_tt_d_tue": {
+  "ar": "الثلاثاء",
+  "en": "Tuesday"
+ },
+ "gov_tt_d_wed": {
+  "ar": "الأربعاء",
+  "en": "Wednesday"
+ },
+ "gov_tt_fit_hard": {
+  "ar": "يجب حلُّه",
+  "en": "Must be fixed"
+ },
+ "gov_tt_fit_ok": {
+  "ar": "سليم",
+  "en": "Fine"
+ },
+ "gov_tt_fit_warn": {
+  "ar": "يُستحسن مراجعته",
+  "en": "Worth a review"
+ },
+ "gov_tt_free": {
+  "ar": "لا لقاءات",
+  "en": "No meetings"
+ },
+ "gov_tt_grid_none": {
+  "ar": "تعذَّر عرض الجدول.",
+  "en": "The timetable could not be shown."
+ },
+ "gov_tt_here_now": {
+  "ar": "موعده الحالي",
+  "en": "Its current slot"
+ },
+ "gov_tt_instructor_n": {
+  "ar": "محاضر {n}",
+  "en": "Instructor {n}"
+ },
+ "gov_tt_k_lab": {
+  "ar": "عملي",
+  "en": "Lab"
+ },
+ "gov_tt_k_lecture": {
+  "ar": "محاضرة",
+  "en": "Lecture"
+ },
+ "gov_tt_k_section": {
+  "ar": "سكشن",
+  "en": "Section"
+ },
+ "gov_tt_lens_group": {
+  "ar": "مجموعة",
+  "en": "Group"
+ },
+ "gov_tt_lens_instructor": {
+  "ar": "محاضر",
+  "en": "Instructor"
+ },
+ "gov_tt_lens_pick": {
+  "ar": "اختر",
+  "en": "Choose"
+ },
+ "gov_tt_lens_room": {
+  "ar": "قاعة",
+  "en": "Room"
+ },
+ "gov_tt_lock": {
+  "ar": "قفل",
+  "en": "Lock"
+ },
+ "gov_tt_lock_all": {
+  "ar": "قفل كل ما وُزِّع",
+  "en": "Lock everything placed"
+ },
+ "gov_tt_lock_day": {
+  "ar": "قفل اليوم",
+  "en": "Lock the day"
+ },
+ "gov_tt_lock_day_n": {
+  "ar": "قفل يوم {d}",
+  "en": "Lock {d}"
+ },
+ "gov_tt_lock_menu": {
+  "ar": "القفل",
+  "en": "Locking"
+ },
+ "gov_tt_locked": {
+  "ar": "مقفل",
+  "en": "Locked"
+ },
+ "gov_tt_locked_hint": {
+  "ar": "هذا اللقاء مقفل؛ افتح القفل لنقله.",
+  "en": "This meeting is locked; unlock it to move it."
+ },
+ "gov_tt_move_here": {
+  "ar": "انقل هنا",
+  "en": "Move here"
+ },
+ "gov_tt_move_to": {
+  "ar": "نقل «{t}» إلى…",
+  "en": "Move “{t}” to…"
+ },
+ "gov_tt_p_even": {
+  "ar": "الأسابيع الزوجية",
+  "en": "Even weeks"
+ },
+ "gov_tt_p_every": {
+  "ar": "كل أسبوع",
+  "en": "Every week"
+ },
+ "gov_tt_p_odd": {
+  "ar": "الأسابيع الفردية",
+  "en": "Odd weeks"
+ },
+ "gov_tt_parity_q": {
+  "ar": "يتكرر اللقاء في",
+  "en": "The meeting repeats in"
+ },
+ "gov_tt_period_n": {
+  "ar": "الفترة {n}",
+  "en": "Period {n}"
+ },
+ "gov_tt_periods_n": {
+  "ar": "الفترات {a} – {b}",
+  "en": "Periods {a} – {b}"
+ },
+ "gov_tt_place_t": {
+  "ar": "وزِّع «{t}»",
+  "en": "Place “{t}”"
+ },
+ "gov_tt_redo_k": {
+  "ar": "إعادة (Ctrl+Y)",
+  "en": "Redo (Ctrl+Y)"
+ },
+ "gov_tt_retry": {
+  "ar": "أعد المحاولة",
+  "en": "Try again"
+ },
+ "gov_tt_st_blocked": {
+  "ar": "غير متاح",
+  "en": "Not available"
+ },
+ "gov_tt_st_ok": {
+  "ar": "متاح",
+  "en": "Available"
+ },
+ "gov_tt_st_warn": {
+  "ar": "متاح مع ملاحظة",
+  "en": "Available with a note"
+ },
+ "gov_tt_swap": {
+  "ar": "بدِّل",
+  "en": "Swap"
+ },
+ "gov_tt_swap_q": {
+  "ar": "بدِّل «{a}» مع «{b}»؟ يتحقق الخادم من صحة التبديل في الاتجاهين.",
+  "en": "Swap “{a}” with “{b}”? The server checks the swap both ways."
+ },
+ "gov_tt_swap_with": {
+  "ar": "بدِّل مع «{t}»",
+  "en": "Swap with “{t}”"
+ },
+ "gov_tt_tray": {
+  "ar": "غير موزَّع",
+  "en": "Unplaced"
+ },
+ "gov_tt_tray_empty": {
+  "ar": "وُزِّعت كل اللقاءات.",
+  "en": "Every meeting is placed."
+ },
+ "gov_tt_tray_hint": {
+  "ar": "اضغط لاختيار موعد",
+  "en": "Tap to choose a slot"
+ },
+ "gov_tt_undo_k": {
+  "ar": "تراجع (Ctrl+Z)",
+  "en": "Undo (Ctrl+Z)"
+ },
+ "gov_tt_unlock": {
+  "ar": "فتح القفل",
+  "en": "Unlock"
+ },
+ "gov_tt_unplace": {
+  "ar": "أعده إلى غير الموزَّع",
+  "en": "Back to unplaced"
+ },
+ "gov_tt_zone": {
+  "ar": "الأوقات بتوقيت {z}",
+  "en": "Times in {z}"
+ }
+}

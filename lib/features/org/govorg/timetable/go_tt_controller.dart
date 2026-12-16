@@ -12,6 +12,13 @@ import 'go_tt_models.dart';
 
 enum GoTtLens { group, room, instructor }
 
+/// `/ops` answers the findings of the CHANGED blocks only: drop the old findings that name a changed block, keep the
+/// rest, add the new ones (never overwrite the whole list with the partial answer).
+List<GoTtFinding> goTtMergeFindings(List<GoTtFinding> old, List<String> changed, List<GoTtFinding> fresh) {
+  final ch = changed.toSet();
+  return [for (final f in old) if (!f.keys.any(ch.contains)) f, ...fresh];
+}
+
 class GoTtController extends ChangeNotifier {
   GoTtController(this.api, this.versionId);
 
@@ -136,7 +143,7 @@ class GoTtController extends ChangeNotifier {
     try {
       final r = await api.ops(versionId, ops, b.revision, label: label);
       if (optimistic != null) {
-        board = board!.copyWith(revision: r.revision, findings: r.findings, canUndo: true, canRedo: false);
+        board = board!.copyWith(revision: r.revision, findings: goTtMergeFindings(board!.findings, r.changed, r.findings), canUndo: true, canRedo: false);
         busy = false;
         notifyListeners();
         _noteSkipped(r);
