@@ -3,7 +3,8 @@
 //   TeacherShelfSection    the student home's bookcase (StudentShelfCard) over the /me/home `shelf` block: the top
 //                          shelf holds my courses and study subjects (the students at each spine's foot, a "Draft"
 //                          ribbon on an unpublished one, "+" → the course form), the bottom shelf my store books (the
-//                          sales at the foot, a ribbon while one is not published); the knob opens TeacherLibraryPage
+//                          sales at the foot, a ribbon while one is not published); the knob opens My courses
+//                          (the library itself, D-2470), or TeacherLibraryPage when that tab is switched off
 //   teacherShelfCourses()  the shelf's courses as spines (plain values, tested)
 //   teacherShelfBooks()    the shelf's books as spines (plain values, tested)
 //   TeacherNeedsPanel      the hero's "Needs you" glass panel: the to-do top 3, else the pending counts, else "all
@@ -114,7 +115,10 @@ class TeacherShelfSection extends StatelessWidget {
   final TeacherShelf shelf;
   final ValueChanged<int> onOpenCourse;
   final ValueChanged<int>? onOpenBook;
-  final VoidCallback? onNewCourse, onStore, onAllCourses;
+  final VoidCallback? onNewCourse, onStore;
+
+  /// The knob: My courses, which is the library (D-2470); null (the tab switched off) opens the cabinet instead.
+  final VoidCallback? onAllCourses;
 
   @override
   Widget build(BuildContext context) {
@@ -134,14 +138,13 @@ class TeacherShelfSection extends StatelessWidget {
       addHint: 'th_c1_add_hint'.tr,
       emptyLine: 'th_c1_empty'.tr,
       legend: ['th_c1_legend_courses'.tr, if (shelf.storeEnabled) 'th_c1_legend_books'.tr],
-      onAll: () => Navigator.of(context).push(libraryCabinetRoute(
+      onAll: onAllCourses ?? () => Navigator.of(context).push(libraryCabinetRoute(
         builder: (_) => TeacherLibraryPage(
           courses: courses,
           books: books,
           coursesTotal: shelf.coursesTotal,
           booksTotal: shelf.booksTotal,
           onNewCourse: onNewCourse,
-          onAllCourses: onAllCourses,
           onStore: store,
         ),
       )),

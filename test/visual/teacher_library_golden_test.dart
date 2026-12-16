@@ -90,7 +90,6 @@ Widget _page(TeacherShelf s, {int? coursesTotal, int? booksTotal}) => TeacherLib
       coursesTotal: coursesTotal,
       booksTotal: booksTotal,
       onNewCourse: () {},
-      onAllCourses: () {},
       onStore: () {},
     );
 
