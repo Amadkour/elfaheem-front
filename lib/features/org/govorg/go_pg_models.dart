@@ -115,12 +115,15 @@ class GoPgMilestone {
 }
 
 class GoPgCommittee {
-  const GoPgCommittee({required this.id, this.status = '', this.members = const [], this.chair, this.expiresOn, this.defenseOn, this.outcome});
+  const GoPgCommittee({required this.id, this.status = '', this.members = const [], this.chair, this.expiresOn, this.defenseOn, this.outcome, this.entitlements});
 
   final int id;
   final String status;
   final List<String> members;
   final String? chair, expiresOn, defenseOn, outcome;
+
+  /// The pay lines of the defense; null for the student, the supervisors and anyone outside Financial Affairs (the server hides them).
+  final GoPgEntitlements? entitlements;
 
   factory GoPgCommittee.fromJson(Map<String, dynamic> j) => GoPgCommittee(
         id: asInt(j['id']),
@@ -130,6 +133,20 @@ class GoPgCommittee {
         expiresOn: asStrOrNull(j['expires_on']),
         defenseOn: asStrOrNull(j['defense_on']),
         outcome: asStrOrNull(j['outcome']),
+        entitlements: j['entitlements'] is Map ? GoPgEntitlements.fromJson(asMap(j['entitlements'])) : null,
+      );
+}
+
+/// «مستحقات الإشراف والمناقشة»: one line per supervisor or examiner; where the lines were sent.
+class GoPgEntitlements {
+  const GoPgEntitlements({this.lines = const [], this.sentTo = ''});
+
+  final List<({String kind, String name})> lines;
+  final String sentTo;
+
+  factory GoPgEntitlements.fromJson(Map<String, dynamic> j) => GoPgEntitlements(
+        lines: [for (final l in asMapList(j['lines'])) (kind: asStr(l['kind']), name: asStr(l['name']))],
+        sentTo: asStr(j['sent_to']),
       );
 }
 
@@ -306,12 +323,16 @@ class GoPgCalc {
 }
 
 class GoPgPublication {
-  const GoPgPublication({required this.id, this.title = '', this.venue, this.index, this.quartile, this.year});
+  const GoPgPublication({required this.id, this.title = '', this.venue, this.index, this.quartile, this.year, this.verified = true, this.raw = const {}});
 
   final int id;
   final String title;
   final String? venue, index, quartile;
   final int? year;
+
+  /// False for a self-declared paper until Research verifies it («بانتظار التحقق»).
+  final bool verified;
+  final Map<String, dynamic> raw;
 
   factory GoPgPublication.fromJson(Map<String, dynamic> j) => GoPgPublication(
         id: asInt(j['id']),
@@ -320,6 +341,8 @@ class GoPgPublication {
         index: asStrOrNull(j['index']),
         quartile: asStrOrNull(j['quartile']),
         year: _intOrNull(j['year']),
+        verified: j['verified'] != false,
+        raw: j,
       );
 }
 

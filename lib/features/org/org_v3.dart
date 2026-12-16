@@ -72,6 +72,13 @@ Future<OrgCall> orgCall(Future<dynamic> Function() fn, {String? ok, bool quiet =
 // ═════════════════════════════════════════════════════════════════════════════
 
 Map<String, String> _codeTexts() => {
+      // gov-org Phase 10 (B7): the postgraduate journey, research rewards and the library
+      'defense_not_held': t('لم تُعقد المناقشة بعد', 'The defense has not been held yet'),
+      'pg_state': t('لا يسمح وضع القيد الحالي بهذا الإجراء', 'The enrollment status does not allow this action'),
+      'person_not_member': t('الشخص المختار ليس عضوًا في الكلية', 'The chosen person is not a member of the faculty'),
+      'number_invalid': t('أدخل رقمًا صحيحًا', 'Enter a valid number'),
+      'date_invalid': t('التاريخ غير صحيح', 'The date is not valid'),
+      'list_invalid': t('القائمة غير صحيحة', 'The list is not valid'),
       // platform settings (super admin): master switch · creation fee · org features · region
       'orgs_disabled': t('خدمة المؤسسات متوقفة حالياً من إدارة المنصة', 'Organizations are currently unavailable on this platform'),
       'org_fee_required': t('ادفع رسوم إنشاء المؤسسة أولاً ثم أرسل الطلب', 'Pay the organization fee first, then send the request'),

@@ -1913,6 +1913,7 @@
   "POST /api/v1/org/orgs/{org_id:int}/govorg/pg/mobility",
   "POST /api/v1/org/orgs/{org_id:int}/govorg/pg/mobility/{mid:int}/{action}",
   "POST /api/v1/org/orgs/{org_id:int}/govorg/pg/publications",
+  "POST /api/v1/org/orgs/{org_id:int}/govorg/pg/publications/{pid:int}/verify",
   "POST /api/v1/org/orgs/{org_id:int}/govorg/pg/radar/extension_memos",
   "POST /api/v1/org/orgs/{org_id:int}/govorg/pg/schemes",
   "POST /api/v1/org/orgs/{org_id:int}/govorg/pg/schemes/{sid:int}/{action}",

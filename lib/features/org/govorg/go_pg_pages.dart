@@ -13,13 +13,14 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
 import '../../admin/admin_common.dart' show askText;
-import '../governance/gov_ui.dart' show pickGovPerson;
+import '../governance/gov_ui.dart' show pickGovDate, pickGovPerson;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
 import 'go_acad_pages.dart' show GoNoticeLine;
 import 'go_common.dart';
 import 'go_models.dart';
 import 'go_pg_api.dart';
+import 'go_pg_forms.dart';
 import 'go_pg_models.dart';
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
@@ -54,11 +55,12 @@ GovStatusChip _chip(String label, String status) => GovStatusChip(label: label, 
 // ═════ the sector home ═════
 
 class GoPgHomeBody extends StatelessWidget {
-  const GoPgHomeBody({super.key, required this.home, this.onArea, this.onRadar});
+  const GoPgHomeBody({super.key, required this.home, this.onArea, this.onRadar, this.onProfiles, this.onSchemes, this.onPubs});
 
   final GoPgHome home;
   final ValueChanged<String>? onArea;
   final ValueChanged<GoPgRadarItem>? onRadar;
+  final VoidCallback? onProfiles, onSchemes, onPubs;
 
   static const areas = {
     'postgraduate': Icons.school_rounded,
@@ -88,6 +90,15 @@ class GoPgHomeBody extends StatelessWidget {
             if (home.radar.isEmpty) AppEmpty(icon: Icons.radar_rounded, title: gs('pg_radar_none')),
             for (final r in home.radar) _RadarTile(item: r, onTap: onRadar == null ? null : () => onRadar!(r)),
           ]),
+          if (onProfiles != null) AppActionCard(icon: Icons.menu_book_rounded, title: gs('pg_pf_title'), subtitle: gs('pg_pf_sub'), onTap: onProfiles),
+        ],
+        if (home.can['research'] == true && onPubs != null) ...[
+          _gap,
+          AppActionCard(icon: Icons.fact_check_rounded, title: gs('pg_pubs_title'), subtitle: gs('pg_pubs_sub'), onTap: onPubs),
+        ],
+        if (home.can['research'] == true && onSchemes != null) ...[
+          _gap,
+          AppActionCard(icon: Icons.workspace_premium_rounded, title: gs('pg_sc_title'), subtitle: gs('pg_sc_sub'), onTap: onSchemes),
         ],
       ]);
 }
@@ -134,6 +145,9 @@ class GoPgHomePage extends StatelessWidget {
             'cultural' => GoPgMobilityPage(orgId: orgId),
             _ => GoPgDeskPage(orgId: orgId),
           }),
+          onProfiles: () => goPush(context, GoPgProfilesPage(orgId: orgId)),
+          onSchemes: () => goPush(context, GoPgSchemesPage(orgId: orgId)),
+          onPubs: () => goPush(context, GoPgPubsPage(orgId: orgId)),
           onRadar: (r) {
             if (r.enrollmentId != null) goPush(context, GoPgFilePage(orgId: orgId, id: r.enrollmentId!));
           },
@@ -271,10 +285,11 @@ class GoPgRoad extends StatelessWidget {
 }
 
 class GoPgFileBody extends StatelessWidget {
-  const GoPgFileBody({super.key, required this.file, this.onAction});
+  const GoPgFileBody({super.key, required this.file, this.onAction, this.onCommittee});
 
   final GoPgFile file;
   final ValueChanged<String>? onAction;
+  final void Function(int id, String action)? onCommittee;
 
   List<String> get actions {
     if (!file.canManage) return const [];
@@ -283,6 +298,7 @@ class GoPgFileBody extends StatelessWidget {
       if (s == 'enrolled') 'proposal',
       if (s == 'enrolled' || s == 'proposal_stage') 'supervisors',
       if (s == 'thesis_registered') 'readiness',
+      if (s == 'ready_for_defense') 'committee',
       if (s == 'corrections') 'corrections_done',
       if (s == 'defended') 'award_memo',
       if (s == 'suspended') 'resume',
@@ -356,6 +372,20 @@ class GoPgFileBody extends StatelessWidget {
               _gap,
               Text(c.members.join('، '), style: AppType.body(context)),
               if (c.chair != null) Text(gs('pg_chair').replaceAll('{n}', c.chair!), style: AppType.meta(context)),
+              if (c.entitlements != null) ...[
+                _gap,
+                Text(gs('pg_pay_title'), style: AppType.bodyStrong(context)),
+                for (final l in c.entitlements!.lines) Text('${gs('pg_pay_${l.kind}')}: ${l.name}', style: AppType.meta(context)),
+                if (c.entitlements!.sentTo.isNotEmpty) Text(gs('pg_pay_to_${c.entitlements!.sentTo}'), style: AppType.meta(context)),
+              ],
+              if (file.canManage && onCommittee != null && (c.status == 'proposed' || c.status == 'approved')) ...[
+                _gap,
+                Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
+                  if (c.status == 'proposed') AppButton(label: gs('pg_cm_do_approve'), onPressed: () => onCommittee!(c.id, 'approve')),
+                  if (c.status == 'approved') AppButton(label: gs('pg_cm_do_defense'), variant: AppButtonVariant.secondary, onPressed: () => onCommittee!(c.id, 'defense')),
+                  if (c.status == 'approved' && c.defenseOn != null) AppButton(label: gs('pg_cm_do_outcome'), onPressed: () => onCommittee!(c.id, 'outcome')),
+                ]),
+              ],
             ]),
         ]),
       ],
@@ -368,8 +398,45 @@ class GoPgFilePage extends StatelessWidget {
 
   final int orgId, id;
 
-  Future<void> _act(BuildContext context, GoPgApi api, String a, Future<void> Function() reload) async {
+  /// Approve (the Vice President's decision reference), set the defense date, record the outcome.
+  Future<void> _committee(BuildContext context, GoPgApi api, int cid, String a, Future<void> Function() reload) async {
+    Map<String, dynamic>? body;
+    if (a == 'approve') {
+      final ref = await askText(context, title: gs('pg_cm_approval_ref'));
+      if (ref == null || ref.trim().isEmpty) return;
+      body = {'approval_ref': ref.trim()};
+    } else if (a == 'defense') {
+      final d = await pickGovDate(context, initial: DateTime.now().add(const Duration(days: 15)), first: DateTime.now(), last: DateTime.now().add(const Duration(days: 400)));
+      if (d == null || !context.mounted) return;
+      final place = await askText(context, title: gs('pg_cm_place'));
+      body = {'date': '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}', if ((place ?? '').trim().isNotEmpty) 'place': place!.trim()};
+    } else {
+      final out = await showAppSheet<String>(
+        context,
+        (ctx) => ListView(shrinkWrap: true, padding: _pad, children: [
+          Text(gs('pg_cm_do_outcome'), style: AppType.section(ctx)),
+          for (final o in const ['accepted', 'accepted_with_corrections', 'resubmit', 'rejected']) ListTile(title: Text(gs('pg_cm_out_$o')), onTap: () => Navigator.pop(ctx, o)),
+        ]),
+      );
+      if (out == null || !context.mounted) return;
+      body = {'outcome': out};
+      if (out == 'resubmit') {
+        final ref = await askText(context, title: gs('pg_cm_council_ref'));
+        if (ref == null || ref.trim().isEmpty) return;
+        body['faculty_council_ref'] = ref.trim();
+      }
+    }
+    final r = await orgCall(() => api.committeeAction(cid, a, body!), ok: gs('pg_saved'));
+    if (r.ok) await reload();
+  }
+
+  Future<void> _act(BuildContext context, GoPgApi api, String a, Future<void> Function() reload, String degree) async {
     Map<String, dynamic> body = const {};
+    if (a == 'committee') {
+      final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => GoPgCommitteePage(orgId: orgId, enrollmentId: id, degree: degree)));
+      if (sent == true) await reload();
+      return;
+    }
     if (a == 'supervisors') {
       final p = await pickGovPerson(context, orgId, title: gs('pg_do_supervisors'));
       if (p == null) return;
@@ -391,7 +458,11 @@ class GoPgFilePage extends StatelessWidget {
       title: gs('pg_file_title'),
       child: GoLoader<GoPgFile>(
         load: () => api.file(id),
-        builder: (context, f, reload) => GoPgFileBody(file: f, onAction: (a) => _act(context, api, a, reload)),
+        builder: (context, f, reload) => GoPgFileBody(
+          file: f,
+          onAction: (a) => _act(context, api, a, reload, f.row.degree),
+          onCommittee: (cid, a) => _committee(context, api, cid, a, reload),
+        ),
       ),
     );
   }
@@ -537,6 +608,54 @@ class GoPgCalcBody extends StatelessWidget {
       ]);
 }
 
+/// The papers: a self-declared one shows «بانتظار التحقق» and Research staff verify it.
+class GoPgPubsBody extends StatelessWidget {
+  const GoPgPubsBody({super.key, required this.pubs, this.onVerify});
+
+  final List<GoPgPublication> pubs;
+  final ValueChanged<GoPgPublication>? onVerify;
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: _pad, children: [
+        if (pubs.isEmpty) AppEmpty(icon: Icons.article_rounded, title: gs('pg_pubs_none')),
+        for (final p in pubs)
+          _card(context, [
+            Text(p.title, style: AppType.bodyStrong(context)),
+            _gap,
+            _chips([
+              if ((p.venue ?? '').isNotEmpty) AppStatusBadge(label: p.venue!, dense: true),
+              if ((p.quartile ?? '').isNotEmpty) AppStatusBadge(label: p.quartile!, dense: true),
+              AppStatusBadge(label: gs(p.verified ? 'pg_pub_verified' : 'pg_pub_waiting'), tone: p.verified ? AppTone.success : AppTone.warning, dense: true),
+            ]),
+            if (!p.verified && onVerify != null) ...[_gap, AppButton(label: gs('pg_pub_verify'), onPressed: () => onVerify!(p))],
+          ]),
+      ]);
+}
+
+class GoPgPubsPage extends StatelessWidget {
+  const GoPgPubsPage({super.key, required this.orgId});
+
+  final int orgId;
+
+  @override
+  Widget build(BuildContext context) {
+    final api = GoPgApi(orgId);
+    return OrgPushedPage(
+      title: gs('pg_pubs_title'),
+      child: GoLoader<List<GoPgPublication>>(
+        load: () => api.publications(mine: false),
+        builder: (context, ps, reload) => GoPgPubsBody(
+          pubs: ps,
+          onVerify: (p) async {
+            final r = await orgCall(() => api.verifyPublication(p.id), ok: gs('pg_pub_verified_done'));
+            if (r.ok) await reload();
+          },
+        ),
+      ),
+    );
+  }
+}
+
 class GoPgClaimsPage extends StatelessWidget {
   const GoPgClaimsPage({super.key, required this.orgId, this.mine = false});
 
@@ -551,7 +670,7 @@ class GoPgClaimsPage extends StatelessWidget {
       (ctx) => ListView(shrinkWrap: true, padding: _pad, children: [
         Text(gs('pg_pick_pub'), style: AppType.section(ctx)),
         if (pubs.isEmpty) AppEmpty(icon: Icons.article_rounded, title: gs('pg_pubs_none')),
-        for (final x in pubs) ListTile(title: Text(x.title), subtitle: Text([x.venue ?? '', x.quartile ?? ''].join(' ')), onTap: () => Navigator.pop(ctx, x)),
+        for (final x in pubs) ListTile(title: Text(x.title), subtitle: Text([x.venue ?? '', x.quartile ?? '', if (!x.verified) gs('pg_pub_waiting')].join(' ')), onTap: () => Navigator.pop(ctx, x)),
       ]),
     );
     if (p == null || !context.mounted) return;

@@ -30,6 +30,7 @@ class GoPgApi {
   // ── research ──────────────────────────────────────────────────────────
   Future<List<GoPgPublication>> publications({bool mine = true}) async =>
       [for (final p in asMapList(asMap(await _api.get('$base/publications?mine=$mine'))['publications'])) GoPgPublication.fromJson(p)];
+  Future<dynamic> verifyPublication(int id) => _api.post('$base/publications/$id/verify');
   Future<dynamic> addPublication(Map<String, dynamic> body) => _api.post('$base/publications', body: body);
   Future<GoPgCalc> calculate(int publicationId) async => GoPgCalc.fromJson(asMap(await _api.post('$base/calculate', body: {'publication_id': publicationId})));
   Future<List<GoPgClaim>> claims({bool mine = false}) async =>
@@ -48,4 +49,14 @@ class GoPgApi {
   Future<dynamic> lend(int userId, String title, String kind) => _api.post('$base/lib/loans', body: {'user_id': userId, 'title': title, 'kind': kind});
   Future<dynamic> loanAction(int id, String action) => _api.post('$base/lib/loans/$id/$action');
   Future<dynamic> deposit(int userId) => _api.post('$base/lib/deposits', body: {'user_id': userId});
+
+  // ── editors ───────────────────────────────────────────────────────────
+  Future<Map<String, dynamic>> profiles() async => asMap(await _api.get('$base/profiles'));
+  Future<dynamic> saveProfile(String degree, Map<String, int> numbers) => _api.put('$base/profiles/$degree', body: {'numbers': numbers});
+  Future<Map<String, dynamic>> schemes() async => asMap(await _api.get('$base/schemes'));
+  Future<dynamic> createScheme(Map<String, dynamic> body) => _api.post('$base/schemes', body: body);
+  Future<dynamic> saveScheme(int id, Map<String, dynamic> body) => _api.put('$base/schemes/$id', body: body);
+  Future<dynamic> schemeAction(int id, String action) => _api.post('$base/schemes/$id/$action');
+  Future<dynamic> tryScheme(int id, Map<String, dynamic> publication) => _api.post('$base/schemes/$id/try', body: {'publication': publication});
+  Future<dynamic> committeeAction(int id, String action, Map<String, dynamic> body) => _api.post('$base/committees/$id/$action', body: body);
 }
