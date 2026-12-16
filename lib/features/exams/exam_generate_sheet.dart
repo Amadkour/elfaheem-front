@@ -28,9 +28,11 @@ import 'hub/tea_sections.dart';
 /// null when the teacher left without generating. The five-step wizard (exam_generate_wizard.dart, generation v2);
 /// on an older server [ExamGenEntry] shows the sheet below, unchanged.
 /// [avoidPrompts]: the questions already in the exam (D-301: never written again). A job still being written for this
-/// course (the teacher left the sheet) opens on its progress.
-Future<ExamGenResult?> openExamGenerator(BuildContext context, {required int courseId, int? orgId, List<String> avoidPrompts = const []}) =>
-    showAppSheet<ExamGenResult>(context, (_) => ExamGenEntry(courseId: courseId, orgId: orgId, avoidPrompts: avoidPrompts));
+/// course (the teacher left the sheet) opens on its progress. [courses]: every course of a multi-course exam (D-2463),
+/// the home course first, with its name; two or more list each course's content and run one job per course.
+Future<ExamGenResult?> openExamGenerator(BuildContext context,
+        {required int courseId, int? orgId, List<String> avoidPrompts = const [], List<(int, String)> courses = const []}) =>
+    showAppSheet<ExamGenResult>(context, (_) => ExamGenEntry(courseId: courseId, orgId: orgId, avoidPrompts: avoidPrompts, courses: courses));
 
 class ExamGenSheet extends StatefulWidget {
   const ExamGenSheet({super.key, required this.courseId, this.orgId, this.api, this.library, this.pickFile});
