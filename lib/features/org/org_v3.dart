@@ -18,6 +18,7 @@ import '../admin/admin_common.dart';
 import 'advising/adv_texts.dart' show advCodeTexts;
 import 'governance/gov_models.dart' show govCodeTexts;
 import 'onboarding/onboarding_errors.dart' show onbCodeTexts;
+import 'govorg/go_p8_codes.dart' show govorgP8CodeTexts;
 import 'students/students_errors.dart' show studentsCodeTexts;
 import 'students/student_asks_models.dart' show askCodeTexts;
 import 'students/student_requests_api.dart' show requestsCodeTexts;
@@ -416,7 +417,7 @@ String _orgErrorBase(ApiException e) {
   }
   if (c != null) {
     final txt = _codeTexts()[c] ?? govCodeTexts()[c] ?? advCodeTexts()[c] ?? onbCodeTexts()[c] ?? studentsCodeTexts()[c]
-        ?? statusCodeTexts()[c] ?? askCodeTexts()[c] ?? requestsCodeTexts()[c];   // governance (D-057) · advising · student lifecycle (D-1400)
+        ?? statusCodeTexts()[c] ?? askCodeTexts()[c] ?? requestsCodeTexts()[c] ?? govorgP8CodeTexts()[c];   // governance (D-057) · advising · student lifecycle (D-1400)
     if (txt != null) {
       if (c == 'too_many_attempts') {
         final m = asInt(asMap(ApiException.asMap(e.body)?['detail'])['retry_after_minutes']);

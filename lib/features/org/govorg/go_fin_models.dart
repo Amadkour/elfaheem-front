@@ -189,7 +189,7 @@ class GoAdvance {
 }
 
 class GoCharge {
-  const GoCharge({required this.id, this.name = '', this.amount = 0, this.paid = 0, this.remaining = 0, this.status = '', this.statusAr = '', this.instalments = const []});
+  const GoCharge({required this.id, this.name = '', this.amount = 0, this.paid = 0, this.refunded = 0, this.remaining = 0, this.status = '', this.statusAr = '', this.instalments = const []});
 
   factory GoCharge.fromJson(Map<String, dynamic> j) {
     final plan = j['plan'] is Map ? asMap(j['plan']) : const <String, dynamic>{};
@@ -198,6 +198,7 @@ class GoCharge {
       name: asStr(j['name_ar']),
       amount: asDouble(j['amount']),
       paid: asDouble(j['paid']),
+      refunded: asDouble(j['refunded']),
       remaining: asDouble(j['remaining']),
       status: asStr(j['status']),
       statusAr: asStr(j['status_ar']),
@@ -209,7 +210,7 @@ class GoCharge {
 
   final int id;
   final String name, status, statusAr;
-  final double amount, paid, remaining;
+  final double amount, paid, refunded, remaining;
   final List<({String dueOn, double amount, double paid})> instalments;
 }
 

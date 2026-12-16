@@ -19,6 +19,7 @@ import 'go_common.dart';
 import 'go_hr_api.dart';
 import 'go_hr_models.dart';
 import 'go_models.dart';
+import 'go_p8_hr_pages.dart';
 import 'go_requests_pages.dart' show goDate;
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
@@ -52,13 +53,13 @@ AppTone hrLeaveTone(String status) => switch (status) {
 // ═════ «خدماتي الوظيفية» ═════
 
 class GoHrHomeBody extends StatelessWidget {
-  const GoHrHomeBody({super.key, required this.home, this.cards = const [], this.onCard, this.onDeclare, this.onRoad, this.onStatement});
+  const GoHrHomeBody({super.key, required this.home, this.cards = const [], this.onCard, this.onDeclare, this.onRoad, this.onStatement, this.onPromotion, this.onPerf});
 
   final GoHrHome home;
   final List<GoLeaveCard> cards;
   final void Function(GoLeaveCard c)? onCard;
   final void Function(GoLeave l, String action)? onDeclare;
-  final VoidCallback? onRoad, onStatement;
+  final VoidCallback? onRoad, onStatement, onPromotion, onPerf;
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +89,14 @@ class GoHrHomeBody extends StatelessWidget {
       ),
       if (onRoad != null) ...[
         AppActionCard(icon: Icons.timeline_rounded, title: gs('hr_road_title'), subtitle: gs('hr_road_sub'), onTap: onRoad),
+        _gap,
+      ],
+      if (onPromotion != null && s.category == 'faculty') ...[
+        AppActionCard(icon: Icons.trending_up_rounded, title: gs('p8_promo_title'), subtitle: gs('p8_promo_sub'), onTap: onPromotion),
+        _gap,
+      ],
+      if (onPerf != null && s.category == 'employee') ...[
+        AppActionCard(icon: Icons.assignment_turned_in_rounded, title: gs('p8_perf_title'), subtitle: gs('p8_perf_sub'), onTap: onPerf),
         _gap,
       ],
       if (onStatement != null) AppActionCard(icon: Icons.description_rounded, title: gs('hr_statement'), subtitle: gs('hr_statement_sub'), onTap: onStatement),
@@ -197,6 +206,11 @@ class _GoHrHomePageState extends State<GoHrHomePage> {
               if ((await orgCall(() => _api.declare(l.id, a), ok: gs('saved'))).ok) await reload();
             },
             onRoad: () => goPush(context, GoCareerRoadPage(orgId: widget.orgId)),
+            onPromotion: () async {
+              await goPush(context, GoPromotionPage(orgId: widget.orgId));
+              await reload();
+            },
+            onPerf: () => goPush(context, GoPerfPage(orgId: widget.orgId)),
             onStatement: () async {
               final r = await orgCall(() => _api.statement());
               if (r.ok && context.mounted) {
@@ -351,13 +365,15 @@ class _GoLeaveWizardPageState extends State<GoLeaveWizardPage> {
 // ═════ Career Road ═════
 
 class GoCareerRoadBody extends StatelessWidget {
-  const GoCareerRoadBody({super.key, required this.road});
+  const GoCareerRoadBody({super.key, required this.road, this.onPerf});
 
   final GoCareerRoad road;
+  final VoidCallback? onPerf;
 
   @override
   Widget build(BuildContext context) => ListView(padding: _pad, children: [
         if (road.rankAr != null) _card([Text(road.name.isEmpty ? road.rankAr! : '${road.name} · ${road.rankAr}', style: AppType.bodyStrong(context))]),
+        if (onPerf != null) ...[AppActionCard(icon: Icons.assignment_turned_in_rounded, title: gs('p8_perf_title'), subtitle: gs('p8_perf_sub'), onTap: onPerf), _gap],
         GoSection(
           title: gs('hr_road_next'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -392,7 +408,7 @@ class GoCareerRoadPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OrgPushedPage(
         title: gs('hr_road_title'),
-        child: GoLoader<GoCareerRoad>(load: () => GoHrApi(orgId).road(userId: userId), builder: (context, r, _) => GoCareerRoadBody(road: r)),
+        child: GoLoader<GoCareerRoad>(load: () => GoHrApi(orgId).road(userId: userId), builder: (context, r, _) => GoCareerRoadBody(road: r, onPerf: userId == null ? null : () => goPush(context, GoPerfPage(orgId: orgId, userId: userId)))),
       );
 }
 
@@ -545,5 +561,11 @@ List<Widget> goHrUnitCards(BuildContext context, int orgId, GoUnit u) => [
         AppActionCard(icon: Icons.folder_shared_rounded, title: gs('hr_reg_title'), subtitle: gs('hr_reg_sub'), onTap: () => goPush(context, GoStaffRegistryPage(orgId: orgId))),
         _gap,
         AppActionCard(icon: Icons.radar_rounded, title: gs('hr_desk_title'), subtitle: gs('hr_desk_sub'), onTap: () => goPush(context, GoHrDeskPage(orgId: orgId))),
+        _gap,
+        AppActionCard(icon: Icons.gavel_rounded, title: gs('p8_dec_title'), subtitle: gs('p8_dec_sub'), onTap: () => goPush(context, GoDecisionsPage(orgId: orgId))),
+      ],
+      if (u.canManage && !u.isCouncil && u.kind != 'committee') ...[
+        _gap,
+        AppActionCard(icon: Icons.event_available_rounded, title: gs('p8_att_title'), subtitle: gs('p8_att_sub'), onTap: () => goPush(context, GoAttendancePage(orgId: orgId, deptId: u.id))),
       ],
     ];

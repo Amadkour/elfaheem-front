@@ -17,6 +17,7 @@ import 'go_common.dart';
 import 'go_fin_api.dart';
 import 'go_fin_models.dart';
 import 'go_models.dart';
+import 'go_p8_fin_pages.dart';
 import 'go_requests_pages.dart' show goDate;
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
@@ -85,6 +86,7 @@ class GoFinOverviewBody extends StatelessWidget {
         'entitlements' => Icons.workspace_premium_rounded,
         'fees' => Icons.receipt_long_rounded,
         'wallets' => Icons.account_balance_wallet_rounded,
+        'limits' => Icons.verified_user_rounded,
         'reconcile' => Icons.compare_arrows_rounded,
         _ => Icons.insert_chart_rounded,
       };
@@ -98,6 +100,10 @@ class GoFinOverviewBody extends StatelessWidget {
         if (overview.empty != null) ...[GoQuiet(overview.empty!, icon: Icons.savings_rounded), _gap],
         for (final t in overview.tiles) ...[
           AppActionCard(icon: icon(t.key), title: t.label, badge: t.count, onTap: onTile == null ? null : () => onTile!(t.key)),
+          _gap,
+        ],
+        if (overview.isHead) ...[
+          AppActionCard(icon: icon('limits'), title: gs('p8_limits_title'), onTap: onTile == null ? null : () => onTile!('limits')),
           _gap,
         ],
         GoFinNote(overview.note),
@@ -122,6 +128,10 @@ class GoFinOverviewPage extends StatelessWidget {
                 'journey' => GoJourneyPage(orgId: orgId),
                 'advances' => GoAdvancesPage(orgId: orgId),
                 'reconcile' => GoReconPage(orgId: orgId),
+                'wallets' => GoWalletsPage(orgId: orgId),
+                'entitlements' => GoCardsPage(orgId: orgId),
+                'fees' => GoSchedulesPage(orgId: orgId),
+                'limits' => GoLimitsPage(orgId: orgId),
                 _ => null,
               };
               if (page == null) {
@@ -450,6 +460,7 @@ class GoDuesBody extends StatelessWidget {
                 _chips([
                   AppStatusBadge(label: c.statusAr.isEmpty ? c.status : c.statusAr, tone: c.remaining > 0 ? AppTone.warning : AppTone.success, dense: true),
                   AppStatusBadge(label: '${gs('fin_remaining')}: ${goMoney(c.remaining)}', dense: true),
+                  if (c.refunded > 0) AppStatusBadge(label: '${gs('p8_refunded')}: ${goMoney(c.refunded)}', tone: AppTone.info, dense: true),
                 ]),
                 for (final i in c.instalments) ...[
                   _gap,
