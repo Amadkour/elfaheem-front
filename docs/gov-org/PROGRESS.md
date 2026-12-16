@@ -9,12 +9,12 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 |---|---|
 | Branch | `feature/gov-org` in both repositories, cut from `origin/production` |
 | Worktrees | front `D:/platform/nextbrain/nextbrain-front/_wt/gov-front` · back `D:/platform/nextbrain/back/_wt/gov-back` |
-| Current phase | **4 — Student Affairs (B4)** — done, at Checkpoint 4 (waiting for the lead) |
-| Current step | 4.9 done; next: Phase 5 after the lead's Checkpoint 4 review |
-| Last commit that closed a step | front: "Gov-org Phase 4 (front) …" (`git log -1 --format=%h -- docs/gov-org/PROGRESS.md`); back: `0909afa3` |
+| Current phase | **5 — Academic departments, registration, advising, IT custody (B5)** — done, at Checkpoint 5 (waiting for the lead) |
+| Current step | 5.9 done; next: Phase 6 after the lead's Checkpoint 5 review |
+| Last commit that closed a step | front: "Gov-org Phase 5 (front) …" (`git log -1 --format=%h -- docs/gov-org/PROGRESS.md`); back: `d3aa47b9` |
 | Feature flag | per organization `settings.gov_org.enabled` (default off, `PUT …/govorg/enabled`, platform admins) AND kill switch `org.gov_org`; nothing is switched on anywhere |
 | Decision numbers | **D-2500 – D-2599 reserved for gov-org in both repositories** (front max was D-2413, back D-2454 on 2026-12-16) |
-| Next core Alembic revision | `0242` (gov-org took `0238_govorg_structure`, `0239_govorg_requests`, `0240_govorg_councils`, `0241_govorg_student_affairs`) — re-check after any rebase |
+| Next core Alembic revision | `0243` (gov-org took `0238_govorg_structure`, `0239_govorg_requests`, `0240_govorg_councils`, `0241_govorg_student_affairs`, `0242_govorg_academic`) — re-check after any rebase |
 
 ## Phase 1 plan (step 1.1, 2026-12-16)
 
@@ -36,6 +36,21 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 | 1.14 | Front: unit shell (eight tabs, designed empty states), members & permissions (members + grid), positions, catalog, register | done, catalog page left for Phase 2 (front Phase 1 commit) |
 | 1.15 | Front tests (layout harness 320 / 1366 / 1400, strings, widgets), E2E-1 up to the unit shell | done: widget level; E2E-1 by the back e2e (front Phase 1 commit) |
 | 1.16 | Phase report (Checkpoint 1) | done (below) |
+
+## Phase 5 plan (2026-12-16)
+
+| Step | What | Status |
+|---|---|---|
+| 5.0 | Q-27 (lead's decision): `/app/gov/activate/<code>` deep link + quiet «تفعيل حساب طالب مرشّح» entry on the login screen; public lookup `GET /public/govorg/activation/{code}` | done back `9044c686`, front `d072b7980` |
+| 5.1 | Re-read B5 and D1; plan | done |
+| 5.2 | Back: revision 0242 — 10 `govorg_*` tables (bylaws, bindings, registrations, advisor pools, offerings, teaching assignments, spec rounds, spec prefs, result sets, custody transfers) with RLS | done `d3aa47b9` |
+| 5.3 | Back: seed `academic.json` (16 B5 request types, guides for the three units) + 8 `b5.*` settings and register items B5-12-1 … 8; handler rule `advisor` | done `d3aa47b9` |
+| 5.4 | Back: `academic/rules.py` (Bylaw params → registrar rules, explain with rule + article, clean test, proposed plan, distribution, allocation) + `service.py`; hooks: registrar `STUDENT_RULES`, engine `RULE_HOOKS` / `OWNER_HOOKS` / `SUBMIT_HOOKS` (advisor-opinion step), SA `ENROLLED_HOOKS`, `LIFT_HOOKS` | done `d3aa47b9` |
+| 5.5 | Back: router `govorg_academic_router.py` (terms, bylaws, student, counter, advisor, pool, departments, offerings, assignments, rounds, vault, IT browser, overview, tick) | done `d3aa47b9` |
+| 5.6 | Back: e2e `e2e_govorg_academic.py`, regressions, Postgres check, D-2580 – D-2589, feature guide `gov_org_academic`, API changes, snapshots | done `d3aa47b9` |
+| 5.7 | Front: `go_acad_models.dart`, `go_acad_api.dart`, `go_acad_pages.dart` (registration, counter, «طلابي», decision, distribution, department workspace, rounds, vault, IT browser) | done (front Phase 5 commit) |
+| 5.8 | Front: entry cards (unit Overview of department / advising / IT / Student Affairs; home «التسجيل» and «طلابي»), 140 `gov.acad_*` strings | done (front Phase 5 commit) |
+| 5.9 | Front tests `govorg_phase5_test.dart`, contract snapshots, analyzer gate; Checkpoint 5 report | done (front Phase 5 commit) |
 
 ## Phase 4 plan (2026-12-16)
 
@@ -86,6 +101,9 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 
 | Phase | Step | What | Commit |
 |---|---|---|---|
+| 5 | 5.0 | Q-27 activation deep link + login entry | back `9044c686`, front `d072b7980` |
+| 5 | 5.2 – 5.6 | Back: academic tables (0242), seed + settings, rules, service, hooks, router, e2e (281 checks), docs, snapshots | back `d3aa47b9` |
+| 5 | 5.7 – 5.9 | Front: registration, counter, advisor, distribution, department, rounds, vault, IT browser, entry cards, 140 `gov.acad_*` strings, tests | front Phase 5 commit |
 | 4 | 4.2 – 4.6 | Back: Student Affairs tables (0241), seed + settings, rules, service, router, engine submit hooks, e2e (262 checks), docs, demo seed, snapshots | back `0909afa3` |
 | 4 | 4.7 – 4.9 | Front: Student Affairs staff pages, journey, activation, entry cards, 203 `gov.sa_*` strings, tests | front Phase 4 commit |
 | 3 | 3.2 – 3.6 | Back: delegations, acting, councils, memos, rotation, correspondence, migration 0240, e2e (264 checks), docs, snapshots | back `38947434` |
@@ -114,6 +132,16 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 - **Acceptance covered:** GOV-AC1–AC4, AC18 (back e2e); UX-AC for tabs hidden never disabled (server `tabs`), tile anatomy, chip icon + text; E2E-1 as far as the faculty building and the unit shell — server side by the e2e, screens at widget level only (no browser run in this phase).
 - **Known gaps:** zones ① ② ③ ⑤ and tabs ② ③ ④ ⑤ ⑦ show designed empty states (their content is Phase 2+); the «كتالوج الوحدات» page, «لماذا يملك هذه الصلاحية؟» and audit pages exist on the server only; the wizard's «دمج مع…» and head-title per row are not in the UI yet; the layout harness has no 1366 size (columns checked by a unit test); no help ids wired (`HelpInfoButton` not used yet).
 - **Blockers:** none. Q-21 (full migration round trip fails on the base, not gov-org) and Q-20 (full back baseline) are for the lead.
+
+### Phase 5 report (Checkpoint 5)
+
+- **Built (back):** `features/org/govorg/academic/` (`rules.py`, `service.py`) + `api/govorg_academic_router.py`; `data/govorg_acad_models.py`; revision `0242`; seed `academic.json`; hooks in the registrar (`STUDENT_RULES`), the engine (`RULE_HOOKS`, `OWNER_HOOKS`), Student Affairs (`ENROLLED_HOOKS`) and holds (`LIFT_HOOKS`). D-2580 – D-2589 in `../back/docs/DECISIONS.md`.
+- **Built (front):** `go_acad_models.dart`, `go_acad_api.dart`, `go_acad_pages.dart`; cards on the Overview of department / advising / IT / Student Affairs units; «التسجيل» and «طلابي» cards on the gov-org home.
+- **Tests:** back `e2e_govorg_academic.py` 281 checks; `e2e_govorg_students` 271, `e2e_govorg_requests` 257, `e2e_govorg_councils` 264, `e2e_govorg_structure` 263, `e2e_feature_guide` 38, `e2e_registrar` 85, `e2e_advising_assign` 388 — no regression; ruff clean; Postgres empty → `0242` (44 `govorg_*` policies), `0242 ⇄ 0241` clean (44 → 34 → 44). Front `govorg_phase5_test.dart` + Phase 1 / 4 tests + contract (132 passed); analyzer gate last.
+- **Acceptance covered (back e2e):** REG-AC1 – AC11, AC14, AC17 – AC19; E2E-3 (enrollment_suspension with the advisor-opinion step → decision written back → suspended); E2E-2 compact (the enrolled hook, proposed plan, advisor approval, rooms from the timetable; the Phase 4 e2e covers the Student Affairs half).
+- **Not in Phase 5 (spec):** REG-AC12, AC13, AC15 (Phase 7), AC16 (Phase 6).
+- **Known gaps / deviations:** deviations 23 – 27; the counter's student picker is the member search; no browser run; specialization preferences have no student screen yet (API only); offering «cancel» and teaching-assignment screens beyond the load bars are API only.
+- **Blockers:** none. Q-31 – Q-35 new. Engine change worth a look: a person who handled an earlier step keeps read access (`role_of` → reader, D-2585).
 
 ### Phase 4 report (Checkpoint 4)
 
@@ -160,6 +188,7 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 | D-2511 | front: Part C blocks over the kit, violet → brand tone | no purple in the product |
 | D-2520 – D-2532 | back: request engine (v2 work items, versioned types, holders, grid caps, working-day SLA, anonymous codes, appeals, referrals, clearance registry, successor + merge, holds / wallet / documents, vault + break-glass, guide) | `../back/docs/DECISIONS.md` |
 | D-2540 – D-2551 | back: acting periods, delegations on `org_work_delegations`, no sub-delegation, suspension on assignment end, gov sittings on the D-057 tables, topic work items, quorum + casting vote, ranks, memo hand-off + write-back on signing, minutes follow-up, rotation, one correspondence table | `../back/docs/DECISIONS.md` |
+| D-2580 – D-2589 | back: registrar rows as the seat reservation, versioned Bylaws through a registrar hook, the channel in gov state, distribution into `adv_assignments`, the enrolled hook, the `advisor` handler + opinion step, offerings over sections, specialization rounds, IT custody before Control, head title vs council title | `../back/docs/DECISIONS.md` |
 | D-2560 – D-2569 | back: own admission tables (Q-26), the wallet as the one upload store, activation without OTP, the lifecycle projection, engine submit hooks, results / medical / fees by hand, the discipline vault, the district task for Egyptian males, originals release | `../back/docs/DECISIONS.md` |
 | P0-10 | Marks never leave the Data Lab; Control extensions are tables keyed by the Data Lab column with guards inactive for unclaimed columns | B6 §8 mandatory instruction |
 
@@ -188,11 +217,16 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 | 20 | Uploads are files | the student and the desk give a link per paper (as deviation 11) | same upload pipeline gap |
 | 21 | Printables (status statement, receipts, military forms) | JSON on the record, shown on screen | the print template is a later phase |
 | 22 | Field-level vault on the exam-excuse medical report | the request is visible to whoever handles it | field-level vault belongs to Phases 7 / 11 (Q-30) |
+| 23 | A RegistrationLine with its own seat hold | the registrar's `org_registrations` rows from submission are the reservation; return / reject / expiry drop them (D-2580) | one owner of seats and capacity |
+| 24 | `registration_channel` on the Term | stored in `settings.gov_org.acad.terms` (D-2582) | no column added to a registrar table |
+| 25 | Control hands result sets to IT | the leadership hands them with the approval reference until Phase 7 (D-2588) | Control is Phase 7 (D1.6 manual fallback) |
+| 26 | Course files tile in the department workspace | listed, not built | Quality phase (Q-35) |
+| 27 | Registration activation deep link opens the app on phones | the web route `/app/gov/activate/<code>` and the login entry; no Android / iOS app-link registration | app links need store-side files (Q-27 note) |
 | 12 | Break-glass by «Org Admins» | Org Admins **by position** (Dean, Vice Deans, Faculty Secretary) and the DPO; a technical org admin is refused | REQ-R31 wording |
 
 ## Open questions
 
-`docs/gov-org/OPEN_QUESTIONS.md` — Q-01 … Q-30, all with a conservative reading in force; none blocks.
+`docs/gov-org/OPEN_QUESTIONS.md` — Q-01 … Q-35, all with a conservative reading in force; none blocks.
 
 ## Stubs (provider interfaces of D1.6)
 
@@ -202,11 +236,13 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 | fee paid / exempt | 2 (`awaiting_payment`) | later (finance) | status exists, no type uses it yet |
 | exam result per enrollment record | 4 (rollover) | 7 (Control) | `PUT …/sa/enrollment/{id}/result` by hand (D-2565) |
 | medical fitness, fees paid / relief | 4 (readiness) | medical unit, finance | `PUT …/sa/files/{id}/flags` with a proof link (D-2566) |
+| result sets for IT custody | 5 (vault) | 7 (Control) | `POST …/acad/vault` by the leadership with the approval reference (D-2588) |
+| course files | 5 (department workspace) | Quality phase | tile listed only |
 
 ## Exact next action
 
-**Checkpoint 4 — wait for the lead's review of the Phase 4 report above.** Then Phase 5:
+**Checkpoint 5 — wait for the lead's review of the Phase 5 report above.** Then Phase 6:
 
-1. Read only the Parts the E2 table lists for Phase 5.
-2. Re-check both worktrees against `origin/production` and the Alembic head (gov-org's next is `0242`).
-3. Write the Phase 5 plan here as numbered steps.
+1. Read only the Parts the E2 table lists for Phase 6 (plus D1).
+2. Re-check both worktrees against `origin/production` and the Alembic head (gov-org's next is `0243`).
+3. Write the Phase 6 plan here as numbered steps (REG-AC16 is due there).

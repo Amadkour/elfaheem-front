@@ -9,7 +9,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_notice.dart';
 
 import '../../admin/admin_common.dart' show asMap, askText;
 import '../org_page_header.dart' show OrgPushedPage;

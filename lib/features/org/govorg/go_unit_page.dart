@@ -15,6 +15,7 @@ import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall, orgErrorText;
 import 'go_api.dart';
 import 'go_common.dart';
+import 'go_acad_pages.dart' show goAcadUnitCards;
 import 'go_sa_pages.dart' show GoSaHomePage;
 import 'go_models.dart';
 import 'go_unit_tabs.dart';
@@ -103,6 +104,7 @@ class _Overview extends StatelessWidget {
         AppActionCard(icon: Icons.how_to_reg_rounded, title: gs('sa_title'), subtitle: gs('sa_card_sub'), onTap: () => goPush(context, GoSaHomePage(orgId: orgId))),
         const SizedBox(height: AppSpace.lg),
       ],
+      for (final w in goAcadUnitCards(context, orgId, u)) ...[w, const SizedBox(height: AppSpace.sm)],
       if (!u.isCouncil)
         GoSection(
           title: u.headTitle.isEmpty ? gs('head') : u.headTitle,
