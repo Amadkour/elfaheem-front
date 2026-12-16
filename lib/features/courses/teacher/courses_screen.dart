@@ -3,7 +3,6 @@ library;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter_education_app/core/personal_access.dart' show PersonalAccess;
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter/foundation.dart';
@@ -24,11 +23,11 @@ import 'package:flutter_education_app/features/home/teacher/teacher_home_provide
 import 'package:flutter_education_app/features/home/teacher/schedules/schedules_screen.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
+import 'package:flutter_education_app/design/app_charts.dart' show appCompactNumber;
 import 'package:flutter_education_app/design/app_notice.dart';
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/design/app_infinite_scroll.dart';
-import 'package:flutter_education_app/design/app_badges.dart' show AppStatusBadge, AppTone;
-import 'package:flutter_education_app/design/app_kit.dart' show AppActionCard, AppBorder, AppButton, AppButtonSize, AppHeroOverlap, AppHeroStat, AppIconSize, AppRadius, AppSheetContent, AppSpace, AppTouch, AppType, AppWidth, showAppSheet;
+import 'package:flutter_education_app/design/app_kit.dart' show AppActionCard, AppButton, AppButtonSize, AppHeroOverlap, AppHeroStat, AppSheetContent, AppSpace, AppWidth, showAppSheet;
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/context_switcher.dart' show contextSwitchVisible, openOrgDashboard, showContextSwitcherSheet;
@@ -50,13 +49,16 @@ import 'package:flutter_education_app/features/home/teacher/classroom/teacher_sp
 import 'package:flutter_education_app/features/courses/teacher/course_panel.dart';
 import 'package:flutter_education_app/features/courses/teacher/courses_parts.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
+import 'package:flutter_education_app/features/home/student/home_sections.dart' show StudentShelfAction, StudentShelfBook, StudentShelfWall;
+import 'package:flutter_education_app/features/home/teacher/teacher_home_shelf.dart' show teacherShelfStudents;
 import 'package:flutter_education_app/utils/live_events.dart';
 
 /// The teacher's "My courses" tab: the strip Courses · My students · Submissions · Reviews (D-290), then the courses:
-/// the side (CourseScopeBanner — the app mode), ONE calm toolbar (search · All / Published / Drafts) and the shared
-/// course cards (course_list_card.dart — the same card the student reads: rows on a phone, a grid of tiles wider; the
-/// ⋮ menu holds edit · publish · schedule · delete). A card opens the course's panel (statistics, enrolled students,
-/// reviews), and Open course its page.
+/// the side (CourseScopeBanner — the app mode), ONE calm toolbar (search · All / Published / Drafts) and the library
+/// (D-2470): the teacher home's bookcase (StudentShelfWall, grand) with every course face-out, the toolbar filtering
+/// what stands on its shelves. My courses IS the library (the home's bookcase knob opens this page), so there is no
+/// second "All my courses" list. A cover opens the course's panel (statistics, enrolled students, reviews; Open
+/// course · Edit), and its ⋮ holds edit · publish · weekly slots · copy link · delete.
 class TeacherCoursesScreen extends StatefulWidget {
   const TeacherCoursesScreen({super.key});
 
@@ -408,7 +410,7 @@ class _NewCourseButton extends StatelessWidget {
 //  • loads the next page when the end is near — also when the pages don't fill the screen
 //  • while a filter is active it keeps loading until every course is loaded,
 //    because the filter runs on the loaded courses
-//  • the shared CourseCardSliver: rows on a phone, a grid of tiles wider
+//  • the library: the bookcase (StudentShelfWall, grand), every loaded course face-out
 //  • last row: PagedListFooter ("Loading more…" / "All loaded")
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -498,33 +500,18 @@ class _CourseListState extends State<_CourseList> {
 
     return _scrollOf([
       if (error != null) SliverToBoxAdapter(child: _Centered(child: error)),
-      // the cards are real slivers (lazy), centred under the width cap
-      SliverLayoutBuilder(
-        builder: (context, sc) {
-          final side = math.max(0.0, (sc.crossAxisExtent - AppWidth.wide.max) / 2) + AppSpace.md;
-          final width = math.max(0.0, sc.crossAxisExtent - 2 * side);
-          // Tea1Courses: the last cell of a grid is the dashed "Add a new course" (a phone has the floating button)
-          final addTile = courseCardShapeFor(width) == CourseCardShape.tile &&
-              !p.scope.isOrg &&
-              p.query.trim().isEmpty &&
-              !courseFeatureOff('teacher_courses.add') &&
-              PersonalAccess.enabled;
-          return SliverPadding(
-            padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, 0),
-            sliver: CourseCardSliver(
-              width: width,
-              maxColumns: 3,
-              count: courses.length + (addTile ? 1 : 0),
-              itemBuilder: (_, i, shape) => i == courses.length
-                  ? ParentComponent(featureKey: 'teacher_courses.add', child: TeacherAddCourseTile(onTap: () => _openNewCourse(context)))
-                  : _TeacherCourseCard(
-                      key: ValueKey(courses[i].id),
-                      course: courses[i],
-                      shape: shape,
-                    ),
+      // the library: every course face-out on the bookcase's shelves, under the width cap
+      SliverToBoxAdapter(
+        child: _Centered(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 0),
+            child: StudentShelfWall(
+              key: const ValueKey('teacher_courses.library'),
+              grand: true,
+              books: [for (final c in courses) teacherCourseBook(context, c)],
             ),
-          );
-        },
+          ),
+        ),
       ),
       // room for the floating "Add course" button
       SliverPadding(
@@ -564,16 +551,42 @@ class _CourseListState extends State<_CourseList> {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-//  Course card — the shared CourseListCard with the teacher's status, figures and ⋮ menu
+//  Course book — one cover of the library: the status on its head, the students at its foot, the ⋮ menu
 // ═══════════════════════════════════════════════════════════════════════════════
 
-enum _CourseAction { edit, publish, schedule, copyLink, delete }
+/// The status sticker on a course's cover: in review · rejected · draft; a published course has a clean head.
+String? teacherCourseRibbon(TeacherCourse c) => c.underReview
+    ? 'ow_course_under_review'.tr
+    : c.reviewRejected
+        ? 'ow_course_rejected'.tr
+        : c.isPublished
+            ? null
+            : 'status_draft'.tr;
 
-class _TeacherCourseCard extends StatelessWidget {
-  const _TeacherCourseCard({super.key, required this.course, required this.shape});
+/// [c] as a cover of the library: a tap opens its panel, the ⋮ the old card's menu (each entry behind its switch).
+StudentShelfBook teacherCourseBook(BuildContext context, TeacherCourse c) {
+  final ar = AppConfig.lang == 'ar';
+  final a = _CourseActions(c);
+  return StudentShelfBook(
+    title: (ar ? c.titleAr ?? c.titleEn : c.titleEn ?? c.titleAr) ?? '',
+    course: true,
+    foot: appCompactNumber(c.studentsCount),
+    footIcon: Icons.people_alt_rounded,
+    footLabel: teacherShelfStudents(c.studentsCount),
+    ribbon: teacherCourseRibbon(c),
+    kindAtFoot: true,
+    kindLabel: c.type == 'live' ? 'cd_kind_live'.tr : 'cd_kind_recorded'.tr,
+    imageUrl: c.imageUrl.isEmpty ? null : c.imageUrl,
+    onOpen: () => a.openPanel(context),
+    actions: a.menu(context),
+  );
+}
+
+/// What a course of the library does: its panel, and the ⋮ menu's edit · publish · weekly slots · copy link · delete.
+class _CourseActions {
+  const _CourseActions(this.course);
 
   final TeacherCourse course;
-  final CourseCardShape shape;
 
   Future<void> _confirmDelete(BuildContext context) async {
     final c = course;
@@ -595,8 +608,11 @@ class _TeacherCourseCard extends StatelessWidget {
     if (ok && p.isUnderReview(course.id)) showAppNotice('ow_course_sent_review'.tr);
   }
 
+  void _edit(BuildContext context) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => deferredCourseForm(course: course)));
+
   /// The course's panel (Tea1Courses panel); what it was left for happens here, on the page under it.
-  Future<void> _openPanel(BuildContext context) async {
+  Future<void> openPanel(BuildContext context) async {
     final all = context.read<TeacherCoursesProvider>().filteredCourses;
     final i = all.indexWhere((x) => x.id == course.id);
     final r = await showTeacherCoursePanel(
@@ -619,121 +635,41 @@ class _TeacherCourseCard extends StatelessWidget {
     }
   }
 
-  void _act(BuildContext context, _CourseAction a) {
-    switch (a) {
-      case _CourseAction.edit:
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => deferredCourseForm(course: course)));
-      case _CourseAction.publish:
-        _togglePublish(context);
-      case _CourseAction.schedule:
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => TeacherSchedulesScreen(course: course)));
-      case _CourseAction.copyLink:
-        Clipboard.setData(ClipboardData(text: 'https://nextbrain.site/c/${course.id}'));
-        showAppNotice('t1_cs_link_copied'.tr);
-      case _CourseAction.delete:
-        _confirmDelete(context);
-    }
-  }
-
-  Widget? _menu(BuildContext context) {
-    final c = context.colors;
-    final actions = [
-      if (!courseFeatureOff('teacher_courses.edit')) (_CourseAction.edit, Icons.edit_outlined, 'edit'.tr),
-      if (!courseFeatureOff('teacher_courses.publish'))
-        (
-          _CourseAction.publish,
-          course.isPublished || course.underReview ? Icons.visibility_off_outlined : Icons.public_rounded,
-          course.isPublished
-              ? 'unpublish_course'.tr
-              : course.underReview
-                  ? 'ow_course_withdraw'.tr
-                  : 'publish_course'.tr,
-        ),
-      if (!courseFeatureOff('teacher_courses.card_details'))
-        (_CourseAction.schedule, Icons.calendar_month_outlined, 't1_cs_weekly_slots'.tr),
-      (_CourseAction.copyLink, Icons.link_rounded, 't1_cs_copy_link'.tr),
-      if (!courseFeatureOff('teacher_courses.delete')) (_CourseAction.delete, Icons.delete_outline_rounded, 'delete'.tr),
-    ];
-    if (actions.isEmpty) return null;
-    return SizedBox(
-      width: AppTouch.min,
-      height: AppTouch.min,
-      child: PopupMenuButton<_CourseAction>(
-        tooltip: 'course_list_more'.tr,
-        padding: EdgeInsets.zero,
-        iconSize: AppIconSize.md,
-        // the reference's round ⋮: glass on a tile's cover (.tc-kebab 34), a soft disc beside a row's title (32)
-        icon: DecoratedBox(
-          decoration: BoxDecoration(color: shape == CourseCardShape.tile ? c.onHero.withValues(alpha: .22) : c.kit.track, shape: BoxShape.circle),
-          child: SizedBox.square(
-            dimension: shape == CourseCardShape.tile ? AppTouch.min - AppSpace.md + AppSpace.xxs / 2 : AppTouch.min - AppSpace.md,
-            child: Icon(Icons.more_vert_rounded, size: AppIconSize.sm, color: shape == CourseCardShape.tile ? c.onHero : c.textMedium),
+  List<StudentShelfAction> menu(BuildContext context) => [
+        if (!courseFeatureOff('teacher_courses.edit'))
+          StudentShelfAction(icon: Icons.edit_outlined, label: 'edit'.tr, onSelected: () => _edit(context)),
+        if (!courseFeatureOff('teacher_courses.publish'))
+          StudentShelfAction(
+            icon: course.isPublished || course.underReview ? Icons.visibility_off_outlined : Icons.public_rounded,
+            label: course.isPublished
+                ? 'unpublish_course'.tr
+                : course.underReview
+                    ? 'ow_course_withdraw'.tr
+                    : 'publish_course'.tr,
+            onSelected: () => _togglePublish(context),
           ),
+        if (!courseFeatureOff('teacher_courses.card_details'))
+          StudentShelfAction(
+            icon: Icons.calendar_month_outlined,
+            label: 't1_cs_weekly_slots'.tr,
+            onSelected: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TeacherSchedulesScreen(course: course))),
+          ),
+        StudentShelfAction(
+          icon: Icons.link_rounded,
+          label: 't1_cs_copy_link'.tr,
+          onSelected: () {
+            Clipboard.setData(ClipboardData(text: 'https://nextbrain.site/c/${course.id}'));
+            showAppNotice('t1_cs_link_copied'.tr);
+          },
         ),
-        color: c.cardBg,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: c.divider, width: AppBorder.hairline)),
-        onSelected: (a) => _act(context, a),
-        itemBuilder: (_) => [
-          for (final (action, icon, label) in actions) ...[
-            // the reference rules Delete off from the rest
-            if (action == _CourseAction.delete && actions.length > 1) const PopupMenuDivider(),
-            PopupMenuItem(
-              value: action,
-              child: Row(children: [
-                Icon(icon, size: AppIconSize.sm, color: action == _CourseAction.delete ? c.danger : c.textMedium),
-                AppSpace.gapSm,
-                Text(
-                  label,
-                  style: AppType.row(context).copyWith(color: action == _CourseAction.delete ? c.danger : c.textDark),
-                ),
-              ]),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = course;
-    final ar = AppConfig.lang == 'ar';
-    final where = c.org?.name ?? (c.category == null ? null : (ar ? c.category!.nameAr : c.category!.nameEn));
-    return CourseListCard(
-      shape: shape,
-      title: (ar ? c.titleAr ?? c.titleEn : c.titleEn ?? c.titleAr) ?? '',
-      imageUrl: c.imageUrl,
-      heroTag: 'courses-screen-${c.id}',
-      chip: c.underReview
-          ? AppStatusBadge(label: 'ow_course_under_review'.tr, tone: AppTone.warning, icon: Icons.hourglass_top_rounded, dense: shape == CourseCardShape.row)
-          : c.reviewRejected
-              ? AppStatusBadge(label: 'ow_course_rejected'.tr, tone: AppTone.danger, dense: shape == CourseCardShape.row)
-              : AppStatusBadge(
-                  label: c.isPublished ? 'status_published'.tr : 'status_draft'.tr,
-                  tone: c.isPublished ? AppTone.success : AppTone.neutral,
-                  dense: shape == CourseCardShape.row,
-                ),
-      coverMuted: !c.isPublished && !c.underReview,
-      corner: _menu(context),
-      meta: [
-        c.type == 'live' ? 'course_list_live'.tr : 'course_list_recorded'.tr,
-        ?where,
-        if (c.reviewRejected && (c.reviewReason ?? '').trim().isNotEmpty) '${'ow_pq_reason_label'.tr}: ${c.reviewReason!.trim()}',
-      ],
-      priceLine: teacherPlanPrice(c),
-      isPrivate: c.isPrivate,
-      footer: ParentComponent(
-        featureKey: 'teacher_courses.card_stats',
-        child: TeacherCourseFigures(
-          students: c.studentsCount,
-          sessions: c.sessionsCount,
-          recorded: c.type != 'live',
-          rating: c.rateSummary?.average,
-        ),
-      ),
-      onTap: () => _openPanel(context),
-    );
-  }
+        if (!courseFeatureOff('teacher_courses.delete'))
+          StudentShelfAction(
+            icon: Icons.delete_outline_rounded,
+            label: 'delete'.tr,
+            danger: true,
+            onSelected: () => _confirmDelete(context),
+          ),
+      ];
 }
 
 /// The card's price as its plans read (Tea1Courses: "450 SAR a year, or 85 a month"); a course without plans shows

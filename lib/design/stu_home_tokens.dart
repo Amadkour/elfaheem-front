@@ -173,6 +173,9 @@ abstract final class StuHome {
   static const grandTitleLines = 4;
   static const grandCoverPad = 10.0, grandCoverPadPhone = 8.0;
   static const grandFigureGap = 4.0;
+  /// The ⋮ at the foot of a cover with a menu (the teacher's My courses): the disc, where its touch target sits
+  /// (a little past the cover's corner, so the disc stays just inside it) and the room the figure leaves for it.
+  static const coverMenuDisc = 28.0, coverMenuDiscPhone = 26.0, coverMenuInset = -4.0, coverMenuReserve = 38.0;
 
   // Today's plan (home v2)
   static const dayRing = 76.0, dayRingStroke = 8.0;
