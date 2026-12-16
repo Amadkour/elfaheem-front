@@ -395,3 +395,65 @@ class GoCase {
         access: [for (final a in asMapList(j['access_list'])) asStr(a['name'])],
       );
 }
+
+/// One row of the risk register (`GET /crisis/risks`); [score] = likelihood × impact from the server.
+class GoSlcRisk {
+  const GoSlcRisk({required this.id, required this.hazard, this.location, this.likelihood = 1, this.impact = 1, this.score = 1, this.reviewOn});
+
+  final int id;
+  final String hazard;
+  final String? location;
+  final int likelihood;
+  final int impact;
+  final int score;
+  final String? reviewOn;
+
+  factory GoSlcRisk.fromJson(Map<String, dynamic> j) => GoSlcRisk(
+        id: asInt(j['id']),
+        hazard: asStr(j['hazard']),
+        location: asStrOrNull(j['location']),
+        likelihood: asInt(j['likelihood']),
+        impact: asInt(j['impact']),
+        score: asInt(j['score']),
+        reviewOn: asStrOrNull(j['review_on']),
+      );
+}
+
+/// The risk register with its 5×5 count matrix (rows = likelihood, columns = impact).
+class GoSlcRisks {
+  const GoSlcRisks({this.risks = const [], this.matrix = const []});
+
+  final List<GoSlcRisk> risks;
+  final List<List<int>> matrix;
+
+  factory GoSlcRisks.fromJson(Map<String, dynamic> j) => GoSlcRisks(
+        risks: [for (final r in asMapList(j['risks'])) GoSlcRisk.fromJson(r)],
+        matrix: [
+          for (final row in (j['matrix'] is List ? j['matrix'] as List : const []))
+            [for (final c in (row is List ? row : const [])) asInt(c)],
+        ],
+      );
+}
+
+/// A recorded evacuation drill (`GET /crisis/plans` → `drills`).
+class GoSlcDrill {
+  const GoSlcDrill({required this.id, this.buildingId, this.on, this.details});
+
+  final int id;
+  final int? buildingId;
+  final String? on;
+  final String? details;
+
+  factory GoSlcDrill.fromJson(Map<String, dynamic> j) => GoSlcDrill(
+        id: asInt(j['id']),
+        buildingId: j['building_id'] == null ? null : asInt(j['building_id']),
+        on: asStrOrNull(j['on']),
+        details: asStrOrNull(j['details']),
+      );
+}
+
+/// The emergency-access duration the person typed: whole hours from 1 to 72, else null (the server caps it too).
+int? slcParseHours(String? s) {
+  final n = int.tryParse((s ?? '').trim());
+  return (n == null || n < 1 || n > 72) ? null : n;
+}

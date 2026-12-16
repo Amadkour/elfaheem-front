@@ -5,7 +5,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/features/org/org_v3.dart' show orgErrorText;
 import 'package:flutter_education_app/features/org/govorg/go_slc_models.dart';
+import 'package:flutter_education_app/features/org/govorg/go_slc_admin_pages.dart';
 import 'package:flutter_education_app/features/org/govorg/go_slc_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -134,7 +137,7 @@ void main() {
 
     test('every gov.slc_ key used by the pages has Arabic and English', () {
       final t = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
-      final src = File('lib/features/org/govorg/go_slc_pages.dart').readAsStringSync();
+      final src = File('lib/features/org/govorg/go_slc_pages.dart').readAsStringSync() + File('lib/features/org/govorg/go_slc_admin_pages.dart').readAsStringSync();
       final keys = {
         for (final m in RegExp(r"gs\('([a-z0-9_]+)'").allMatches(src)) m.group(1)!,
         for (final m in RegExp(r"'(slc_[a-z_]+_sub|slc_[a-z_]+)', '(slc_[a-z_]+)'").allMatches(src)) ...[m.group(1)!, m.group(2)!],
@@ -261,6 +264,41 @@ void main() {
             GoAccommodation(id: 2, mine: true, status: 'requested', statusAr: 'مقدَّم'),
           ], onDecide: (_) {}));
       await expectNoLayoutErrors(t, () => const SingleChildScrollView(child: GoSlcHomeBody(orgId: 1, home: GoSlcHome(units: {'medical_clinic': true, 'youth_welfare': true, 'anti_violence': true}, emergencyTile: true))));
+    });
+
+    testWidgets('admin screens: events, risks, drills', (t) async {
+      await expectNoLayoutErrors(t, () => GoEventsAdminBody(events: [_event(), _event(status: 'draft'), _event(status: 'approved'), _event(status: 'held')], onCreate: () {}, onStep: (_, _) {}));
+      await expectNoLayoutErrors(t, () => const GoEventsAdminBody(events: []));
+      final risks = GoSlcRisks.fromJson({
+        'risks': [
+          {'id': 1, 'hazard': _place, 'location': _place, 'likelihood': 5, 'impact': 4, 'score': 20, 'review_on': '2027-06-01'},
+          {'id': 2, 'hazard': 'تسرب مياه', 'likelihood': 2, 'impact': 2, 'score': 4},
+        ],
+        'matrix': List.generate(5, (i) => List.generate(5, (j) => i == 4 && j == 3 ? 1 : 0)),
+      });
+      expect(risks.risks.first.score, 20);
+      await expectNoLayoutErrors(t, () => GoRisksBody(data: risks, onAdd: () {}));
+      await expectNoLayoutErrors(t, () => const GoRisksBody(data: GoSlcRisks()));
+      final drills = [GoSlcDrill.fromJson({'id': 1, 'on': '2026-12-01', 'details': _place * 3})];
+      await expectNoLayoutErrors(t, () => GoDrillsBody(drills: drills, onAdd: () {}));
+      await expectNoLayoutErrors(t, () => const GoDrillsBody(drills: []));
+      expect(slcNextEventSteps(_event(status: 'closed')), isEmpty);
+    });
+
+    test('server refusals: 429 on public pages, number_invalid field text, break-glass hours', () {
+      AppConfig.lang = 'ar';
+      const limited = ApiException(statusCode: 429, message: 'x', code: 'rate_limited');
+      expect(orgErrorText(limited), contains('المحاولة مرة أخرى بعد قليل'));
+      expect(orgErrorText(const ApiException(statusCode: 429, message: 'x')), contains('كثرت المحاولات'));
+      final bad = ApiException(statusCode: 422, message: 'x', code: 'number_invalid', body: {'detail': {'code': 'number_invalid', 'field': 'capacity'}});
+      expect(orgErrorText(bad), contains('«العدد الأقصى»'));
+      expect(orgErrorText(const ApiException(statusCode: 422, message: 'x', code: 'number_invalid')), 'أدخل رقماً صحيحاً.');
+      expect(slcParseHours('24'), 24);
+      expect(slcParseHours('72'), 72);
+      expect(slcParseHours('0'), isNull);
+      expect(slcParseHours('73'), isNull);
+      expect(slcParseHours('abc'), isNull);
+      expect(GoClinicQueue.fromJson({'protected': true, 'can_break_glass': true}).canBreakGlass, isTrue);
     });
   });
 }

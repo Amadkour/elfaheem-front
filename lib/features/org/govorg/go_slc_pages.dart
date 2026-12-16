@@ -21,6 +21,7 @@ import 'go_common.dart';
 import 'go_models.dart';
 import 'go_slc_api.dart';
 import 'go_slc_models.dart';
+import 'go_slc_admin_pages.dart';
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
 const _gap = SizedBox(height: AppSpace.sm);
@@ -665,7 +666,12 @@ class GoClinicPage extends StatelessWidget {
             if (uid == null || !context.mounted) return;
             final reason = await askText(context, title: gs('slc_bg_reason'));
             if (reason == null || reason.trim().isEmpty) return;
-            await orgCall(() => api.breakGlass(uid, reason.trim()), ok: gs('slc_bg_done'));
+            final hours = slcParseHours(await askText(context, title: gs('slc_bg_hours')));
+            if (hours == null) {
+              showAppNotice(gs('slc_bg_hours_bad'), error: true);
+              return;
+            }
+            await orgCall(() => api.breakGlass(uid, reason.trim(), hours), ok: gs('slc_bg_done'));
           },
         ),
       ),
@@ -1173,6 +1179,7 @@ List<Widget> goSlcUnitCards(BuildContext context, int orgId, GoUnit u) {
   return [
     if (k.contains('youth_welfare')) ...[
       tile(Icons.celebration_rounded, 'slc_activities', 'slc_activities_sub', GoActivitiesPage(orgId: orgId)),
+      if (u.canManage) tile(Icons.event_note_rounded, 'slc_events_admin', 'slc_events_admin_sub', GoEventsAdminPage(orgId: orgId)),
       tile(Icons.how_to_vote_rounded, 'slc_elections', 'slc_elections_sub', GoElectionsPage(orgId: orgId)),
       tile(Icons.volunteer_activism_rounded, 'slc_solidarity', 'slc_solidarity_sub', GoSolidarityPage(orgId: orgId)),
     ],
@@ -1181,6 +1188,10 @@ List<Widget> goSlcUnitCards(BuildContext context, int orgId, GoUnit u) {
     if (k.contains('field_training')) tile(Icons.work_rounded, 'slc_training', 'slc_training_sub', GoPlacementsPage(orgId: orgId)),
     if (k.contains('green_office')) tile(Icons.eco_rounded, 'slc_green', 'slc_green_sub', GoGreenPage(orgId: orgId)),
     if (k.contains('crisis_management')) tile(Icons.emergency_share_rounded, 'slc_crisis', 'slc_crisis_sub', GoCrisisPage(orgId: orgId)),
+    if (k.contains('crisis_management')) ...[
+      tile(Icons.warning_amber_rounded, 'slc_risks', 'slc_risks_sub', GoRisksPage(orgId: orgId)),
+      tile(Icons.directions_run_rounded, 'slc_drills', 'slc_drills_sub', GoDrillsPage(orgId: orgId)),
+    ],
     if (k.contains('disability_support')) tile(Icons.accessible_rounded, 'slc_accommodations', 'slc_accommodations_sub', GoAccommodationsPage(orgId: orgId)),
     if (k.contains('anti_violence')) tile(Icons.shield_rounded, 'slc_cases', 'slc_cases_sub', GoCasesPage(orgId: orgId)),
   ];

@@ -25,6 +25,8 @@ class GoSlcApi {
     return ([for (final e in asMapList(j['events'])) GoSlcEvent.fromJson(e)], j['can_manage'] == true);
   }
 
+  Future<GoSlcEvent> createEvent(Map<String, dynamic> body) async => GoSlcEvent.fromJson(asMap(await _api.post('$base/events', body: body)));
+  Future<dynamic> eventAction(int id, String action, [Map<String, dynamic> body = const {}]) => _api.post('$base/events/$id/$action', body: body);
   Future<dynamic> signup(int id) => _api.post('$base/events/$id/signup');
   Future<Map<String, dynamic>> checkin(int id) async => asMap(await _api.post('$base/events/$id/checkin', body: const {}));
   Future<List<GoPassportPage>> passport() async => [for (final p in asMapList(asMap(await _api.get('$base/passport'))['pages'])) GoPassportPage.fromJson(p)];
@@ -50,7 +52,7 @@ class GoSlcApi {
   Future<dynamic> bookExam() => _api.post('$base/clinic/me/book', body: const {});
   Future<GoClinicQueue> clinicQueue() async => GoClinicQueue.fromJson(asMap(await _api.get('$base/clinic/queue')));
   Future<dynamic> recordExam(int uid, String status) => _api.post('$base/clinic/cards/$uid/exam', body: {'status': status});
-  Future<dynamic> breakGlass(int uid, String reason) => _api.post('$base/clinic/cards/$uid/break_glass', body: {'reason': reason});
+  Future<dynamic> breakGlass(int uid, String reason, [int? hours]) => _api.post('$base/clinic/cards/$uid/break_glass', body: {'reason': reason, 'hours': ?hours});
 
   // ── alumni, training, green ───────────────────────────────────────────
   Future<GoAlumniView> alumni() async => GoAlumniView.fromJson(asMap(await _api.get('$base/alumni')));
@@ -66,6 +68,10 @@ class GoSlcApi {
       asMap(await _api.post('$base/crisis/report', body: {'icon': icon, 'location': ?location}));
   Future<GoCrisisBoard> board() async => GoCrisisBoard.fromJson(asMap(await _api.get('$base/crisis/board')));
   Future<dynamic> incidentAction(int id, String action, [Map<String, dynamic> body = const {}]) => _api.post('$base/crisis/incidents/$id/$action', body: body);
+  Future<GoSlcRisks> risks() async => GoSlcRisks.fromJson(asMap(await _api.get('$base/crisis/risks')));
+  Future<dynamic> saveRisk(Map<String, dynamic> body) => _api.post('$base/crisis/risks', body: body);
+  Future<List<GoSlcDrill>> drills() async => [for (final d in asMapList(asMap(await _api.get('$base/crisis/plans'))['drills'])) GoSlcDrill.fromJson(d)];
+  Future<dynamic> saveDrill(Map<String, dynamic> body) => _api.post('$base/crisis/plans', body: {'kind': 'drill', ...body});
   Future<dynamic> broadcast(String text) => _api.post('$base/crisis/broadcast', body: {'text': text});
   Future<dynamic> allClear(int id) => _api.post('$base/crisis/broadcast/$id/all_clear');
   Future<List<(String, String)>> numbers() async => goNumbers(asMap(await _api.get('$publicBase/numbers', auth: false))['numbers']);
