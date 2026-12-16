@@ -1,0 +1,172 @@
+// lib/features/org/govorg/go_home_page.dart — the «الكلية» area (UX-R3): the role home with its fixed zones, the
+// organization hub (unit tiles in bands by supervisor, with a search) and the «إدارة الكلية» hub.
+// Zones ① – ③ and ⑤ fill from Phase 2 (requests) and later; until then each shows its designed empty line.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/gov/gov_blocks.dart';
+
+import '../org_page_header.dart' show OrgPushedPage;
+import 'go_api.dart';
+import 'go_common.dart';
+import 'go_models.dart';
+import 'go_people_pages.dart';
+import 'go_unit_page.dart';
+import 'go_wizard_page.dart';
+
+const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
+
+/// The role home, the landing page of «الكلية». [embedded]: inside the org dashboard's own header.
+class GoHomePage extends StatelessWidget {
+  const GoHomePage({super.key, required this.orgId, this.embedded = true});
+
+  final int orgId;
+  final bool embedded;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = GoLoader<GoMe>(
+      load: () => GoApi(orgId).me(),
+      builder: (context, me, reload) => ListView(padding: _pad, children: [
+        if (!me.status.active && me.canSetup) ...[
+          AppActionCard(
+            icon: Icons.rocket_launch_rounded,
+            title: gs('setup_card_title'),
+            subtitle: gs('setup_card_body'),
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoWizardPage(orgId: orgId)));
+              await reload();
+            },
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        AppActionCard(icon: Icons.account_tree_rounded, title: gs('hub_title'), subtitle: gs('hub_sub'), onTap: () => goPush(context, GoHubPage(orgId: orgId))),
+        if (me.canAdmin) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppActionCard(icon: Icons.admin_panel_settings_rounded, title: gs('admin_title'), subtitle: gs('admin_sub'), onTap: () => goPush(context, GoAdminPage(orgId: orgId))),
+        ],
+        const SizedBox(height: AppSpace.lg),
+        GoSection(title: gs('zone_unfinished'), child: GoQuiet(gs('zone_unfinished_empty'))),
+        GoSection(title: gs('zone_mine'), child: GoQuiet(gs('zone_mine_empty'))),
+        GoSection(title: gs('zone_requests'), child: GoQuiet(gs('zone_requests_empty'))),
+        GoSection(
+          title: gs('zone_units'),
+          child: me.units.isEmpty
+              ? GoQuiet(gs('zone_units_empty'))
+              : GovTileGrid(children: [for (final u in me.units) goUnitTile(context, u, onTap: () => goPush(context, GoUnitPage(orgId: orgId, unitId: u.id)))]),
+        ),
+        if (me.positions.isNotEmpty)
+          GoSection(
+            title: gs('my_positions'),
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              for (final p in me.positions) AppStatusBadge(label: p.title, tone: AppTone.brand, icon: Icons.workspace_premium_rounded),
+            ]),
+          ),
+        GoSection(title: gs('zone_news'), child: GoQuiet(gs('zone_news_empty'), icon: Icons.campaign_outlined)),
+      ]),
+    );
+    return embedded ? body : OrgPushedPage(title: gs('area'), child: body);
+  }
+}
+
+/// The organization hub: five lanes plus «المجالس واللجان», each band names its supervisor; the search filters tiles.
+class GoHubPage extends StatefulWidget {
+  const GoHubPage({super.key, required this.orgId});
+
+  final int orgId;
+
+  @override
+  State<GoHubPage> createState() => _GoHubPageState();
+}
+
+class _GoHubPageState extends State<GoHubPage> {
+  final _q = TextEditingController();
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OrgPushedPage(
+      title: gs('hub_title'),
+      child: GoLoader<GoStructure>(
+        load: () => GoApi(widget.orgId).structure(),
+        builder: (context, s, reload) {
+          final q = _q.text.trim();
+          bool hit(GoUnit u) => q.isEmpty || u.nameAr.contains(q) || u.nameEn.toLowerCase().contains(q.toLowerCase());
+          return ListView(padding: _pad, children: [
+            AppSearchField(controller: _q, hint: gs('hub_search'), onChanged: (_) => setState(() {})),
+            const SizedBox(height: AppSpace.md),
+            for (final b in s.bands)
+              GovBand(
+                title: b.key == 'councils' ? gs('band_councils') : b.titleAr,
+                supervisor: b.supervisor == null ? null : '${b.supervisor!.title}: ${b.supervisor!.holder?.name ?? gs('vacant')}',
+                emptyText: gs('band_empty'),
+                tiles: [
+                  for (final u in b.units.where(hit))
+                    goUnitTile(context, u, onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoUnitPage(orgId: widget.orgId, unitId: u.id)));
+                      await reload();
+                    }),
+                ],
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+/// «إدارة الكلية»: the screens that belong to no Unit (those built so far; later phases add their tiles).
+class GoAdminPage extends StatelessWidget {
+  const GoAdminPage({super.key, required this.orgId});
+
+  final int orgId;
+
+  @override
+  Widget build(BuildContext context) {
+    return OrgPushedPage(
+      title: gs('admin_title'),
+      child: GoLoader<(GoMe, int)>(
+        load: () async {
+          final api = GoApi(orgId);
+          final me = await api.me();
+          final open = me.canSetup ? (await api.register()).$2 : 0;
+          return (me, open);
+        },
+        builder: (context, d, reload) {
+          final (me, open) = d;
+          return ListView(padding: _pad, children: [
+            GovTileGrid(children: [
+              GovTile(icon: Icons.account_tree_rounded, title: gs('hub_title'), description: gs('hub_sub'), onTap: () => goPush(context, GoHubPage(orgId: orgId))),
+              GovTile(icon: Icons.workspace_premium_rounded, title: gs('positions_title'), description: gs('positions_sub'), onTap: () => goPush(context, GoPositionsPage(orgId: orgId))),
+              if (me.canSetup)
+                GovTile(
+                  icon: Icons.fact_check_rounded,
+                  title: gs('register_title'),
+                  description: gs('register_sub'),
+                  number: open,
+                  numberLabel: gs('register_open'),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoRegisterPage(orgId: orgId)));
+                    await reload();
+                  },
+                ),
+              if (me.canSetup)
+                GovTile(
+                  icon: Icons.rocket_launch_rounded,
+                  title: gs('wizard_title'),
+                  description: me.status.active ? gs('wizard_done_sub') : gs('setup_card_body'),
+                  onTap: () => goPush(context, GoWizardPage(orgId: orgId)),
+                ),
+            ]),
+          ]);
+        },
+      ),
+    );
+  }
+}

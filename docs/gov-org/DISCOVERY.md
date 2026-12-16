@@ -53,6 +53,9 @@ Front failing tests at baseline (every one predates this work; none is in gov-or
 
 ### 1.3 How back tests run, and what was run
 
+> Phase 1 (2026-12-16): the full back run of Q-20 is still owed by the lead. Found while checking 0238: the full Postgres
+> round trip (down to `0003` and up) fails on the base already (`package_payments`, Q-21); `0238 ⇄ 0237` is clean.
+
 ```bash
 cd back/_wt/gov-back
 PYTHONUTF8=1 APP_ENV=test DATABASE_URL="sqlite:///<scratch>/<name>.db" \

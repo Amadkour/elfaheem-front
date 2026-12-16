@@ -71,6 +71,7 @@ import 'org_academic_pages.dart' show OrgAcademicPage;
 import 'org_join_pages.dart' show OrgJoinInboxPage;
 import 'advising/adv_wiring.dart' show advServiceSubs;
 import 'governance/gov_wiring.dart' show govServiceSubs;
+import 'govorg/go_wiring.dart' show goServiceSubs;
 import 'org_messages.dart' show msgServiceSubs;
 import 'students/students_wiring.dart' show studentRequestsSub, studentsSub;
 import 'workspace/ws_shell.dart' show TeacherWorkspace, wsEligible;
@@ -506,6 +507,8 @@ List<OrgSub> _serviceSubs(OrgSession s) => [
       if (s.currentId != null && s.isOrgAdmin)
         ('exam_feedback', t('ملاحظات الامتحانات', 'Exam feedback'), Icons.rate_review_rounded, OrgFeedbackSettingsPage(orgId: s.currentId!)),
       // governance (D-057): items · entities · councils · my votes (hidden by the org.governance kill switch)
+      // gov-org (D-2500): «الكلية», only while the organization has the faculty structure on (kill switch org.gov_org)
+      ...goServiceSubs(s),
       ...govServiceSubs(s),
       // academic advising (Phase 2): eligibility · switch on / off · directors · counts (kill switch org.advising)
       ...advServiceSubs(s),

@@ -6575,3 +6575,10 @@ While a hall sitting is open, `exam_taking_screen.dart` sends `POST /attempts/{a
 
 ## D-2413 — Evidence photos are never shown to the student · 2026-12-15 · accepted
 The app uploads a photo only when the attempt's frozen options and the accepted consent allow it (start, a counted face event, the lock); the student has no screen that shows them. Back half: `../back/docs/DECISIONS.md` D-2413.
+
+## D-2510 — Gov-org strings are `gov.*` keys in translation.json, not `t(ar, en)` · 2026-12-16 · accepted
+The org folder writes its text inline with `t(ar, en)`; the gov-org screens (`lib/features/org/govorg/`) read `gs('<key>')` = `translate('gov.<key>')` instead, so the spec's check "every key has Arabic" is a test (`test/org/govorg_phase1_test.dart`: Arabic + English for every `gov.*` key, every `gs()` key exists, never «كورسات») and the glossary has one place. Server-sent names (units, positions, register questions) stay as the server sends them. Gov-org Q-03; back half: `../back/docs/DECISIONS.md` D-2500 – D-2507.
+
+## D-2511 — The Part C blocks are thin layers over the kit; "violet" becomes the brand tone · 2026-12-16 · accepted
+`lib/design/gov/gov_blocks.dart` maps UX-R20 (status chip: six categories, icon + text), UX-R16 (tile: one link, no buttons; 4 / 3 / 2 / 1 per row from 1100 / 800 / 520 px) and the hub band onto `AppStatusBadge` and `AppCard`; no new colours. UX-R20's "with another body" is violet in the spec; the product has no purple, so it takes `AppTone.brand`. The unit rail is `AppSideTabsFrame` (one strip, start side, UX-R4) fed with the tabs the server allows (UX-R5: hidden, never disabled), and the wizard's step list is the same strip.
+
