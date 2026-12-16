@@ -1,12 +1,18 @@
 // The device check's presentational widgets (PROCTOR_PLAN B6): plain values only, no camera, no microphone, no
 // provider, so the layout harness can pump every state. The screen (device_check_screen.dart) owns the platform objects
 // and hands this body the preview widget and the numbers.
+//
+// The phone (COMPANION K10): the choice card (live/companion/device_choice_parts.dart) above the steps when this
+// computer's camera / microphone cannot work, a quiet "use your phone instead" under a working camera, and, once the
+// phone is in use, [PhoneLinkPanel] with the link's health and the ways out (stop, another phone).
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/exam_companion_link.dart' show PhoneLinkHealth, kPhoneRttLimitMs;
 import 'package:flutter_education_app/features/exams/proctor/device_check.dart';
+import 'package:flutter_education_app/features/live/companion/device_choice_parts.dart';
 
 IconData _stepIcon(DeviceStep s) => switch (s) {
       DeviceStep.permissions => Icons.verified_user_outlined,
@@ -174,8 +180,24 @@ class FaceCheckPanel extends StatelessWidget {
 /// The camera step: the live picture in a 4:3 frame, or what went wrong; with [face], the face part below it.
 class CameraCheckCard extends StatelessWidget {
   const CameraCheckCard(
-      {super.key, required this.status, this.preview, this.problem, this.web = false, this.onRetry, this.onSettings, this.face, this.photos = false});
+      {super.key,
+      required this.status,
+      this.preview,
+      this.problem,
+      this.web = false,
+      this.onRetry,
+      this.onSettings,
+      this.face,
+      this.photos = false,
+      this.viaPhone = false,
+      this.onUsePhoneInstead});
   final StepStatus status;
+
+  /// The picture comes from the phone (the hint becomes the placement hint).
+  final bool viaPhone;
+
+  /// The quiet "use your phone instead" under a working camera; null hides it.
+  final VoidCallback? onUsePhoneInstead;
 
   /// The face part (null: the exam asks for no face check).
   final FaceCheck? face;
@@ -218,12 +240,25 @@ class CameraCheckCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpace.xs),
-          Text(status == StepStatus.ok ? dcw('dc_cam_live') : dcw('dc_cam_hint'),
+          Text(
+              viaPhone
+                  ? (status == StepStatus.ok ? dcw('dc_phone_cam') : dcw('dc_phone_place'))
+                  : (status == StepStatus.ok ? dcw('dc_cam_live') : dcw('dc_cam_hint')),
               style: AppType.meta(context).copyWith(color: status == StepStatus.ok ? k.ok.ink : c.textMedium)),
+          if (viaPhone && status == StepStatus.ok) ...[
+            const SizedBox(height: AppSpace.xxs),
+            Text(dcw('dc_phone_place'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+          ],
           if (face != null && status == StepStatus.ok) ...[
             const SizedBox(height: AppSpace.sm),
             FaceCheckPanel(face: face!, photos: photos),
           ],
+          if (onUsePhoneInstead != null && !viaPhone && status == StepStatus.ok)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton.link(
+                  key: const ValueKey('dc.use_phone_instead'), label: dcw('dc_use_phone_instead'), onPressed: () async => onUsePhoneInstead!()),
+            ),
         ],
       ]),
     );
@@ -329,8 +364,12 @@ class MicCheckCard extends StatelessWidget {
     this.web = false,
     this.onRetry,
     this.onSettings,
+    this.viaPhone = false,
   });
   final StepStatus status;
+
+  /// The sound comes from the phone.
+  final bool viaPhone;
 
   /// The live level 0...1.
   final double level;
@@ -354,6 +393,10 @@ class MicCheckCard extends StatelessWidget {
         if (problem != null && status == StepStatus.failed)
           DeviceProblemView(problem: problem!, web: web, onRetry: onRetry, onSettings: onSettings)
         else ...[
+          if (viaPhone) ...[
+            Text(dcw('dc_phone_mic'), style: AppType.meta(context).copyWith(color: k.ok.ink)),
+            const SizedBox(height: AppSpace.xxs),
+          ],
           Text(dcw('dc_mic_hint'), style: AppType.body(context).copyWith(color: c.textMedium, height: 1.6)),
           const SizedBox(height: AppSpace.sm),
           Container(
@@ -372,6 +415,78 @@ class MicCheckCard extends StatelessWidget {
                     : dcw('dc_mic_silent'),
             style: AppType.meta(context).copyWith(color: heard || status == StepStatus.ok ? k.ok.ink : c.textMedium),
           ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// The phone in use: what it stands in for, how its link is (the round trip must stay under 800 ms for "start"),
+/// and the ways out.
+class PhoneLinkPanel extends StatelessWidget {
+  const PhoneLinkPanel(
+      {super.key, required this.health, this.rttMs, this.camera = false, this.mic = false, this.onStop, this.onAnother});
+  final PhoneLinkHealth health;
+  final int? rttMs;
+  final bool camera, mic;
+  final VoidCallback? onStop;
+  final VoidCallback? onAnother;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final k = c.kit;
+    final area = AppAreaScope.of(context).tone;
+    final (IconData icon, KitTone tone, String text) = switch (health) {
+      PhoneLinkHealth.waiting => (Icons.phonelink_ring_rounded, area, dcw('dc_phone_waiting')),
+      PhoneLinkHealth.good => (Icons.check_rounded, k.ok, dcw('dc_phone_good')),
+      PhoneLinkHealth.slow => (Icons.network_check_rounded, k.warn, dcw('dc_phone_slow')),
+      PhoneLinkHealth.lost => (Icons.signal_wifi_connected_no_internet_4_rounded, k.warn, dcw('dc_phone_lost')),
+      PhoneLinkHealth.ended => (Icons.link_off_rounded, k.warn, dcw('dc_phone_ended')),
+    };
+    final uses = [if (camera) dcw('dc_phone_cam'), if (mic) dcw('dc_phone_mic')].join(' · ');
+    final rtt = rttMs;
+    return AppCard(
+      key: ValueKey('dc.phone.${health.name}'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          container: true,
+          liveRegion: true,
+          label: '${dcw('dc_phone_title')}: $text',
+          child: ExcludeSemantics(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AppIconBox(icon: icon, tone: tone),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(dcw('dc_phone_title'), style: AppType.bodyStrong(context)),
+                  if (uses.isNotEmpty) Text(uses, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(text,
+                      style: AppType.body(context)
+                          .copyWith(color: health == PhoneLinkHealth.good || health == PhoneLinkHealth.waiting ? c.textDark : tone.ink, height: 1.5)),
+                  if (rtt != null && health != PhoneLinkHealth.ended) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text('${dcw('dc_phone_rtt')}: $rtt ms',
+                        style: AppType.meta(context).copyWith(color: rtt < kPhoneRttLimitMs ? c.textMedium : k.warn.ink)),
+                  ],
+                ]),
+              ),
+            ]),
+          ),
+        ),
+        if (onStop != null || onAnother != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            if (onAnother != null)
+              AppButton.secondary(
+                  key: const ValueKey('dc.phone.another'),
+                  label: dcw('dc_phone_another'),
+                  icon: Icons.qr_code_rounded,
+                  onPressed: () async => onAnother!()),
+            if (onStop != null)
+              AppButton.link(key: const ValueKey('dc.phone.stop'), label: dcw('dc_phone_stop'), onPressed: () async => onStop!()),
+          ]),
         ],
       ]),
     );
@@ -459,9 +574,16 @@ class DeviceCheckBody extends StatelessWidget {
     this.onEnterFullscreen,
     this.onStart,
     this.onBack,
+    this.onUsePhone,
+    this.onStopPhone,
+    this.onAnotherPhone,
   });
   final DeviceCheckState state;
   final Widget? cameraPreview;
+
+  /// Choice B for the sensors named (camera, microphone); null: the phone is not offered here.
+  final void Function(bool camera, bool mic)? onUsePhone;
+  final VoidCallback? onStopPhone, onAnotherPhone;
   final bool web;
 
   /// The exam takes evidence photos (the rules list says so).
@@ -472,6 +594,26 @@ class DeviceCheckBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final n = state.needs;
+    // the phone stands in for every sensor that failed here (camera and microphone when both fail)
+    final (phoneCam, phoneMic) = phoneSourcesFor(state);
+    final usePhone = onUsePhone;
+    final choice = usePhone != null && (phoneCam || phoneMic)
+        ? MissingDeviceChoiceCard(
+            cameraMissing: phoneCam,
+            micMissing: phoneMic,
+            onUsePhone: () => usePhone(phoneCam, phoneMic),
+          )
+        : null;
+    final phonePanel = state.usesPhone
+        ? PhoneLinkPanel(
+            health: state.phoneLink,
+            rttMs: state.phoneRttMs,
+            camera: state.cameraViaPhone,
+            mic: state.micViaPhone,
+            onStop: onStopPhone,
+            onAnother: onAnotherPhone,
+          )
+        : null;
     final cam = n.camera
         ? CameraCheckCard(
             status: state.camera,
@@ -482,6 +624,8 @@ class DeviceCheckBody extends StatelessWidget {
             onSettings: onSettings,
             face: n.face ? state.face : null,
             photos: photos,
+            viaPhone: state.cameraViaPhone,
+            onUsePhoneInstead: usePhone == null ? null : () => usePhone(true, n.mic && state.mic == StepStatus.failed && !state.micViaPhone),
           )
         : null;
     final others = <Widget>[
@@ -494,6 +638,7 @@ class DeviceCheckBody extends StatelessWidget {
           web: web,
           onRetry: onRetryMic,
           onSettings: onSettings,
+          viaPhone: state.micViaPhone,
         ),
       if (n.fullscreen) FullscreenCheckCard(status: state.fullscreen, problem: state.fullscreenProblem, onEnter: onEnterFullscreen),
     ];
@@ -528,6 +673,8 @@ class DeviceCheckBody extends StatelessWidget {
           final body = <Widget>[
             head,
             AppSpace.gapMd,
+            if (choice != null) ...[choice, AppSpace.gapSm],
+            if (phonePanel != null) ...[phonePanel, AppSpace.gapSm],
             if (wide && cam != null && others.isNotEmpty)
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: cam),

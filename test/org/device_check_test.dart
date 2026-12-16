@@ -2,7 +2,12 @@
 // and the missing list, the problems mapped from the platform's refusals, the PCM level maths.
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/companion_camera.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/exam_companion.dart' show deviceCheckVia;
+import 'package:flutter_education_app/features/exams/proctor/companion/exam_companion_link.dart' show PhoneLinkHealth;
+import 'package:flutter_education_app/features/exams/proctor/proctor_api.dart' show deviceCheckBody;
 import 'package:flutter_education_app/features/exams/proctor/device_check.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_camera.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart';
@@ -10,6 +15,18 @@ import 'package:flutter_education_app/features/exams/proctor/proctor_mic.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _brief = ProctorBrief(deviceCheck: true, camera: true, mic: true, fullscreen: true);
+const _phoneBrief = ProctorBrief(deviceCheck: true, camera: true, mic: true, companion: true, companionKnown: true);
+
+class _Feed extends ChangeNotifier implements CompanionFeed {
+  @override
+  CompanionFeedState get state => CompanionFeedState.live;
+  @override
+  CompanionMedia? get video => null;
+  @override
+  CompanionMedia? get audio => null;
+  @override
+  double get audioLevel => 0;
+}
 
 void main() {
   setUp(() => AppConfig.lang = 'ar');
@@ -219,6 +236,108 @@ void main() {
       expect(proctorFrameSize(640, 480, 480), (480, 360));
       expect(proctorFrameSize(480, 640, 480), (360, 480));
       expect(proctorFrameSize(320, 240, 480), (320, 240));
+    });
+  });
+
+  // COMPANION K10: the phone instead of this computer's camera / microphone
+  group('the phone instead', () {
+    final needs = DeviceNeeds.of(_phoneBrief);
+    final base = DeviceCheckState(needs: needs);
+
+    test('offered only on a computer, by an engine and an exam that allow it, with the switch on', () {
+      expect(phoneOfferedFor(_phoneBrief, onPhone: false), isTrue);
+      expect(phoneOfferedFor(_phoneBrief, onPhone: true), isFalse, reason: 'a phone is never offered its own phone');
+      expect(phoneOfferedFor(_phoneBrief, onPhone: false, disabled: const [kExamCompanionFeatureKey]), isFalse);
+      expect(phoneOfferedFor(const ProctorBrief(camera: true, companionKnown: true), onPhone: false), isFalse, reason: 'the exam does not allow it');
+      expect(phoneOfferedFor(const ProctorBrief(camera: true, companion: true), onPhone: false), isFalse, reason: 'an older engine');
+    });
+
+    test('the choice shows for the final problems at once', () {
+      for (final p in [DeviceProblem.cameraNone, DeviceProblem.cameraInsecure]) {
+        expect(phoneChoiceFor(base.copyWith(camera: StepStatus.failed, cameraProblem: p, cameraTries: 1)), (true, false), reason: p.name);
+      }
+      expect(phoneChoiceFor(base.copyWith(mic: StepStatus.failed, micProblem: DeviceProblem.micNone, micTries: 1)), (false, true));
+      expect(
+          phoneChoiceFor(base.copyWith(
+              camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraNone, mic: StepStatus.failed, micProblem: DeviceProblem.micNone)),
+          (true, true));
+    });
+
+    test('in use / blocked: only after the second try; a refusal never', () {
+      for (final p in [DeviceProblem.cameraInUse, DeviceProblem.cameraBlocked]) {
+        final s = base.copyWith(camera: StepStatus.failed, cameraProblem: p, cameraTries: 1);
+        expect(phoneChoiceFor(s), (false, false), reason: '${p.name} once');
+        expect(phoneChoiceFor(s.copyWith(cameraTries: 2)), (true, false), reason: '${p.name} twice');
+      }
+      expect(phoneChoiceFor(base.copyWith(camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraDenied, cameraTries: 5)), (false, false));
+      expect(phoneChoiceFor(base.copyWith(mic: StepStatus.failed, micProblem: DeviceProblem.micFailed, micTries: 2)), (false, true));
+      expect(phoneChoiceFor(base.copyWith(camera: StepStatus.ok, mic: StepStatus.working)), (false, false));
+    });
+
+    test('a microphone refused or blocked offers the phone at once, with the camera too when both fail', () {
+      for (final p in [DeviceProblem.micDenied, DeviceProblem.micBlocked, DeviceProblem.micNone]) {
+        final s = base.copyWith(camera: StepStatus.ok, mic: StepStatus.failed, micProblem: p, micTries: 1);
+        expect(phoneChoiceFor(s), (false, true), reason: p.name);
+        expect(phoneSourcesFor(s), (false, true), reason: '${p.name}: the working camera stays here');
+      }
+      // the camera is refused (never offered on its own) and the microphone too: one tap takes both from the phone
+      final both = base.copyWith(
+          camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraDenied, mic: StepStatus.failed, micProblem: DeviceProblem.micDenied);
+      expect(phoneChoiceFor(both), (false, true));
+      expect(phoneSourcesFor(both), (true, true));
+      // no camera and a blocked microphone: both
+      expect(
+          phoneSourcesFor(base.copyWith(
+              camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraNone, mic: StepStatus.failed, micProblem: DeviceProblem.micBlocked)),
+          (true, true));
+      // a microphone still being checked is not taken from the phone
+      expect(phoneSourcesFor(base.copyWith(camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraNone, mic: StepStatus.working)), (true, false));
+      expect(phoneSourcesFor(base.copyWith(camera: StepStatus.ok, mic: StepStatus.ok)), (false, false));
+    });
+
+    test('both from the phone: the start opens once the phone link is good', () {
+      final s = base.copyWith(camera: StepStatus.ok, mic: StepStatus.ok, cameraViaPhone: true, micViaPhone: true, phoneRttMs: 90);
+      expect(s.copyWith(phoneLink: PhoneLinkHealth.waiting).canStart, isFalse);
+      expect(s.copyWith(phoneLink: PhoneLinkHealth.good).canStart, isTrue);
+      final via = deviceCheckVia(deviceCheckBody(platform: 'web', deviceId: 'web-1', cameraOk: false, micOk: false), linkId: 5, camera: true, mic: true);
+      expect(via['camera'], {'ok': true, 'via': 'companion', 'link_id': 5});
+      expect(via['mic'], {'ok': true, 'via': 'companion', 'link_id': 5});
+    });
+
+    test('a phone that ended brings the choice back', () {
+      final s = base.copyWith(cameraViaPhone: true, camera: StepStatus.failed, cameraProblem: DeviceProblem.cameraEnded);
+      expect(phoneChoiceFor(s), (true, false));
+      expect(phoneChoiceFor(base.copyWith(micViaPhone: true, mic: StepStatus.failed, micProblem: DeviceProblem.micFailed)), (false, true));
+    });
+
+    test('start with the phone also waits for a good link', () {
+      final ok = base.copyWith(camera: StepStatus.ok, mic: StepStatus.ok);
+      expect(ok.canStart, isTrue, reason: 'no phone, nothing to wait for');
+      final phone = ok.copyWith(cameraViaPhone: true, phoneRttMs: 120);
+      expect(phone.usesPhone, isTrue);
+      for (final h in PhoneLinkHealth.values) {
+        expect(phone.copyWith(phoneLink: h).canStart, h == PhoneLinkHealth.good, reason: h.name);
+      }
+      expect(phone.copyWith(phoneLink: PhoneLinkHealth.good).missing, isEmpty);
+      expect(phone.copyWith(phoneRttMs: null).phoneRttMs, isNull);
+      expect(phone.copyWith(level: 1).phoneRttMs, 120);
+    });
+
+    test('the body says the camera / microphone come from the phone', () {
+      final b = deviceCheckBody(platform: 'web', deviceId: 'web-1', cameraOk: true, micOk: true, levelDb: -20);
+      final via = deviceCheckVia(b, linkId: 901, camera: true);
+      expect(via['camera'], {'ok': true, 'via': 'companion', 'link_id': 901});
+      expect(via['mic'], {'ok': true, 'level_db': -20.0});
+      expect(b['camera'], {'ok': true}, reason: 'a copy');
+    });
+
+    test('the pass carries the link to the sitting', () {
+      final feed = _Feed();
+      final pass = DeviceCheckPass('tok', expiresIn: 600, companion: feed, companionLinkId: 901, cameraViaCompanion: true);
+      expect(pass.viaCompanion, isTrue);
+      expect(identical(pass.companion, feed), isTrue);
+      expect(DeviceCheckPass('tok', expiresIn: 600).viaCompanion, isFalse);
+      expect(DeviceCheckPass('tok', expiresIn: 600, companion: feed, companionLinkId: 901).viaCompanion, isFalse, reason: 'no sensor named');
     });
   });
 }

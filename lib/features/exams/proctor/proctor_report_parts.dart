@@ -56,6 +56,7 @@ class ProctorAttemptCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final reason = item.locked ? proctorTeacherLockReason(item.lockReason) : null;
+    final co = item.companion;
     return AppCard(
       onTap: onTap,
       margin: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -71,6 +72,7 @@ class ProctorAttemptCard extends StatelessWidget {
           if (item.needsReview) TeaBadge(t('للمراجعة', 'To review'), color: c.warning, icon: Icons.flag_rounded),
           TeaBadge(appDigits(t('مؤشر الخطورة ${item.riskScore}', 'Risk ${item.riskScore}')), color: item.riskScore > 0 ? c.warning : c.textMedium),
           if (item.attemptNo > 1) TeaBadge(appDigits(t('المحاولة ${item.attemptNo}', 'Attempt ${item.attemptNo}')), color: c.textMedium),
+          if (co != null && co.used) TeaBadge(proctorCompanionBadgeText(co), color: c.textMedium, icon: Icons.phone_android_rounded),
         ]),
         if (reason != null) ...[
           AppSpace.gapXs,
@@ -153,6 +155,8 @@ class ProctorReportBody extends StatelessWidget {
     final reason = report.locked ? proctorTeacherLockReason(report.lockReason) : null;
     final settings = proctorSettingsLines(report.options);
     final kinds = report.kindCounts;
+    final co = report.companion;
+    final lossText = co == null ? '' : proctorCompanionLossText(co.drops, report.companionLostSeconds, co.handoffs);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -162,10 +166,15 @@ class ProctorReportBody extends StatelessWidget {
             TeaBadge(proctorStateLabel(report.state), color: report.locked ? c.danger : c.textMedium, icon: report.locked ? Icons.lock_rounded : null),
             if (report.needsReview) TeaBadge(t('للمراجعة', 'To review'), color: c.warning, icon: Icons.flag_rounded),
             TeaBadge(appDigits(t('مؤشر الخطورة ${report.riskScore}', 'Risk ${report.riskScore}')), color: report.riskScore > 0 ? c.warning : c.textMedium),
+            if (co != null && co.used) TeaBadge(proctorCompanionBadgeText(co), color: c.textMedium, icon: Icons.phone_android_rounded),
           ]),
           if (reason != null) ...[
             AppSpace.gapSm,
             Text(reason, style: AppType.body(context)),
+          ],
+          if (lossText.isNotEmpty) ...[
+            AppSpace.gapXs,
+            Text(lossText, style: AppType.body(context).copyWith(color: c.textMedium)),
           ],
           if (kinds.isNotEmpty) ...[
             AppSpace.gapSm,
@@ -214,11 +223,11 @@ class ProctorTimelineTile extends StatelessWidget {
     final c = context.colors;
     final cons = proctorConsequenceLabel(row.consequence);
     final note = row.isUnlock ? '${row.meta['reason'] ?? ''}'.trim() : '';
-    final label = row.isUnlock ? t('المعلّم فتح الاختبار من جديد', 'The teacher reopened the exam') : proctorEventLabel(row.kind);
+    final label = proctorTimelineLabel(row);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(proctorKindIcon(row.kind), size: AppIconSize.md, color: row.consequence == 'lock' ? c.danger : c.primary),
+        Icon(proctorTimelineIcon(row), size: AppIconSize.md, color: row.consequence == 'lock' ? c.danger : c.primary),
         AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

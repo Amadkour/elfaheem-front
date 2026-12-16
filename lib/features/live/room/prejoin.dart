@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/live/companion/companion_core.dar
 import 'package:flutter_education_app/features/live/companion/companion_parts.dart' show PreJoinPhoneRow;
 import 'package:flutter_education_app/features/live/companion/companion_platform.dart' as companion_platform;
 import 'package:flutter_education_app/features/live/companion/companion_sheet.dart' show pickCompanionSources;
+import 'package:flutter_education_app/features/live/companion/device_choice_parts.dart' show MissingDeviceChoiceCard;
 import 'package:flutter_education_app/features/live/room/prejoin_layout.dart';
 import 'package:flutter_education_app/features/live/room/prejoin_student.dart';
 import 'package:flutter_education_app/features/live/room/prejoin_teacher.dart';
@@ -105,6 +106,29 @@ class _PreJoinPageState extends State<PreJoinPage> {
     final picked = await pickCompanionSources(context, _phoneSources);
     if (picked != null && mounted) setState(() => _phoneSources = picked);
   }
+
+  /// The devices were read once (or reading them failed): only then can a missing one be told apart from a slow one.
+  bool _devicesKnown = false;
+
+  /// Plan §3.4: with no camera or microphone here the offer comes first (one tap picks the phone for what is
+  /// missing); otherwise the plain "Use your phone" row.
+  Widget? get _phoneSlot {
+    if (!_companionHere) return null;
+    final missing = preJoinMissingDevices(
+        known: _devicesKnown, issue: _issue, cams: _videoInputs.length, mics: _audioInputs.length);
+    if (missing != null && _phoneSources.isEmpty) {
+      return MissingDeviceChoiceCard(
+        cameraMissing: missing.camera,
+        micMissing: missing.mic,
+        exam: false,
+        onUsePhone: () => setState(() => _phoneSources = {
+              if (missing.camera) CompanionSource.camera,
+              if (missing.mic) CompanionSource.microphone,
+            }),
+      );
+    }
+    return PreJoinPhoneRow(selected: _phoneSources, onTap: _pickPhone);
+  }
   Map<String, dynamic>? _selectedVideoDevice;
   Map<String, dynamic>? _selectedAudioDevice;
 
@@ -191,6 +215,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
     } catch (e) {
       log('PreJoin: enumerateDevices failed: $e');
       _issue = PreJoinIssue.permissionDenied;
+      _devicesKnown = true;
       if (mounted) setState(() {});
     }
   }
@@ -221,6 +246,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
   }
 
   Future<void> _loadDevices(List<MediaDevice> devices) async {
+    _devicesKnown = true;
     _audioInputs = devices.where((d) => d.kind == 'audioinput').toList();
     _videoInputs = devices.where((d) => d.kind == 'videoinput').toList();
     // a phone routes the sound itself: the room's own speaker button does that there
@@ -767,7 +793,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
           onBack: onBack ?? _back,
           issue: _issue,
           onRetry: _retry,
-          phoneSlot: _companionHere ? PreJoinPhoneRow(selected: _phoneSources, onTap: _pickPhone) : null,
+          phoneSlot: _phoneSlot,
         );
   }
 
@@ -813,7 +839,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
           onBack: _back,
           issue: _issue,
           onRetry: _retry,
-          phoneSlot: _companionHere ? PreJoinPhoneRow(selected: _phoneSources, onTap: _pickPhone) : null,
+          phoneSlot: _phoneSlot,
           helpButton: const HelpInfoButton(pageId: 'live.prejoin'),
         ),
       );
@@ -855,7 +881,7 @@ class _PreJoinPageState extends State<PreJoinPage> {
         issue: _issue,
         onRetry: _retry,
         cameraOffHint: _cameraOffByDefault && !_enableVideo && _videoInputs.isNotEmpty,
-        phoneSlot: _companionHere ? PreJoinPhoneRow(selected: _phoneSources, onTap: _pickPhone) : null,
+        phoneSlot: _phoneSlot,
       ),
     );
   }

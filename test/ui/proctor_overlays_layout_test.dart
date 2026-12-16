@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/exams/proctor/capture_facts.dart';
+import 'package:flutter_education_app/features/exams/proctor/capture_info_sheet.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart';
@@ -150,5 +152,115 @@ void main() {
         ]),
       ),
     );
+  });
+  // ── companion K11: the capture indicator, the panel, the phone's drop ──
+
+  for (final phone in [false, true]) {
+    for (final known in [true, false]) {
+      testWidgets('pill v2: ${phone ? 'your phone' : 'this device'}, capture ${known ? 'known' : 'unknown'}', (tester) async {
+        await expectNoLayoutErrors(
+          tester,
+          () => row(ProctorStatusPill(
+            camera: PillSensor.on,
+            mic: PillSensor.on,
+            cameraFromPhone: phone,
+            micFromPhone: phone,
+            line: capturePillLine(known: known, photos: true),
+            selfView: view,
+            onToggle: () {},
+            onInfo: () {},
+          )),
+        );
+      });
+    }
+  }
+
+  testWidgets('pill v2: the phone is only the microphone, no camera dot', (tester) async {
+    await expectNoLayoutErrors(
+        tester, () => row(ProctorStatusPill(camera: null, mic: PillSensor.reconnecting, micFromPhone: true, line: capturePillLine(known: true, photos: false), onInfo: () {})));
+  });
+
+  testWidgets('pill v2: says the source and the promise, and a tap opens the panel', (tester) async {
+    AppConfig.lang = 'en';
+    var opened = 0;
+    await tester.pumpWidget(layoutHost(row(ProctorStatusPill(
+      camera: PillSensor.on,
+      mic: PillSensor.on,
+      cameraFromPhone: true,
+      micFromPhone: true,
+      line: capturePillLine(known: true, photos: true),
+      onInfo: () => opened++,
+    ))));
+    expect(find.text('your phone'), findsNWidgets(2));
+    expect(find.text('No video, no sound · a photo only if cheating is suspected'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('proctor.pill.info')));
+    expect(opened, 1);
+    expect(ProctorStatusPill.labelOf(camera: PillSensor.on, cameraFromPhone: false), 'Camera on (this device)');
+  });
+
+  test('the pill line follows the server\'s facts; an older engine gets a safe generic line', () {
+    AppConfig.lang = 'en';
+    expect(capturePillLine(known: false, photos: true), 'Tap to see what is kept');
+    expect(capturePillLine(known: true, photos: false), 'No video, sound or photo is kept');
+    expect(capturePillLine(known: true, photos: true, videoOrAudio: true), 'Tap to see what is kept');
+    AppConfig.lang = 'ar';
+    expect(capturePillLine(known: true, photos: true), 'لا فيديو ولا صوت · صورة عند الاشتباه فقط');
+  });
+
+  const photosOn = CaptureFacts(
+    photos: true,
+    photoTriggers: ['start', 'looking_away', 'no_face', 'multiple_faces', 'locked'],
+    maxPhotos: 20,
+    retentionDays: 60,
+    viewers: ['exam_managers', 'platform_admins'],
+    cameraSource: 'companion',
+  );
+
+  for (final f in {'photos on': photosOn, 'photos off': const CaptureFacts(), 'older engine': CaptureFacts.unknown}.entries) {
+    testWidgets('capture info sheet: ${f.key}', (tester) async {
+      await expectNoLayoutErrors(
+        tester,
+        () => CaptureInfoSheet(facts: f.value, camera: PillSensor.on, mic: PillSensor.reconnecting, cameraFromPhone: true, micFromPhone: true),
+      );
+    });
+  }
+
+  test('the panel\'s promise is built from the facts, never fixed text', () {
+    AppConfig.lang = 'en';
+    expect(captureInfoLine(photosOn), startsWith('We record no video and no sound.'));
+    expect(captureInfoLine(const CaptureFacts()), startsWith('No photo, sound or video is kept'));
+    expect(captureInfoLine(CaptureFacts.unknown), CaptureFacts.unknown.message());
+  });
+
+  testWidgets('companion lost: waiting, the server countdown, past the grace, ended', (tester) async {
+    await expectNoLayoutErrors(
+      tester,
+      () => SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const CompanionLostOverlay(),
+          AppSpace.gapXs,
+          const CompanionLostOverlay(graceLeft: 8, graceTotal: 20),
+          AppSpace.gapXs,
+          const CompanionLostOverlay(graceLeft: 0, graceTotal: 20),
+          AppSpace.gapXs,
+          CompanionLostOverlay(ended: true, onRePair: () {}),
+          AppSpace.gapXs,
+          CompanionLostOverlay(ended: true, onRePair: () {}, rePairing: true),
+        ]),
+      ),
+    );
+  });
+
+  testWidgets('companion lost: the countdown is the server\'s number, the ended bar offers another phone', (tester) async {
+    AppConfig.lang = 'en';
+    await tester.pumpWidget(layoutHost(const CompanionLostOverlay(graceLeft: 8, graceTotal: 20)));
+    expect(find.byKey(const ValueKey('proctor.companion_lost.ring')), findsOneWidget);
+    expect(find.textContaining('The drop is noted in 8 seconds'), findsOneWidget);
+    expect(find.byKey(const ValueKey('proctor.companion.repair')), findsNothing);
+    var tapped = 0;
+    await tester.pumpWidget(layoutHost(CompanionLostOverlay(ended: true, onRePair: () => tapped++)));
+    await tester.tap(find.byKey(const ValueKey('proctor.companion.repair')));
+    expect(tapped, 1);
   });
 }

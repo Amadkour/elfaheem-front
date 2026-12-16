@@ -8,6 +8,7 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart';
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart' show capturePillLine;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -87,6 +88,39 @@ void main() {
                 CameraLostOverlay(onRetry: () {}),
                 AppSpace.gapXs,
                 LookAwayWarning(count: 1, max: 2, onClose: () {}),
+              ]),
+            )),
+            ExamProgressBar(index: 3, total: 12, answered: 5, locked: false, pendingSaves: 0, answeredFlags: [for (var i = 0; i < 12; i++) i.isEven]),
+            const Expanded(child: SizedBox()),
+            ExamNavBar(index: 2, total: 7, canBack: true, submitting: false, onBack: () {}, onNext: () {}, onJump: (_) {},
+                answered: const {}, questionIds: const [1, 2, 3, 4, 5, 6, 7], onSubmit: () {}),
+          ]));
+    }
+  });
+  // K11: the phone as the camera and the microphone, dropped (the server's countdown) and gone (link another phone),
+  // above the paper on a 320 x 640 phone: the pill and the bars never push the question out
+  testWidgets('the hall notes with the phone: pill v2, a drop with the server countdown, an ended link', (tester) async {
+    const view = ColoredBox(color: Color(0xFF14565F), child: SizedBox.expand());
+    for (final ended in [false, true]) {
+      await expectNoLayoutErrors(tester, () => Column(children: [
+            Flexible(child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: ProctorStatusPill(
+                    camera: ended ? PillSensor.lost : PillSensor.reconnecting,
+                    mic: ended ? PillSensor.lost : PillSensor.reconnecting,
+                    cameraFromPhone: true,
+                    micFromPhone: true,
+                    line: capturePillLine(known: true, photos: true),
+                    selfView: ended ? null : view,
+                    onToggle: () {},
+                    onInfo: () {},
+                  ),
+                ),
+                AppSpace.gapXs,
+                CompanionLostOverlay(ended: ended, graceLeft: ended ? null : 8, graceTotal: 20, onRePair: () {}),
               ]),
             )),
             ExamProgressBar(index: 3, total: 12, answered: 5, locked: false, pendingSaves: 0, answeredFlags: [for (var i = 0; i < 12; i++) i.isEven]),

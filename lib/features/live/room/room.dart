@@ -20,7 +20,9 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:flutter_education_app/features/live/companion/companion_core.dart';
 import 'package:flutter_education_app/features/live/companion/companion_link.dart';
-import 'package:flutter_education_app/features/live/companion/companion_parts.dart' show companionSourcesText;
+import 'package:flutter_education_app/features/live/companion/companion_health.dart' show CompanionLinkLevel;
+import 'package:flutter_education_app/features/live/companion/companion_parts.dart' show CapturePanelBody, companionSourcesText;
+import 'package:flutter_education_app/features/live/companion/companion_words.dart' show captureMeetingLine, companionLinkText;
 import 'package:flutter_education_app/features/live/companion/companion_platform.dart' as companion_platform;
 import 'package:flutter_education_app/features/live/companion/companion_sheet.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_control_bar.dart' show LiveControlAction;
@@ -52,7 +54,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart';
 import 'package:flutter_education_app/features/sessions/teacher/components/exts.dart';
 import 'package:flutter_education_app/design/app_notice.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show appConfirm, AppIconSize, AppRadius;
+import 'package:flutter_education_app/design/app_kit.dart' show appConfirm, showAppSheet, AppIconSize, AppRadius;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/live/room/widgets/controls.dart';
 import 'package:flutter_education_app/features/live/room/widgets/live_chat.dart';
@@ -2893,7 +2895,7 @@ class _RoomPageState extends State<RoomPage>
       if (t.type == ParticipantTrackType.kScreenShare) continue;
       final p = t.participant;
       if (!seen.add(p.identity)) continue;
-      final pub = _recCameraOf(t.companion ?? p); // the person's phone is their camera in the recording too (D-520)
+      final pub = (t.companion == null ? null : _recCameraOf(t.companion!)) ?? _recCameraOf(p); // the person's phone is their camera in the recording too (D-520)
       final track = pub?.track;
       if (pub == null || track is! VideoTrack) continue;
       final label = p is LocalParticipant ? 'lcam' : 'rcam_${pub.sid}';
@@ -3091,7 +3093,7 @@ class _RoomPageState extends State<RoomPage>
             ),
           );
         } else if (_hasVideoTrack(t)) {
-          userMedia.add(ParticipantTrack(participant: p));
+          userMedia.add(ParticipantTrack(participant: p, companion: phone)); // the phone's mic: the tile's phone mark
         }
       }
     }
@@ -3138,6 +3140,7 @@ class _RoomPageState extends State<RoomPage>
         } else if (_hasVideoTrack(t)) {
           localCamera = ParticipantTrack(
             participant: widget.room.localParticipant!,
+            companion: phones[_myIdentity], // my phone as my mic: the tile's phone mark
           );
         }
       }
@@ -4521,7 +4524,32 @@ class _RoomPageState extends State<RoomPage>
       onPeople: _canModerate && !_endingSession ? _toggleParticipantPanel : null,
       waitingCount: _lobby?.waitingCount ?? 0,
       onWaiting: _lobby == null || _endingSession ? null : _openLobby,
+      capture: _endingSession ? null : LiveTopCapture(camOn: _captureCamOn, micOn: _captureMicOn, onTap: _openCapturePanel),
     );
+  }
+
+  // ── plan §3.6: the always-visible capture chip and its "What do we record?" panel ──────────────────────
+  bool get _captureCamOn => webCamOn || (_companion?.phoneCamOn ?? false);
+  bool get _captureMicOn => webMicOn || (_companion?.phoneMicOn ?? false);
+
+  /// Something keeps this room now: a recording on this device, someone else's, or the server's.
+  bool get _recordedNow => _infoRecording != LiveInfoRecording.off || _overlayRec == LiveOverlayRec.recording;
+
+  void _openCapturePanel() {
+    _pokeControls();
+    unawaited(showAppSheet<void>(
+      context,
+      (ctx) => ListenableBuilder(
+        listenable: Listenable.merge([?_companion]),
+        builder: (ctx, _) => CapturePanelBody(
+          camOn: _captureCamOn,
+          micOn: _captureMicOn,
+          camFromPhone: _companion?.phoneCamOn ?? false,
+          micFromPhone: _companion?.phoneMicOn ?? false,
+          line: captureMeetingLine(recording: _recordedNow, kind: widget.ref.kind),
+        ),
+      ),
+    ));
   }
 
   /// Everyone in the room, with the hidden students only the host's roster knows.
@@ -5726,11 +5754,29 @@ class _RoomPageState extends State<RoomPage>
     }
   }
 
+  CompanionLinkLevel _phoneLevel = CompanionLinkLevel.good;
+
   void _onCompanionChanged() {
     if (!mounted) return;
+    _notePhoneHealth();
     _scheduleSort();
     setState(() {});
     _pokeControls();
+  }
+
+  /// Plan §4.4: say it once when the link to the phone gets weak, and when it is good again. `lost` has its own
+  /// notice from the link (with what happens to the mic and camera).
+  void _notePhoneHealth() {
+    final c = _companion;
+    final now = c == null || c.stage == CompanionStage.idle ? CompanionLinkLevel.good : c.linkLevel;
+    final before = _phoneLevel;
+    _phoneLevel = now;
+    if (now == before || c == null || c.stage == CompanionStage.lost) return;
+    if (now == CompanionLinkLevel.weak) {
+      showAppNotice(companionLinkText(now), error: true);
+    } else if (now == CompanionLinkLevel.good && before == CompanionLinkLevel.weak) {
+      showAppNotice(companionLinkText(now));
+    }
   }
 
   void _openPhoneSheet() {
@@ -5767,15 +5813,19 @@ class _RoomPageState extends State<RoomPage>
     if (c == null) return null;
     final active = c.stage == CompanionStage.active;
     final waiting = c.stage == CompanionStage.ringing || c.stage == CompanionStage.connecting;
+    final level = active || c.stage == CompanionStage.lost ? c.linkLevel : CompanionLinkLevel.good;
+    final unwell = level != CompanionLinkLevel.good;
     return LiveControlAction(
       key: const ValueKey('live_room.phone'),
-      icon: Icons.phonelink_ring_rounded,
-      label: active
-          ? t('هاتفك: ${companionSourcesText(c.request?.sources ?? const {})}', 'Your phone: ${companionSourcesText(c.request?.sources ?? const {})}')
-          : t('هاتفك', 'Your phone'),
+      icon: unwell ? Icons.phonelink_erase_rounded : Icons.phonelink_ring_rounded,
+      label: unwell
+          ? companionLinkText(level)
+          : active
+              ? t('هاتفك: ${companionSourcesText(c.request?.sources ?? const {})}', 'Your phone: ${companionSourcesText(c.request?.sources ?? const {})}')
+              : t('هاتفك', 'Your phone'),
       compactLabel: t('هاتفك', 'Phone'),
-      active: active || waiting,
-      color: waiting ? LivePalette.warning : (active ? LivePalette.success : null),
+      active: active || waiting || unwell,
+      color: waiting || unwell ? LivePalette.warning : (active ? LivePalette.success : null),
       onTap: _openPhoneSheet,
     );
   }

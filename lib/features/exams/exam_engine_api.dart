@@ -82,12 +82,15 @@ class ExamEngineApi {
           }));
 
   /// [deviceCheck]: the exam hall's device-check token (`DeviceCheckScreen`); 428 `device_check_required` without it.
-  Future<EngineResult> start(int examId, {required String platform, String? deviceId, String? passcode, String? deviceCheck}) =>
+  /// [extra]: the companion keys (`companionStartExtras`), only for an engine that knows them.
+  Future<EngineResult> start(int examId,
+          {required String platform, String? deviceId, String? passcode, String? deviceCheck, Map<String, dynamic> extra = const {}}) =>
       engineCall(() => _api.post('$base/exams/$examId/attempts', body: {
             'platform': platform,
             'device_id': deviceId,
             if (passcode != null && passcode.isNotEmpty) 'passcode': passcode,
             if (deviceCheck != null && deviceCheck.isNotEmpty) 'device_check': deviceCheck,
+            ...extra,
           }));
 
   Future<EngineResult> attempt(int attemptId) => engineCall(() => _api.get('$base/attempts/$attemptId'));

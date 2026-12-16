@@ -15,8 +15,24 @@ String proctorKindLabel(String kind) => switch (kind) {
       'heartbeat_gap' => t('انقطع الاتصال بالخادم', 'Lost contact with the server'),
       'second_screen' => t('فيه شاشة ثانية متصلة', 'A second screen is connected'),
       'leave' => t('الخروج من صفحة الاختبار', 'Leaving the exam page'),
+      // companion device (K3): written by the engine from the core's answer, counted like the other kinds
+      'companion_lost' => t('انقطع اتصال هاتفك', 'Your phone lost its connection'),
+      'companion_back' => t('عاد اتصال هاتفك', 'Your phone is connected again'),
       _ => categoryLabel(kind),
     };
+
+/// The kinds the engine may count and warn on (exam_engine/models.py EVENT_KINDS minus proctoring.py NEVER_COUNTED):
+/// each one has words in [proctorKindLabel], so a warning never shows a raw code (test/exams/proctor_words_test.dart).
+const List<String> kProctorWarnKinds = [
+  'tab_switch', 'background', 'fullscreen_exit', 'copy_paste', 'screenshot', 'other_app', 'multiple_faces', 'no_face',
+  'looking_away', 'speech', 'camera_off', 'mic_off', 'other_voice', 'heartbeat_gap', 'second_screen', 'companion_lost',
+];
+
+/// [proctorKindLabel], never the raw code: a kind this app does not know yet reads as a plain proctoring warning.
+String proctorWarnLabel(String kind) {
+  final label = proctorKindLabel(kind);
+  return label == kind ? t('تنبيه من المراقبة', 'A proctoring warning') : label;
+}
 
 /// Why the attempt is locked, in words; null when there is nothing to say.
 String? proctorLockReasonText(String? reason) {
@@ -99,7 +115,7 @@ String warnRemainText(int count, int max, {ProctorConsequence consequence = Proc
 
 /// One counted warning in full: "Warning 1 of 2 — Looking away. 1 more warning, then the exam is locked".
 String warnBannerText(String category, int count, int max, {ProctorConsequence consequence = ProctorConsequence.lock}) =>
-    '${warnCountText(count, max)} — ${proctorKindLabel(category)}. ${warnRemainText(count, max, consequence: consequence)}';
+    '${warnCountText(count, max)} — ${proctorWarnLabel(category)}. ${warnRemainText(count, max, consequence: consequence)}';
 
 /// A field of the hall settings in words (the `field` of `policy_proctoring_range` / `_forced`).
 String proctorFieldLabel(String field) => switch (field) {
@@ -175,3 +191,61 @@ String? proctorCodeText(String? code, [Map<String, dynamic>? detail]) {
   }
   return null;
 }
+
+// ── the capture indicator and the phone during the sitting (companion plan §3.2 steps 4–8, §3.6) ──────────────────
+
+/// Where the camera / microphone comes from: «هذا الجهاز» / «هاتفك».
+String captureSourceWord({required bool phone}) => phone ? t('هاتفك', 'your phone') : t('هذا الجهاز', 'this device');
+
+/// The pill's camera word with its source: «الكاميرا: هاتفك» / "Camera: your phone".
+String captureCameraSource({required bool phone}) => t('الكاميرا: ${captureSourceWord(phone: phone)}', 'Camera: ${captureSourceWord(phone: phone)}');
+
+/// The pill's microphone word with its source.
+String captureMicSource({required bool phone}) => t('الميكروفون: ${captureSourceWord(phone: phone)}', 'Microphone: ${captureSourceWord(phone: phone)}');
+
+/// The pill's one short line, from the server's capture facts ([photos] / [videoOrAudio]); [known] false (an
+/// older engine that sent no `capture`): a generic line that promises nothing, and points to the panel.
+String capturePillLine({required bool known, required bool photos, bool videoOrAudio = false}) {
+  if (!known || videoOrAudio) return t('اضغط لمعرفة ما يُحفظ', 'Tap to see what is kept');
+  return photos
+      ? t('لا فيديو ولا صوت · صورة عند الاشتباه فقط', 'No video, no sound · a photo only if cheating is suspected')
+      : t('لا يُحفظ فيديو ولا صوت ولا صور', 'No video, sound or photo is kept');
+}
+
+/// The pill's tooltip / the panel's title.
+String captureInfoTitle() => t('ما الذي نسجّله؟', 'What do we record?');
+
+/// The phone dropped: the title of the bar.
+String companionReconnectingTitle() => t('جارٍ إعادة الاتصال بهاتفك…', 'Reconnecting to your phone…');
+
+/// The SERVER's grace left: "The drop is noted in 8 seconds".
+String companionGraceText(int seconds) => countText(
+      seconds < 0 ? 0 : seconds,
+      ar0: 'يُسجَّل الانقطاع الآن',
+      en0: 'The drop is being noted now',
+      ar1: 'يُسجَّل الانقطاع بعد ثانية واحدة',
+      ar2: 'يُسجَّل الانقطاع بعد ثانيتين',
+      arFew: 'يُسجَّل الانقطاع بعد {n} ثوانٍ',
+      arMany: 'يُسجَّل الانقطاع بعد {n} ثانية',
+      en1: 'The drop is noted in 1 second',
+      en: 'The drop is noted in {n} seconds',
+    );
+
+/// No number from the server yet (or it could not be reached): nothing is counted against the student here.
+String companionWaitingText() =>
+    t('أبقِ صفحة الهاتف مفتوحة؛ سيعود الاتصال وحده.', 'Keep the phone page open; it reconnects by itself.');
+
+/// The grace ran out: the server noted it, the sitting goes on.
+String companionPastGraceText() => t('سُجّل انقطاع هاتفك لدى معلمك. أعد فتح صفحة الهاتف ليعود الاتصال.',
+    'Your teacher is told your phone dropped. Open the phone page again to reconnect.');
+
+/// The link ended for good (battery, the page closed).
+String companionEndedTitle() => t('خرج هاتفك من الاختبار', 'Your phone left the exam');
+
+String companionEndedBody() => t('اربط هاتفًا آخر لتواصل؛ إجاباتك محفوظة.', 'Link another phone to carry on; your answers are kept.');
+
+/// «اربط هاتفًا آخر».
+String companionRePairLabel() => t('اربط هاتفًا آخر', 'Link another phone');
+
+/// The short notice when the phone is back in time.
+String companionBackText() => t('عاد الاتصال بهاتفك', 'Your phone is connected again');
