@@ -33,3 +33,5 @@ Status: `open` (the reading below is in force) · `answered` (decision recorded 
 
 Section 12 of every chapter feeds the in-product register of D1.8. Rows are loaded phase by phase (A1 in Phase 1, A2 in
 Phase 2, each unit chapter in its phase); this file lists only engineering questions.
+| Q-22 | **Who may use break-glass.** REQ-R31 says «Org Admins by Position … and the DPO»; a technical organization admin with no leadership position is therefore refused (403 `break_glass_forbidden`). | A2 REQ-R31, REQ-AC14 | In force as written; the lead confirms whether the technical admin should also have it. | open |
+| Q-23 | **Members without a grid cell.** With the grid empty everything goes to the head (GOV-R23); a member with no cell does not see the unit's requests at all (not even read-only). | A2 REQ-R14, A1 GOV-R23 | In force (least access); a read-only "viewer" preset could be added if units ask for it. | open |

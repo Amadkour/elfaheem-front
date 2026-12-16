@@ -1,6 +1,6 @@
 // lib/features/org/govorg/go_home_page.dart — the «الكلية» area (UX-R3): the role home with its fixed zones, the
 // organization hub (unit tiles in bands by supervisor, with a search) and the «إدارة الكلية» hub.
-// Zones ① – ③ and ⑤ fill from Phase 2 (requests) and later; until then each shows its designed empty line.
+// Zone ③ «طلباتي» and the services card fill from Phase 2; ①, ② and ⑤ show their designed empty line until later.
 library;
 
 import 'package:flutter/material.dart';
@@ -12,6 +12,8 @@ import 'go_api.dart';
 import 'go_common.dart';
 import 'go_models.dart';
 import 'go_people_pages.dart';
+import 'go_req_models.dart';
+import 'go_requests_pages.dart';
 import 'go_unit_page.dart';
 import 'go_wizard_page.dart';
 
@@ -41,6 +43,8 @@ class GoHomePage extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.md),
         ],
+        AppActionCard(icon: Icons.room_service_rounded, title: gs('services_title'), subtitle: gs('services_new_sub'), onTap: () => goPush(context, GoServicesPage(orgId: orgId))),
+        const SizedBox(height: AppSpace.sm),
         AppActionCard(icon: Icons.account_tree_rounded, title: gs('hub_title'), subtitle: gs('hub_sub'), onTap: () => goPush(context, GoHubPage(orgId: orgId))),
         if (me.canAdmin) ...[
           const SizedBox(height: AppSpace.sm),
@@ -49,7 +53,22 @@ class GoHomePage extends StatelessWidget {
         const SizedBox(height: AppSpace.lg),
         GoSection(title: gs('zone_unfinished'), child: GoQuiet(gs('zone_unfinished_empty'))),
         GoSection(title: gs('zone_mine'), child: GoQuiet(gs('zone_mine_empty'))),
-        GoSection(title: gs('zone_requests'), child: GoQuiet(gs('zone_requests_empty'))),
+        GoSection(
+          title: gs('zone_requests'),
+          trailing: AppButton(label: gs('see_all'), variant: AppButtonVariant.link, onPressed: () => goPush(context, GoMyRequestsPage(orgId: orgId))),
+          child: GoLoader<List<GoRequest>>(
+            load: () => GoApi(orgId).mine(),
+            builder: (context, items, _) => items.isEmpty
+                ? GoQuiet(gs('zone_requests_empty'))
+                : Column(children: [
+                    for (final r in items.take(3))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                        child: GoRequestTile(request: r, onTap: () => goPush(context, GoRequestPage(orgId: orgId, requestId: r.id))),
+                      ),
+                  ]),
+          ),
+        ),
         GoSection(
           title: gs('zone_units'),
           child: me.units.isEmpty

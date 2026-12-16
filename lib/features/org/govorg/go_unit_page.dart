@@ -1,7 +1,7 @@
 // lib/features/org/govorg/go_unit_page.dart — the unit shell (UX-R5): the fixed rail of eight tabs, in the fixed
 // order, only the tabs the caller may open (the server decides, `tabs` of GET /units/{id}). Phase 1 fills
-// «نظرة عامة», «الأعضاء والصلاحيات» (with «من يستقبل ماذا») and «الإعدادات»; the other tabs show their designed
-// empty state until their phase.
+// «نظرة عامة», «الأعضاء والصلاحيات» (with «من يستقبل ماذا») and «الإعدادات»; Phase 2 the guide, services, inbox and
+// people served (go_unit_tabs.dart); «التقارير» shows its designed empty state until its phase.
 library;
 
 import 'package:flutter/material.dart';
@@ -16,6 +16,7 @@ import '../org_v3.dart' show orgCall, orgErrorText;
 import 'go_api.dart';
 import 'go_common.dart';
 import 'go_models.dart';
+import 'go_unit_tabs.dart';
 
 IconData goTabIcon(String key) => switch (key) {
       'overview' => Icons.dashboard_rounded,
@@ -60,6 +61,10 @@ class _GoUnitPageState extends State<GoUnitPage> {
             child: switch (sel) {
               'overview' => _Overview(orgId: widget.orgId, unit: u),
               'members' => GoMembersTab(orgId: widget.orgId, unit: u),
+              'regulation' => GoGuideTab(orgId: widget.orgId, unit: u),
+              'services' => GoUnitServicesTab(orgId: widget.orgId, unit: u),
+              'inbox' => GoInboxTab(orgId: widget.orgId, unit: u),
+              'beneficiaries' => GoPeopleTab(orgId: widget.orgId, unit: u),
               'settings' => _Settings(orgId: widget.orgId, unit: u, reload: reload),
               _ => _Later(tab: sel),
             },
@@ -323,6 +328,11 @@ class _Settings extends StatelessWidget {
       if (!await confirm(context, message: gs('standing_warning'), danger: true)) return;
       r = await orgCall(() => api.activate(unit.id, on, confirmWarning: true), quiet: true);
     }
+    if (!r.ok && r.code == 'unit_has_work' && !on && context.mounted) {
+      final to = await _pickUnit(context, gs('successor_pick'));       // GOV-AC5: the receiving unit
+      if (to == null) return;
+      r = await orgCall(() => api.activate(unit.id, on, confirmWarning: true, successorId: to), quiet: true);
+    }
     if (!r.ok) {
       const known = {'unit_locked', 'unit_follows_department', 'unit_has_work'};
       showAppNotice(known.contains(r.code) ? gs('err_${r.code}') : orgErrorText(r.error!), error: true);
@@ -330,6 +340,35 @@ class _Settings extends StatelessWidget {
     }
     showAppNotice(gs('saved'));
     await reload();
+  }
+
+  /// Another active, non-council unit of the faculty (a successor or a merge target).
+  Future<int?> _pickUnit(BuildContext context, String title) async {
+    final s = await GoApi(orgId).structure();
+    if (!context.mounted) return null;
+    final units = [
+      for (final b in s.bands)
+        for (final u in b.units)
+          if (u.id != unit.id && u.status == 'active' && !u.isCouncil) u,
+    ];
+    return showAppSheet<int>(
+      context,
+      (ctx) => AppSheetContent(title: title, children: [
+        for (final u in units)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: AppActionCard(icon: goKindIcon(u.kind), title: u.name, onTap: () => Navigator.of(ctx).pop(u.id)),
+          ),
+      ]),
+    );
+  }
+
+  Future<void> _merge(BuildContext context) async {
+    final to = await _pickUnit(context, gs('merge_pick'));
+    if (to == null || !context.mounted) return;
+    if (!await confirm(context, message: gs('merge_confirm'), danger: true)) return;
+    final r = await orgCall(() => GoApi(orgId).merge(unit.id, to), ok: gs('saved'));
+    if (r.ok && context.mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -352,6 +391,8 @@ class _Settings extends StatelessWidget {
       if (!unit.isCouncil) ...[
         const SizedBox(height: AppSpace.sm),
         AppActionCard(icon: Icons.badge_rounded, title: gs('head_title_edit'), subtitle: unit.headTitle, onTap: () => _rename(context, 'head_title', gs('head_title_edit'))),
+        const SizedBox(height: AppSpace.sm),
+        AppActionCard(icon: Icons.merge_rounded, title: gs('merge_title'), subtitle: gs('merge_sub'), onTap: () => _merge(context)),
       ],
     ]);
   }
