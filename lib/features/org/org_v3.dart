@@ -89,6 +89,11 @@ Map<String, String> _codeTexts() => {
       'number_invalid': t('أدخل رقمًا صحيحًا', 'Enter a valid number'),
       'date_invalid': t('التاريخ غير صحيح', 'The date is not valid'),
       'list_invalid': t('القائمة غير صحيحة', 'The list is not valid'),
+      // gov-org integration (phases 7–12): leave on a Control day, a procurement case linked to a spend file
+      'member_on_leave': t('العضو في إجازة معتمدة في هذا اليوم؛ اختر يومًا أو عضوًا آخر', 'This member is on approved leave that day; choose another day or member'),
+      'file_not_procurable': t('ملف الصرف هذا لا ينتظر شراءً', 'This spend file is not waiting for a purchase'),
+      'file_taken': t('ملف الصرف مرتبط بملف شراء آخر', 'This spend file belongs to another procurement case'),
+      'spend_file_id_invalid': t('اختر ملف صرف صحيحًا', 'Choose a valid spend file'),
       // platform settings (super admin): master switch · creation fee · org features · region
       'orgs_disabled': t('خدمة المؤسسات متوقفة حالياً من إدارة المنصة', 'Organizations are currently unavailable on this platform'),
       'org_fee_required': t('ادفع رسوم إنشاء المؤسسة أولاً ثم أرسل الطلب', 'Pay the organization fee first, then send the request'),
