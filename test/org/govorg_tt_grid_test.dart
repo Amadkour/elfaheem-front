@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/org/govorg/timetable/go_tt_grid.d
 import 'package:flutter_education_app/features/org/govorg/timetable/go_tt_models.dart';
 import 'package:flutter_education_app/features/org/govorg/timetable/go_tt_move_sheet.dart';
 import 'package:flutter_education_app/features/org/govorg/timetable/go_tt_tray.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../ui/layout_harness.dart';
@@ -282,6 +283,8 @@ void main() {
 
   testWidgets('TT-F09 period times go through AppTime (12 h / 24 h) and keep the profile\'s own times', (tester) async {
     _size(tester, const Size(1400, 900));
+    AppDigits.configure('latin');            // the product default may be Arabic-Indic; this test reads Latin digits
+    addTearDown(() => AppDigits.configure(null));
     final (c, _) = await _loaded();
     AppTime.configurePlatform(timeFormat: '24h');
     await tester.pumpWidget(layoutHost(_host(c)));
