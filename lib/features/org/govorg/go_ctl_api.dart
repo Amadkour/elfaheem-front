@@ -151,7 +151,9 @@ class GoCtlApi {
 
   Future<List<GoCommittee>> committees(int sid) async => GoCommittee.list((await _get('$ex/sessions/$sid/committees'))['committees']);
 
-  Future<List<GoPaper>> papers(int sid) async => GoPaper.list((await _get('$ex/sessions/$sid/papers'))['papers']);
+  Future<GoPaperDesk> papers(int sid) async => GoPaperDesk.fromJson(await _get('$ex/sessions/$sid/papers'));
+
+  Future<List<GoCheat>> cheatReports(int sid) async => [for (final m in asMapList((await _get('$ex/sessions/$sid/cheating'))['reports'])) GoCheat.fromJson(m)];
 
   Future<Map<String, dynamic>> putPaper(int sid, int courseId, Map<String, dynamic> body) => _put('$ex/sessions/$sid/papers/$courseId', body);
 

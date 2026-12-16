@@ -308,7 +308,10 @@ void main() {
       expect(ps.first.sealed, isFalse);
       expect(ps.last.sealed, isTrue);
       expect(ps.last.nextStep, 'printed');
-      expect(GoCheat.fromJson({'id': 1, 'signatures': [{}, {}]}).signatures, 2);
+      expect(GoCheat.fromJson({'id': 1, 'signatures': [{}, {}], 'actions': ['send']}).actions, ['send']);
+      final desk = GoPaperDesk.fromJson({..._papers, 'staff': [{'user_id': 3, 'name': _long}]});
+      expect(desk.staff, {3: _long});
+      expect(desk.papers.first.committeeIds, [3]);
       expect(GoGrid.fromJson(const {}).sheets, isEmpty);
     });
 
@@ -337,6 +340,10 @@ void main() {
       await expectNoLayoutErrors(t, () => const GoExCommitteesBody(committees: []));
       await expectNoLayoutErrors(t, () => GoExPapersBody(papers: GoPaper.list(_papers['papers']), onAdd: () {}, onScore: (_) {}, onModel: (_) {}, onBlueprint: (_) {}, onCommittee: (_) {}, onSeal: (_) {}, onStep: (_, _) {}));
       await expectNoLayoutErrors(t, () => const GoExPapersBody(papers: []));
+      final reports = [for (final st in ['signed', 'sent_to_dean']) GoCheat.fromJson({'id': 1, 'name': _long, 'course': _course, 'status': st, 'status_ar': 'لدى العميد', 'signatures': [{}], 'description': _course, 'seized': _course, 'statement': _course, 'actions': ['send', 'refer', 'close']})];
+      await expectNoLayoutErrors(t, () => GoExCheatBody(reports: reports, onAction: (_, _) {}));
+      await expectNoLayoutErrors(t, () => const GoExCheatBody(reports: []));
+      await expectNoLayoutErrors(t, () => GoBlueprintEditor(rows: [{'question': _course, 'outcome': _course, 'topic': _course, 'weight': 5}]));
       await expectNoLayoutErrors(t, () => GoExDayBody(committee: cm.single, marks: const {8: 'absent'}, onMark: (_, _) {}, onSave: () {}, onIncident: () {}, onCheat: (_) {}));
       await expectNoLayoutErrors(t, () => const GoExDayBody(committee: GoCommittee(id: 1), marks: {}));
     });

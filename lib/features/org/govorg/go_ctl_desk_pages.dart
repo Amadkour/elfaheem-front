@@ -52,6 +52,116 @@ Future<T?> _pick<T>(BuildContext context, String title, List<(String, T)> items)
       ),
     );
 
+/// Picks several values from a short list (checkboxes in a sheet); null when dismissed.
+Future<Set<T>?> _pickMany<T>(BuildContext context, String title, List<(String, T)> items, Set<T> current) => showAppSheet<Set<T>>(
+      context,
+      (ctx) => _ManyPicker<T>(title: title, items: items, current: current),
+    );
+
+class _ManyPicker<T> extends StatefulWidget {
+  const _ManyPicker({required this.title, required this.items, required this.current});
+
+  final String title;
+  final List<(String, T)> items;
+  final Set<T> current;
+
+  @override
+  State<_ManyPicker<T>> createState() => _ManyPickerState<T>();
+}
+
+class _ManyPickerState<T> extends State<_ManyPicker<T>> {
+  late final Set<T> _sel = {...widget.current};
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(widget.title, style: AppType.section(context)),
+          _gap,
+          if (widget.items.isEmpty) Text(gs('ex_pp_no_staff'), style: AppType.body(context)),
+          for (final i in widget.items)
+            CheckboxListTile(
+              value: _sel.contains(i.$2),
+              title: Text(i.$1),
+              onChanged: (v) => setState(() => v == true ? _sel.add(i.$2) : _sel.remove(i.$2)),
+            ),
+          _gap,
+          AppButton(label: gs('ex_pp_done'), onPressed: () => Navigator.of(context).pop(_sel)),
+        ]),
+      );
+}
+
+/// The specification table editor: one card per question with its outcome, topic and weight.
+class GoBlueprintEditor extends StatefulWidget {
+  const GoBlueprintEditor({super.key, required this.rows});
+
+  final List<Map<String, dynamic>> rows;
+
+  @override
+  State<GoBlueprintEditor> createState() => _GoBlueprintEditorState();
+}
+
+class _BpRow {
+  _BpRow(Map<String, dynamic> m)
+      : question = TextEditingController(text: '${m['question'] ?? ''}'),
+        outcome = TextEditingController(text: '${m['outcome'] ?? ''}'),
+        topic = TextEditingController(text: '${m['topic'] ?? ''}'),
+        weight = TextEditingController(text: m['weight'] == null ? '' : '${m['weight']}');
+
+  final TextEditingController question;
+  final TextEditingController outcome;
+  final TextEditingController topic;
+  final TextEditingController weight;
+
+  void dispose() {
+    question.dispose();
+    outcome.dispose();
+    topic.dispose();
+    weight.dispose();
+  }
+
+  Map<String, dynamic> toJson() => {'question': question.text.trim(), 'outcome': outcome.text.trim(), 'topic': topic.text.trim(), 'weight': num.tryParse(weight.text.trim()) ?? 0};
+}
+
+class _GoBlueprintEditorState extends State<GoBlueprintEditor> {
+  late final List<_BpRow> _rows = [for (final m in widget.rows) _BpRow(m)];
+
+  @override
+  void dispose() {
+    for (final r in _rows) {
+      r.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(gs('ex_pp_blueprint'), style: AppType.section(context)),
+          _gap,
+          for (var i = 0; i < _rows.length; i++)
+            _card([
+              AppField(controller: _rows[i].question, label: '${gs('ex_pp_bp_question')} ${i + 1}'),
+              _gap,
+              AppField(controller: _rows[i].outcome, label: gs('ex_pp_bp_outcome')),
+              _gap,
+              AppField(controller: _rows[i].topic, label: gs('ex_pp_bp_topic')),
+              _gap,
+              AppField(controller: _rows[i].weight, label: gs('ex_pp_bp_weight'), keyboard: TextInputType.number),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: AppButton(label: gs('ct_pr_remove'), variant: AppButtonVariant.ghost, onPressed: () => setState(() => _rows.removeAt(i).dispose())),
+              ),
+            ]),
+          _chips([
+            AppButton(label: gs('ex_pp_bp_add'), icon: Icons.add_rounded, variant: AppButtonVariant.secondary, onPressed: () => setState(() => _rows.add(_BpRow(const {})))),
+            AppButton(label: gs('ex_pp_done'), onPressed: () => Navigator.of(context).pop([for (final r in _rows) r.toJson()])),
+          ]),
+        ]),
+      );
+}
+
 // ═════ the duties grid (CTL-R14, AC3, AC4) ═════
 
 class GoCtlGridBody extends StatelessWidget {
@@ -625,9 +735,10 @@ class GoExPapersPage extends StatelessWidget {
     final api = GoCtlApi(orgId);
     return OrgPushedPage(
       title: gs('ex_pp_title'),
-      child: GoLoader<List<GoPaper>>(
+      child: GoLoader<GoPaperDesk>(
         load: () => api.papers(sessionId),
-        builder: (context, list, reload) {
+        builder: (context, desk, reload) {
+          final list = desk.papers;
           Future<void> put(GoPaper p, Map<String, dynamic> body) async {
             if ((await orgCall(() => api.putPaper(sessionId, p.courseId, body), ok: gs('saved'))).ok) await reload();
           }
@@ -649,21 +760,12 @@ class GoExPapersPage extends StatelessWidget {
             },
             onModel: (p) => put(p, {'model_answer': !p.modelAnswer}),
             onCommittee: (p) async {
-              final t = await askText(context, title: gs('ex_pp_committee_ids'), multiline: true);
-              if (t == null) return;
-              final ids = [for (final x in t.split(RegExp(r'[\s,،]+'))) if (int.tryParse(x) != null) int.parse(x)];
-              await put(p, {'committee': ids});
+              final picked = await _pickMany<int>(context, gs('ex_pp_committee'), [for (final e in desk.staff.entries) (e.value, e.key)], {...p.committeeIds});
+              if (picked != null) await put(p, {'committee': picked.toList()});
             },
             onBlueprint: (p) async {
-              final t = await askText(context, title: gs('ex_pp_blueprint_hint'), multiline: true);
-              if (t == null) return;
-              final rows = <Map<String, dynamic>>[];
-              for (final line in t.split('\n')) {
-                final f = [for (final x in line.split('|')) x.trim()];
-                if (f.length < 4) continue;
-                rows.add({'question': f[0], 'outcome': f[1], 'topic': f[2], 'weight': num.tryParse(f[3]) ?? 0});
-              }
-              await put(p, {'blueprint': rows});
+              final rows = await showAppSheet<List<Map<String, dynamic>>>(context, (ctx) => GoBlueprintEditor(rows: p.blueprint));
+              if (rows != null) await put(p, {'blueprint': rows});
             },
             onSeal: (p) async {
               if (await appConfirm(context, message: gs('ex_pp_seal_ask'))) {
@@ -764,4 +866,64 @@ class _GoExDayPageState extends State<GoExDayPage> {
           onCheat: _cheat,
         ),
       );
+}
+
+// ═════ cheating reports ═════
+
+class GoExCheatBody extends StatelessWidget {
+  const GoExCheatBody({super.key, required this.reports, this.onAction});
+
+  final List<GoCheat> reports;
+  final void Function(GoCheat r, String action)? onAction;
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: _pad, children: [
+        if (reports.isEmpty) AppEmpty(icon: Icons.fact_check_rounded, title: gs('ex_ch_none'), message: gs('ex_ch_none_sub')),
+        for (final r in reports)
+          _card([
+            Text(r.name, style: AppType.bodyStrong(context)),
+            Text(r.course, style: AppType.meta(context)),
+            _gap,
+            _chips([
+              GovStatusChip(label: r.statusAr.isEmpty ? r.status : r.statusAr, category: r.status == 'decision_recorded' || r.status == 'closed_without_referral' ? GovChipCategory.positive : GovChipCategory.withUnit),
+              AppStatusBadge(label: gs('ex_ch_signatures_n').replaceAll('{n}', '${r.signatures}'), dense: true),
+            ]),
+            if (r.description != null) ...[_gap, Text(r.description!, style: AppType.body(context))],
+            if (r.seized != null) Text('${gs('ex_ch_seized')}: ${r.seized}', style: AppType.meta(context)),
+            if (r.statement != null) Text('${gs('ex_ch_statement')}: ${r.statement}', style: AppType.meta(context)),
+            if (onAction != null && r.actions.isNotEmpty) ...[
+              _gap,
+              _chips([for (final a in r.actions) AppButton(label: gs('ex_ch_do_$a'), variant: a == 'close' ? AppButtonVariant.ghost : AppButtonVariant.secondary, onPressed: () => onAction!(r, a))]),
+            ],
+          ]),
+      ]);
+}
+
+class GoExCheatPage extends StatelessWidget {
+  const GoExCheatPage({super.key, required this.orgId, required this.sessionId});
+
+  final int orgId;
+  final int sessionId;
+
+  @override
+  Widget build(BuildContext context) {
+    final api = GoCtlApi(orgId);
+    return OrgPushedPage(
+      title: gs('ex_ch_title'),
+      child: GoLoader<List<GoCheat>>(
+        load: () => api.cheatReports(sessionId),
+        builder: (context, list, reload) => GoExCheatBody(
+          reports: list,
+          onAction: (r, a) async {
+            String? reason;
+            if (a == 'close' || a == 'decision') {
+              reason = await askText(context, title: gs(a == 'close' ? 'ex_ch_reason' : 'ex_ch_decision_ref'));
+              if (reason == null || reason.trim().isEmpty) return;
+            }
+            if ((await orgCall(() => api.cheatAction(r.id, a, reason: reason?.trim()), ok: gs('saved'))).ok) await reload();
+          },
+        ),
+      ),
+    );
+  }
 }

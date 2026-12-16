@@ -112,7 +112,7 @@ class GoCtlSessionsPage extends StatelessWidget {
 // ═════ setup + coverage map (CTL-AC1) ═════
 
 class GoCtlSetupBody extends StatelessWidget {
-  const GoCtlSetupBody({super.key, required this.setup, this.onScope, this.onDeclare, this.onTimetable, this.onRota, this.onCommittees, this.onPapers});
+  const GoCtlSetupBody({super.key, required this.setup, this.onScope, this.onDeclare, this.onTimetable, this.onRota, this.onCommittees, this.onPapers, this.onCheat});
 
   final GoCtlSetup setup;
   final void Function(GoCtlScope s)? onScope;
@@ -121,6 +121,7 @@ class GoCtlSetupBody extends StatelessWidget {
   final VoidCallback? onRota;
   final VoidCallback? onCommittees;
   final VoidCallback? onPapers;
+  final VoidCallback? onCheat;
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +176,7 @@ class GoCtlSetupBody extends StatelessWidget {
         if (onRota != null) AppButton(label: gs('ex_rota_title'), icon: Icons.groups_rounded, variant: AppButtonVariant.ghost, onPressed: onRota),
         if (onCommittees != null) AppButton(label: gs('ex_cm_title'), icon: Icons.meeting_room_rounded, variant: AppButtonVariant.ghost, onPressed: onCommittees),
         if (onPapers != null) AppButton(label: gs('ex_pp_title'), icon: Icons.description_rounded, variant: AppButtonVariant.ghost, onPressed: onPapers),
+        if (onCheat != null) AppButton(label: gs('ex_ch_title'), icon: Icons.report_gmailerrorred_rounded, variant: AppButtonVariant.ghost, onPressed: onCheat),
       ]),
     ]);
   }
@@ -203,6 +205,7 @@ class GoCtlSetupPage extends StatelessWidget {
           onRota: () => goPush(context, GoExRotaPage(orgId: orgId, sessionId: sessionId)),
           onCommittees: () => goPush(context, GoExCommitteesPage(orgId: orgId, sessionId: sessionId)),
           onPapers: () => goPush(context, GoExPapersPage(orgId: orgId, sessionId: sessionId)),
+          onCheat: () => goPush(context, GoExCheatPage(orgId: orgId, sessionId: sessionId)),
         ),
       ),
     );

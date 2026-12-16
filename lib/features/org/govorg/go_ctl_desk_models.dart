@@ -232,9 +232,13 @@ class GoCommittee {
 }
 
 class GoPaper {
-  const GoPaper({required this.courseId, this.course = '', this.committee = const [], this.score, this.modelAnswer = false, this.status = 'assigned', this.statusAr = '', this.gaps = const []});
+  const GoPaper({required this.courseId, this.course = '', this.committee = const [], this.score, this.modelAnswer = false, this.status = 'assigned', this.statusAr = '', this.gaps = const [], this.committeeIds = const [], this.blueprint = const []});
 
   final int courseId;
+  final List<int> committeeIds;
+
+  /// The specification table: `{question, outcome, topic, weight}` rows.
+  final List<Map<String, dynamic>> blueprint;
   final String course;
   final List<String> committee;
   final num? score;
@@ -258,6 +262,8 @@ class GoPaper {
         courseId: asInt(j['course_id']),
         course: asStr(j['course']),
         committee: [for (final m in asMapList(j['committee'])) asStr(m['name'])],
+        committeeIds: [for (final m in asMapList(j['committee'])) asInt(m['user_id'])],
+        blueprint: asMapList(j['blueprint']),
         score: j['score'] is num ? j['score'] as num : null,
         modelAnswer: asBool(j['model_answer']),
         status: asStr(j['status'], 'assigned'),
@@ -268,8 +274,21 @@ class GoPaper {
   static List<GoPaper> list(Object? v) => [for (final m in asMapList(v)) GoPaper.fromJson(m)];
 }
 
+/// The Examinations Unit's paper desk: the papers and the staff who may sit on a paper committee.
+class GoPaperDesk {
+  const GoPaperDesk({this.papers = const [], this.staff = const {}});
+
+  final List<GoPaper> papers;
+  final Map<int, String> staff;
+
+  factory GoPaperDesk.fromJson(Map<String, dynamic> j) => GoPaperDesk(
+        papers: GoPaper.list(j['papers']),
+        staff: {for (final m in asMapList(j['staff'])) asInt(m['user_id']): asStr(m['name'])},
+      );
+}
+
 class GoCheat {
-  const GoCheat({required this.id, this.name = '', this.course = '', this.status = '', this.statusAr = '', this.signatures = 0});
+  const GoCheat({required this.id, this.name = '', this.course = '', this.status = '', this.statusAr = '', this.signatures = 0, this.description, this.seized, this.statement, this.actions = const []});
 
   final int id;
   final String name;
@@ -277,6 +296,12 @@ class GoCheat {
   final String status;
   final String statusAr;
   final int signatures;
+  final String? description;
+  final String? seized;
+  final String? statement;
+
+  /// The next steps this person may take (the server decides): sign, send, refer, close, decision.
+  final List<String> actions;
 
   factory GoCheat.fromJson(Map<String, dynamic> j) => GoCheat(
         id: asInt(j['id']),
@@ -285,5 +310,9 @@ class GoCheat {
         status: asStr(j['status']),
         statusAr: asStr(j['status_ar']),
         signatures: (j['signatures'] is List) ? (j['signatures'] as List).length : 0,
+        description: asStrOrNull(j['description']),
+        seized: asStrOrNull(j['seized']),
+        statement: asStrOrNull(j['statement']),
+        actions: _strs(j['actions']),
       );
 }

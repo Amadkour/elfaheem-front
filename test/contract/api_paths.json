@@ -864,6 +864,7 @@
   "GET /api/v1/org/orgs/{org_id:int}/govorg/documents/{doc_id:int}",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/ex/me",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/ex/sessions/{sid:int}/accommodations",
+  "GET /api/v1/org/orgs/{org_id:int}/govorg/ex/sessions/{sid:int}/cheating",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/ex/sessions/{sid:int}/committees",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/ex/sessions/{sid:int}/papers",
   "GET /api/v1/org/orgs/{org_id:int}/govorg/ex/sessions/{sid:int}/rota",
