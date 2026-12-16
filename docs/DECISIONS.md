@@ -6582,3 +6582,12 @@ The org folder writes its text inline with `t(ar, en)`; the gov-org screens (`li
 ## D-2511 — The Part C blocks are thin layers over the kit; "violet" becomes the brand tone · 2026-12-16 · accepted
 `lib/design/gov/gov_blocks.dart` maps UX-R20 (status chip: six categories, icon + text), UX-R16 (tile: one link, no buttons; 4 / 3 / 2 / 1 per row from 1100 / 800 / 520 px) and the hub band onto `AppStatusBadge` and `AppCard`; no new colours. UX-R20's "with another body" is violet in the spec; the product has no purple, so it takes `AppTone.brand`. The unit rail is `AppSideTabsFrame` (one strip, start side, UX-R4) fed with the tabs the server allows (UX-R5: hidden, never disabled), and the wizard's step list is the same strip.
 
+
+### D-2721 · The login link «تفعيل حساب طالب مرشّح» shows only when some organization has gov-org on · 2026-12-16 · accepted
+The public theme response's `platform_settings.gov_org_activation` is true when any organization has `gov_org.enabled` and the `org.gov_org` kill switch is not off; `AppConfig.govOrgActivation` gates the link (plus the kill switch). The deep link `/app/gov/activate/<code>` works regardless.
+
+### D-2722 · Activation attempts are limited · 2026-12-16 · accepted
+Five failed activations per national ID (30 per client IP, a campus may share one address) in 15 minutes answer 429 `activation_locked` (text in `studentsCodeTexts`). Counted in-process per worker.
+
+### D-2723 · Gov-org downgrades 0240-0243 refuse while their tables hold rows · 2026-12-16 · accepted
+Same rule as 0238/0239 (`refuse_downgrade_if_rows`; `ALLOW_DATA_LOSS_DOWNGRADE=1` overrides on a throwaway database).
