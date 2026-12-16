@@ -72,6 +72,7 @@ import 'package:flutter_education_app/features/certificates/issue/cert_verify_lo
 import 'design/export/export_studio_api.dart' show exportLinkTokenFromRoute;
 import 'package:flutter_education_app/features/exports/export_link_open_page.dart' show ExportLinkPending;
 import 'package:flutter_education_app/features/org/govorg/go_activation.dart' show GoActivationLinkPage, GoActivationPending, goActivationCodeFromRoute;
+import 'package:flutter_education_app/features/org/govorg/go_space_pages.dart' show GoQrReportPage, goSpaceLinkFromRoute;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistantHost;
 import 'features/org/org_invitation_prompt.dart' show OrgInvitationPromptHost;
@@ -860,6 +861,11 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
         return _fade(const LoginScreen(), const RouteSettings(name: '/login'));
       }
       return _fade(_Guard(child: GoActivationLinkPage(code: activationCode)), settings);
+    }
+    // /gov/space/<org>/<token> — a door QR (gov-org B8, FAC-R21): public, signed in or not; only public calls
+    final spaceLink = goSpaceLinkFromRoute(settings.name);
+    if (spaceLink != null) {
+      return _fade(GoQrReportPage(orgId: spaceLink.$1, token: spaceLink.$2), settings);
     }
     final link = DeepLinkService.parse(settings.name); // /c/12?ref=5
     if (link != null) {
