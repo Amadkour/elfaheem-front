@@ -171,7 +171,7 @@ phase (spec E2 table) → `DISCOVERY.md` → `OPEN_QUESTIONS.md` → check both 
 - **Built (front):** `go_ctl_api.dart`, `go_ctl_models.dart`, `go_ctl_pages.dart`; unit Overview card for Controls / Examinations, «امتحاناتي» card on the home.
 - **Tests:** back `e2e_govorg_control.py` 297 checks; academic 287 (one assertion follows D-2606), spaces 381, structure 263, students 271, requests 257, data_lab_org_access 4/4, grade_cam 71, registrar 85, mark_sessions 12, exam_hub_identifiers ok; `e2e_grade_visibility.py` fails on an exam-policy `proctoring` key outside this branch's diff (pre-existing). Postgres `0244` up / down / up clean (55 → 80 → 55 → 80 `govorg_*` policies). Front `govorg_phase7_test.dart`; analyzer gate last.
 - **Acceptance covered (back e2e):** CTL-AC1 – AC18, REG-AC12, AC13, AC15, E2E-8, E2E-9 (clinic step stubbed, Q-46), unclaimed course unchanged, flag off, authorization.
-- **Known gaps:** front has no duties-grid editor, presence roster editor, envelope / custody screens, grievances, committees, paper desk or exam-day pages (the server routes exist); no browser run. Q-41 – Q-46 new; Q-34 closed.
+- **Known gaps:** front has no duties-grid editor, presence roster editor, envelope / custody screens, grievances, committees, paper desk or exam-day pages (the server routes exist); no browser run. Q-41 – Q-46 new; Q-34 closed. **Open for Phase 13 hardening:** the masked grid and sheets still use `row_id` as the write key, so anyone who saw the grid before the claim can map a row id to a name while the vault is closed; needs an opaque per-sheet key (review of back 48d2ba25).
 - **Blockers:** none.
 
 ### Phase 6 report (Checkpoint 6)
