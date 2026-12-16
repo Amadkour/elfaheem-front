@@ -101,3 +101,19 @@ Engine change (merge carefully with Phase 9, which may also touch clearance): `e
 - Postgres check of 0247 (RLS policies) — integrator.
 - TRACEABILITY rows for PGR-R*/AC* — integrator (test names carry the IDs).
 - Front: committee wizard, profile editor, scheme editor screens (server-ready).
+
+## Review (2026-12-16, back 2d0d47a6, D-2676 – D-2679)
+
+Fixed (back):
+- HIGH 0247 downgrade dropped tables with rows; now refuses like 0238-0243 / 0248 / 0249 (D-2676).
+- HIGH committee approve / defense / outcome ran on a cancelled or suspended file and moved it to `defended`; they now need the committee state, and an outcome before the defence date is 409 `defense_not_held` (D-2679).
+- MED reports, extensions, supervisors, courses on an ended file (awarded / cancelled) were accepted; now 409 `pg_state`.
+- MED the student and supervisors saw the examiners' pay (`committees[].entitlements`); now null unless Postgraduate staff, leadership or Financial Affairs.
+- MED loans, deposits, mobility, supervisors and enrollments took any user id (non-members, user 0) and another org's dept_id; now 422 `person_not_member` / `dept_not_found` (D-2678).
+- MED int()/float() casts on body values (months, semesters, n, year, percentile, price, pct, publication_id, calculator input) gave 500s; now coded 422s (D-2677).
+
+Not fixed (low): any member can read reward schemes and try drafts; a self-declared Scopus publication counts toward the PGR-R18 checklist before Research verifies it. No public routes; flag off unchanged (gov_org_ctx gate).
+
+Front follow-up: show `entitlements == null` gracefully; map `defense_not_held`, `person_not_member`, `dept_not_found`, `number_invalid`, `list_invalid`, `publication_invalid` in `orgErrorText`.
+
+Spec: ethics, projects and agreements are NOT required in Phase 10. The Phase 10 row asks for "All PGR ACs; E2E-10, E2E-11, E2E-12 complete"; none of PGR-AC1 … AC17 or E2E-10/11/12 names EthicsApplication, ResearchProject or Agreement (Agreement belongs to B9).
