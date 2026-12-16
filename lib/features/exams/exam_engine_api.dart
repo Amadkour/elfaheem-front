@@ -61,13 +61,22 @@ Future<EngineResult> engineCall(Future<dynamic> Function() fn) async {
   }
 }
 
+/// An invited guest's sitting (D-2463, `exam.guest_invites`): while [token] is set, the sitting's calls carry the
+/// guest bearer and never the account's (no refresh, no sign-in redirect). Set by the invite page, cleared when it closes.
+class ExamGuestPass {
+  static String? token;
+  static bool get active => token != null;
+}
+
 class ExamEngineApi {
   ExamEngineApi([ApiClient? api]) : _api = api ?? ApiClient();
+  static bool get _auth => !ExamGuestPass.active;
   final ApiClient _api;
   static const base = '/api/v1/exam';
 
-  Future<EngineResult> studentExams({int? courseId, int? orgId}) => engineCall(() => _api.get('$base/student/exams', queryParams: {
+  Future<EngineResult> studentExams({int? courseId, int? orgId, int? examId}) => engineCall(() => _api.get('$base/student/exams', queryParams: {
         if (courseId != null) 'course_id': courseId,
+        if (examId != null) 'exam_id': examId,
         if (orgId != null) 'org_id': orgId,
       }));
 
@@ -93,32 +102,33 @@ class ExamEngineApi {
             ...extra,
           }));
 
-  Future<EngineResult> attempt(int attemptId) => engineCall(() => _api.get('$base/attempts/$attemptId'));
+  Future<EngineResult> attempt(int attemptId) => engineCall(() => _api.get('$base/attempts/$attemptId', auth: _auth, headers: _h(null, null)));
 
   Future<EngineResult> refreshSession(int attemptId, {String? deviceId}) =>
-      engineCall(() => _api.post('$base/attempts/$attemptId/session', headers: _h(null, deviceId)));
+      engineCall(() => _api.post('$base/attempts/$attemptId/session', auth: _auth, headers: _h(null, deviceId)));
 
   Future<EngineResult> save(int attemptId, List<Map<String, dynamic>> items, {required String session, String? deviceId}) =>
-      engineCall(() => _api.put('$base/attempts/$attemptId/answers', body: {'items': items}, headers: _h(session, deviceId)));
+      engineCall(() => _api.put('$base/attempts/$attemptId/answers', body: {'items': items}, auth: _auth, headers: _h(session, deviceId)));
 
   Future<EngineResult> submit(int attemptId, {required String session, String? deviceId}) =>
-      engineCall(() => _api.post('$base/attempts/$attemptId/submit', headers: _h(session, deviceId)));
+      engineCall(() => _api.post('$base/attempts/$attemptId/submit', auth: _auth, headers: _h(session, deviceId)));
 
   Future<EngineResult> events(int attemptId, List<Map<String, dynamic>> events, {required String session, String? deviceId}) =>
-      engineCall(() => _api.post('$base/attempts/$attemptId/events', body: {'events': events}, headers: _h(session, deviceId)));
+      engineCall(() => _api.post('$base/attempts/$attemptId/events', body: {'events': events}, auth: _auth, headers: _h(session, deviceId)));
 
   /// A `file_upload` answer: stored by the server, which saves the answer as {file: {name, content_type, size, sha256}}.
   Future<EngineResult> uploadAnswerFile(int attemptId, int questionId,
           {required String fileName, Uint8List? bytes, String? path, required String session, String? deviceId}) =>
       engineCall(() => _api.postMultipart('$base/attempts/$attemptId/files?question_id=$questionId',
-          fields: const {}, fileField: 'file', fileName: fileName, fileBytes: bytes, filePath: path, headers: _h(session, deviceId)));
+          fields: const {}, fileField: 'file', fileName: fileName, fileBytes: bytes, filePath: path, auth: _auth, headers: _h(session, deviceId)));
 
   /// The exam given as a file (settings.paper_file), while the student may sit it.
   Future<Uint8List> paperFile(int examId) => _api.getBytes('$base/exams/$examId/paper-file');
 
-  Future<EngineResult> result(int attemptId) => engineCall(() => _api.get('$base/attempts/$attemptId/result'));
+  Future<EngineResult> result(int attemptId) => engineCall(() => _api.get('$base/attempts/$attemptId/result', auth: _auth, headers: _h(null, null)));
 
   static Map<String, String> _h(String? session, String? deviceId) => {
+        if (ExamGuestPass.token != null) 'Authorization': 'Bearer ${ExamGuestPass.token}',
         if (session != null) 'X-Exam-Session': session,
         if (deviceId != null && deviceId.isNotEmpty) 'X-Device-Id': deviceId,
       };

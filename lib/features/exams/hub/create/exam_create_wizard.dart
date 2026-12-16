@@ -29,7 +29,6 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMapList, t;
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart';
-import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show kProctorPresets;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
@@ -63,6 +62,10 @@ import 'package:flutter_education_app/features/exams/hub/create/exam_create_pref
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_sync.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_scope_step.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_audience_step.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_invites.dart' show inviteOutcomeText;
+import 'package:flutter_education_app/features/certificates/issue/cert_issue_api.dart' show CertIssueApi;
+import 'package:flutter_education_app/features/courses/course_profile/course_page_api.dart' show CoursePageApi;
 import 'package:flutter_education_app/features/exams/exam_gen_api.dart' show ExamGenV2Api, GenJob, genResumableOf;
 import 'package:flutter_education_app/features/exams/hub/create/marks_exam_sheet.dart' show openMarksExamSheet;
 import 'package:flutter_education_app/features/exams/hub/create/offline_steps.dart';
@@ -197,20 +200,80 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   bool get _canGenerate => !AppConfig.disableList.contains(kExamAutoCreateKey);
   bool get _answerSheetOn => !AppConfig.disableList.contains(kExamAnswerSheetFeatureKey);
 
-  /// The courses the exam could also be on: the courses of the home course's own space (home included).
-  List<SharedCourse> get _sharedCandidates {
-    final home = _plan.exam.courseId;
-    final org = _plan.place?.orgId;
-    if (home == null) return const [];
-    return [
-      for (final p in _places ?? const <NewExamPlace>[])
-        if (p.courseId != null && p.orgId == org) SharedCourse(id: p.courseId!, title: p.name, home: p.courseId == home),
-    ];
+  /// `exam.shared_courses` (D-2463): the «الدورات» multi-select, the «الظهور» step and the Settings step's audience and
+  /// purpose. Off, the wizard is exactly the one before.
+  bool get _sharedOn => examSharedCoursesOn();
+  bool get _guestsOn => !AppConfig.disableList.contains(kExamGuestInvitesKey);
+
+  /// The exam's own courses, the home course first, with their names.
+  List<SharedCourse> get _chosen {
+    final names = {for (final p in _places ?? const <NewExamPlace>[]) if (p.courseId != null) p.courseId!: p.name};
+    return [for (final id in _plan.courseIds) SharedCourse(id: id, title: names[id] ?? (_plan.place?.courseId == id ? _plan.place!.name : '#$id'), home: id == _plan.exam.courseId)];
   }
 
-  int get _sharedCount => examSharedCoursesOn() ? _sharedCandidates.length : 0;
+  List<CreateStep> get _steps => createSteps(_plan, whereNeeded: _whereNeeded, omrOn: _omrOn, identifiersOn: _identifiersOn, sharedOn: _sharedOn);
 
-  List<CreateStep> get _steps => createSteps(_plan, whereNeeded: _whereNeeded, omrOn: _omrOn, identifiersOn: _identifiersOn, sharedCandidates: _sharedCount);
+  /// A tap on a place in the «الدورات» step. With the switch on, courses of one space are ticked and unticked (the first
+  /// one ticked is the home course, never shown as such); a course of another space, or a place without a course,
+  /// starts over from it.
+  void _pickPlace(NewExamPlace p) {
+    final home = _plan.exam.courseId;
+    final cid = p.courseId;
+    setState(() {
+      if (!_sharedOn || cid == null || home == null || p.orgId != _plan.place?.orgId) {
+        _plan.setPlace(p);
+        return;
+      }
+      if (cid == home) {
+        if (_plan.extraCourseIds.isEmpty) return;   // the last course stays: the step needs one
+        final rest = _plan.extraCourseIds.toList();
+        final next = (_places ?? const <NewExamPlace>[]).firstWhere((x) => x.courseId == rest.first, orElse: () => (courseId: rest.first, orgId: p.orgId, name: ''));
+        _plan.setPlace(next);
+        _plan.extraCourseIds = {...rest.skip(1)};
+      } else if (_plan.extraCourseIds.contains(cid)) {
+        _plan.extraCourseIds = {..._plan.extraCourseIds}..remove(cid);
+      } else {
+        if (_plan.courseIds.length >= kExamSharedMaxCourses) {
+          showAppNotice(examSharedCodeText('too_many_courses')!, error: true);
+          return;
+        }
+        _plan.extraCourseIds = {..._plan.extraCourseIds, cid};
+        if (_plan.isPaper) _pickMode(AnswerFormat.online);   // a shared exam is taken online
+        _plan.exam.scope = const ExamScopeRef.course();      // the extra courses are whole-course: so is the home one
+      }
+      _plan.normalize();
+    });
+    unawaited(_loadScopeLists());
+  }
+
+  /// The chosen courses' students matching [q] (each course's roster, as the teacher already sees it).
+  Future<List<AudienceStudent>> _searchStudents(String q) async {
+    final api = CertIssueApi();
+    final out = <int, AudienceStudent>{};
+    await Future.wait([
+      for (final c in _plan.courseIds)
+        api.students(courseId: c, q: q, size: 10).then((r) {
+          for (final s in r.items) {
+            out[s.id] = AudienceStudent(id: s.id, name: s.name, hint: s.hint);
+          }
+        }).catchError((_) {}),
+    ]);
+    return out.values.toList();
+  }
+
+  final Map<int, List<(int, String)>> _groups = {};
+
+  /// The groups of the audience's course, once per course.
+  List<(int, String)>? _groupsOf(int? courseId) {
+    if (courseId == null) return const [];
+    final hit = _groups[courseId];
+    if (hit != null) return hit;
+    _groups[courseId] = const [];
+    CoursePageApi(courseId).sections().then((s) {
+      if (mounted) setState(() => _groups[courseId] = [for (final g in s.groups) (g.groupNo, g.labelFor(AppConfig.lang != 'en'))]);
+    }).catchError((_) {});
+    return null;
+  }
 
   @override
   void initState() {
@@ -253,6 +316,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     });
     final fixedCourse = widget.page.courseId;
     _plan.answerSheetOn = _answerSheetOn;
+    _plan.sharedOn = _sharedOn;
     try {
       if (widget.page.initialPlan != null && widget.page.placesLoader == null) {
         _places = const [];
@@ -408,11 +472,21 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
 
   /// The Where step: the place, then (for a course) what in it the exam is about.
   Widget _whereBody() {
-    final where = CreateWhereBody(places: _places, selected: _plan.place, orgNames: _orgNames, onPick: (p) {
-      setState(() => _plan.setPlace(p));
-      unawaited(_loadScopeLists());
-    });
-    if (!_scopeOn || !_plan.hasCourse) return where;
+    final multi = _sharedOn;
+    final where = CreateWhereBody(
+      places: _places,
+      selected: _plan.place,
+      orgNames: _orgNames,
+      selectedCourseIds: multi ? _plan.courseIds.toSet() : const {},
+      multi: multi,
+      onPick: multi
+          ? _pickPlace
+          : (p) {
+              setState(() => _plan.setPlace(p));
+              unawaited(_loadScopeLists());
+            },
+    );
+    if (!_scopeOn || !_plan.hasCourse || _plan.extraCourseIds.isNotEmpty) return where;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       where,
       const SizedBox(height: AppSpace.md),
@@ -428,21 +502,90 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     ]);
   }
 
-  /// The «الدورات» step: the courses this online exam appears in (the home course is first and locked).
-  Widget _coursesBody() {
-    final home = _plan.exam.courseId!;
+  /// The «الظهور» step: which course pages show the exam (D-2463).
+  Widget _visibilityBody() => CreateVisibilityBody(
+        key: const ValueKey('create.visibility'),
+        courses: _chosen,
+        value: _plan.visibility,
+        shownIds: _plan.visibility == ExamVisibility.some ? _plan.shownCourseIds : _plan.courseIds.toSet(),
+        onChanged: (v) => setState(() {
+          if (v == ExamVisibility.some && _plan.visibility != ExamVisibility.some) _plan.shownIds = _plan.courseIds.toSet();
+          _plan.visibility = v;
+        }),
+        onShown: (ids) => setState(() => _plan.shownIds = ids),
+      );
+
+  /// The Settings step with the switch on (D-2463): when it starts, who can take it, the purpose, and the invitation.
+  Widget _settingsExtras() {
+    if (!_sharedOn || !_plan.hasCourse) return _scopeExtras();
+    final q = _plan.exam;
+    final shared = _plan.extraCourseIds.isNotEmpty;
+    final certPicker = ExamCertificatePicker(certificates: _certs, selected: q.certificateId, onChanged: (v) => setState(() => q.certificateId = v));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(t('يؤدي الطالب الاختبار مرة واحدة، وتُحتسب نتيجته في كل دورة مسجَّل فيها.', 'A student takes the exam once; the result counts in every course they are enrolled in.'), style: AppType.meta(context)),
-      const SizedBox(height: AppSpace.sm),
-      SharedCoursesPicker(
-        key: const ValueKey('create.courses'),
-        courses: _sharedCandidates,
-        homeId: home,
-        selected: {..._plan.extraCourseIds, home},
-        onChanged: (ids) => setState(() => _plan.extraCourseIds = {...ids}..remove(home)),
+      if (_plan.isElectronic) ...[
+        StartWhenPicker(
+          key: const ValueKey('create.when'),
+          scheduled: q.startsAt != null,
+          onChanged: (v) => setState(() {
+            if (!v) {
+              q.startsAt = null;
+            } else if (q.startsAt == null) {
+              final n = DateTime.now().add(const Duration(hours: 1));
+              q.startsAt = DateTime(n.year, n.month, n.day, n.hour);
+            }
+          }),
+        ),
+        const SizedBox(height: AppSpace.md),
+      ],
+      PurposePicker(
+        key: const ValueKey('create.purpose'),
+        value: _plan.purpose,
+        shared: shared,
+        entryOn: _entryOn,
+        entryReason: _plan.isPaper ? examScopeCodeText('entry_online_only') : null,
+        certOn: _certOn,
+        giveCertificate: _giveCert || q.certificateId != null,
+        onGiveCertificate: (v) => setState(() {
+          _giveCert = v;
+          if (!v) q.certificateId = null;
+        }),
+        certificatePicker: _certs.isEmpty
+            ? Text(t('لا شهادات في الدورة الأساسية بعد. أضفها من صفحة الدورة.', 'The home course has no certificates yet. Add one from the course page.'), style: AppType.meta(context))
+            : certPicker,
+        onChanged: (v) => setState(() {
+          _plan.setPurpose(v);
+          if (v != ExamPurpose.finalExam) _giveCert = false;
+        }),
       ),
+      if (shared && _plan.purpose == ExamPurpose.finalExam && (_giveCert || q.certificateId != null)) ...[
+        const SizedBox(height: AppSpace.xs),
+        Text(t('تُمنح الشهادة لطلاب الدورة الأساسية فقط', 'The certificate goes to the home course\'s students only'), style: AppType.meta(context)),
+      ],
+      if (!q.isEntry) ...[
+        const SizedBox(height: AppSpace.md),
+        AudiencePicker(
+          key: const ValueKey('create.audience'),
+          audience: _plan.audience,
+          courses: _chosen,
+          groups: _plan.audience.kind == AudienceKind.group ? _groupsOf(_plan.audience.courseId) : const [],
+          guestsOn: _guestsOn,
+          search: _searchStudents,
+          onChanged: () => setState(() {}),
+        ),
+        if (_plan.audience.kind == AudienceKind.students)
+          AppSwitchTile(
+            key: const ValueKey('create.invite_code'),
+            title: t('إرسال الرمز في الدعوة', 'Send the code in the invitation'),
+            subtitle: t('يُكتب رمز الدخول في رسالة الدعوة إن وضعت رمزًا', 'The access code is written in the invitation, if you set one'),
+            value: _plan.inviteSendCode,
+            onChanged: (v) => setState(() => _plan.inviteSendCode = v),
+          ),
+      ],
+      const SizedBox(height: AppSpace.md),
     ]);
   }
+
+  bool _giveCert = false;
 
   /// The Settings step's two extras: the certificate on passing and "this is the course's entry exam".
   Widget _scopeExtras() {
@@ -556,6 +699,10 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       _busy = false;
       _published = true;
     });
+    if (_sync.invites.isNotEmpty) {
+      final o = inviteOutcomeText(_sync.invites);
+      showAppNotice(o.text, error: o.warn);
+    }
     unawaited(_prefs?.save(
       answer: _plan.answer,
       templateId: _plan.isBubble ? _plan.template?.id : null,
@@ -977,8 +1124,10 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   void _lockedNotice() => showAppNotice(t('المسودة أُنشئت بالفعل في هذا المكان. لتغييره ابدأ اختبارًا جديدًا.', 'The draft already exists here. To change this, start a new exam.'));
 
   (String, String?) _texts() => switch (_step) {
-        CreateStep.where => (t('لأي مقرر هذا الاختبار؟', 'Where does this exam belong?'), t('يحدد المكان طلاب الاختبار', 'The place decides who the students are')),
-        CreateStep.courses => (t('في أي الدورات يظهر هذا الاختبار؟', 'Which courses show this exam?'), null),
+        CreateStep.where => _sharedOn
+            ? (t('لأي الدورات هذا الاختبار؟', 'Which courses is this exam for?'), t('اختر دورة أو أكثر من المساحة نفسها. يؤدي الطالب الاختبار مرة واحدة، وتُحتسب نتيجته في كل دورة مسجَّل فيها.', 'Pick one course or more from the same space. A student takes it once; the result counts in every course they are enrolled in.'))
+            : (t('لأي مقرر هذا الاختبار؟', 'Where does this exam belong?'), t('يحدد المكان طلاب الاختبار', 'The place decides who the students are')),
+        CreateStep.visibility => (t('أين يظهر الاختبار؟', 'Where does the exam show?'), null),
         CreateStep.answer => (t('كيف يُؤدّى الاختبار؟', 'How is the exam taken?'), null),
         CreateStep.questions => (t('ما الأسئلة؟', 'What are the questions?'), null),
         CreateStep.layout => (t('أين يجيب الطلاب؟', 'Where do students answer?'), null),
@@ -992,7 +1141,9 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       };
 
   String? _hint() => switch (_step) {
-        CreateStep.where => t('اختر المكان للمتابعة', 'Choose a place to continue'),
+        CreateStep.where => _sharedOn ? t('اختر دورة واحدة على الأقل للمتابعة', 'Choose at least one course to continue') : t('اختر المكان للمتابعة', 'Choose a place to continue'),
+        CreateStep.visibility => t('اختر دورة واحدة على الأقل للمتابعة', 'Choose at least one course to continue'),
+        CreateStep.publish when !_plan.exam.isEntry && !_plan.audience.ready => t('أكمل «من يؤدي الاختبار؟» للمتابعة', 'Finish "Who can take it?" to continue'),
         CreateStep.answer => t('اختر طريقة الاختبار للمتابعة', 'Choose how the exam is taken to continue'),
         CreateStep.layout => t('اختر ورقة الإجابة للمتابعة', 'Choose the answer sheet to continue'),
         CreateStep.template => t('اختر ورقة معتمدة للمتابعة', 'Choose an approved sheet to continue'),
@@ -1002,9 +1153,9 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
 
   Widget _body() => switch (_step) {
         CreateStep.where => _whereBody(),
-        CreateStep.courses => _coursesBody(),
+        CreateStep.visibility => _visibilityBody(),
         CreateStep.answer => CreateAnswerBody(
-            formats: kCreateModes,
+            formats: _plan.extraCourseIds.isEmpty ? kCreateModes : const [AnswerFormat.online],
             value: _plan.answer == null ? null : createModeOf(_plan.answer!),
             lastUsed: _lastAnswer == null ? null : createModeOf(_lastAnswer!),
             onPick: (v) => setState(() {
@@ -1394,7 +1545,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     final c = context.colors;
     final errors = publishStepErrors(_plan);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _scopeExtras(),
+      _settingsExtras(),
       CreatePublishBody(
         plan: _plan,
         onPaperPlan: (v) => setState(() {

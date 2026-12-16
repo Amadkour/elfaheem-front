@@ -28,6 +28,7 @@ import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/features/exams/exam_consent_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
+import 'package:flutter_education_app/features/exams/guest/exam_invite_page.dart' show GuestExamDonePage;
 import 'package:flutter_education_app/features/exams/exam_integrity.dart';
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_media.dart';
@@ -1027,7 +1028,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _cancelReturnNotice();
     _integrity.stop();
     closeExamSheets(context); // the time ran out under an open sheet: the result replaces the sitting, not the sheet
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ExamResultScreen(result: result, examTitle: widget.examTitle)));
+    // an invited guest (D-2463) has no account to read a result with: a thank-you instead
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+        builder: (_) => ExamGuestPass.active ? GuestExamDonePage(title: widget.examTitle) : ExamResultScreen(result: result, examTitle: widget.examTitle)));
   }
 
   /// Which way the last move went: the next question comes in from the reading end, the previous one from the start.

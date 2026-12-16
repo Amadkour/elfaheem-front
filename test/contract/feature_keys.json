@@ -206,6 +206,7 @@
  "exam.google_forms_import",
  "exam.grade_cam",
  "exam.grade_review",
+ "exam.guest_invites",
  "exam.hub",
  "exam.identifiers",
  "exam.mark_templates",

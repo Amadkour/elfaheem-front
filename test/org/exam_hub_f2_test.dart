@@ -179,34 +179,55 @@ void main() {
       ]);
     });
 
-    test('the Courses step: a course exam that may be online, not an entry exam, with two courses in its space (SHARED_EXAM_PLAN)', () {
+    test('the Visibility step follows the switch (D-2463): a course exam gets it, off or without a course it is not there', () {
       final p = ExamCreatePlan(place: _course, title: 'Exam');
-      List<CreateStep> steps(int n) => createSteps(p, whereNeeded: true, omrOn: true, identifiersOn: false, sharedCandidates: n);
-      expect(steps(0), isNot(contains(CreateStep.courses)));   // the switch is off, or a single course
-      expect(steps(1), isNot(contains(CreateStep.courses)));
-      expect(steps(3).take(3), [CreateStep.where, CreateStep.courses, CreateStep.answer]);
+      List<CreateStep> steps(bool on) => createSteps(p, whereNeeded: true, omrOn: true, identifiersOn: false, sharedOn: on);
+      expect(steps(false), isNot(contains(CreateStep.visibility)));   // switched off: exactly the wizard before
+      expect(steps(true).take(3), [CreateStep.where, CreateStep.visibility, CreateStep.answer]);
       p.setAnswer(AnswerFormat.bubble);
-      expect(steps(3), isNot(contains(CreateStep.courses)));   // a paper exam is never shared
-      p.setAnswer(AnswerFormat.online);
-      expect(steps(3), contains(CreateStep.courses));
-      p.exam.setEntry(true);
-      expect(steps(3), isNot(contains(CreateStep.courses)));   // an entry exam is never shared
-      p.exam.setEntry(false);
+      expect(steps(true), contains(CreateStep.visibility));   // a paper exam of one course can still hide from its page
       final noCourse = ExamCreatePlan(place: (courseId: null, orgId: 5, name: 'Org'), title: 'Exam');
-      expect(createSteps(noCourse, whereNeeded: true, omrOn: true, identifiersOn: false, sharedCandidates: 3), isNot(contains(CreateStep.courses)));
+      expect(createSteps(noCourse, whereNeeded: true, omrOn: true, identifiersOn: false, sharedOn: true), isNot(contains(CreateStep.visibility)));
     });
 
-    test('the Courses step keeps its choice in the plan: the line, the readiness, and a paper exam or another place clears it', () {
-      final p = ExamCreatePlan(place: _course, title: 'Exam')..setAnswer(AnswerFormat.online);
-      expect(createStepValue(CreateStep.courses, p), isNull);
-      expect(createStepReady(CreateStep.courses, p), isTrue);
-      expect(createStepLabel(CreateStep.courses), 'Courses');
-      p.extraCourseIds = {21, 22};
-      expect(createStepValue(CreateStep.courses, p), '3 courses');
+    test('the plan keeps the courses, the visibility, the audience and the purpose; paper or another place clears the courses', () {
+      final p = ExamCreatePlan(place: _course, title: 'Exam')
+        ..setAnswer(AnswerFormat.online)
+        ..sharedOn = true;
+      expect(createStepLabel(CreateStep.visibility), 'Visibility');
+      expect(createStepReady(CreateStep.visibility, p), isTrue);
+      p.extraCourseIds = {22, 21};
+      expect(p.courseIds, [p.exam.courseId, 22, 21]);   // the order they were ticked
+      expect(createStepValue(CreateStep.where, p), '3 courses');
+      p.visibility = ExamVisibility.some;
+      expect(createStepReady(CreateStep.visibility, p), isFalse);   // "some" with none ticked
+      p.shownIds = {21};
+      expect(p.shownCourseIds, {21});
+      expect(createStepValue(CreateStep.visibility, p), '1 course');
+      p.visibility = ExamVisibility.none;
+      expect(p.shownCourseIds, isEmpty);
+      // an entry exam may now be shared (D-2461)
+      p.setPurpose(ExamPurpose.entry);
       p.normalize();
-      expect(p.extraCourseIds, {21, 22});
+      expect((p.exam.isEntry, p.extraCourseIds.length, p.settingsJson['purpose']), (true, 2, 'entry'));
+      expect(p.settingsJson['audience'], {'kind': 'all'});
+      p.setPurpose(ExamPurpose.finalExam);
+      expect((p.exam.isEntry, p.settingsJson['purpose']), (false, 'final'));
+      p.audience
+        ..kind = AudienceKind.students
+        ..students.add(const AudienceStudent(id: 7, name: 'Sara'));
+      p.inviteSendCode = true;
+      expect(p.settingsJson['audience'], {'kind': 'students', 'user_ids': [7]});
+      expect(p.settingsJson['invite_send_code'], isTrue);
+      p.audience
+        ..kind = AudienceKind.group
+        ..courseId = 21;
+      expect(p.audience.ready, isFalse);
+      p.audience.groupNo = 2;
+      expect(p.settingsJson['audience'], {'kind': 'group', 'course_id': 21, 'group_no': 2});
       p.setAnswer(AnswerFormat.bubble);
       expect(p.extraCourseIds, isEmpty);
+      expect(p.audience.kind, AudienceKind.all);   // its course left the exam
       p.setAnswer(AnswerFormat.online);
       p.extraCourseIds = {21};
       p.setPlace((courseId: 9, orgId: null, name: 'Other'));
@@ -224,7 +245,7 @@ void main() {
         plans: _Plans(a.calls),
         shareSaver: (id, body) async {
           bodies.add(body);
-          return refuse ? EngineResult.fail(422, 'shared_no_entry', 'x') : EngineResult.ok(const {});
+          return refuse ? EngineResult.fail(422, 'too_many_courses', 'x') : EngineResult.ok(const {});
         },
       );
       final p = ExamCreatePlan(place: _course, title: 'Exam')..setAnswer(AnswerFormat.online);
@@ -232,15 +253,20 @@ void main() {
       expect(bodies, isEmpty);   // never shared: nothing is sent
       p.extraCourseIds = {22, 21};
       expect(await sync.ensure(p), isNull);
-      expect(bodies.single['course_ids'], [p.exam.courseId, 21, 22]);
+      expect(bodies.single['course_ids'], [p.exam.courseId, 22, 21]);
+      expect(bodies.single['home_shown'], isTrue);
+      expect(bodies.single['links'], [{'course_id': 22, 'shown': true}, {'course_id': 21, 'shown': true}]);
       expect(await sync.ensure(p), isNull);
       expect(bodies.length, 1);   // unchanged: no second call
       p.extraCourseIds = {};
       refuse = true;
-      expect(await sync.ensure(p), 'An entry exam cannot be shared between courses.');
+      expect(await sync.ensure(p), 'An exam can be on 20 courses at most');
       refuse = false;
       expect(await sync.ensure(p), isNull);
       expect(bodies.last['course_ids'], [p.exam.courseId]);   // taking all off is sent as the home course alone
+      p.visibility = ExamVisibility.none;
+      expect(await sync.ensure(p), isNull);
+      expect(bodies.last['home_shown'], isFalse);   // a one-course exam hidden from its page (D-2460)
     });
 
     test('the answer format decides the kind: online, paper, table, bubble', () {
@@ -564,7 +590,7 @@ void main() {
       SharedPreferences.setMockInitialValues({'exam_create.answer.0': 'table'});
       final (sync, _, _, _) = _server();
       final p = ExamCreatePlan(place: _course, title: 'Exam');
-      await t.pumpWidget(layoutHost(ExamCreateWizard(sync: sync, initialPlan: p), scaffold: false, scale: 1));
+      await t.pumpWidget(layoutHost(ExamCreateWizard(sync: sync, initialPlan: p, initialStep: CreateStep.answer), scaffold: false, scale: 1));
       await t.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('create.answer.on_paper')), findsOneWidget);
       expect((p.isPaper, p.layout), (true, null));

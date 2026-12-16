@@ -255,13 +255,18 @@ const _chipMax = 200.0;
 // ═══════════════════════════════════════ where ═════════════════════════════════════════════════════════════════
 
 class CreateWhereBody extends StatefulWidget {
-  const CreateWhereBody({super.key, required this.places, required this.selected, required this.onPick, this.orgNames = const {}});
+  const CreateWhereBody({super.key, required this.places, required this.selected, required this.onPick, this.orgNames = const {}, this.multi = false, this.selectedCourseIds = const {}});
 
   /// null = loading.
   final List<NewExamPlace>? places;
   final NewExamPlace? selected;
   final ValueChanged<NewExamPlace> onPick;
   final Map<int, String> orgNames;
+
+  /// «الدورات» (D-2463): courses are ticked, several from one space ([selectedCourseIds]); a place without a course is
+  /// still a single choice.
+  final bool multi;
+  final Set<int> selectedCourseIds;
 
   @override
   State<CreateWhereBody> createState() => _CreateWhereBodyState();
@@ -287,12 +292,24 @@ class _CreateWhereBodyState extends State<CreateWhereBody> {
           icon: p.courseId != null ? Icons.menu_book_rounded : (p.orgId != null ? Icons.apartment_rounded : Icons.person_outline_rounded),
           title: p.name.trim().isNotEmpty ? p.name : (widget.orgNames[p.orgId]?.trim().isNotEmpty ?? false) ? widget.orgNames[p.orgId]! : t('المؤسسة', 'The organization'),
           subtitle: _sub(p),
-          selected: widget.selected == p,
+          selected: _isSelected(p),
+          trailing: widget.multi && p.courseId != null ? _tick(context, _isSelected(p)) : null,
           onTap: () => widget.onPick(p),
         ),
         _gap,
       ],
     ]);
+  }
+
+  bool _isSelected(NewExamPlace p) {
+    final s = widget.selected;
+    if (!widget.multi || p.courseId == null || s == null || s.courseId == null) return s == p;
+    return s.orgId == p.orgId && widget.selectedCourseIds.contains(p.courseId);
+  }
+
+  Widget _tick(BuildContext context, bool on) {
+    final c = context.colors;
+    return Icon(on ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded, color: on ? c.primary : c.textLight);
   }
 
   String? _sub(NewExamPlace p) {
