@@ -3,8 +3,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
+import 'package:flutter_education_app/features/org/advising/adv_draft_store.dart' show AdvDraftBackend;
 import 'package:flutter_education_app/features/org/govorg/go_prw_models.dart';
+import 'package:flutter_education_app/features/org/govorg/go_prw_more_models.dart';
+import 'package:flutter_education_app/features/org/govorg/go_prw_offline.dart';
 import 'package:flutter_education_app/features/org/govorg/go_prw_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -141,7 +145,7 @@ void main() {
 
     test('every gov.pw_ key used by the pages has Arabic and English', () {
       final t = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
-      final src = File('lib/features/org/govorg/go_prw_pages.dart').readAsStringSync();
+      final src = File('lib/features/org/govorg/go_prw_pages.dart').readAsStringSync() + File('lib/features/org/govorg/go_prw_more_pages.dart').readAsStringSync();
       final keys = {for (final m in RegExp(r"gs\('([a-z0-9_]+)'").allMatches(src)) m.group(1)!};
       expect(keys.length, greaterThan(40));
       // the keys built from a server value
@@ -154,6 +158,27 @@ void main() {
       }
       for (final k in ['people', 'places', 'pending', 'leaving']) {
         keys.add('pw_tab_$k');
+      }
+      for (final k in ['from_stock', 'below_min', 'unacknowledged', 'open_losses', 'without_photo', 'stagnant']) {
+        keys.add('pw_kpi_$k');
+      }
+      for (final k in pwThresholdKeys) {
+        keys.add('pw_th_$k');
+      }
+      for (final k in ['dean', 'external']) {
+        keys.add('pw_appr_$k');
+      }
+      for (final k in ['goods', 'services', 'works']) {
+        keys.add('pw_nature_$k');
+      }
+      for (final k in ['opening', 'award', 'inspection', 'standing']) {
+        keys.add('pw_com_$k');
+      }
+      for (final k in ['opening', 'award']) {
+        keys.add('pw_session_$k');
+      }
+      for (final k in ['rejected', 'upheld']) {
+        keys.add('pw_outcome_$k');
       }
       for (final k in keys) {
         final e = t['gov.$k'];
@@ -292,5 +317,138 @@ void main() {
       await expectNoLayoutErrors(t, () => GoCaseBody(procCase: _case(), onMethod: (_) {}));
       await expectNoLayoutErrors(t, () => GoCaseBody(procCase: PwCase.fromJson(const {'id': 1, 'blocked_ar': 'بانتظار الارتباط المالي'})));
     });
+    testWidgets('receive wizard, committee decision, KPIs, settings and suppliers', (t) async {
+      final orders = [
+        PwOpenOrder.fromJson({
+          'id': 4,
+          'supplier': _long,
+          'lines': [
+            {'catalog_id': 7, 'qty': 100, 'received': 40},
+          ],
+        }),
+      ];
+      final items = [PwItem(id: 7, name: _item, uom: 'عبوة')];
+      final shelves = [(1, 'المخزن الرئيسي'), (2, 'مخزن الأدوات الكتابية والمطبوعات')];
+      await expectNoLayoutErrors(t, () => GoReceiveWizardBody(warehouses: shelves, orders: orders, items: items, onSave: (_) {}));
+      await expectNoLayoutErrors(t, () => const GoReceiveWizardBody(warehouses: [], orders: [], items: []));
+      final dec = PwReceiptDecision.fromJson({
+        'id': 12,
+        'order_id': 4,
+        'committee': {'chair': 3, 'members': [4, 5]},
+        'inspection_due': '2026-12-20',
+        'lines': [
+          {'catalog_id': 7, 'name': _item, 'uom': 'عبوة', 'delivered': 60},
+        ],
+      });
+      await expectNoLayoutErrors(t, () => GoReceiptDecisionBody(receipt: dec, onCommittee: () {}, onDecide: (_) {}));
+      await expectNoLayoutErrors(t, () => GoReceiptDecisionBody(receipt: PwReceiptDecision.fromJson(const {'id': 1})));
+      await expectNoLayoutErrors(t, () => GoPrwKpisBody(kpis: PwKpis.fromJson(const {'needs_from_stock_pct': 62, 'below_min': 4, 'stagnant': 2})));
+      await expectNoLayoutErrors(t, () => const GoPrwKpisBody(kpis: PwKpis()));
+      final settings = PwSettings(
+        versions: [
+          PwThresholdVersion.fromJson({'effective_from': '2019-10-01', 'citation': 'قانون التعاقدات 182 لسنة 2018 ولائحته التنفيذية 692 لسنة 2019', 'values': {for (final k in pwThresholdKeys) k: 4000000}}),
+          PwThresholdVersion.fromJson({'effective_from': '2026-07-01', 'values': {}}),
+        ],
+        inForce: PwThresholdVersion.fromJson({'effective_from': '2026-07-01', 'citation': 'قرار', 'values': {for (final k in pwThresholdKeys) k: 1234567.5}}),
+        matrix: [
+          PwMatrixRow.fromJson({'id': 1, 'nature': 'goods', 'method': 'direct_agreement', 'method_ar': 'اتفاق مباشر', 'band_min': 20000, 'approver': 'external', 'locked': true, 'citation': 'المادتان 63 و81 من قانون التعاقدات'}),
+          PwMatrixRow.fromJson({'id': 2, 'nature': 'works', 'method': 'low_value_purchase', 'method_ar': 'مشتريات قليلة القيمة', 'band_max': 20000, 'approver': 'dean', 'delegable': true}),
+        ],
+        roles: PwRoles(controllers: [(1, _long), (2, _long)]),
+      );
+      await expectNoLayoutErrors(t, () => GoPrwSettingsBody(settings: settings, onNewVersion: () {}, onEditRow: (_) {}, onControllers: () {}));
+      await expectNoLayoutErrors(t, () => const GoPrwSettingsBody(settings: PwSettings()));
+      final sup = PwSupplier.fromJson({'id': 1, 'name': _long, 'tax_no': '123-456-789', 'cr_no': '99887766', 'governorate': 'المنوفية', 'msme': true, 'local': true, 'portal_reg': 'P-20221234'});
+      await expectNoLayoutErrors(t, () => GoSuppliersBody(suppliers: [sup, sup], onAdd: () {}));
+      await expectNoLayoutErrors(t, () => const GoSuppliersBody(suppliers: []));
+    });
+
+    testWidgets('the form sheet and the case actions', (t) async {
+      await expectNoLayoutErrors(
+        t,
+        () => PwFormSheet(
+          title: _long,
+          onPick: (_) async => null,
+          fields: [
+            const PwFormField('a', _long, PwKind.text, required: true, helper: _item),
+            const PwFormField('b', _long, PwKind.number, initial: 12.5),
+            const PwFormField('c', _long, PwKind.date, initial: '2026-12-20'),
+            const PwFormField('d', _long, PwKind.flag),
+            const PwFormField('e', _long, PwKind.choice, options: [('x', _item), ('y', _long)]),
+            const PwFormField('f', _long, PwKind.person, initial: (1, _long)),
+            const PwFormField('g', _long, PwKind.people, initial: [(1, _long), (2, _long), (3, _item)], helper: _item),
+          ],
+        ),
+      );
+      const everything = PwRoles(head: true, procurement: true, procurementHead: true, finance: true, dean: true);
+      final more = PwCaseMore.fromJson({
+        'method': 'direct_agreement',
+        'committees': {'opening': [1, 2], 'award': [3], 'requirements': {'separate': true, 'mof_rep': true, 'state_council': true}},
+        'sessions': [
+          {'kind': 'opening', 'on': '2026-12-01', 'mof_rep': _long, 'state_council_rep': _long, 'minutes_ref': _item},
+        ],
+        'complaint_until': '2026-12-30',
+        'complaint': {'grounds': _item, 'reply_by': '2026-12-25', 'reply': _item},
+        'award_offer_id': 9,
+        'orders': [
+          {'id': 2, 'supplier': _long, 'status': 'issued', 'delivery_on': '2027-01-10', 'warranty_months': 24},
+        ],
+      });
+      for (final st in ['stock_cleared', 'method_approved', 'sourcing', 'awarded', 'on_hold']) {
+        final c = PwCase.fromJson({
+          'id': 5,
+          'subject': _item,
+          'estimate': 1250000,
+          'status': st,
+          'offers': [
+            {'id': 9, 'supplier': _long, 'total': 1100000},
+            {'id': 10, 'supplier': _item, 'total': 1200000},
+          ],
+          'lowest_id': 9,
+        });
+        await expectNoLayoutErrors(t, () => GoCaseBody(procCase: c, more: more, roles: everything, onAction: (_) {}));
+      }
+      await expectNoLayoutErrors(t, () => GoCaseBody(procCase: PwCase.fromJson(const {'id': 1}), more: const PwCaseMore()));
+    });
   });
+
+  group('offline counts', () {
+    test('a count is kept, sent once online, and dropped by a definite refusal', () async {
+      final mem = _MemBackend();
+      final sent = <List<Map<String, dynamic>>>[];
+      var online = false;
+      var refuse = false;
+      final store = PwCountStore(
+        backend: mem,
+        online: () => online,
+        poster: (org, sid, counts) async {
+          if (refuse) throw ApiException(statusCode: 409, message: 'x');
+          sent.add(counts);
+        },
+      );
+      await store.add(PwPendingCount(orgId: 1, stocktakeId: 5, key: 'c:1', counted: 4, clientId: 'a'));
+      await store.add(PwPendingCount(orgId: 1, stocktakeId: 5, key: 'c:1', counted: 6, clientId: 'b')); // typed again: replaces
+      await store.add(PwPendingCount(orgId: 1, stocktakeId: 5, key: 'c:2', counted: 2, clientId: 'c'));
+      expect((await store.pending(1, 5)).length, 2);
+      expect(await store.flush(), 0, reason: 'offline sends nothing');
+      online = true;
+      expect(await store.flush(), 2);
+      expect(sent.single.map((e) => e['client_id']), ['b', 'c']);
+      expect(await store.pending(1, 5), isEmpty);
+      await store.add(PwPendingCount(orgId: 1, stocktakeId: 5, key: 'c:3', counted: 1, clientId: 'd'));
+      refuse = true;
+      await store.flush();
+      expect(await store.pending(1, 5), isEmpty, reason: 'a closed count drops what was saved');
+    });
+  });
+}
+
+class _MemBackend implements AdvDraftBackend {
+  final _m = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => _m[key];
+
+  @override
+  Future<void> write(String key, String? value) async => value == null ? _m.remove(key) : _m[key] = value;
 }

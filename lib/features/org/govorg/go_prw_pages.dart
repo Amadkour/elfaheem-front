@@ -12,14 +12,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
+import 'package:flutter_education_app/core/offline/app_connectivity.dart';
+
 import '../../admin/admin_common.dart' show askText;
+import '../governance/gov_ui.dart' show pickGovPerson;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
 import 'go_common.dart';
 import 'go_models.dart';
 import 'go_prw_api.dart';
 import 'go_prw_models.dart';
+import 'go_prw_more_models.dart';
+import 'go_prw_offline.dart';
+import 'go_requests_pages.dart' show goDate;
 import 'go_space_pages.dart' show GoQrReportPage;
+
+part 'go_prw_more_pages.dart';
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
 const _gap = SizedBox(height: AppSpace.sm);
@@ -81,8 +89,8 @@ class GoPrwHomeBody extends StatelessWidget {
   final PwHome home;
   final void Function(String key)? onTile;
 
-  /// The tiles this front opens (the KPI report stays on the unit's register export for now).
-  static const opens = {'receive', 'issue', 'return', 'shelves', 'stocktake', 'custody', 'disposal'};
+  /// The tiles this front opens.
+  static const opens = {'receive', 'issue', 'return', 'shelves', 'stocktake', 'custody', 'disposal', 'reports'};
 
   int _count(String key) => home.big.firstWhere((t) => t.key == key, orElse: () => PwTile(key: key)).count ?? 0;
 
@@ -138,6 +146,7 @@ class GoPrwHomePage extends StatelessWidget {
                 'shelves' => GoShelvesPage(orgId: orgId),
                 'stocktake' => GoStocktakesPage(orgId: orgId),
                 'disposal' => GoDisposalsPage(orgId: orgId),
+                'reports' => GoPrwKpisPage(orgId: orgId),
                 _ => null,
               };
               if (page == null) return;
@@ -536,9 +545,13 @@ class GoAssetPublicPage extends StatelessWidget {
 // ═════ stocktake (screen 8) ═════
 
 class GoStocktakeBody extends StatelessWidget {
-  const GoStocktakeBody({super.key, required this.stocktake, this.onCount, this.onAction});
+  const GoStocktakeBody({super.key, required this.stocktake, this.onCount, this.onAction, this.pending = const {}, this.onSync});
 
   final PwStocktake stocktake;
+
+  /// Counts typed on this device and not yet sent (line key → value); drawn over the server's numbers.
+  final Map<String, double> pending;
+  final VoidCallback? onSync;
   final void Function(PwCountLine l)? onCount;
   final void Function(String action)? onAction;
 
@@ -549,6 +562,15 @@ class GoStocktakeBody extends StatelessWidget {
     return ListView(padding: _pad, children: [
       Row(children: [Expanded(child: Text(_l('pw_count_${s.type}', s.type), style: AppType.bodyStrong(context))), _status(s.status)]),
       _gap,
+      if (pending.isNotEmpty)
+        _card(context, [
+          Row(children: [
+            const Icon(Icons.cloud_off_rounded, size: AppSpace.lg),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: Text(gs('pw_offline_saved').replaceAll('{n}', '${pending.length}'), style: AppType.body(context))),
+          ]),
+          if (onSync != null) ...[_gap, AppButton(label: gs('pw_sync_now'), variant: AppButtonVariant.secondary, icon: Icons.sync_rounded, onPressed: onSync)],
+        ]),
       if (s.total > 0)
         Semantics(
           label: gs('pw_progress_n').replaceAll('{n}', '${s.done}').replaceAll('{t}', '${s.total}'),
@@ -561,7 +583,10 @@ class GoStocktakeBody extends StatelessWidget {
           _gap,
           _chips([
             AppStatusBadge(label: '${gs('pw_book')} ${pwQty(l.book)}', dense: true),
-            AppStatusBadge(label: l.counted == null ? gs('pw_not_counted') : '${gs('pw_counted')} ${pwQty(l.counted!)}', dense: true),
+            if (pending.containsKey(l.key))
+              AppStatusBadge(label: '${gs('pw_counted')} ${pwQty(pending[l.key]!)} · ${gs('pw_on_device')}', tone: AppTone.warning, icon: Icons.cloud_off_rounded, dense: true)
+            else
+              AppStatusBadge(label: l.counted == null ? gs('pw_not_counted') : '${gs('pw_counted')} ${pwQty(l.counted!)}', dense: true),
             if (review && l.kind != null)
               AppStatusBadge(
                 label: '${gs('pw_var_${l.kind}')} ${pwQty(l.variance.abs())}',
@@ -583,33 +608,70 @@ class GoStocktakeBody extends StatelessWidget {
   }
 }
 
-class GoStocktakePage extends StatelessWidget {
+class GoStocktakePage extends StatefulWidget {
   const GoStocktakePage({super.key, required this.orgId, required this.id});
 
   final int orgId;
   final int id;
 
   @override
+  State<GoStocktakePage> createState() => _GoStocktakePageState();
+}
+
+class _GoStocktakePageState extends State<GoStocktakePage> {
+  final _key = GlobalKey<GoLoaderState<PwStocktake>>();
+  Map<String, double> _pending = {};
+
+  @override
+  void initState() {
+    super.initState();
+    PwCountStore.instance.changes.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    PwCountStore.instance.changes.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final p = await PwCountStore.instance.pending(widget.orgId, widget.id);
+    if (mounted) setState(() => _pending = {for (final x in p) x.key: x.counted});
+  }
+
+  /// Sends what is saved when the phone is online; the page reloads only after the server took something.
+  Future<void> _sync() async {
+    if ((await PwCountStore.instance.flush()) > 0) await _key.currentState?.reload();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final api = GoPrwApi(orgId);
+    final api = GoPrwApi(widget.orgId);
+    final id = widget.id;
     return OrgPushedPage(
       title: gs('pw_tile_stocktake'),
       child: GoLoader<PwStocktake>(
+        key: _key,
         load: () => api.stocktake(id),
         builder: (context, s, reload) => GoStocktakeBody(
           stocktake: s,
+          pending: _pending,
+          onSync: AppConnectivity.instance.isOnline ? _sync : null,
           onCount: (l) async {
             final v = double.tryParse(await askText(context, title: '${l.name} (${gs('pw_counted')})') ?? '');
             if (v == null) return;
-            // every count carries a client id: a resend after a lost connection is dropped by the server (PRW-AC18)
-            final cid = '$id-${l.key}-${DateTime.now().microsecondsSinceEpoch}';
-            if ((await orgCall(() => api.counts(id, [
-                  {'key': l.key, 'counted': v, 'client_id': cid},
-                ]))).ok) {
-              await reload();
+            // saved on the device first, with its own client id: a lost connection loses nothing, a resend is dropped
+            // by the server (PRW-AC18); online it goes out at once, offline the reconnect hook sends it
+            await PwCountStore.instance.add(PwPendingCount(orgId: widget.orgId, stocktakeId: id, key: l.key, counted: v, clientId: PwCountStore.newClientId()));
+            if (AppConnectivity.instance.isOnline) {
+              await _sync();
+            } else if (context.mounted) {
+              showAppNotice(gs('pw_offline_kept'));
             }
           },
           onAction: (a) async {
+            await PwCountStore.instance.flush(); // the review needs every typed count on the server
             if ((await orgCall(() => api.stocktakeAction(id, a), ok: gs('saved'))).ok) await reload();
           },
         ),
@@ -646,15 +708,18 @@ class GoStocktakesPage extends StatelessWidget {
 // ═════ receipts (screen 2), disposals and the stagnant radar (screen 11) ═════
 
 class GoReceiptsBody extends StatelessWidget {
-  const GoReceiptsBody({super.key, required this.receipts, this.onPost});
+  const GoReceiptsBody({super.key, required this.receipts, this.onPost, this.onDecide, this.onNew});
 
   final List<PwReceipt> receipts;
   final void Function(PwReceipt r)? onPost;
+  final void Function(PwReceipt r)? onDecide;
+  final VoidCallback? onNew;
 
   @override
   Widget build(BuildContext context) {
-    if (receipts.isEmpty) return AppEmpty(icon: Icons.move_to_inbox_rounded, title: gs('pw_receipts_empty'));
     return ListView(padding: _pad, children: [
+      if (onNew != null) ...[AppButton(label: gs('pw_receive_new'), icon: Icons.add_rounded, onPressed: onNew), _gap],
+      if (receipts.isEmpty) AppEmpty(icon: Icons.move_to_inbox_rounded, title: gs('pw_receipts_empty')),
       for (final r in receipts)
         _card(context, [
           Row(children: [Expanded(child: Text('#${r.id} · ${_l('pw_src_${r.source}', r.source)}', style: AppType.bodyStrong(context))), _status(r.status)]),
@@ -662,6 +727,10 @@ class GoReceiptsBody extends StatelessWidget {
           for (final (name, delivered, accepted) in r.lines)
             Text('$name: ${pwQty(delivered)}${accepted == null ? '' : ' · ${gs('pw_accepted')} ${pwQty(accepted)}'}', style: AppType.meta(context)),
           if (r.withdrawBy != null) Text(gs('pw_withdraw_by').replaceAll('{d}', r.withdrawBy!), style: AppType.meta(context)),
+          if ((r.status == 'provisional' || r.status == 'under_inspection') && onDecide != null) ...[
+            _gap,
+            AppButton(label: gs('pw_decide'), variant: AppButtonVariant.secondary, icon: Icons.fact_check_rounded, onPressed: () => onDecide!(r)),
+          ],
           if (r.status == 'decided' && onPost != null) ...[_gap, AppButton(label: gs('pw_post_receipt'), onPressed: () => onPost!(r))],
         ]),
     ]);
@@ -678,10 +747,18 @@ class GoReceiptsPage extends StatelessWidget {
     final api = GoPrwApi(orgId);
     return OrgPushedPage(
       title: gs('pw_tile_receive'),
-      child: GoLoader<List<PwReceipt>>(
-        load: api.receipts,
+      child: GoLoader<PwReceiptsData>(
+        load: api.receiptsData,
         builder: (context, rs, reload) => GoReceiptsBody(
-          receipts: rs,
+          receipts: rs.list,
+          onNew: () async {
+            await goPush(context, GoReceiveWizardPage(orgId: orgId));
+            await reload();
+          },
+          onDecide: (r) async {
+            await goPush(context, GoReceiptDecisionPage(orgId: orgId, id: r.id));
+            await reload();
+          },
           onPost: (r) async {
             if ((await orgCall(() => api.postReceipt(r.id), ok: gs('pw_posted'))).ok) await reload();
           },
@@ -822,9 +899,14 @@ AppTone _lightTone(String l) => switch (l) {
     };
 
 class GoCaseBody extends StatelessWidget {
-  const GoCaseBody({super.key, required this.procCase, this.onMethod});
+  const GoCaseBody({super.key, required this.procCase, this.onMethod, this.more, this.roles = const PwRoles(), this.onAction});
 
   final PwCase procCase;
+
+  /// The committees, sessions, award window, complaint and orders; null draws the first-pass page only.
+  final PwCaseMore? more;
+  final PwRoles roles;
+  final void Function(String action)? onAction;
   final void Function(PwMethod m)? onMethod;
 
   @override
@@ -876,6 +958,7 @@ class GoCaseBody extends StatelessWidget {
             Text('${pwQty(o.total)}${o.preferred ? ' · ${gs('pw_local_pref')}' : ''}', style: AppType.meta(context)),
           ]),
       ],
+      if (more != null) ...pwCaseExtras(context, c, more!, roles, onAction),
     ]);
   }
 }
@@ -891,15 +974,15 @@ class GoCasePage extends StatelessWidget {
     final api = GoPrwApi(orgId);
     return OrgPushedPage(
       title: gs('pw_case_title'),
-      child: GoLoader<PwCase>(
-        load: () => api.procCase(caseId),
-        builder: (context, c, reload) => GoCaseBody(
-          procCase: c,
-          onMethod: (m) async {
-            final why = m.justification ? await askText(context, title: gs('pw_justification')) : null;
-            if (m.justification && (why == null || why.isEmpty)) return;
-            if ((await orgCall(() => api.caseAction(c.id, 'method', {'method': m.method, 'justification': ?why}), ok: gs('saved'))).ok) await reload();
-          },
+      width: AppWidth.reading,
+      child: GoLoader<(PwCase, PwCaseMore, PwRoles)>(
+        load: () => api.caseFull(caseId),
+        builder: (context, d, reload) => GoCaseBody(
+          procCase: d.$1,
+          more: d.$2,
+          roles: d.$3,
+          onMethod: (m) => pwChooseMethod(context, api, orgId, d.$1, d.$2, m, reload),
+          onAction: (a) => pwRunCaseAction(context, api, orgId, d.$1, d.$2, a, reload),
         ),
       ),
     );
@@ -942,7 +1025,10 @@ List<Widget> goPrwUnitCards(BuildContext context, int orgId, GoUnit u) => [
       if (u.templateKeys.contains('procurement')) ...[
         AppActionCard(icon: Icons.shopping_basket_rounded, title: gs('pw_basket_title'), subtitle: gs('pw_basket_sub'), onTap: () => goPush(context, GoBasketPage(orgId: orgId))),
         AppActionCard(icon: Icons.folder_open_rounded, title: gs('pw_cases_title'), subtitle: gs('pw_cases_sub'), onTap: () => goPush(context, GoCasesPage(orgId: orgId))),
+        AppActionCard(icon: Icons.storefront_rounded, title: gs('pw_suppliers_title'), subtitle: gs('pw_suppliers_sub'), onTap: () => goPush(context, GoSuppliersPage(orgId: orgId))),
       ],
+      if (u.templateKeys.contains('warehouses') || u.templateKeys.contains('procurement'))
+        AppActionCard(icon: Icons.tune_rounded, title: gs('pw_settings_title'), subtitle: gs('pw_settings_sub'), onTap: () => goPush(context, GoPrwSettingsPage(orgId: orgId))),
     ];
 
 /// «عهدتي» on the home of every staff member who holds custody (hidden when nothing is registered on him).

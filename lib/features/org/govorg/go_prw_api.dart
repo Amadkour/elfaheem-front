@@ -7,6 +7,7 @@ import '../../../core/api_client.dart';
 import '../../admin/admin_common.dart' show asMap, asMapList;
 import '../org_providers.dart' show orgBase;
 import 'go_prw_models.dart';
+import 'go_prw_more_models.dart';
 
 class GoPrwApi {
   GoPrwApi(this.orgId, {ApiClient? client}) : _api = client ?? ApiClient();
@@ -57,6 +58,43 @@ class GoPrwApi {
   Future<List<PwCaseRow>> cases() async => [for (final c in asMapList(asMap(await _api.get('$base/cases'))['cases'])) PwCaseRow.fromJson(c)];
   Future<PwCase> procCase(int id) async => PwCase.fromJson(asMap(await _api.get('$base/cases/$id')));
   Future<dynamic> caseAction(int id, String action, [Map<String, dynamic> body = const {}]) => _api.post('$base/cases/$id/$action', body: body);
+
+  // ── receive wizard, settings, KPIs, suppliers, case detail (the second pass) ──
+  Future<PwReceiptsData> receiptsData() async => PwReceiptsData.fromJson(asMap(await _api.get('$base/receipts')));
+  Future<List<PwItem>> items() async => [for (final i in asMapList(asMap(await _api.get('$base/items'))['items'])) PwItem.fromJson(i)];
+  Future<dynamic> createReceipt(Map<String, dynamic> body) => _api.post('$base/receipts', body: body);
+  Future<dynamic> setCommittee(int id, int? chair, List<int> members) => _api.put('$base/receipts/$id/committee', body: {'chair': chair, 'members': members});
+  Future<dynamic> inspect(int id, Map<String, dynamic> body) => _api.post('$base/receipts/$id/inspect', body: body);
+  Future<PwKpis> kpis() async => PwKpis.fromJson(asMap(await _api.get('$base/kpis')));
+  Future<PwRoles> roles() async => PwRoles.fromJson(asMap(await _api.get('$base/roles')));
+  Future<PwRoles> rolesOrEmpty() async {
+    try {
+      return await roles();
+    } catch (_) {
+      return const PwRoles();
+    }
+  }
+
+  Future<dynamic> putControllers(List<int> ids) => _api.put('$base/roles', body: {'controllers': ids});
+  Future<PwSettings> settings() async {
+    final th = asMap(await _api.get('$base/thresholds'));
+    final mx = asMap(await _api.get('$base/matrix'));
+    return PwSettings(
+      versions: [for (final v in asMapList(th['versions'])) PwThresholdVersion.fromJson(v)],
+      inForce: th['in_force'] == null ? null : PwThresholdVersion.fromJson(asMap(th['in_force'])),
+      matrix: [for (final r in asMapList(mx['rows'])) PwMatrixRow.fromJson(r)],
+      roles: await rolesOrEmpty(),
+    );
+  }
+
+  Future<dynamic> addThresholds(Map<String, dynamic> body) => _api.post('$base/thresholds', body: body);
+  Future<dynamic> saveMatrix(int id, Map<String, dynamic> body) => _api.put('$base/matrix/$id', body: body);
+  Future<List<PwSupplier>> suppliers() async => [for (final s in asMapList(asMap(await _api.get('$base/suppliers'))['suppliers'])) PwSupplier.fromJson(s)];
+  Future<dynamic> addSupplier(Map<String, dynamic> body) => _api.post('$base/suppliers', body: body);
+  Future<(PwCase, PwCaseMore, PwRoles)> caseFull(int id) async {
+    final j = asMap(await _api.get('$base/cases/$id'));
+    return (PwCase.fromJson(j), PwCaseMore.fromJson(j), await rolesOrEmpty());
+  }
 
   // ── the asset QR (public, no sign-in) ─────────────────────────────────
   static String publicBase(int orgId, String token) => '/api/v1/public/govorg/assets/$orgId/$token';

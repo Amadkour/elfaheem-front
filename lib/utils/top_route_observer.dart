@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/attendance/attendance_offline_syn
 import 'package:flutter_education_app/features/attendance/attendance_store.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';
 import 'package:flutter_education_app/features/org/advising/adv_draft_store.dart' show AdvDraftStore;
+import 'package:flutter_education_app/features/org/govorg/go_prw_offline.dart' show PwCountStore;
 import 'package:flutter_education_app/features/auth/username_confirm.dart';
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
 
@@ -193,6 +194,7 @@ class TopRouteObserver extends NavigatorObserver {
     AttendanceOfflineSync.instance.onReconnect();
     OfflineExamSync.instance.onReconnect();          // finished offline exam sittings + answers carried for classmates
     AdvDraftStore.instance.onReconnect();            // advising notes written offline (idempotent by client_id)
+    PwCountStore.instance.onReconnect();             // gov-org stock counts typed offline (idempotent by client_id)
     SyncEngine.instance.onReconnect();               // the outbox: games, nahw, Quran, study profile (D-1351)
 
     // 2) Close the Downloads page only if the APP opened it.

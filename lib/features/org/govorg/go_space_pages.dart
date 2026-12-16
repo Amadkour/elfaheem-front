@@ -19,6 +19,7 @@ import '../org_v3.dart' show orgCall;
 import 'go_acad_pages.dart' show GoNoticeLine;
 import 'go_common.dart';
 import 'go_models.dart';
+import 'go_requests_pages.dart' show GoRequestPage;
 import 'go_space_api.dart';
 import 'go_space_models.dart';
 
@@ -387,7 +388,14 @@ class GoSpacePage extends StatelessWidget {
             ]);
             if (c == null) return;
             final body = c == 'missing' ? {'flag': 'missing'} : {'condition': c};
-            if ((await orgCall(() => api.updateItem(i.id, body), ok: gs('saved'))).ok) await reload();
+            final r = await orgCall(() => api.updateItem(i.id, body), ok: gs('saved'));
+            if (!r.ok) return;
+            // a missing / unlisted flag opens a DRAFT request (loss report or asset correction): offer to open it
+            final draft = int.tryParse('${r.map['draft_request_id'] ?? ''}');
+            if (draft != null && context.mounted && await appConfirm(context, message: gs('sp_draft_made'), confirmLabel: gs('sp_draft_open'))) {
+              await goPush(context, GoRequestPage(orgId: orgId, requestId: draft));
+            }
+            await reload();
           },
           onSignReadiness: (r) async {
             await goPush(context, GoReadinessPage(orgId: orgId, check: r));
