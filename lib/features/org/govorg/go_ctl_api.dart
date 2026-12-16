@@ -5,8 +5,9 @@ library;
 
 import 'package:flutter_education_app/core/api_client.dart';
 
-import '../../admin/admin_common.dart' show asMap;
+import '../../admin/admin_common.dart' show asMap, asMapList;
 import '../org_providers.dart' show orgBase;
+import 'go_ctl_desk_models.dart';
 import 'go_ctl_models.dart';
 
 class GoCtlApi {
@@ -48,9 +49,19 @@ class GoCtlApi {
 
   Future<Map<String, dynamic>> grid(int scid) => _get('$base/scopes/$scid/grid');
 
+  Future<GoGrid> gridModel(int scid) async => GoGrid.fromJson(await grid(scid));
+
+  /// The server replaces the whole grid, so [cells] is every duty held, not only the changed one.
+  Future<GoGrid> putGrid(int scid, List<Map<String, dynamic>> cells) async => GoGrid.fromJson(await _put('$base/scopes/$scid/grid', {'cells': cells}));
+
   Future<Map<String, dynamic>> gridAction(int scid, String action) => _post('$base/scopes/$scid/grid/$action');
 
   Future<Map<String, dynamic>> presence(int scid) => _get('$base/scopes/$scid/presence');
+
+  Future<GoPresence> presenceModel(int scid) async => GoPresence.fromJson(await presence(scid));
+
+  /// Replaces every planned row (an attended row is kept by the server).
+  Future<GoPresence> putPresence(int scid, List<Map<String, dynamic>> rows) async => GoPresence.fromJson(await _put('$base/scopes/$scid/presence', {'rows': rows}));
 
   Future<Map<String, dynamic>> checkin(int scid) => _post('$base/scopes/$scid/checkin');
 
@@ -98,10 +109,24 @@ class GoCtlApi {
 
   // ═════ custody ═════
 
+  Future<GoEnvelope> envelopeModel(String code) async => GoEnvelope.fromJson(await envelope(code));
+
+  Future<GoEnvelope> addEnvelope(int scid, {required int courseId, required String kind, required int expected, String? committee}) async =>
+      GoEnvelope.fromJson(await _post('$base/scopes/$scid/envelopes', {'course_id': courseId, 'kind': kind, 'expected': expected, 'committee': ?committee}));
+
   Future<Map<String, dynamic>> envelope(String code) => _get('$base/envelopes/${Uri.encodeComponent(code)}');
 
   Future<Map<String, dynamic>> custody(String code, String action, Map<String, dynamic> body) =>
       _post('$base/envelopes/${Uri.encodeComponent(code)}/$action', body);
+
+  // ═════ grievances (CTL-R22) ═════
+
+  Future<Map<String, dynamic>> retallyAssign(int shid, int rowId, List<int> members, {String? requestId}) =>
+      _post('$base/sheets/$shid/retally/assign', {'row_id': rowId, 'members': members, 'request_id': ?requestId});
+
+  Future<Map<String, dynamic>> retally(int shid, int rowId, num value) => _post('$base/sheets/$shid/retally', {'row_id': rowId, 'value': value});
+
+  Future<List<Map<String, dynamic>>> amendments(int userId) async => asMapList((await _get('$base/amendments?user_id=$userId'))['amendments']);
 
   // ═════ the Examinations Unit ═════
 
@@ -123,6 +148,23 @@ class GoCtlApi {
   Future<Map<String, dynamic>> publishRota(int sid) => _post('$ex/sessions/$sid/rota/publish');
 
   Future<Map<String, dynamic>> duty(int did, String action) => _post('$ex/duties/$did/$action');
+
+  Future<List<GoCommittee>> committees(int sid) async => GoCommittee.list((await _get('$ex/sessions/$sid/committees'))['committees']);
+
+  Future<List<GoPaper>> papers(int sid) async => GoPaper.list((await _get('$ex/sessions/$sid/papers'))['papers']);
+
+  Future<Map<String, dynamic>> putPaper(int sid, int courseId, Map<String, dynamic> body) => _put('$ex/sessions/$sid/papers/$courseId', body);
+
+  Future<Map<String, dynamic>> paperAction(int sid, int courseId, String action) => _post('$ex/sessions/$sid/papers/$courseId/$action');
+
+  Future<Map<String, dynamic>> attendance(int cid, Map<String, String> marks) => _post('$ex/committees/$cid/attendance', {'marks': marks});
+
+  Future<Map<String, dynamic>> incident(int cid, String text) => _post('$ex/committees/$cid/incidents', {'text': text});
+
+  Future<GoCheat> cheating(int cid, {required int userId, required String description, String? seized, String? statement}) async =>
+      GoCheat.fromJson(await _post('$ex/committees/$cid/cheating', {'user_id': userId, 'description': description, 'seized': ?seized, 'statement': ?statement}));
+
+  Future<GoCheat> cheatAction(int rid, String action, {String? reason}) async => GoCheat.fromJson(await _post('$ex/cheating/$rid/$action', {'reason': ?reason}));
 
   Future<GoMyExams> me() async => GoMyExams.fromJson(await _get('$ex/me'));
 }

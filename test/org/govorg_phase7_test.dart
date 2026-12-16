@@ -3,6 +3,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_education_app/features/org/govorg/go_ctl_desk_models.dart';
+import 'package:flutter_education_app/features/org/govorg/go_ctl_desk_pages.dart';
 import 'package:flutter_education_app/features/org/govorg/go_ctl_models.dart';
 import 'package:flutter_education_app/features/org/govorg/go_ctl_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +115,95 @@ final _me = {
   ],
 };
 
+final _grid = {
+  'status': 'draft',
+  'rows': [
+    {
+      'sheet_id': 2,
+      'course_id': 7,
+      'course': _course,
+      'component': 'written',
+      'gaps': ['لا مُدخِل للدرجات في «$_course»'],
+      'cells': [
+        {
+          'user_id': 3,
+          'name': _long,
+          'duties': ['entry'],
+          'options': [
+            {'duty': 'entry', 'label_ar': 'رصد', 'enabled': true},
+            {'duty': 'review', 'label_ar': 'مراجعة', 'enabled': false, 'reason': 'لا يراجع من رصد الورقة نفسها'},
+            {'duty': 'lock', 'label_ar': 'اعتماد', 'enabled': true},
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+final _presence = {
+  'rows': [
+    {'id': 1, 'user_id': 3, 'name': _long, 'day': '2026-12-20', 'shift': 'morning', 'status': 'planned'},
+    {'id': 2, 'user_id': 4, 'name': 'سلمى', 'day': '2026-12-20', 'shift': 'evening', 'status': 'attended'},
+  ],
+  'warnings': [
+    {'day': '2026-12-21', 'count': 1, 'message_ar': 'يوم 2026-12-21: عضو واحد فقط؛ لا يُتاح فتح الخزينة فيه.'},
+  ],
+};
+
+final _env = {
+  'id': 1,
+  'code': 'ENV-123456',
+  'course': _course,
+  'kind': 'booklets',
+  'committee': 'لجنة ١',
+  'expected': 120,
+  'status': 'received',
+  'status_ar': 'مستلم',
+  'holder': _long,
+  'mismatch': true,
+  'chain': [
+    {'action': 'seal', 'from': _long, 'to': null, 'given': 120, 'confirmed': null, 'note': null, 'at': '2026-12-20T07:30:00'},
+    {'action': 'receive', 'from': null, 'to': 'سلمى', 'given': null, 'confirmed': 118, 'note': 'كراستان ناقصتان', 'at': '2026-12-20T08:10:00'},
+  ],
+};
+
+final _committees = {
+  'committees': [
+    {
+      'id': 5,
+      'slot_id': 2,
+      'room_id': 1,
+      'name': 'لجنة ١ — قاعة المحاضرات الكبرى بالمبنى الرئيسي',
+      'seat_from': 1001,
+      'seat_to': 1040,
+      'students': [
+        {'user_id': 8, 'name': _long, 'seat_no': 1001, 'attendance': null, 'flag_ar': null},
+        {'user_id': 9, 'name': 'منى', 'seat_no': 1002, 'attendance': 'present', 'flag_ar': 'غش'},
+      ],
+    },
+  ],
+};
+
+final _papers = {
+  'papers': [
+    {
+      'id': 1,
+      'course_id': 7,
+      'course': _course,
+      'committee': [
+        {'user_id': 3, 'name': _long},
+      ],
+      'blueprint': <Object>[],
+      'score': 64.5,
+      'model_answer': false,
+      'status': 'drafting',
+      'status_ar': 'قيد الإعداد',
+      'gaps': ['لجنة الامتحان: عضوان على الأقل', 'نموذج الإجابة'],
+    },
+    {'id': 2, 'course_id': 8, 'course': 'نظم', 'committee': <Object>[], 'score': null, 'model_answer': true, 'status': 'sealed', 'status_ar': 'مختومة', 'gaps': <String>[]},
+  ],
+};
+
 void main() {
   group('readers', () {
     test('setup and the coverage map', () {
@@ -191,12 +282,63 @@ void main() {
       }
     });
 
+
+    test('desk payloads: grid, presence, envelope, committees, papers', () {
+      final g = GoGrid.fromJson(_grid);
+      expect(g.held, {'2:3:entry'});
+      expect(g.cellsFor({'2:3:entry', '2:3:lock'}), [
+        {'user_id': 3, 'course_id': 7, 'component': 'written', 'duty': 'entry'},
+        {'user_id': 3, 'course_id': 7, 'component': 'written', 'duty': 'lock'},
+      ]);
+      expect(g.members, {3: _long});
+      final p = GoPresence.fromJson(_presence);
+      expect(p.rows.length, 2);
+      expect(p.warnings.length, 1);
+      expect(p.rows.first.toBody(), {'user_id': 3, 'day': '2026-12-20', 'shift': 'morning'});
+      final e = GoEnvelope.fromJson(_env);
+      expect(e.nextActions, ['open']);
+      expect(e.chain.length, 2);
+      expect(e.chain.last.confirmed, 118);
+      expect(GoEnvelope.fromJson({'code': 'X', 'status': 'in_transit'}).nextActions, ['receive']);
+      final c = GoCommittee.list(_committees['committees']).single;
+      expect(c.students.last.flag, 'غش');
+      expect(c.seatTo, 1040);
+      final ps = GoPaper.list(_papers['papers']);
+      expect(ps.first.committee, [_long]);
+      expect(ps.first.sealed, isFalse);
+      expect(ps.last.sealed, isTrue);
+      expect(ps.last.nextStep, 'printed');
+      expect(GoCheat.fromJson({'id': 1, 'signatures': [{}, {}]}).signatures, 2);
+      expect(GoGrid.fromJson(const {}).sheets, isEmpty);
+    });
+
     testWidgets('timetable, rota, my exams', (t) async {
       await expectNoLayoutErrors(t, () => GoExTimetableBody(timetable: GoExTimetable.fromJson(_tt), onMove: (_) {}, onPublish: (_) {}));
       await expectNoLayoutErrors(t, () => GoExTimetableBody(timetable: null, onCreate: () {}));
       await expectNoLayoutErrors(t, () => GoExRotaBody(rota: GoExRota.fromJson(_rota), onPublish: () {}));
       await expectNoLayoutErrors(t, () => GoMyExamsBody(data: GoMyExams.fromJson(_me)));
       await expectNoLayoutErrors(t, () => const GoMyExamsBody(data: GoMyExams()));
+    });
+
+    testWidgets('desk pages: grid, presence, envelope, grievances, committees, papers, exam day', (t) async {
+      final g = GoGrid.fromJson(_grid);
+      await expectNoLayoutErrors(t, () => GoCtlGridBody(grid: g, selected: g.held, dirty: true, onToggle: (_, _, _) {}, onSave: () {}, onApprove: () {}, onPush: () {}));
+      await expectNoLayoutErrors(t, () => const GoCtlGridBody(grid: GoGrid(), selected: {}));
+      final p = GoPresence.fromJson(_presence);
+      await expectNoLayoutErrors(t, () => GoCtlPresenceBody(presence: p, planned: [p.rows.first], dirty: true, onAdd: () {}, onRemove: (_) {}, onSave: () {}));
+      await expectNoLayoutErrors(t, () => const GoCtlPresenceBody(presence: GoPresence(), planned: []));
+      for (final e in [GoEnvelope.fromJson(_env), GoEnvelope.fromJson({..._env, 'status': 'sealed', 'mismatch': false}), null]) {
+        await expectNoLayoutErrors(t, () => GoCtlEnvelopeBody(envelope: e, onLookup: () {}, onCreate: () {}, onAction: (_) {}));
+      }
+      await expectNoLayoutErrors(t, () => GoCtlGrievanceBody(sheet: GoCtlSheet.fromJson(_sheet()), onAssign: (_) {}, onRetally: (_) {}, onAmendments: () {}));
+      await expectNoLayoutErrors(t, () => GoCtlGrievanceBody(sheet: GoCtlSheet.fromJson(_sheet(rows: false))));
+      final cm = GoCommittee.list(_committees['committees']);
+      await expectNoLayoutErrors(t, () => GoExCommitteesBody(committees: cm, onOpen: (_) {}));
+      await expectNoLayoutErrors(t, () => const GoExCommitteesBody(committees: []));
+      await expectNoLayoutErrors(t, () => GoExPapersBody(papers: GoPaper.list(_papers['papers']), onAdd: () {}, onScore: (_) {}, onModel: (_) {}, onBlueprint: (_) {}, onCommittee: (_) {}, onSeal: (_) {}, onStep: (_, _) {}));
+      await expectNoLayoutErrors(t, () => const GoExPapersBody(papers: []));
+      await expectNoLayoutErrors(t, () => GoExDayBody(committee: cm.single, marks: const {8: 'absent'}, onMark: (_, _) {}, onSave: () {}, onIncident: () {}, onCheat: (_) {}));
+      await expectNoLayoutErrors(t, () => const GoExDayBody(committee: GoCommittee(id: 1), marks: {}));
     });
   });
 }

@@ -267,9 +267,10 @@ class GoCtlBook {
 // ═════ the Examinations Unit ═════
 
 class GoExSlot {
-  const GoExSlot({required this.id, this.course = '', this.date = '', this.start, this.end, this.students = 0});
+  const GoExSlot({required this.id, this.courseId = 0, this.course = '', this.date = '', this.start, this.end, this.students = 0});
 
   final int id;
+  final int courseId;
   final String course;
   final String date;
   final String? start;
@@ -278,6 +279,7 @@ class GoExSlot {
 
   factory GoExSlot.fromJson(Map<String, dynamic> j) => GoExSlot(
         id: asInt(j['id']),
+        courseId: asInt(j['course_id']),
         course: asStr(j['course']),
         date: asStr(j['date']),
         start: asStrOrNull(j['start_time']),

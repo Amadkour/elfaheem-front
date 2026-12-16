@@ -16,6 +16,7 @@ import '../org_v3.dart' show orgCall;
 import 'go_acad_pages.dart' show GoNoticeLine;
 import 'go_common.dart';
 import 'go_ctl_api.dart';
+import 'go_ctl_desk_pages.dart';
 import 'go_ctl_models.dart';
 import 'go_models.dart';
 
@@ -111,13 +112,15 @@ class GoCtlSessionsPage extends StatelessWidget {
 // ═════ setup + coverage map (CTL-AC1) ═════
 
 class GoCtlSetupBody extends StatelessWidget {
-  const GoCtlSetupBody({super.key, required this.setup, this.onScope, this.onDeclare, this.onTimetable, this.onRota});
+  const GoCtlSetupBody({super.key, required this.setup, this.onScope, this.onDeclare, this.onTimetable, this.onRota, this.onCommittees, this.onPapers});
 
   final GoCtlSetup setup;
   final void Function(GoCtlScope s)? onScope;
   final VoidCallback? onDeclare;
   final VoidCallback? onTimetable;
   final VoidCallback? onRota;
+  final VoidCallback? onCommittees;
+  final VoidCallback? onPapers;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +173,8 @@ class GoCtlSetupBody extends StatelessWidget {
         if (onDeclare != null) AppButton(label: gs('ct_declare_none'), icon: Icons.how_to_reg_rounded, variant: AppButtonVariant.secondary, onPressed: onDeclare),
         if (onTimetable != null) AppButton(label: gs('ex_tt_title'), icon: Icons.calendar_month_rounded, variant: AppButtonVariant.ghost, onPressed: onTimetable),
         if (onRota != null) AppButton(label: gs('ex_rota_title'), icon: Icons.groups_rounded, variant: AppButtonVariant.ghost, onPressed: onRota),
+        if (onCommittees != null) AppButton(label: gs('ex_cm_title'), icon: Icons.meeting_room_rounded, variant: AppButtonVariant.ghost, onPressed: onCommittees),
+        if (onPapers != null) AppButton(label: gs('ex_pp_title'), icon: Icons.description_rounded, variant: AppButtonVariant.ghost, onPressed: onPapers),
       ]),
     ]);
   }
@@ -196,6 +201,8 @@ class GoCtlSetupPage extends StatelessWidget {
           },
           onTimetable: () => goPush(context, GoExTimetablePage(orgId: orgId, sessionId: sessionId)),
           onRota: () => goPush(context, GoExRotaPage(orgId: orgId, sessionId: sessionId)),
+          onCommittees: () => goPush(context, GoExCommitteesPage(orgId: orgId, sessionId: sessionId)),
+          onPapers: () => goPush(context, GoExPapersPage(orgId: orgId, sessionId: sessionId)),
         ),
       ),
     );
@@ -205,13 +212,15 @@ class GoCtlSetupPage extends StatelessWidget {
 // ═════ a Control's home: three bands ═════
 
 class GoCtlScopeBody extends StatelessWidget {
-  const GoCtlScopeBody({super.key, required this.board, this.book, this.onSheet, this.onCheckin, this.onGrid, this.onMercy, this.onBuildBook, this.onBookStep, this.onHandoff});
+  const GoCtlScopeBody({super.key, required this.board, this.book, this.onSheet, this.onCheckin, this.onGrid, this.onPresence, this.onEnvelopes, this.onMercy, this.onBuildBook, this.onBookStep, this.onHandoff});
 
   final GoCtlBoard board;
   final GoCtlBook? book;
   final void Function(GoBoardRow r)? onSheet;
   final VoidCallback? onCheckin;
   final VoidCallback? onGrid;
+  final VoidCallback? onPresence;
+  final VoidCallback? onEnvelopes;
   final VoidCallback? onMercy;
   final VoidCallback? onBuildBook;
   final void Function(String action)? onBookStep;
@@ -237,6 +246,8 @@ class GoCtlScopeBody extends StatelessWidget {
         child: _chips([
           GovStatusChip(label: _l('ct_grid_${b.scope.gridStatus}', b.scope.gridStatus), category: _chip(b.scope.gridStatus)),
           if (onGrid != null) AppButton(label: gs('ct_grid'), icon: Icons.grid_view_rounded, variant: AppButtonVariant.ghost, onPressed: onGrid),
+          if (onPresence != null) AppButton(label: gs('ct_presence'), icon: Icons.event_available_rounded, variant: AppButtonVariant.ghost, onPressed: onPresence),
+          if (onEnvelopes != null) AppButton(label: gs('ct_envelopes'), icon: Icons.inventory_2_rounded, variant: AppButtonVariant.ghost, onPressed: onEnvelopes),
           if (onCheckin != null) AppButton(label: gs('ct_checkin'), icon: Icons.login_rounded, variant: AppButtonVariant.secondary, onPressed: onCheckin),
         ]),
       ),
@@ -320,13 +331,13 @@ class _GoCtlScopePageState extends State<GoCtlScopePage> {
             board: d.$1,
             book: d.$2,
             onSheet: (r) async {
-              await goPush(context, GoCtlSheetPage(orgId: widget.orgId, sheetId: r.sheetId));
+              await goPush(context, GoCtlSheetPage(orgId: widget.orgId, sheetId: r.sheetId, scopeId: widget.scopeId));
               await reload();
             },
             onCheckin: () => orgCall(() => api.checkin(widget.scopeId), ok: gs('ct_checked_in')),
-            onGrid: () async {
-              if ((await orgCall(() => api.gridAction(widget.scopeId, 'approve'), ok: gs('saved'))).ok) await reload();
-            },
+            onGrid: () => goPush(context, GoCtlGridPage(orgId: widget.orgId, scopeId: widget.scopeId)),
+            onPresence: () => goPush(context, GoCtlPresencePage(orgId: widget.orgId, scopeId: widget.scopeId)),
+            onEnvelopes: () => goPush(context, GoCtlEnvelopePage(orgId: widget.orgId, scopeId: widget.scopeId)),
             onMercy: () async {
               final r = await orgCall(() => api.mercy(widget.scopeId));
               if (!r.ok || !context.mounted) return;
@@ -356,7 +367,7 @@ class _GoCtlScopePageState extends State<GoCtlScopePage> {
 // ═════ a mark sheet ═════
 
 class GoCtlSheetBody extends StatelessWidget {
-  const GoCtlSheetBody({super.key, required this.sheet, this.onEnter, this.onResolve, this.onWindow, this.onLock, this.onSecret, this.onVault});
+  const GoCtlSheetBody({super.key, required this.sheet, this.onEnter, this.onResolve, this.onWindow, this.onLock, this.onSecret, this.onVault, this.onGrievance});
 
   final GoCtlSheet sheet;
   final void Function(GoSheetRow r)? onEnter;
@@ -365,6 +376,7 @@ class GoCtlSheetBody extends StatelessWidget {
   final VoidCallback? onLock;
   final void Function(String action)? onSecret;
   final VoidCallback? onVault;
+  final VoidCallback? onGrievance;
 
   static String? nextSecret(String status) => switch (status) {
         'none' || 'void' => 'generate',
@@ -395,6 +407,7 @@ class GoCtlSheetBody extends StatelessWidget {
         if (onSecret != null && sec != null) AppButton(label: gs('ct_secret_$sec'), icon: Icons.pin_rounded, variant: AppButtonVariant.secondary, onPressed: () => onSecret!(sec)),
         if (onLock != null && !s.locked) AppButton(label: gs('ct_lock'), icon: Icons.lock_rounded, onPressed: onLock),
         if (onVault != null && s.locked && !s.vaultOpen) AppButton(label: gs('ct_vault_key').replaceAll('{n}', '${s.vaultKeys}'), icon: Icons.key_rounded, variant: AppButtonVariant.secondary, onPressed: onVault),
+        if (onGrievance != null) AppButton(label: gs('ct_grievances'), icon: Icons.gavel_rounded, variant: AppButtonVariant.ghost, onPressed: onGrievance),
       ]),
       _gap,
       if (s.blind) GoNoticeLine(message: gs('ct_blind'), icon: Icons.visibility_off_rounded),
@@ -421,10 +434,13 @@ class GoCtlSheetBody extends StatelessWidget {
 }
 
 class GoCtlSheetPage extends StatelessWidget {
-  const GoCtlSheetPage({super.key, required this.orgId, required this.sheetId});
+  const GoCtlSheetPage({super.key, required this.orgId, required this.sheetId, this.scopeId});
 
   final int orgId;
   final int sheetId;
+
+  /// The Control's scope, so the grievance page can offer its members for a re-tally.
+  final int? scopeId;
 
   @override
   Widget build(BuildContext context) {
@@ -440,6 +456,7 @@ class GoCtlSheetPage extends StatelessWidget {
         load: () => api.sheet(sheetId),
         builder: (context, sh, reload) => GoCtlSheetBody(
           sheet: sh,
+          onGrievance: () => goPush(context, GoCtlGrievancePage(orgId: orgId, sheetId: sheetId, scopeId: scopeId)),
           onEnter: (r) async {
             final v = await ask('${gs('ct_enter')} · ${r.label}');
             if (v != null && (await orgCall(() => api.enter(sheetId, r.rowId, v), ok: gs('saved'))).ok) await reload();
