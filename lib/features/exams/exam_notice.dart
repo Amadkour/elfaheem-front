@@ -115,8 +115,14 @@ Future<void> _openProctor(NavigatorState nav, ExamNotice n) async {
       builder: (_) => ProctorReportScreen(attemptId: n.attemptId!, studentName: names[n.studentId] ?? t('الطالب', 'The student'))));
 }
 
+/// The student's result link of the «answer key sent» e-mail (`/exams/<id>/result`): their result pushed on [nav].
+/// False when nothing about it is visible yet (held or unpublished), and nothing was pushed.
+Future<bool> openStudentResultLink(NavigatorState nav, int examId, {int? attemptId, ExamEngineApi? api}) =>
+    _openStudentResult(nav, ExamNotice(kind: 'answer_key_sent', examId: examId, attemptId: attemptId), api ?? ExamEngineApi());
+
 /// The student's own result: by attempt when the notice names it, else the exam in their list (its latest result).
-Future<void> _openStudentResult(NavigatorState nav, ExamNotice n, ExamEngineApi api) async {
+/// False when there is nothing visible to open.
+Future<bool> _openStudentResult(NavigatorState nav, ExamNotice n, ExamEngineApi api) async {
   Map<String, dynamic>? result;
   var title = n.title;
   if (n.attemptId != null) {
@@ -134,9 +140,10 @@ Future<void> _openStudentResult(NavigatorState nav, ExamNotice n, ExamEngineApi 
       }
     }
   }
-  if (result == null) return; // nothing visible (held or unpublished): stay where the tap came from
+  if (result == null) return false; // nothing visible (held or unpublished): stay where the tap came from
   await nav.push(MaterialPageRoute(
       settings: const RouteSettings(name: '/exam-result'), builder: (_) => ExamResultScreen(result: result!, examTitle: title.isEmpty ? t('نتيجة الاختبار', 'Exam result') : title)));
+  return true;
 }
 
 /// Opens the screen a notice points at. Returns false when it names nothing this app can open (the caller falls back).
