@@ -55,6 +55,7 @@ import 'package:flutter_education_app/features/exams/hub/hub_widgets.dart';
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_screen.dart' show openExamGetResult;
 import 'package:flutter_education_app/features/exams/hub/revision/exam_revision_flow.dart' show openExamRevision;
+import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 
 /// "Run this once that page is on top again" (`whenBackOn` bound to the page a flow started from).
 typedef HubBackOn = void Function(VoidCallback act);
@@ -286,9 +287,16 @@ class _ExamHubScreenState extends State<_ExamHubPage> {
     final d = _data;
     if (d == null) return;
     final exams = d.exams.where((e) => hubInFocus(e, k)).toList();
+    if (k == HubAttentionKind.locked && exams.length == 1) {
+      // the locked students' list straight away: each opens its report with «فتح الاختبار له» (D-2495)
+      final e = exams.single;
+      _flow(() => openProctorReport(context, examId: e.id, examTitle: e.displayTitle));
+      return;
+    }
     if (exams.length == 1) {
       final e = exams.single;
       _act(e, switch (k) {
+        HubAttentionKind.locked => HubAction.results,
         HubAttentionKind.toCorrect || HubAttentionKind.inCorrection => HubAction.correct,
         HubAttentionKind.unpublished => HubAction.getResult,
         HubAttentionKind.drafts => HubAction.edit,

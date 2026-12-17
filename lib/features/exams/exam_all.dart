@@ -97,6 +97,8 @@ class AllExam {
         createdAt = parseEngineUtc(raw['created_at']),
         questionCount = asInt(raw['question_count']),
         attempts = asInt(asMap(raw['attempts'])['total']),
+        lockedAttempts = asInt(asMap(asMap(raw['attempts'])['by_state'])['locked']),
+        proctored = raw['proctored'] == true,
         durationMinutes = raw['duration_minutes'] == null ? null : asInt(raw['duration_minutes']),
         grading = raw['grading'] is Map ? ExamGrading.fromJson(asMap(raw['grading'])) : null,
         courseIds = parseSharedInfo(raw).courseIds,
@@ -109,6 +111,12 @@ class AllExam {
   final String title, status;
   final DateTime? startsAt, endsAt, createdAt;
   final int questionCount, attempts;
+
+  /// The attempts locked for a rule break, each a student waiting for the teacher to let them back in (D-2495).
+  final int lockedAttempts;
+
+  /// The exam runs an exam hall (camera, leave rule, …): it has a proctoring report. false on an older server.
+  final bool proctored;
   final int? durationMinutes;
 
   /// null = a server older than the Exam Hub: the hub then hides every flag.

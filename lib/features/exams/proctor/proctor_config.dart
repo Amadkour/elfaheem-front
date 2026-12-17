@@ -52,11 +52,21 @@ int _int(dynamic v, int fallback) => _num(v, fallback.toDouble()).round();
 bool _bool(dynamic v) => v == true || v == 'true' || v == 1;
 
 /// The leave rule: away longer than [seconds] (+ the server's grace) → [consequence].
+/// The strict hall (D-2490): [cumulative] = the seconds count the TOTAL time away of the sitting; [fullscreen] =
+/// leaving full screen on the web is a leave too.
 class ProctorLeave {
-  const ProctorLeave({this.enabled = false, this.seconds = 10, this.consequence = ProctorConsequence.lock});
+  const ProctorLeave({
+    this.enabled = false,
+    this.seconds = 10,
+    this.consequence = ProctorConsequence.lock,
+    this.cumulative = false,
+    this.fullscreen = false,
+  });
   final bool enabled;
   final int seconds;
   final ProctorConsequence consequence;
+  final bool cumulative;
+  final bool fullscreen;
 
   factory ProctorLeave.fromJson(dynamic json) {
     final m = asMap(json);
@@ -64,8 +74,19 @@ class ProctorLeave {
       enabled: _bool(m['enabled']),
       seconds: _int(m['seconds'], 10),
       consequence: ProctorConsequence.parse(m['consequence']),
+      cumulative: _bool(m['cumulative']),
+      fullscreen: _bool(m['fullscreen']),
     );
   }
+
+  ProctorLeave copyWith({bool? enabled, int? seconds, ProctorConsequence? consequence, bool? cumulative, bool? fullscreen}) =>
+      ProctorLeave(
+        enabled: enabled ?? this.enabled,
+        seconds: seconds ?? this.seconds,
+        consequence: consequence ?? this.consequence,
+        cumulative: cumulative ?? this.cumulative,
+        fullscreen: fullscreen ?? this.fullscreen,
+      );
 }
 
 /// Looking away / no face: a look counts after [seconds]; the consequence applies ABOVE [max].
@@ -165,9 +186,12 @@ class ProctorConfig {
     this.capture = CaptureFacts.unknown,
     this.companion,
     this.warnEach = false,
+    this.rulesAck = false,
+    this.pinScreen = false,
     this.pulseSeconds = ProctorRates.pulseSeconds,
     this.awaySince,
     this.lockIn,
+    this.awayLeft,
     this.serverNow,
   });
 
@@ -196,6 +220,10 @@ class ProctorConfig {
   /// Every counted event under its limit comes back as a warn action with `count` / `max`.
   final bool warnEach;
 
+  /// The strict hall (D-2490): the rules page was required before the start; the phone's screen is pinned.
+  final bool rulesAck;
+  final bool pinScreen;
+
   /// The heartbeat period (`POST /attempts/{aid}/pulse`).
   final int pulseSeconds;
 
@@ -204,6 +232,9 @@ class ProctorConfig {
 
   /// Seconds until the server locks for leaving, as of [serverNow]; null when not away.
   final int? lockIn;
+
+  /// With `leave.cumulative`: the seconds of time away the sitting still has (away now or not); null otherwise.
+  final int? awayLeft;
   final DateTime? serverNow;
 
   /// Reads `attempt['proctoring']`; anything that is not a non-empty map is [off].
@@ -224,9 +255,12 @@ class ProctorConfig {
       capture: CaptureFacts.fromJson(m['capture']),
       companion: m['companion'] is Map ? ProctorCompanionOptions.fromJson(m['companion']) : null,
       warnEach: _bool(m['warn_each']),
+      rulesAck: _bool(m['rules_ack']),
+      pinScreen: _bool(m['pin_screen']),
       pulseSeconds: pulse < 1 ? ProctorRates.pulseSeconds : pulse,
       awaySince: parseEngineUtc(m['away_since']),
       lockIn: m['lock_in'] == null ? null : _int(m['lock_in'], 0),
+      awayLeft: m['away_left'] == null ? null : _int(m['away_left'], 0),
       serverNow: parseEngineUtc(m['server_now']),
     );
   }
@@ -249,6 +283,9 @@ class ProctorConfig {
 
   /// The student is away right now as far as the server knows.
   bool get away => awaySince != null;
+
+  /// Leaving full screen starts the leave countdown (web, strict hall).
+  bool get fullscreenIsLeave => fullscreen && leave.enabled && leave.fullscreen;
 }
 
 /// `proctoring_brief` of a `GET /student/exams` item: what the sitting will need, before it starts.
@@ -261,6 +298,9 @@ class ProctorBrief {
     this.companion = false,
     this.handoff = false,
     this.companionKnown = false,
+    this.rulesAck = false,
+    this.pinScreen = false,
+    this.rules = const [],
   });
 
   static const none = ProctorBrief();
@@ -275,6 +315,12 @@ class ProctorBrief {
   final bool handoff;
   final bool companionKnown;
 
+  /// The strict hall (D-2490): the rules page before the start, its rules with the server's numbers (raw maps, read
+  /// by `ExamRule.fromJson`), and the pinned phone screen.
+  final bool rulesAck;
+  final bool pinScreen;
+  final List<Map<String, dynamic>> rules;
+
   /// Reads `item['proctoring_brief']`; missing (an older engine) is [none].
   factory ProctorBrief.fromJson(dynamic json) {
     if (json is! Map || json.isEmpty) return none;
@@ -287,6 +333,9 @@ class ProctorBrief {
       companion: _bool(m['companion']),
       handoff: _bool(m['handoff']),
       companionKnown: m.containsKey('companion'),
+      rulesAck: _bool(m['rules_ack']),
+      pinScreen: _bool(m['pin_screen']),
+      rules: [for (final r in (m['rules'] is List ? m['rules'] as List : const [])) if (r is Map) asMap(r)],
     );
   }
 
