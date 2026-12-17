@@ -2865,6 +2865,7 @@
   "PUT /api/v1/org/orgs/{org_id:int}/govorg/sp/spaces/{sid:int}",
   "PUT /api/v1/org/orgs/{org_id:int}/govorg/sp/tt/quotas",
   "PUT /api/v1/org/orgs/{org_id:int}/govorg/sp/tt/versions/{vid:int}/activities",
+  "PUT /api/v1/org/orgs/{org_id:int}/govorg/tt/versions/{vid:int}/group-sizes",
   "PUT /api/v1/org/orgs/{org_id:int}/govorg/tt/week-parity",
   "PUT /api/v1/org/orgs/{org_id:int}/govorg/units/{dept_id:int}/deputy",
   "PUT /api/v1/org/orgs/{org_id:int}/govorg/units/{dept_id:int}/guide",

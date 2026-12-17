@@ -21,6 +21,7 @@ import 'go_tt_compare.dart';
 import 'go_tt_controller.dart';
 import 'go_tt_findings.dart';
 import 'go_tt_grid.dart';
+import 'go_tt_groups.dart';
 import 'go_tt_home.dart';
 import 'go_tt_models.dart';
 import 'go_tt_my_week.dart';
@@ -52,6 +53,7 @@ class _GoTtPageState extends State<GoTtPage> {
   late final GoTtController _c = GoTtController(_api, widget.versionId);
   late final GoTtBuildApi _build = GoTtBuildApi(widget.orgId);
   final _gridKey = GlobalKey();
+  int _recheck = 0;
 
   @override
   void dispose() {
@@ -113,6 +115,7 @@ class _GoTtPageState extends State<GoTtPage> {
           },
           onCompare: _compare,
           onExport: _export,
+          onEditGroups: (id) => _editGroups(courseId: id),
         ),
       );
 
@@ -135,11 +138,19 @@ class _GoTtPageState extends State<GoTtPage> {
     if (b != null) await exportGoTtBoard(context, b, title: widget.termName.isEmpty ? null : '${goTtS('gov_tt_exp_title', 'الجدول الدراسي', 'Timetable')} — ${widget.termName}');
   }
 
+  /// The group-size editor (a `split_mismatch` notice's fix); afterwards the board and the data check reload.
+  Future<void> _editGroups({int? courseId}) => showGoTtGroupSizes(context, orgId: widget.orgId, versionId: widget.versionId, courseId: courseId, onSaved: () async {
+        await _c.load();
+        if (mounted) setState(() => _recheck++);
+      });
+
   /// A preflight line's ONE fix: the screen that owns the missing data.
   void _openFix(GoTtPreflightLine l) {
     switch (l.fixKind) {
       case 'open_loads':
         goPush(context, GoLoadsPage(orgId: widget.orgId, versionId: widget.versionId));
+      case 'open_course' when l.code == 'split_mismatch':
+        _editGroups(courseId: l.courseId);
       case 'add_room' || 'lab':
         goPush(context, GoSpacesPage(orgId: widget.orgId));
       default:
@@ -173,6 +184,7 @@ class _GoTtPageState extends State<GoTtPage> {
                 loadPreflight: () => goTtPreflight(widget.orgId, widget.versionId),
                 buildApi: _build,
                 termName: widget.termName,
+                refresh: _recheck,
                 onOpenGrid: _toGrid,
                 onOpenFix: _openFix,
                 onFixRest: _findings,
