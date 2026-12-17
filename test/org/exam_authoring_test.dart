@@ -320,8 +320,8 @@ void main() {
     test('lifecycle actions and section moves', () {
       expect(lifecycleActions('draft', resultsPublished: false), [ExamAction.publish]);
       expect(lifecycleActions('published', resultsPublished: false), [ExamAction.unpublish, ExamAction.close, ExamAction.publishResults]);
-      expect(lifecycleActions('closed', resultsPublished: true), isEmpty);
-      expect(lifecycleActions('closed', resultsPublished: false), [ExamAction.publishResults]);
+      expect(lifecycleActions('closed', resultsPublished: true), [ExamAction.reopen]);
+      expect(lifecycleActions('closed', resultsPublished: false), [ExamAction.reopen, ExamAction.publishResults]);
       expect(moveInOrder([1, 2, 3], 3, -1), [1, 3, 2]);
       expect(moveInOrder([1, 2, 3], 1, -1), [1, 2, 3]);
       expect(moveInOrder([1, 2, 3], 9, 1), [1, 2, 3]);
