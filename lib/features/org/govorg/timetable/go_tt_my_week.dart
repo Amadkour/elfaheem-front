@@ -62,7 +62,7 @@ class GoTtMyItem {
 }
 
 class GoTtMyWeek {
-  const GoTtMyWeek({this.on, this.weekStart, this.versionId, this.roles = const [], this.items = const []});
+  const GoTtMyWeek({this.on, this.weekStart, this.versionId, this.roles = const [], this.items = const [], this.termStart});
 
   factory GoTtMyWeek.fromJson(Map<String, dynamic> j) => GoTtMyWeek(
         on: DateTime.tryParse(asStr(j['on'])),
@@ -70,6 +70,7 @@ class GoTtMyWeek {
         versionId: j['version_id'] == null ? null : int.tryParse('${j['version_id']}'),
         roles: [for (final r in (j['roles'] is List ? j['roles'] as List : const [])) '$r'],
         items: [for (final m in asMapList(j['items'])) GoTtMyItem.fromJson(m)],
+        termStart: DateTime.tryParse(asStr(j['term_start'])),
       );
 
   final DateTime? on;
@@ -77,6 +78,9 @@ class GoTtMyWeek {
   final int? versionId;
   final List<String> roles;
   final List<GoTtMyItem> items;
+
+  /// Set when the week asked for is before the term (T11): the page says when teaching starts and jumps there.
+  final DateTime? termStart;
 
   /// No published version yet (the server answers an empty week with `version_id: null`).
   bool get unpublished => versionId == null;
@@ -118,24 +122,28 @@ class _GoTtMyWeekPageState extends State<GoTtMyWeekPage> {
     return GoLoader<GoTtMyWeek>(
       key: ValueKey('${on.year}-${on.month}-${on.day}'),
       load: () => _api.week(on),
-      builder: (context, w, reload) => GoTtMyWeekView(week: w, onPrev: () => _move(-7), onNext: () => _move(7), onToday: () => setState(() => _on = DateTime.now())),
+      builder: (context, w, reload) => GoTtMyWeekView(week: w, onPrev: () => _move(-7), onNext: () => _move(7), onToday: () => setState(() => _on = DateTime.now()), onJump: (d) => setState(() => _on = d)),
     );
   }
 }
 
 /// Plain-values body (no provider, no request): the harness tests this.
 class GoTtMyWeekView extends StatelessWidget {
-  const GoTtMyWeekView({super.key, required this.week, this.onPrev, this.onNext, this.onToday});
+  const GoTtMyWeekView({super.key, required this.week, this.onPrev, this.onNext, this.onToday, this.onJump});
 
   final GoTtMyWeek week;
   final VoidCallback? onPrev;
   final VoidCallback? onNext;
   final VoidCallback? onToday;
 
+  /// Opens the week of a date (the term's first week from the before-the-term notice).
+  final ValueChanged<DateTime>? onJump;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final start = week.weekStart;
+    final ts = week.termStart;
     final days = <DateTime, List<GoTtMyItem>>{};
     for (final i in week.items) {
       days.putIfAbsent(DateTime(i.date.year, i.date.month, i.date.day), () => []).add(i);
@@ -153,6 +161,14 @@ class GoTtMyWeekView extends StatelessWidget {
         const SizedBox(height: AppSpace.md),
         if (week.unpublished)
           AppEmpty(icon: Icons.event_busy_rounded, title: _s('gov_tt_my_unpub_title', 'لا يوجد جدول منشور بعد', 'No published timetable yet'), message: _s('gov_tt_my_unpub_body', 'يظهر جدولك هنا فور نشر جدول الكلية.', 'Your week appears here once the faculty publishes its timetable.'))
+        else if (keys.isEmpty && ts != null)
+          AppEmpty(
+            icon: Icons.event_rounded,
+            title: _s('gov_tt_my_before_title', 'يبدأ الفصل يوم {d}', 'The term starts on {d}').replaceAll('{d}', AppTime.wall(ts, pattern: 'EEEE d MMM')),
+            message: _s('gov_tt_my_before_body', 'لا لقاءات قبل بداية الدراسة.', 'There are no meetings before teaching starts.'),
+            actionLabel: onJump == null ? null : _s('gov_tt_my_before_go', 'اذهب إلى أول أسبوع', 'Go to the first week'),
+            onAction: onJump == null ? null : () => onJump!(ts),
+          )
         else if (keys.isEmpty)
           AppEmpty(icon: Icons.free_breakfast_rounded, title: _s('gov_tt_my_empty_title', 'لا لقاءات في هذا الأسبوع', 'No meetings this week'), message: _s('gov_tt_my_empty_body', 'قد يكون الأسبوع عطلة أو لا تُسجَّل لك لقاءات فيه.', 'It may be a holiday week, or you have no meetings in it.'))
         else

@@ -390,6 +390,7 @@ class OrgMyJourneyView extends StatelessWidget {
     this.onContacts,
     this.onOpenRequest,
     this.onAllRequests,
+    this.onTimetable,
     this.padding = const EdgeInsets.symmetric(horizontal: AppSpace.md),
     this.asksWaiting = false,
   });
@@ -406,6 +407,9 @@ class OrgMyJourneyView extends StatelessWidget {
   final VoidCallback? onContacts;
   final void Function(JourneyRequest r)? onOpenRequest;
   final VoidCallback? onAllRequests;
+
+  /// A faculty (gov-org): «جدولي», the published timetable's week, as the first shortcut (T11); null hides it.
+  final VoidCallback? onTimetable;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -440,6 +444,7 @@ class OrgMyJourneyView extends StatelessWidget {
           onRegister: onRegister,
           onFile: onFile,
           onContacts: j.contacts.isEmpty ? null : onContacts,
+          onTimetable: onTimetable,
         ),
         if (j.requests.isNotEmpty) ...[
           AppSpace.gapLg,
@@ -642,18 +647,28 @@ class JourneyShortcuts extends StatelessWidget {
     this.onRegister,
     this.onFile,
     this.onContacts,
+    this.onTimetable,
   });
 
   final bool registerOpen;
   final DateTime? registerEndsAt;
   final int contacts;
-  final VoidCallback? onRegister, onContacts;
+  final VoidCallback? onRegister, onContacts, onTimetable;
   final void Function(String type)? onFile;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final tiles = <Widget>[
+      if (onTimetable != null)
+        _Shortcut(
+          key: const ValueKey('journey.timetable'),
+          icon: Icons.calendar_month_rounded,
+          tone: c.primaryLight,
+          title: t('جدولي', 'My timetable'),
+          subtitle: t('محاضراتك هذا الأسبوع من الجدول المنشور', 'Your meetings this week from the published timetable'),
+          onTap: onTimetable,
+        ),
       if (registerOpen)
         _Shortcut(
           key: const ValueKey('journey.register'),
@@ -929,9 +944,10 @@ Future<void> showJourneyContacts(BuildContext context, int orgId, List<JourneyCo
 
 /// The live "My journey" section: draws nothing until the journey arrives, or when it is empty / failed.
 class OrgMyJourney extends StatelessWidget {
-  const OrgMyJourney({super.key, required this.orgId, required this.journey, this.asksWaiting = false});
+  const OrgMyJourney({super.key, required this.orgId, required this.journey, this.asksWaiting = false, this.onTimetable});
   final int orgId;
   final MyJourney journey;
+  final VoidCallback? onTimetable;
 
   /// An open ask of this organization is shown above (OrgMemberHome): the hero points at it instead of "nothing".
   final bool asksWaiting;
@@ -948,6 +964,7 @@ class OrgMyJourney extends StatelessWidget {
       onContacts: () => showJourneyContacts(context, orgId, journey.contacts),
       onOpenRequest: (r) => push(GovItemScreen(r.id, orgId: orgId, member: true)),
       onAllRequests: () => push(GovMyItemsPage(orgId: orgId)),
+      onTimetable: onTimetable,
       asksWaiting: asksWaiting,
     );
   }

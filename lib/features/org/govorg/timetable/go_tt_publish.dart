@@ -36,8 +36,15 @@ class GoTtPublishRefusal {
     return GoTtPublishRefusal(
       code: code,
       reason: asStr(d['reason']),
-      text: orgErrorText(ex),
-      findings: [for (final f in asMapList(d['findings'])) GoTtFinding.fromJson(f)],
+      // a blocked publish whose reasons are not listed below says it in the server's own words (T11: the generic
+      // code text hid a group-split refusal)
+      text: code == 'publish_blocked' && ex.message.trim().isNotEmpty && asMapList(d['lines']).isEmpty && asMapList(d['findings']).isEmpty
+          ? ex.message
+          : orgErrorText(ex),
+      findings: [
+        for (final f in asMapList(d['findings'])) GoTtFinding.fromJson(f),
+        for (final l in asMapList(d['lines'])) GoTtFinding.fromJson({...l, 'fixes': const []}),   // split_mismatch
+      ],
       activities: asMapList(d['activities']),
       count: asInt(d['count']),
       deanAllowed: d['dean_allowed'] == true,
@@ -450,7 +457,7 @@ class GoTtPublishBody extends StatelessWidget {
       if (saved)
         AppBanner(
           icon: Icons.gavel_rounded,
-          text: _s('gov_tt_pub_saved', 'قرار مجلس الكلية رقم {r} بتاريخ {d}.', 'Faculty Council decision {r} of {d}.').replaceAll('{r}', board.councilRef).replaceAll('{d}', board.councilDate),
+          text: _s('gov_tt_pub_saved', 'قرار مجلس الكلية رقم {r} بتاريخ {d}.', 'Faculty Council decision {r} of {d}.').replaceAll('{r}', board.councilRef).replaceAll('{d}', '\u2066${board.councilDate}\u2069'),  // the ISO date kept left-to-right inside Arabic
           color: context.colors.success,
         )
       else
@@ -485,7 +492,7 @@ class GoTtPublishBody extends StatelessWidget {
             child: _Blocker(text: _s('gov_tt_pub_unplaced', 'لقاءات بلا موعد: ', 'Unplaced meetings: ') + '${board.unplaced > 0 ? board.unplaced : r!.count}', onOpen: onOpenFinding == null ? null : () => onOpenFinding!(null)),
           ),
         if (r != null && r.reason == 'signoffs_missing') Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: _s('gov_tt_pub_signoffs', 'لم توقّع كل الأقسام المالكة للمقررات بعد.', 'Not every owning department has signed.'))),
-        for (final f in blockers) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: f.text.isEmpty ? f.code : f.text, onOpen: onOpenFinding == null ? null : () => onOpenFinding!(f))),
+        for (final f in blockers) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: f.text.isEmpty ? f.code : f.text, onOpen: onOpenFinding == null || f.code == 'split_mismatch' ? null : () => onOpenFinding!(f))),
       ]),
     );
   }

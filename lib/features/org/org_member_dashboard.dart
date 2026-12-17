@@ -445,7 +445,8 @@ class OrgMemberHome extends StatelessWidget {
             key: ValueKey('org-$orgId'),
             entry: data,
             showHero: showHero,
-            journey: journey == null ? null : OrgMyJourney(orgId: orgId, journey: journey, asksWaiting: asks.isNotEmpty),
+            journey: journey == null ? null : OrgMyJourney(orgId: orgId, journey: journey, asksWaiting: asks.isNotEmpty,
+                onTimetable: goOrgOn(_orgOf(data)) ? () => openGoTtMyWeek(context, orgId) : null),
             // student lifecycle (D-1400): my study status from the home payload, no request of its own
             myStatus: student ? me?.myStatusOf(orgId) : null,
             asks: asks,
