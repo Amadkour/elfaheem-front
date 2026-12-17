@@ -802,16 +802,38 @@ class PrjWorkspaceFile {
     this.size = 0,
     this.updatedBy,
     this.updatedAt,
+    this.mime,
   });
   final String path;
 
-  /// `code` | `doc` | `file`.
+  /// `code` | `doc` (`.md`) | `upload`.
   final String kind;
   final String language;
   final int rev;
   final int size;
   final int? updatedBy;
   final DateTime? updatedAt;
+
+  /// An upload's type (null for code / doc).
+  final String? mime;
+
+  bool get isUpload => kind == 'upload';
+  bool get isDoc => kind == 'doc';
+  bool get isCode => kind == 'code';
+
+  /// The last segment of [path].
+  String get name => path.contains('/') ? path.substring(path.lastIndexOf('/') + 1) : path;
+
+  PrjWorkspaceFile copyWith({String? path, int? rev, int? size, DateTime? updatedAt, String? language, String? kind}) => PrjWorkspaceFile(
+        path: path ?? this.path,
+        kind: kind ?? this.kind,
+        language: language ?? this.language,
+        rev: rev ?? this.rev,
+        size: size ?? this.size,
+        updatedBy: updatedBy,
+        updatedAt: updatedAt ?? this.updatedAt,
+        mime: mime,
+      );
 
   factory PrjWorkspaceFile.fromJson(Map<String, dynamic> j) => PrjWorkspaceFile(
         path: asStr(j['path']),
@@ -821,6 +843,7 @@ class PrjWorkspaceFile {
         size: asInt(j['size']),
         updatedBy: j['updated_by'] == null ? null : asInt(j['updated_by']),
         updatedAt: prjTime(j['updated_at']),
+        mime: asStrOrNull(j['mime']),
       );
 }
 
@@ -1260,5 +1283,280 @@ class PrjPublishResult {
     final j = asMap(v);
     int n(dynamic x) => x is List ? x.length : asInt(x);
     return PrjPublishResult(students: n(j['published']), teams: n(j['teams']));
+  }
+}
+
+// ── workspace (B2) and runs (B3) ─────────────────────────────────────────────
+
+/// A person as the workspace names them (`by`, `created_by`).
+class PrjPerson {
+  const PrjPerson({required this.id, this.name = '', this.avatar});
+  final int id;
+  final String name;
+  final String? avatar;
+
+  static PrjPerson? fromJson(dynamic v) {
+    if (v is! Map) return null;
+    final j = asMap(v);
+    return PrjPerson(id: asInt(j['id']), name: asStr(j['name']), avatar: asStrOrNull(j['avatar']));
+  }
+}
+
+/// `GET …/me/files` → the team's files and the quota.
+class PrjFilesBody {
+  const PrjFilesBody({this.files = const [], this.usedBytes = 0, this.maxFiles = 20, this.maxBytes = 300 * 1024 * 1024});
+  final List<PrjWorkspaceFile> files;
+  final int usedBytes;
+  final int maxFiles;
+  final int maxBytes;
+
+  factory PrjFilesBody.fromJson(dynamic v) {
+    final j = asMap(v);
+    return PrjFilesBody(
+      files: _list(j['files'], PrjWorkspaceFile.fromJson),
+      usedBytes: asInt(j['used_bytes']),
+      maxFiles: asInt(j['max_files'], 20),
+      maxBytes: asInt(j['max_bytes'], 300 * 1024 * 1024),
+    );
+  }
+}
+
+/// `GET …/me/files?path=` → the meta and the text ([content] is null for an upload: open it through its link).
+class PrjFileContent {
+  const PrjFileContent({required this.file, this.content});
+  final PrjWorkspaceFile file;
+  final String? content;
+
+  factory PrjFileContent.fromJson(dynamic v) {
+    final j = asMap(v);
+    return PrjFileContent(file: PrjWorkspaceFile.fromJson(j), content: j['content'] == null ? null : '${j['content']}');
+  }
+}
+
+/// `PUT …/me/files` → the stored revision.
+class PrjFileSaved {
+  const PrjFileSaved({required this.path, required this.rev, this.size = 0, this.updatedAt});
+  final String path;
+  final int rev;
+  final int size;
+  final DateTime? updatedAt;
+
+  factory PrjFileSaved.fromJson(dynamic v) {
+    final j = asMap(v);
+    return PrjFileSaved(path: asStr(j['path']), rev: asInt(j['rev']), size: asInt(j['size']), updatedAt: prjTime(j['updated_at']));
+  }
+}
+
+/// The body of a 409 `file_changed`: the stored revision a teammate wrote (or [deleted]).
+class PrjFileConflict {
+  const PrjFileConflict({required this.rev, this.by, this.content, this.updatedAt, this.deleted = false});
+  final int rev;
+  final PrjPerson? by;
+  final String? content;
+  final DateTime? updatedAt;
+  final bool deleted;
+
+  /// From the `detail` map of the 409 (`apiErrorDetail(e)`).
+  factory PrjFileConflict.fromDetail(Map<String, dynamic> d) => PrjFileConflict(
+        rev: asInt(d['rev']),
+        by: PrjPerson.fromJson(d['by']),
+        content: d['content'] == null ? null : '${d['content']}',
+        updatedAt: prjTime(d['updated_at']),
+        deleted: asBool(d['deleted']),
+      );
+}
+
+/// A saved version of the team's files («النسخ السابقة»).
+class PrjVersion {
+  const PrjVersion({required this.id, this.label = '', this.auto = false, this.createdAt, this.createdBy, this.files = 0, this.size = 0});
+  final int id;
+  final String label;
+
+  /// Made by the server (a submission, an hour of changes, before a restore), not by a person's «احفظ نسخة».
+  final bool auto;
+  final DateTime? createdAt;
+  final PrjPerson? createdBy;
+  final int files;
+  final int size;
+
+  factory PrjVersion.fromJson(Map<String, dynamic> j) => PrjVersion(
+        id: asInt(j['id']),
+        label: asStr(j['label']),
+        auto: asBool(j['auto']),
+        createdAt: prjTime(j['created_at']),
+        createdBy: PrjPerson.fromJson(j['created_by']),
+        files: asInt(j['files']),
+        size: asInt(j['size']),
+      );
+}
+
+/// `GET …/me/versions` (newest first) and the cap.
+class PrjVersionsBody {
+  const PrjVersionsBody({this.items = const [], this.max = 50});
+  final List<PrjVersion> items;
+  final int max;
+
+  factory PrjVersionsBody.fromJson(dynamic v) {
+    final j = asMap(v);
+    return PrjVersionsBody(items: _list(j['items'], PrjVersion.fromJson), max: asInt(j['max'], 50));
+  }
+}
+
+/// A file of a version: text in [content], an upload through [url].
+class PrjVersionFile {
+  const PrjVersionFile({required this.path, this.kind = 'code', this.language = '', this.size = 0, this.mime, this.content, this.url});
+  final String path;
+  final String kind;
+  final String language;
+  final int size;
+  final String? mime;
+  final String? content;
+  final String? url;
+
+  factory PrjVersionFile.fromJson(Map<String, dynamic> j) => PrjVersionFile(
+        path: asStr(j['path']),
+        kind: asStr(j['kind'], 'code'),
+        language: asStr(j['language']),
+        size: asInt(j['size']),
+        mime: asStrOrNull(j['mime']),
+        content: j['content'] == null ? null : '${j['content']}',
+        url: asStrOrNull(j['url']),
+      );
+}
+
+/// `GET …/me/versions/{vid}` → the version and its manifest (no contents).
+class PrjVersionDetail {
+  const PrjVersionDetail({required this.version, this.manifest = const []});
+  final PrjVersion version;
+  final List<PrjVersionFile> manifest;
+
+  factory PrjVersionDetail.fromJson(dynamic v) {
+    final j = asMap(v);
+    return PrjVersionDetail(version: PrjVersion.fromJson(j), manifest: _list(j['manifest'], PrjVersionFile.fromJson));
+  }
+}
+
+/// `POST …/me/uploads/presign` → where to PUT the bytes (with EXACTLY [contentType]), then confirm [objectKey].
+class PrjPresign {
+  const PrjPresign({required this.uploadUrl, required this.objectKey, this.contentType = 'application/octet-stream', this.expiresIn = 0});
+  final String uploadUrl;
+  final String objectKey;
+  final String contentType;
+  final int expiresIn;
+
+  factory PrjPresign.fromJson(dynamic v) {
+    final j = asMap(v);
+    return PrjPresign(
+      uploadUrl: asStr(j['upload_url']),
+      objectKey: asStr(j['object_key']),
+      contentType: asStr(j['content_type'], 'application/octet-stream'),
+      expiresIn: asInt(j['expires_in']),
+    );
+  }
+}
+
+/// A run's languages (B3).
+enum PrjRunLanguage {
+  python,
+  cpp;
+
+  String get wire => name;
+
+  /// The language of a project's workspace kinds a file at [path] runs with, or null when it is not runnable.
+  static PrjRunLanguage? forPath(String path, List<String> kinds) {
+    final p = path.toLowerCase();
+    if (kinds.contains('python') && p.endsWith('.py')) return python;
+    if (kinds.contains('cpp') && (p.endsWith('.cpp') || p.endsWith('.cc') || p.endsWith('.cxx') || p.endsWith('.h') || p.endsWith('.hpp'))) return cpp;
+    return null;
+  }
+}
+
+/// An unsaved editor buffer sent with a run (not saved by it).
+class PrjRunFile {
+  const PrjRunFile(this.path, this.content);
+  final String path;
+  final String content;
+  Map<String, dynamic> toBody() => {'path': path, 'content': content};
+}
+
+/// `POST …/me/run` / `…/teams/{tid}/run`.
+class PrjRunRequest {
+  const PrjRunRequest({required this.language, this.entry, this.stdin = '', this.overrides = const [], this.onlyOverrides = false});
+  final PrjRunLanguage language;
+
+  /// Python's entry file (the server defaults to `main.py`); C++ compiles every source and takes none.
+  final String? entry;
+  final String stdin;
+  final List<PrjRunFile> overrides;
+
+  /// Staff only: run exactly [overrides] (a submission's frozen files).
+  final bool onlyOverrides;
+
+  Map<String, dynamic> toBody() => {
+        'language': language.wire,
+        if (entry != null && language == PrjRunLanguage.python) 'entry': entry,
+        'stdin': stdin,
+        'overrides': [for (final f in overrides) f.toBody()],
+        if (onlyOverrides) 'only_overrides': true,
+      };
+}
+
+enum PrjRunStatus {
+  ok,
+  compileError,
+  runtimeError,
+  timeout,
+  memory,
+  outputLimit;
+
+  static PrjRunStatus of(dynamic v) => switch ('$v') {
+        'compile_error' => compileError,
+        'runtime_error' => runtimeError,
+        'timeout' => timeout,
+        'memory' => memory,
+        'output_limit' => outputLimit,
+        _ => ok,
+      };
+}
+
+/// A run's answer: what the program printed and how it ended.
+class PrjRunResult {
+  const PrjRunResult({
+    this.status = PrjRunStatus.ok,
+    this.stdout = '',
+    this.stderr = '',
+    this.compileOutput = '',
+    this.exitCode,
+    this.timeMs = 0,
+    this.truncated = false,
+  });
+  final PrjRunStatus status;
+  final String stdout;
+  final String stderr;
+  final String compileOutput;
+
+  /// 128 + n for a signal; null when nothing ran (a compile error).
+  final int? exitCode;
+  final int timeMs;
+  final bool truncated;
+
+  /// Everything the console shows, in the order it happened.
+  String get console => [
+        if (compileOutput.trim().isNotEmpty) compileOutput.trimRight(),
+        if (stdout.isNotEmpty) stdout.trimRight(),
+        if (stderr.trim().isNotEmpty) stderr.trimRight(),
+      ].join('\n');
+
+  factory PrjRunResult.fromJson(dynamic v) {
+    final j = asMap(v);
+    return PrjRunResult(
+      status: PrjRunStatus.of(j['status']),
+      stdout: asStr(j['stdout']),
+      stderr: asStr(j['stderr']),
+      compileOutput: asStr(j['compile_output']),
+      exitCode: j['exit_code'] == null ? null : asInt(j['exit_code']),
+      timeMs: asInt(j['time_ms']),
+      truncated: asBool(j['truncated']),
+    );
   }
 }

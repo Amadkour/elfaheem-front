@@ -41,6 +41,8 @@ const kPrjErrorCodes = <String>[
   'file_type',
   'quota_exceeded',
   'not_implemented',
+  'runner_unavailable',
+  'not_in_team',
 ];
 
 /// The sentence for a project error [code], or null when it is not one of ours (the caller falls back to the server's
@@ -75,6 +77,8 @@ String? prjErrorText(String? code, [Map<String, dynamic> d = const {}]) => switc
       'file_type' => _t('نوع الملف غير مسموح به', 'This file type is not allowed'),
       'quota_exceeded' => _t('امتلأت مساحة التخزين المخصصة للمشروع', 'The project\'s storage space is full'),
       'not_implemented' => _t('هذه الخاصية لم تُفعَّل بعد', 'This feature is not switched on yet'),
+      'runner_unavailable' => _t('التشغيل غير متاح الآن — احفظ عملك وجرّب لاحقًا', 'Running is not available right now — keep your work and try later'),
+      'not_in_team' => _t('انضم إلى فريق أولًا لتفتح مساحة العمل', 'Join a team first to open the workspace'),
       _ => null,
     };
 

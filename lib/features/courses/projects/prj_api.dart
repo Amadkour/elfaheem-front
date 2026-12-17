@@ -1,7 +1,7 @@
 // lib/features/courses/projects/prj_api.dart — the course projects' API (D-2760 …): one interface, the real client over
 // `ApiClient` and an in-memory fake the widget tests use. Every route is under `/api/v1/courses/{cid}/projects`
 // (contract: D:/platform/PROJECTS_CONTRACT.md). Errors are `ApiException` with the server's `code`; their sentences are
-// `prjErrorText` (prj_texts.dart). The workspace / run routes (F4) are not here yet.
+// `prjErrorText` (prj_texts.dart).
 //
 //   GET    …/projects                          → PrjList (student cards or staff rows, by role)
 //   GET    …/projects/{pid}                    → PrjProject (staff); ?as=student[&locked=1] → PrjMe
@@ -13,12 +13,18 @@
 //   GET    …/{pid}/grading, GET …/teams/{tid}/review, PUT …/teams/{tid}/grade, POST …/teams/{tid}/return,
 //          POST …/{pid}/grades/publish
 //   GET    …/{pid}/me, POST …/me/team|team/join|team/leave, POST …/me/submit
+//   workspace (B2, the caller's OWN team): GET|PUT|DELETE …/me/files[?path=], POST …/me/files/rename,
+//          GET …/me/files/link, POST …/me/uploads (multipart) | uploads/presign → PUT the bytes → uploads/confirm,
+//          GET|POST …/me/versions, GET …/me/versions/{vid}[?path=], POST …/me/versions/{vid}/restore
+//   run (B3): POST …/{pid}/me/run (student) · POST …/{pid}/teams/{tid}/run (staff); 503 `runner_unavailable` until the
+//          server's runner is installed (PrjRunner maps it to «غير متاح الآن»)
 library;
 
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_education_app/core/api_client.dart';
-import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap;
+import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap;
 
 import 'prj_models.dart';
 
@@ -83,6 +89,50 @@ abstract class PrjApi {
   Future<PrjMe> joinTeam(int courseId, int projectId, String code);
   Future<PrjMe> leaveTeam(int courseId, int projectId);
   Future<PrjSubmitResult> submit(int courseId, int projectId, {String? note});
+
+  // ── student: workspace (B2)
+  Future<PrjFilesBody> files(int courseId, int projectId);
+  Future<PrjFileContent> file(int courseId, int projectId, String path);
+
+  /// [baseRev] is the revision the edit started from (null = a NEW file). 409 `file_changed` →
+  /// `PrjFileConflict.fromDetail(apiErrorDetail(e))`.
+  Future<PrjFileSaved> saveFile(int courseId, int projectId, {required String path, required String content, int? baseRev, String? language});
+  Future<void> deleteFile(int courseId, int projectId, String path);
+  Future<PrjWorkspaceFile> renameFile(int courseId, int projectId, {required String path, required String newPath, int? baseRev});
+  Future<PrjFileLink> fileLink(int courseId, int projectId, String path);
+
+  /// ≤ 25 MB through the server; a larger file goes through [presignUpload] → PUT → [confirmUpload] ([uploadLarge]).
+  Future<PrjWorkspaceFile> upload(int courseId, int projectId, {required String fileName, required Uint8List bytes});
+  Future<PrjPresign> presignUpload(int courseId, int projectId, {required String fileName, required String contentType, required int size});
+  Future<PrjWorkspaceFile> confirmUpload(int courseId, int projectId, {required String objectKey, required String fileName});
+  Future<PrjVersionsBody> versions(int courseId, int projectId);
+  Future<PrjVersion> saveVersion(int courseId, int projectId, {String? label});
+  Future<PrjVersionDetail> version(int courseId, int projectId, int versionId);
+  Future<PrjVersionFile> versionFile(int courseId, int projectId, int versionId, String path);
+
+  /// A NEW save of the old files; returns how many files it wrote.
+  Future<int> restoreVersion(int courseId, int projectId, int versionId);
+
+  // ── run (B3)
+  Future<PrjRunResult> run(int courseId, int projectId, PrjRunRequest request);
+
+  /// Staff: any team of the project ([PrjRunRequest.onlyOverrides] runs exactly the files sent).
+  Future<PrjRunResult> runTeam(int courseId, int projectId, int teamId, PrjRunRequest request);
+}
+
+/// Presign → PUT the bytes straight to storage (a bare Dio: the signed URL is its own credential, and the
+/// `Content-Type` must be EXACTLY the presigned one) → confirm. Throws [ApiException] on the API steps.
+Future<PrjWorkspaceFile> prjUploadLarge(PrjApi api, int courseId, int projectId,
+    {required String fileName, required Uint8List bytes, required String contentType, void Function(double)? onProgress}) async {
+  final pre = await api.presignUpload(courseId, projectId, fileName: fileName, contentType: contentType, size: bytes.length);
+  final put = await Dio().put(pre.uploadUrl,
+      data: bytes,
+      options: Options(contentType: pre.contentType, headers: {Headers.contentLengthHeader: bytes.length}),
+      onSendProgress: (sent, total) => onProgress?.call(total > 0 ? sent / total : 0));
+  if ((put.statusCode ?? 0) >= 300) {
+    throw ApiException(statusCode: put.statusCode ?? 0, message: 'upload failed (${put.statusCode})', type: ApiErrorType.server);
+  }
+  return api.confirmUpload(courseId, projectId, objectKey: pre.objectKey, fileName: fileName);
 }
 
 /// A team save: the team and the server's optional warning code.
@@ -237,6 +287,82 @@ class RemotePrjApi implements PrjApi {
   @override
   Future<PrjSubmitResult> submit(int courseId, int projectId, {String? note}) async => PrjSubmitResult.fromJson(
       await _api.post('${_p(courseId, projectId)}/me/submit', body: {if (note != null && note.trim().isNotEmpty) 'note': note.trim()}));
+
+  // ── workspace
+  @override
+  Future<PrjFilesBody> files(int courseId, int projectId) async =>
+      PrjFilesBody.fromJson(await _api.get('${_p(courseId, projectId)}/me/files'));
+
+  @override
+  Future<PrjFileContent> file(int courseId, int projectId, String path) async =>
+      PrjFileContent.fromJson(await _api.get('${_p(courseId, projectId)}/me/files', queryParams: {'path': path}));
+
+  @override
+  Future<PrjFileSaved> saveFile(int courseId, int projectId, {required String path, required String content, int? baseRev, String? language}) async =>
+      PrjFileSaved.fromJson(await _api.put('${_p(courseId, projectId)}/me/files', body: {
+        'path': path,
+        'content': content,
+        'base_rev': ?baseRev,
+        if (language != null && language.isNotEmpty) 'language': language,
+      }));
+
+  @override
+  Future<void> deleteFile(int courseId, int projectId, String path) async {
+    await _api.delete('${_p(courseId, projectId)}/me/files', queryParams: {'path': path});
+  }
+
+  @override
+  Future<PrjWorkspaceFile> renameFile(int courseId, int projectId, {required String path, required String newPath, int? baseRev}) async =>
+      PrjWorkspaceFile.fromJson(asMap(await _api.post('${_p(courseId, projectId)}/me/files/rename',
+          body: {'path': path, 'new_path': newPath, 'base_rev': ?baseRev})));
+
+  @override
+  Future<PrjFileLink> fileLink(int courseId, int projectId, String path) async =>
+      PrjFileLink.fromJson(await _api.get('${_p(courseId, projectId)}/me/files/link', queryParams: {'path': path}));
+
+  @override
+  Future<PrjWorkspaceFile> upload(int courseId, int projectId, {required String fileName, required Uint8List bytes}) async =>
+      PrjWorkspaceFile.fromJson(asMap(await _api.postMultipart('${_p(courseId, projectId)}/me/uploads',
+          fields: const {}, fileField: 'file', fileName: fileName, fileBytes: bytes)));
+
+  @override
+  Future<PrjPresign> presignUpload(int courseId, int projectId, {required String fileName, required String contentType, required int size}) async =>
+      PrjPresign.fromJson(await _api.post('${_p(courseId, projectId)}/me/uploads/presign',
+          body: {'filename': fileName, 'content_type': contentType, 'size': size}));
+
+  @override
+  Future<PrjWorkspaceFile> confirmUpload(int courseId, int projectId, {required String objectKey, required String fileName}) async =>
+      PrjWorkspaceFile.fromJson(asMap(await _api.post('${_p(courseId, projectId)}/me/uploads/confirm',
+          body: {'object_key': objectKey, 'filename': fileName})));
+
+  @override
+  Future<PrjVersionsBody> versions(int courseId, int projectId) async =>
+      PrjVersionsBody.fromJson(await _api.get('${_p(courseId, projectId)}/me/versions'));
+
+  @override
+  Future<PrjVersion> saveVersion(int courseId, int projectId, {String? label}) async => PrjVersion.fromJson(asMap(await _api
+      .post('${_p(courseId, projectId)}/me/versions', body: {if (label != null && label.trim().isNotEmpty) 'label': label.trim()})));
+
+  @override
+  Future<PrjVersionDetail> version(int courseId, int projectId, int versionId) async =>
+      PrjVersionDetail.fromJson(await _api.get('${_p(courseId, projectId)}/me/versions/$versionId'));
+
+  @override
+  Future<PrjVersionFile> versionFile(int courseId, int projectId, int versionId, String path) async => PrjVersionFile.fromJson(
+      asMap(await _api.get('${_p(courseId, projectId)}/me/versions/$versionId', queryParams: {'path': path})));
+
+  @override
+  Future<int> restoreVersion(int courseId, int projectId, int versionId) async =>
+      asInt(asMap(await _api.post('${_p(courseId, projectId)}/me/versions/$versionId/restore'))['files']);
+
+  // ── run
+  @override
+  Future<PrjRunResult> run(int courseId, int projectId, PrjRunRequest request) async =>
+      PrjRunResult.fromJson(await _api.post('${_p(courseId, projectId)}/me/run', body: request.toBody()));
+
+  @override
+  Future<PrjRunResult> runTeam(int courseId, int projectId, int teamId, PrjRunRequest request) async =>
+      PrjRunResult.fromJson(await _api.post('${_t(courseId, projectId, teamId)}/run', body: request.toBody()));
 }
 
 /// An in-memory [PrjApi] for widget tests: answers what the test sets, records every call as `name(args)` in [calls], and
@@ -353,4 +479,82 @@ class FakePrjApi implements PrjApi {
   @override
   Future<PrjSubmitResult> submit(int courseId, int projectId, {String? note}) async => _go(
       'submit($courseId,$projectId)', () => PrjSubmitResult(submission: const PrjSubmission(id: 1), me: meAnswer));
+
+  // ── workspace: an in-memory team folder ([store]: path → content; [revs]: path → rev)
+  final Map<String, String> store = {};
+  final Map<String, int> revs = {};
+  PrjVersionsBody versionsAnswer = const PrjVersionsBody();
+  PrjRunResult runAnswer = const PrjRunResult(stdout: 'ok');
+
+  /// A 409 `file_changed` for the NEXT save of this path (set by a conflict test).
+  ApiException? saveConflict;
+
+  PrjWorkspaceFile _meta(String path) => PrjWorkspaceFile(
+      path: path,
+      kind: path.toLowerCase().endsWith('.md') ? 'doc' : 'code',
+      language: path.endsWith('.py') ? 'python' : path.endsWith('.cpp') || path.endsWith('.h') ? 'cpp' : path.endsWith('.md') ? 'markdown' : 'text',
+      rev: revs[path] ?? 1,
+      size: (store[path] ?? '').length);
+
+  @override
+  Future<PrjFilesBody> files(int courseId, int projectId) async => _go('files($courseId,$projectId)',
+      () => PrjFilesBody(files: [for (final p in store.keys) _meta(p)], usedBytes: store.values.fold(0, (a, c) => a + c.length)));
+  @override
+  Future<PrjFileContent> file(int courseId, int projectId, String path) async =>
+      _go('file($courseId,$projectId,$path)', () => PrjFileContent(file: _meta(path), content: store[path] ?? ''));
+  @override
+  Future<PrjFileSaved> saveFile(int courseId, int projectId, {required String path, required String content, int? baseRev, String? language}) async =>
+      _go('saveFile($courseId,$projectId,$path,$baseRev)', () {
+        final c = saveConflict;
+        if (c != null) {
+          saveConflict = null;
+          throw c;
+        }
+        store[path] = content;
+        revs[path] = (revs[path] ?? 0) + 1;
+        return PrjFileSaved(path: path, rev: revs[path]!, size: content.length);
+      });
+  @override
+  Future<void> deleteFile(int courseId, int projectId, String path) async => _go('deleteFile($courseId,$projectId,$path)', () {
+        store.remove(path);
+        revs.remove(path);
+      });
+  @override
+  Future<PrjWorkspaceFile> renameFile(int courseId, int projectId, {required String path, required String newPath, int? baseRev}) async =>
+      _go('renameFile($courseId,$projectId,$path,$newPath)', () {
+        store[newPath] = store.remove(path) ?? '';
+        revs[newPath] = (revs.remove(path) ?? 0) + 1;
+        return _meta(newPath);
+      });
+  @override
+  Future<PrjFileLink> fileLink(int courseId, int projectId, String path) async => _go('fileLink($courseId,$projectId,$path)', () => linkAnswer);
+  @override
+  Future<PrjWorkspaceFile> upload(int courseId, int projectId, {required String fileName, required Uint8List bytes}) async =>
+      _go('upload($courseId,$projectId,$fileName)', () => PrjWorkspaceFile(path: fileName, kind: 'upload', size: bytes.length, rev: 1));
+  @override
+  Future<PrjPresign> presignUpload(int courseId, int projectId, {required String fileName, required String contentType, required int size}) async =>
+      _go('presignUpload($courseId,$projectId,$fileName)', () => const PrjPresign(uploadUrl: 'https://example.test/put', objectKey: 'k'));
+  @override
+  Future<PrjWorkspaceFile> confirmUpload(int courseId, int projectId, {required String objectKey, required String fileName}) async =>
+      _go('confirmUpload($courseId,$projectId,$objectKey)', () => PrjWorkspaceFile(path: fileName, kind: 'upload', rev: 1));
+  @override
+  Future<PrjVersionsBody> versions(int courseId, int projectId) async => _go('versions($courseId,$projectId)', () => versionsAnswer);
+  @override
+  Future<PrjVersion> saveVersion(int courseId, int projectId, {String? label}) async =>
+      _go('saveVersion($courseId,$projectId,$label)', () => PrjVersion(id: 99, label: label ?? ''));
+  @override
+  Future<PrjVersionDetail> version(int courseId, int projectId, int versionId) async =>
+      _go('version($courseId,$projectId,$versionId)', () => PrjVersionDetail(version: PrjVersion(id: versionId)));
+  @override
+  Future<PrjVersionFile> versionFile(int courseId, int projectId, int versionId, String path) async =>
+      _go('versionFile($courseId,$projectId,$versionId,$path)', () => PrjVersionFile(path: path, content: ''));
+  @override
+  Future<int> restoreVersion(int courseId, int projectId, int versionId) async =>
+      _go('restoreVersion($courseId,$projectId,$versionId)', () => store.length);
+  @override
+  Future<PrjRunResult> run(int courseId, int projectId, PrjRunRequest request) async =>
+      _go('run($courseId,$projectId,${request.language.wire},${request.entry})', () => runAnswer);
+  @override
+  Future<PrjRunResult> runTeam(int courseId, int projectId, int teamId, PrjRunRequest request) async =>
+      _go('runTeam($courseId,$projectId,$teamId,${request.language.wire})', () => runAnswer);
 }

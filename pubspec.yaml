@@ -105,6 +105,12 @@ dependencies:
   record: ^7.2.0
   google_maps_flutter: ^2.20.1 # the address map picker (D-2230); lib/design/map_picker only, hidden without a key
   onnxruntime: 1.4.1
+  # Course projects' workspace (D-2764): re_editor + re_highlight draw the CODE editor (pure Dart, web OK); markdown
+  # (dart-lang) parses the project document into our own widgets (prj_markdown_view.dart: no raw HTML, links
+  # https / mailto only). The document editor itself is a TextField (Arabic shaping, BiDi, IME), never re_editor.
+  re_editor: 0.10.0
+  re_highlight: 0.0.3
+  markdown: 7.4.0
 dependency_overrides:
   # The fork rebased on upstream v1.6.2+hotfix.4 (the exact version livekit_client 2.13.1 pins, WebRTC-SDK
   # 150.7871.01 on Android and iOS), branch nextbrain/1.6.2-hotfix.4: the single-projection screen-share capturer,
@@ -230,6 +236,12 @@ flutter:
     - family: uiQuran
       fonts:
         - asset: assets/fonts/quran/AmiriQuran-Regular.ttf
+    # the code face of the course projects' workspace (D-2764): JetBrains Mono Regular, subset to Latin + box drawing,
+    # no ligatures (OFL, assets/fonts/code/OFL.txt). NOT a UI font (not in AppFonts.catalog); lazy on the web
+    # (prune_font_manifest.dart; AppFonts.ensureCode). Never named in a TextStyle: AppCodeTheme / AppFonts.code.
+    - family: uiCode
+      fonts:
+        - asset: assets/fonts/code/JetBrainsMono-Regular.ttf
     - family: NotoSansSC
       fonts:
         - asset: assets/fonts/Tajawal-Regular.ttf
