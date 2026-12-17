@@ -67,7 +67,8 @@ class PublishOutcome {
 /// One answer of the student's result (`answers` of `GET /attempts/{id}/result`).
 class ResultAnswer {
   ResultAnswer({required this.questionId, required this.position, required this.type, required this.prompt, this.yourAnswer,
-      this.score, this.max, this.voided, this.correctAnswer, this.hasCorrect = false, this.explanation});
+      this.score, this.max, this.voided, this.correctAnswer, this.hasCorrect = false, this.explanation, this.body, this.yourAnswerDisplay,
+      this.correctDisplay, this.modelAnswer, this.rubric = const [], this.comment, this.criteria = const []});
   final int questionId;
   final int position;
   final String type;
@@ -86,7 +87,25 @@ class ResultAnswer {
   /// Why that is the right answer (an exam with `show_explanations`, beside the key only).
   final String? explanation;
 
+  /// D-2782 additions (null / empty from an older engine): the question as THIS student saw it (`student_body`, their own
+  /// option order), the answers as readable text (option letters resolved, blanks / pairs / order spelled out), the
+  /// model answer and rubric of an open question, the teacher's note and per-criterion marks.
+  final Map<String, dynamic>? body;
+  final String? yourAnswerDisplay;
+  final String? correctDisplay;
+  final String? modelAnswer;
+  final List<ResultRubricRow> rubric;
+  final String? comment;
+  final List<Map<String, dynamic>> criteria;
+
   bool get isVoided => voided != null;
+
+  /// What the student's answer line shows: the server's readable text, else a plain-value fallback (never a key map).
+  String get yourAnswerText => yourAnswerDisplay ?? answerValueText(yourAnswer);
+
+  /// What the correct-answer line shows: the server's text, else the key's own value (a key map is read by
+  /// [keyValueText], so keywords / similarity can never be joined into the line).
+  String get correctText => correctDisplay ?? keyValueText(correctAnswer);
 
   factory ResultAnswer.fromJson(Map<String, dynamic> j) {
     final v = j['voided'];
@@ -96,9 +115,45 @@ class ResultAnswer {
       questionId: asInt(j['question_id']), position: asInt(j['position']), type: '${j['type'] ?? ''}', prompt: '${j['prompt'] ?? ''}',
       yourAnswer: j['your_answer'], score: d('score'), max: d('max'), voided: mode, correctAnswer: j['correct_answer'],
       hasCorrect: j.containsKey('correct_answer') && j['correct_answer'] != null,
-      explanation: '${j['explanation'] ?? ''}'.trim().isEmpty ? null : '${j['explanation']}'.trim(),
+      explanation: _textOrNull(j['explanation']),
+      body: j['body'] is Map ? asMap(j['body']) : null,
+      yourAnswerDisplay: _textOrNull(j['your_answer_display']),
+      correctDisplay: _textOrNull(j['correct_display']),
+      modelAnswer: _textOrNull(j['model_answer']),
+      rubric: [for (final r in asMapList(j['rubric'])) ResultRubricRow.fromJson(r)],
+      comment: _textOrNull(j['comment']),
+      criteria: asMapList(j['criteria']),
     );
   }
+}
+
+String? _textOrNull(Object? v) {
+  final s = '${v ?? ''}'.trim();
+  return s.isEmpty ? null : s;
+}
+
+/// One rubric row of an open question: the criterion and its points (keywords never reach the app).
+class ResultRubricRow {
+  ResultRubricRow({required this.criterion, this.points});
+  final String criterion;
+  final double? points;
+
+  factory ResultRubricRow.fromJson(Map<String, dynamic> j) =>
+      ResultRubricRow(criterion: '${j['criterion'] ?? ''}', points: j['points'] is num ? (j['points'] as num).toDouble() : double.tryParse('${j['points']}'));
+}
+
+/// A key (`correct_answer`) as one line when the server sent no `correct_display`. Reads only the public fields of
+/// [publicKey]-style maps, never joins every value (an old engine's raw key carries keywords and similarity).
+String keyValueText(dynamic v) {
+  if (v is! Map) return answerValueText(v);
+  final m = asMap(v);
+  if (m['correct'] != null) return answerValueText(m['correct']);
+  if (m['blanks'] is List) return answerValueText([for (final b in m['blanks'] as List) b is List ? (b.isEmpty ? '' : b.first) : b]);
+  if (m['pairs'] is Map) return answerValueText({'pairs': m['pairs']});
+  if (m['order'] is List) return answerValueText(m['order']);
+  if (m['value'] != null) return '${answerValueText(m['value'])}${'${m['unit'] ?? ''}'.isEmpty ? '' : ' ${m['unit']}'}';
+  if (m['model'] != null) return answerValueText(m['model']);
+  return '—';
 }
 
 /// An answer value (any type) as one line of text.
