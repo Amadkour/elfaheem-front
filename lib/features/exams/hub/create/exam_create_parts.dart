@@ -847,12 +847,12 @@ class CreateLeaveBody extends StatelessWidget {
 
 /// The electronic exam is out: what happened and the next useful things.
 class CreateDoneBody extends StatelessWidget {
-  const CreateDoneBody({super.key, required this.title, required this.place, required this.lines, required this.onDone, required this.onOpen, this.onFollow, this.onShare});
+  const CreateDoneBody({super.key, required this.title, required this.place, required this.lines, required this.onDone, required this.onOpen, this.onFollow, this.onShare, this.onPreview});
   final String title;
   final String? place;
   final List<(String, String)> lines;
   final VoidCallback onDone, onOpen;
-  final VoidCallback? onFollow, onShare;
+  final VoidCallback? onFollow, onShare, onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -885,8 +885,9 @@ class CreateDoneBody extends StatelessWidget {
                 key: const ValueKey('create.done.open'),
                 icon: Icons.edit_outlined,
                 title: t('افتح الاختبار', 'Open the exam'),
-                last: onFollow == null && onShare == null,
+                last: onPreview == null && onFollow == null && onShare == null,
                 onTap: onOpen),
+            if (onPreview != null) TeaRow(key: const ValueKey('create.done.preview'), icon: Icons.visibility_outlined, title: t('معاينة كما يراها الطالب', 'Preview as the student sees it'), last: onFollow == null && onShare == null, onTap: onPreview),
             if (onFollow != null) TeaRow(icon: Icons.leaderboard_rounded, title: t('تابع النتائج', 'Follow the results'), last: onShare == null, onTap: onFollow),
             if (onShare != null) TeaRow(icon: Icons.campaign_outlined, title: t('أخبر الطلاب', 'Tell the students'), last: true, onTap: onShare),
           ]),

@@ -25,6 +25,7 @@ import 'students/student_asks_models.dart' show askCodeTexts;
 import 'students/student_requests_api.dart' show requestsCodeTexts;
 import 'govorg/timetable/go_tt_models.dart' show govTtCodeTexts;
 import 'students/student_status_models.dart' show statusCodeTexts;
+import 'showcase/sc_texts.dart' show scCodeTexts;
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Calls
@@ -450,7 +451,8 @@ String _orgErrorBase(ApiException e) {
   }
   if (c != null) {
     final txt = _codeTexts()[c] ?? govCodeTexts()[c] ?? advCodeTexts()[c] ?? onbCodeTexts()[c] ?? studentsCodeTexts()[c]
-        ?? statusCodeTexts()[c] ?? askCodeTexts()[c] ?? requestsCodeTexts()[c] ?? govorgP8CodeTexts()[c] ?? govTtCodeTexts()[c];   // governance (D-057) · advising · student lifecycle (D-1400)
+        ?? statusCodeTexts()[c] ?? askCodeTexts()[c] ?? requestsCodeTexts()[c] ?? govorgP8CodeTexts()[c] ?? govTtCodeTexts()[c]   // governance (D-057) · advising · student lifecycle (D-1400)
+        ?? scCodeTexts()[c];                         // projects showcase (D-2740..): last, so shared codes keep their wording
     if (txt != null) {
       if (c == 'too_many_attempts') {
         final m = asInt(asMap(ApiException.asMap(e.body)?['detail'])['retry_after_minutes']);

@@ -40,6 +40,7 @@ import 'package:flutter_education_app/features/exams/exam_forms_import.dart' sho
 import 'package:flutter_education_app/features/exams/exam_gen_api.dart' show genMetaOf, kExamAutoCreateKey;
 import 'package:flutter_education_app/features/exams/exam_generate.dart' show ExamGenReview, GenMark, deleteGenItem, regenerateGenItem, sendGenFeedback;
 import 'package:flutter_education_app/features/exams/exam_generate_sheet.dart' show GenRejectSheet, GenReviewBar, openExamGenerator;
+import 'package:flutter_education_app/features/exams/exam_preview_screen.dart' show openExamPreview;
 import 'package:flutter_education_app/features/exams/exam_quick.dart';
 import 'package:flutter_education_app/features/exams/exam_quick_screen.dart' show QuickAdvancedPanel, QuickFilePanel, QuickQuestionCard, paperFileExtensions, quickFormsAvailable, quickTypeIcon;
 import 'package:flutter_education_app/features/exams/exam_results_screen.dart';
@@ -1084,6 +1085,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         (t('يبدأ', 'Opens'), q.startsAt == null ? t('الآن', 'Now') : AppTime.dateTime(q.startsAt!)),
       ],
       onDone: () => nav.pop(),
+      onPreview: () => openExamPreview(context, examId: id, title: q.title.trim()),
       onOpen: () => nav.pushReplacement(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: q.courseId, orgId: q.orgId))),
       onFollow: () => nav.pushReplacement(MaterialPageRoute(builder: (_) => ExamResultsScreen(examId: id, examTitle: q.title.trim(), courseId: q.courseId))),
       onShare: () async {

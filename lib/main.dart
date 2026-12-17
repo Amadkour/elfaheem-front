@@ -68,7 +68,9 @@ import 'package:flutter_education_app/features/attendance/attendance_store.dart'
 import 'package:flutter_education_app/features/attendance/attendance_teacher_banner.dart';
 import 'package:flutter_education_app/features/guest/guest_live_api.dart' show guestLiveTokenFromRoute, legacyHashRoute;
 import 'package:flutter_education_app/features/exams/guest/exam_invite_page.dart' show ExamInvitePage, ExamLinkOpener, examInviteTokenFromRoute, examLinkIdFromRoute;
+import 'package:flutter_education_app/features/exams/guest/exam_guest_result_page.dart' show ExamGuestResultPage, examResultTokenFromRoute;
 import 'package:flutter_education_app/features/exams/proctor/proctor_link.dart' show ProctorLinkOpener, proctorLinkFromRoute;
+import 'package:flutter_education_app/features/exams/exam_result_link.dart' show ExamResultLinkOpener;
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_logic.dart' show certVerifyTokenFromRoute;
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_logic.dart' show isCertVerifyHomeRoute;
 import 'design/export/export_studio_api.dart' show exportLinkTokenFromRoute;
@@ -835,9 +837,18 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
     // /exam-invite#<token> — an invited guest's exam (D-2463): no account, outside _Guard, public routes only
     final inviteToken = examInviteTokenFromRoute(settings.name);
     if (inviteToken != null) return _fade(ExamInvitePage(token: inviteToken), settings);
+    // /exam-result#<token> — an invited guest's result with the model answer (D-2785): no account, outside _Guard,
+    // the public route only (a bare /exam-result without a token is a student's own page and falls through)
+    final resultToken = examResultTokenFromRoute(settings.name);
+    if (resultToken != null) return _fade(ExamGuestResultPage(token: resultToken), settings);
     // /exams/<id>/attempts/<attempt>/proctor — the teacher's lock e-mail: that attempt's report (D-2494)
     final proctorLink = proctorLinkFromRoute(settings.name);
     if (proctorLink != null) return _fade(_Guard(child: ProctorLinkOpener(link: proctorLink)), settings);
+    // /exams/<id>/result — the «answer key sent» e-mail of a signed-in student: their result, never the exam itself
+    final resultLink = examResultLinkFromRoute(settings.name);
+    if (resultLink != null) {
+      return _fade(_Guard(child: ExamResultLinkOpener(examId: resultLink.examId, attemptId: resultLink.attemptId)), settings);
+    }
     // /exams/<id> — a student's exam invitation link: signed in, the exam opens as from the list
     final examLink = examLinkIdFromRoute(settings.name);
     if (examLink != null) return _fade(_Guard(child: ExamLinkOpener(examId: examLink)), settings);
@@ -945,6 +956,11 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
       case 'org.onboarding_case': // one admission case on its own page (staff)
         final onbOrg = page!.intParam('orgId'), onbCase = page.intParam('caseId');
         if (onbOrg != null && onbCase != null) return _fade(_Guard(child: OrgsGate(child: deferredOnbCasePage(orgId: onbOrg, caseId: onbCase))), settings);
+      case 'org.showcase_project': // a member's share link to a showcase project (D-2745); the server checks membership
+        final scOrg = page!.intParam('orgId'), scProject = page.intParam('projectId');
+        if (scOrg != null && scProject != null && !AppConfig.disableList.contains('org.showcase')) {
+          return _fade(_Guard(child: OrgsGate(child: deferredScProject(orgId: scOrg, projectId: scProject))), settings);
+        }
       case 'org.memberships':
         return _fade(_Guard(child: OrgsGate(child: deferredOrgMemberships())), settings);
       case 'meetings.links': // every meeting / live session link (D-307): the schedule on its Links tab (D-2325)

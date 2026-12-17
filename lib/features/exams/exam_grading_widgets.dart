@@ -377,9 +377,14 @@ class ResultAnswerCard extends StatelessWidget {
             ],
             const SizedBox(height: AppSpace.xs),
             Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-              _AnswerLine(label: t('إجابتك', 'Your answer'), value: answerValueText(a.yourAnswer), tone: wrong ? k.live : null),
-              if (a.hasCorrect) _AnswerLine(label: t('الإجابة الصحيحة', 'Correct'), value: answerValueText(a.correctAnswer), tone: k.ok),
+              _AnswerLine(label: t('إجابتك', 'Your answer'), value: a.yourAnswerText, tone: wrong ? k.live : null),
+              if (a.hasCorrect) _AnswerLine(label: t('الإجابة الصحيحة', 'Correct'), value: a.correctText, tone: k.ok),
             ]),
+            // D-2782: the teacher's note (an open question's model answer is the "correct" pill above)
+            if (a.comment != null) ...[
+              const SizedBox(height: AppSpace.xs),
+              Text(teaDigits(t('ملاحظة المعلم: ${a.comment}', "Teacher's note: ${a.comment}")), style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w400, height: 1.7)),
+            ],
             if (a.explanation != null) ...[
               const SizedBox(height: AppSpace.xs),
               Text(teaDigits(t('الشرح: ${a.explanation}', 'Explanation: ${a.explanation}')), style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w400, height: 1.7)),

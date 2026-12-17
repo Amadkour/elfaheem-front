@@ -14,7 +14,7 @@ import 'package:flutter_education_app/features/exams/exam_authoring.dart' show E
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart' show hubCanDuplicate;
 
 /// Everything a person can do to an exam from the hub.
-enum HubAction { edit, deliver, results, publish, paper, correct, getResult, addDegrees, importDegrees, revision, duplicate, settings, reopen }
+enum HubAction { edit, deliver, results, publish, paper, correct, getResult, addDegrees, importDegrees, revision, duplicate, settings, reopen, preview, sendKey }
 
 /// Kill switches the hub respects on its own buttons (the servers refuse them too).
 const kHubImportKey = 'exam.results.import';
@@ -439,10 +439,12 @@ List<HubAction> hubMenuActions(AllExam e, {DateTime? now}) {
       HubAction.edit,
       if (e.draft && e.questionCount > 0) HubAction.publish,
       if (e.published && e.type != AllExamType.online) HubAction.deliver,
+      if (e.questionCount > 0) HubAction.preview,
       if (e.type != AllExamType.file) HubAction.paper,
       if (!e.draft) HubAction.results,
       if (finished) HubAction.correct,
       if (graded) HubAction.getResult,
+      if (finished && graded && e.type == AllExamType.online) HubAction.sendKey,
       if (finished && !graded) HubAction.addDegrees,
       if (finished && hubCanImport(e)) HubAction.importDegrees,
       if (!e.draft && e.courseId != null && !_off(kHubRevisionKey)) HubAction.revision,
@@ -482,6 +484,8 @@ String hubActionLabel(HubAction a) => switch (a) {
       HubAction.duplicate => t('نسخ الاختبار', 'Duplicate'),
       HubAction.reopen => examActionLabel(ExamAction.reopen),
       HubAction.settings => t('إعدادات الاختبار', 'Exam settings'),
+      HubAction.preview => t('معاينة الاختبار', 'Preview the exam'),
+      HubAction.sendKey => t('إرسال نموذج الإجابة', 'Send the model answer'),
     };
 
 // ─────────────────────────────── the detail panel's steps (D-702) ───────────────────────────────
@@ -493,10 +497,10 @@ enum HubStepState { done, current, upcoming }
 
 /// Which step an action belongs to.
 HubStep hubStepOfAction(HubAction a) => switch (a) {
-      HubAction.edit || HubAction.duplicate => HubStep.questions,
+      HubAction.edit || HubAction.duplicate || HubAction.preview => HubStep.questions,
       HubAction.publish || HubAction.deliver || HubAction.paper || HubAction.settings || HubAction.reopen => HubStep.send,
       HubAction.correct || HubAction.addDegrees || HubAction.importDegrees || HubAction.revision => HubStep.grade,
-      HubAction.results || HubAction.getResult => HubStep.results,
+      HubAction.results || HubAction.getResult || HubAction.sendKey => HubStep.results,
     };
 
 /// The step [e] is on: the step of its next action, except an online exam already sent (scheduled: still on Send;

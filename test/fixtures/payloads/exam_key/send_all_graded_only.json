@@ -1,0 +1,12 @@
+{
+ "sent": 1,
+ "waiting": 1,
+ "already": 1,
+ "skipped": [],
+ "notified": 1,
+ "mail": {
+  "configured": true,
+  "delivered": true,
+  "guests": 0
+ }
+}

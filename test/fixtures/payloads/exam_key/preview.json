@@ -1,0 +1,348 @@
+{
+ "exam": {
+  "id": 1,
+  "title": "معاينة",
+  "description": null,
+  "duration_minutes": 45,
+  "total_points": 20.0,
+  "question_count": 10,
+  "delivery": "online",
+  "shuffle_questions": true,
+  "shuffle_options": true,
+  "pooled": false,
+  "proctor_level": null,
+  "info_fields": [],
+  "has_paper_file": false
+ },
+ "seed": 1,
+ "form": null,
+ "forms": [],
+ "paper": {
+  "sections": [
+   {
+    "section_id": 1,
+    "title": "S1",
+    "instructions": null,
+    "mode": "online",
+    "navigation": "free",
+    "time_box_minutes": null,
+    "questions": [
+     {
+      "question_id": 4,
+      "type": "fill_blank",
+      "points": 1.0,
+      "body": {
+       "prompt": "q4 ___",
+       "blanks_count": 1
+      },
+      "key": {
+       "blanks": [
+        [
+         "Cairo",
+         "القاهرة"
+        ]
+       ]
+      },
+      "key_display": "Cairo",
+      "model_answer": null,
+      "rubric": [],
+      "explanation": null,
+      "teacher_notes": null
+     },
+     {
+      "question_id": 7,
+      "type": "numeric",
+      "points": 1.0,
+      "body": {
+       "prompt": "q7"
+      },
+      "key": {
+       "value": 4,
+       "tolerance": 0.1,
+       "unit": "m"
+      },
+      "key_display": "4",
+      "model_answer": null,
+      "rubric": [],
+      "explanation": null,
+      "teacher_notes": null
+     },
+     {
+      "question_id": 6,
+      "type": "ordering",
+      "points": 2.0,
+      "body": {
+       "prompt": "q6",
+       "items": [
+        "x",
+        "z",
+        "y"
+       ]
+      },
+      "key": {
+       "order": [
+        "x",
+        "y",
+        "z"
+       ]
+      },
+      "key_display": "x y z",
+      "model_answer": null,
+      "rubric": [],
+      "explanation": null,
+      "teacher_notes": null
+     },
+     {
+      "question_id": 3,
+      "type": "true_false",
+      "points": 1.0,
+      "body": {
+       "prompt": "q3"
+      },
+      "key": {
+       "correct": true
+      },
+      "key_display": "True",
+      "model_answer": null,
+      "rubric": [],
+      "explanation": null,
+      "teacher_notes": null
+     },
+     {
+      "question_id": 1,
+      "type": "mcq_single",
+      "points": 2.0,
+      "body": {
+       "prompt": "q1",
+       "options": [
+        "b",
+        "c",
+        "a",
+        "d"
+       ],
+       "media": [
+        {
+         "id": "6501711a91fb5e462a4dc97d7a07a574a37405d07b4b0d59d626908296aee2a2.png",
+         "alt": "fig"
+        }
+       ]
+      },
+      "key": {
+       "correct": "b"
+      },
+      "key_display": "A",
+      "model_answer": null,
+      "rubric": [],
+      "explanation": "why",
+      "teacher_notes": "note"
+     },
+     {
+      "question_id": 5,
+      "type": "matching",
+      "points": 2.0,
+      "body": {
+       "prompt": "q5",
+       "left": [
+        "l1",
+        "l2"
+       ],
+       "right": [
+        "r2",
+        "r1"
+       ]
+      },
+      "key": {
+       "pairs": {
+        "l1": "r1",
+        "l2": "r2"
+       }
+      },
+      "key_display": "1→B 2→A",
+      "model_answer": null,
+      "rubric": [],
+      "explanation": null,
+      "teacher_notes": null
+     },
+     {
+      "question_id": 2,
+      "type": "mcq_multi",
+      "points": 3.0,
+      "body": {
+       "prompt": "q2",
+       "options": [
+        "d",
+        "c",
+        "b",
+        "a"
+       ]
+      },
+      "key": {
+       "correct": [
+        "a",
+        "c"
+       ]
+      },
+      "key_display": "D B",
+      "model_answer": null,
+      "rubric": [],
+      "explanation": null,
+      "teacher_notes": null
+     }
+    ]
+   },
+   {
+    "section_id": 2,
+    "title": "S2",
+    "instructions": null,
+    "mode": "online",
+    "navigation": "one_way",
+    "time_box_minutes": null,
+    "questions": [
+     {
+      "question_id": 8,
+      "type": "short_answer",
+      "points": 2.0,
+      "body": {
+       "prompt": "q8"
+      },
+      "key": {
+       "model": "short model",
+       "keywords": [
+        "k"
+       ],
+       "rubric": [
+        {
+         "criterion": "c1",
+         "points": 1,
+         "keywords": [
+          "z"
+         ]
+        }
+       ],
+       "derived": {
+        "v": 1,
+        "kind": "word",
+        "kind_source": "inferred",
+        "alternatives": [
+         "short model"
+        ],
+        "keywords": [
+         {
+          "term": "model",
+          "weight": 1.0,
+          "synonyms": []
+         },
+         {
+          "term": "short",
+          "weight": 1.0,
+          "synonyms": []
+         },
+         {
+          "term": "c1",
+          "weight": 0.34,
+          "synonyms": []
+         }
+        ],
+        "points": [
+         {
+          "text": "c1",
+          "weight": 1.0,
+          "criterion": "c1",
+          "id": "c1"
+         }
+        ],
+        "points_source": "rubric",
+        "keywords_source": "teacher",
+        "model_hash": "6914e59f4838a006"
+       }
+      },
+      "key_display": "short model",
+      "model_answer": "short model",
+      "rubric": [
+       {
+        "criterion": "c1",
+        "points": 1
+       }
+      ],
+      "explanation": null,
+      "teacher_notes": null
+     },
+     {
+      "question_id": 9,
+      "type": "essay",
+      "points": 5.0,
+      "body": {
+       "prompt": "q9"
+      },
+      "key": {
+       "model": "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+       "rubric": [
+        {
+         "criterion": "c2",
+         "points": 3
+        }
+       ],
+       "derived": {
+        "v": 1,
+        "kind": "long",
+        "kind_source": "inferred",
+        "alternatives": [
+         "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+        ],
+        "keywords": [
+         {
+          "term": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "weight": 1.0,
+          "synonyms": []
+         },
+         {
+          "term": "c2",
+          "weight": 0.34,
+          "synonyms": []
+         }
+        ],
+        "points": [
+         {
+          "text": "c2",
+          "weight": 3.0,
+          "criterion": "c2",
+          "id": "c1"
+         }
+        ],
+        "points_source": "rubric",
+        "keywords_source": "model",
+        "model_hash": "7bda4b0f7a3017cf"
+       }
+      },
+      "key_display": "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+      "model_answer": "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
+      "rubric": [
+       {
+        "criterion": "c2",
+        "points": 3
+       }
+      ],
+      "explanation": null,
+      "teacher_notes": null
+     },
+     {
+      "question_id": 10,
+      "type": "file_upload",
+      "points": 1.0,
+      "body": {
+       "prompt": "q10"
+      },
+      "key": {
+       "model": "file model"
+      },
+      "key_display": "file model",
+      "model_answer": "file model",
+      "rubric": [],
+      "explanation": null,
+      "teacher_notes": null
+     }
+    ]
+   }
+  ]
+ }
+}

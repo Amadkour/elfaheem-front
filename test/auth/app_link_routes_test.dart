@@ -11,6 +11,7 @@ import 'package:flutter_education_app/features/certificates/issue/cert_issue_log
 import 'package:flutter_education_app/features/games/learner/challenges.dart' show challengeCodeFromRoute;
 import 'package:flutter_education_app/features/guest/guest_live_api.dart' show guestLiveTokenFromRoute;
 import 'package:flutter_education_app/utils/widget/deep_link_service.dart';
+import 'package:flutter_education_app/utils/web_entry_route.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Manifest prefix → (a sample route the app is handed, does `_router`'s case for it take it).
@@ -53,5 +54,28 @@ void main() {
     expect(DeepLinkService.parse('/@ahmed'), isNull);
     expect(guestLiveTokenFromRoute('/s/meeting/7'), isNull);
     expect(exportLinkTokenFromRoute('/verify/ABC123'), isNull);
+  });
+
+  // The «answer key sent» e-mail of a signed-in student (D-2785) links to the RESULT, never the exam itself.
+  group('exam result link /exams/<id>/result', () {
+    test('parses with and without /app/, with an attempt', () {
+      expect(examResultLinkFromRoute('/exams/7/result'), (examId: 7, attemptId: null));
+      expect(examResultLinkFromRoute('/app/exams/7/result'), (examId: 7, attemptId: null));
+      expect(examResultLinkFromRoute('/exams/7/result?attempt=9'), (examId: 7, attemptId: 9));
+    });
+
+    test('refuses anything else', () {
+      for (final r in ['/exams/7', '/exams/x/result', '/exams/0/result', '/exams/7/attempts/9/proctor', '/exam-result', '/exams/7/result/x']) {
+        expect(examResultLinkFromRoute(r), isNull, reason: r);
+      }
+    });
+
+    test('opens over the home when signed in, after the sign-in otherwise', () {
+      bool noLink(String _) => false;
+      expect(resolveWebEntry('/exams/7/result', signedIn: true, home: '/dashboard', isLink: noLink),
+          (route: '/exams/7/result', overHome: true));
+      expect(resolveWebEntry('/exams/7/result', signedIn: false, home: '/dashboard', isLink: noLink), isNull);
+      expect(needsSignInFirst('/exams/7/result'), isTrue);
+    });
   });
 }

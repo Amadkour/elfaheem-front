@@ -54,6 +54,8 @@ IconData hubActionIcon(HubAction a) => switch (a) {
       HubAction.duplicate => Icons.content_copy_rounded,
       HubAction.settings => Icons.tune_rounded,
       HubAction.reopen => Icons.lock_open_rounded,
+      HubAction.preview => Icons.visibility_outlined,
+      HubAction.sendKey => Icons.mark_email_read_outlined,
     };
 
 /// "Mathematics · Online": where the exam belongs and how it is sat, to tell two exams of the same name apart.
@@ -591,16 +593,26 @@ class HubExamDetail extends StatelessWidget {
             for (var i = 0; i < figures.length; i++) ...[if (i > 0) AppSpace.gapXs, Expanded(child: figures[i])],
           ]),
         ),
-        if (hubCanSettings(e)) ...[
+        if (hubCanSettings(e) || e.questionCount > 0) ...[
           AppSpace.gapSm,
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: AppButton.ghost(
-                key: const ValueKey('exam.hub.detail.settings'),
-                label: hubActionLabel(HubAction.settings),
-                icon: hubActionIcon(HubAction.settings),
-                size: AppButtonSize.sm,
-                onPressed: busy ? null : () => onAction(HubAction.settings)),
+            child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              if (e.questionCount > 0)
+                AppButton.ghost(
+                    key: const ValueKey('exam.hub.detail.preview'),
+                    label: hubActionLabel(HubAction.preview),
+                    icon: hubActionIcon(HubAction.preview),
+                    size: AppButtonSize.sm,
+                    onPressed: busy ? null : () => onAction(HubAction.preview)),
+              if (hubCanSettings(e))
+                AppButton.ghost(
+                    key: const ValueKey('exam.hub.detail.settings'),
+                    label: hubActionLabel(HubAction.settings),
+                    icon: hubActionIcon(HubAction.settings),
+                    size: AppButtonSize.sm,
+                    onPressed: busy ? null : () => onAction(HubAction.settings)),
+            ]),
           ),
         ],
         AppSpace.gapMd,
