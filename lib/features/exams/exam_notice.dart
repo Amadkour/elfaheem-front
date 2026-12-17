@@ -1,7 +1,7 @@
 // Exam notices (D-247): the core turns the engine's `exam.notify` into an in-app notification, an FCM push and the live
 // event `exam_notice` (LiveEvents.examNotice). A tap lands here through AppNavigator (module `exam_notice`, or a push
 // whose data has `type: exam_notice`). Kinds: appeal_created (→ the exam's managers: the appeals queue),
-// appeal_decided and results_published (→ the student: their result), batch_done (scan batch finished) and
+// appeal_decided, results_published and answer_key_sent (D-2785, the model answer → the student: their result), batch_done (scan batch finished) and
 // mark_session_done (a grade-review session finished) — those two are hooks the agents who own those screens fill —
 // and attempt_locked (module `exam_proctor`, → the exam's managers: the exam hall locked a sitting; opens the exam's
 // proctoring list with that attempt's report on top, PROCTOR_PLAN BZ).
@@ -76,7 +76,7 @@ ExamNoticeTarget examNoticeTarget(ExamNotice n, {bool teacher = false}) {
   return switch (n.kind) {
     'appeal_created' => ExamNoticeTarget.appeals,
     'appeal' => teacher ? ExamNoticeTarget.appeals : ExamNoticeTarget.studentResult,
-    'appeal_decided' || 'results_published' => ExamNoticeTarget.studentResult,
+    'appeal_decided' || 'results_published' || 'answer_key_sent' => ExamNoticeTarget.studentResult,
     'batch_done' => ExamNoticeTarget.batchDone,
     'mark_session_done' => ExamNoticeTarget.markSession,
     'attempt_locked' || 'exam_proctor' => ExamNoticeTarget.proctorReport,
