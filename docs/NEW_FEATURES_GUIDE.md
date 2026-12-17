@@ -17,6 +17,9 @@ Any of these features can be hidden by a platform admin (a "feature switch"). If
 | See question statistics | Teacher | Review marking → Analytics (التحليلات) icon |
 | Take an exam | Student | Course → Exams tab → Course exams → Start exam |
 | Ask for a regrade | Student | Exam result → the question → Request a regrade (طلب إعادة تصحيح) |
+| Preview an exam as the student sees it, with its model answer | Teacher | The exam's editor bar, the exam's card in the Exams hub, or the last step of the new-exam wizard → Exam preview (معاينة الاختبار) |
+| Send the model answer to students | Teacher | The exam's results → Send the model answer (إرسال نموذج الإجابة): to everyone, or one student from their answers |
+| Read the model answer of my exam | Student, invited guest | Exam result → Model answer (نموذج الإجابة); a guest opens the link in the e-mail |
 | Ask the documents assistant | Member, student | Organization screen or course profile → book icon, Documents assistant (مساعد المستندات) |
 | Upload regulations for the assistant | Library manager | Documents assistant → Documents library (مكتبة المستندات) → Upload |
 | Set a library's size limit | Super admin | Admin dashboard → People & messages → Organizations → the organization → Assistant library quota |
@@ -124,6 +127,13 @@ Tips: take sharp, well-lit photos. The app warns "The photo is blurred", "too da
 - **Teacher**: Review marking → **Appeals** → **Start review** → **Decide**: **Accept, change the score** or **Reject**. The reason is required, and the student sees it. If "Independent reviewer" is on, someone other than the original marker must decide.
 - **Analytics**: Review marking → **Analytics** → **Compute now**. You get the score distribution, reliability, each question's difficulty and discrimination ("Too hard", "Too easy", "Negative discrimination — check the key"), and **Signals worth a look** (very similar answers, very fast high scores, proctoring risk). Signals are for human review only. Nothing is penalised automatically.
 
+### 1.8.1 Preview and the model answer (teachers, students)
+
+- **Preview** (معاينة الاختبار): the exam exactly as a student will see it. You can answer to try it, but nothing is saved, no attempt is counted, and the timer and proctoring are off. Switch to **Model answer** (نموذج الإجابة) to see each question's correct answer, its points, the model answer and rubric of written questions and your notes. **Print the model answer** (طباعة نموذج الإجابة) prints it; paper exams also offer **Preview the printed paper**. Exams with several versions show a chip per version.
+- **Send the model answer** (إرسال نموذج الإجابة): only after the exam is over and nobody is still answering. Send it to everyone, or open one student's answers and send it to that student only. You choose whether the explanations go too. A written answer that still waits for marking is held, then shows by itself once you mark it. Students get a notice; invited guests get an e-mail with a private link.
+- **Withdraw** (سحب): students stop seeing the model answer at once (notices already delivered stay). While it is sent, reopening the exam, a retry, extra time, unlocking an attempt, changing the end time or unpublishing results are refused until you withdraw it.
+- **Student**: the exam result shows each question with your answer, the correct answer and the points you got.
+
 ### 1.9 Messages you may see
 
 | Message | What it means / what to do |
@@ -135,6 +145,8 @@ Tips: take sharp, well-lit photos. The app warns "The photo is blurred", "too da
 | You can appeal once the result is visible / The appeal period has ended | Appeals open after results show, for the set number of days |
 | The grading queue is full — try again shortly | Many scans are being read. Upload again in a few minutes |
 | The exam service is not available on the server yet | The new exam engine is not installed on this server |
+| The model answer cannot be sent before the exam is over | Wait for the end time, or for the students who are still answering to submit |
+| The model answer is out: withdraw it first, then try again | A change that would let students answer again is blocked while the model answer is sent |
 
 ## 2. The AI assistant (RAG)
 

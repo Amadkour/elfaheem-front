@@ -1,0 +1,9 @@
+{
+ "detail": {
+  "code": "exam_not_over",
+  "message": "ما زال بعض الطلاب يجيبون — أرسل النموذج بعد أن يسلّموا",
+  "ends_at": "2026-12-19T19:05:13",
+  "open_attempts": 1,
+  "message_en": "Some students are still answering."
+ }
+}

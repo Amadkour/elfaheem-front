@@ -521,6 +521,8 @@ class _StudentTags extends StatelessWidget {
       AppStatusBadge(label: text, tone: tone, dot: true, dense: true),
       if (e.imported) AppStatusBadge(label: t('من Excel', 'From Excel'), icon: Icons.upload_file_rounded, dense: true),
       if (e.form.isNotEmpty) AppStatusBadge(label: t('النموذج ${e.form}', 'Form ${e.form}'), dense: true),
+      if (e.keySent) AppStatusBadge(key: const ValueKey('result.tag.keySent'), label: t('أُرسل النموذج', 'Model answer sent'), icon: Icons.key_rounded, tone: AppTone.success, dense: true),
+      if (!e.keySent && e.keyWaiting) AppStatusBadge(key: const ValueKey('result.tag.keyWaiting'), label: t('ينتظر التصحيح', 'Waiting for marking'), icon: Icons.hourglass_empty_rounded, tone: AppTone.warning, dense: true),
     ]);
   }
 }

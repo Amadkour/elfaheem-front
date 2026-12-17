@@ -34,6 +34,21 @@ const kWebUrlRouteIds = {
   'games.progress', 'games.play', 'games.challenge', 'nahw.lesson', 'self_learning', 'quran.progress', 'quran.teacher',
 };
 
+/// `/exams/<id>/result` (`?attempt=<aid>`): a student's own exam result, the link of the «answer key sent» e-mail
+/// (D-2785). Opened over the home when signed in, after the sign-in otherwise. Null for anything else.
+({int examId, int? attemptId})? examResultLinkFromRoute(String? route) {
+  if (route == null || route.isEmpty) return null;
+  final uri = Uri.tryParse(route);
+  if (uri == null) return null;
+  var seg = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  if (seg.length == 4 && seg[0] == 'app') seg = seg.sublist(1);
+  if (seg.length != 3 || seg[0] != 'exams' || seg[2] != 'result') return null;
+  final exam = int.tryParse(seg[1]);
+  if (exam == null || exam <= 0) return null;
+  final attempt = int.tryParse(uri.queryParameters['attempt'] ?? '');
+  return (examId: exam, attemptId: attempt != null && attempt > 0 ? attempt : null);
+}
+
 /// URLs that name a tab of the person's home (N10): the app starts on the home and switches to that tab
 /// (`/profile` is the account tab, not the edit-account form, which is `/edit-account`). Every home also has
 /// `<home>/<tab>` ([AppRoutes.splitTab]).
@@ -75,6 +90,7 @@ String? webEntryRouteFromUri(Uri base, {String? basePath}) {
   }
   if (kWebAuthRoutes.contains(path) || kWebDashboardRoutes.contains(path) || path == home) return null;
   if (kWebUrlPages.contains(path)) return (route: path, overHome: true);
+  if (examResultLinkFromRoute(entry) != null) return (route: entry, overHome: true);
   final page = AppRoutes.match(entry);
   if (page != null && kWebUrlRouteIds.contains(page.id)) return (route: path, overHome: true);
   return null; // unknown, a home tab ([webEntryTab]) or needs arguments: the home
@@ -92,6 +108,7 @@ bool needsSignInFirst(String entry) {
   final path = Uri.tryParse(entry)?.path ?? entry;
   if (kWebAuthRoutes.contains(path)) return false;
   if (kWebUrlPages.contains(path) || kWebTabPages.containsKey(path) || AppRoutes.splitTab(entry) != null) return true;
+  if (examResultLinkFromRoute(entry) != null) return true;
   final page = AppRoutes.match(entry);
   return page != null && kWebUrlRouteIds.contains(page.id);
 }

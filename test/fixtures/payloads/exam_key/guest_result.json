@@ -1,0 +1,49 @@
+{
+ "attempt_id": 8,
+ "exam": {
+  "id": 3,
+  "title": "Guest exam"
+ },
+ "result": {
+  "visible": true,
+  "attempt_id": 8,
+  "state": "submitted",
+  "score": 1.0,
+  "max_score": 1.0,
+  "percentage": 100.0,
+  "passed": true,
+  "needs_review": false,
+  "results_view": "score",
+  "attempt_no": 1,
+  "max_attempts": 1,
+  "pass_percent": 50.0,
+  "course_id": 100,
+  "role": "regular",
+  "certificate_id": null,
+  "key_sent_at": "2026-12-17T19:05:20.535888",
+  "answers": [
+   {
+    "question_id": 3,
+    "position": 1,
+    "type": "true_false",
+    "prompt": "The sky is blue",
+    "body": {
+     "prompt": "The sky is blue"
+    },
+    "your_answer": {
+     "value": true
+    },
+    "your_answer_display": "True",
+    "score": 1.0,
+    "max": 1.0,
+    "voided": false,
+    "correct_answer": {
+     "correct": true
+    },
+    "correct_display": "True",
+    "comment": null,
+    "criteria": []
+   }
+  ]
+ }
+}

@@ -13,6 +13,8 @@ import 'package:flutter_education_app/design/app_table_export.dart' show AppColT
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asDouble, asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
+import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show KeyReleaseState;
+import 'package:flutter_education_app/features/exams/exam_taking.dart' show examParseUtc;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_insights.dart';
@@ -50,6 +52,8 @@ class ResultEntry {
     this.form = '',
     this.questions = const [],
     this.info = const {},
+    this.keySent = false,
+    this.keyWaiting = false,
   });
 
   final String key;
@@ -66,6 +70,9 @@ class ResultEntry {
 
   /// The information fields the student filled in (back D-2730), `{key: value}`.
   final Map<String, String> info;
+
+  /// The model answer was sent to this student (`flags.key_sent`) / waits for their marking to finish (`flags.key_waiting`).
+  final bool keySent, keyWaiting;
 
   bool get graded => state == ResultState.graded && percent != null;
   bool get open => state == ResultState.open;
@@ -169,7 +176,20 @@ class ResultsBoard {
     this.passingPercent = 50,
     this.courseIds = const [],
     this.infoColumns = const [],
+    this.keyRelease = const KeyReleaseState(),
+    this.endsAt,
   });
+
+  /// Where the model answer stands (`settings.key_release` + the attempts' `key_sent` flags), D-2782.
+  final KeyReleaseState keyRelease;
+  final DateTime? endsAt;
+
+  /// The exam ended (closed / archived, or its end passed): the server refuses to send before this.
+  bool get examOver => status == 'closed' || status == 'archived' || (endsAt != null && !endsAt!.isAfter(DateTime.now().toUtc()));
+
+  /// Graded students who have not got the model answer yet / those whose marking is not complete (they get it when it is).
+  int get keyRecipients => stats.entries.where((e) => !e.imported && e.graded && !e.keySent).length;
+  int get keyWaiting => stats.entries.where((e) => !e.imported && e.open && !e.keySent).length;
 
   /// The information fields' columns (back D-2730): the exam's list, then keys only old attempts hold.
   final List<InfoColumn> infoColumns;
@@ -243,6 +263,8 @@ class ResultsBoard {
     };
 
     final rows = attempts == null ? const <ResultRow>[] : ResultRow.fromAttempts(attempts, names);
+    // the attempts' flags (the model answer sent / waiting): ResultRow is the quick-exam row and does not carry them
+    final flagsOf = <int, Map<String, dynamic>>{for (final a in asMapList(attempts?['items'])) asInt(a['id']): asMap(a['flags'])};
     final latest = <Object, ResultRow>{};
     for (final r in rows) {
       if (!r.finished) continue;
@@ -271,6 +293,8 @@ class ResultsBoard {
         form: s?.formText == '—' ? '' : (s?.formText ?? ''),
         questions: perQuestion[r.attemptId] ?? const [],
         info: r.info,
+        keySent: _flagOn(flagsOf[r.attemptId]?['key_sent']),
+        keyWaiting: _flagOn(flagsOf[r.attemptId]?['key_waiting']),
       );
     });
 
@@ -318,9 +342,15 @@ class ResultsBoard {
       passingPercent: d.passingPercent,
       courseIds: parseSharedInfo(exam).courseIds,
       infoColumns: infoColumnsOf(examInfoFieldsOf(settings['info_fields']), [for (final e in entries) e.info]),
+      keyRelease: KeyReleaseState.fromSettings(settings['key_release'],
+          sentCount: entries.where((e) => e.keySent).length, total: entries.where((e) => !e.imported).length),
+      endsAt: examParseUtc(exam['ends_at']),
     );
   }
 }
+
+/// A flag the server writes as a string / number / bool: on unless empty, "0" or false.
+bool _flagOn(Object? v) => v != null && v != false && '$v'.isNotEmpty && '$v' != '0';
 
 double? _pct(double? score, double? max) => score == null || max == null || max <= 0 ? null : score * 100 / max;
 

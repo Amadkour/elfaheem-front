@@ -1,7 +1,7 @@
 // Exam notices (D-247): the core turns the engine's `exam.notify` into an in-app notification, an FCM push and the live
 // event `exam_notice` (LiveEvents.examNotice). A tap lands here through AppNavigator (module `exam_notice`, or a push
 // whose data has `type: exam_notice`). Kinds: appeal_created (→ the exam's managers: the appeals queue),
-// appeal_decided and results_published (→ the student: their result), batch_done (scan batch finished) and
+// appeal_decided, results_published and answer_key_sent (D-2785, the model answer → the student: their result), batch_done (scan batch finished) and
 // mark_session_done (a grade-review session finished) — those two are hooks the agents who own those screens fill —
 // and attempt_locked (module `exam_proctor`, → the exam's managers: the exam hall locked a sitting; opens the exam's
 // proctoring list with that attempt's report on top, PROCTOR_PLAN BZ).
@@ -76,7 +76,7 @@ ExamNoticeTarget examNoticeTarget(ExamNotice n, {bool teacher = false}) {
   return switch (n.kind) {
     'appeal_created' => ExamNoticeTarget.appeals,
     'appeal' => teacher ? ExamNoticeTarget.appeals : ExamNoticeTarget.studentResult,
-    'appeal_decided' || 'results_published' => ExamNoticeTarget.studentResult,
+    'appeal_decided' || 'results_published' || 'answer_key_sent' => ExamNoticeTarget.studentResult,
     'batch_done' => ExamNoticeTarget.batchDone,
     'mark_session_done' => ExamNoticeTarget.markSession,
     'attempt_locked' || 'exam_proctor' => ExamNoticeTarget.proctorReport,
@@ -115,8 +115,14 @@ Future<void> _openProctor(NavigatorState nav, ExamNotice n) async {
       builder: (_) => ProctorReportScreen(attemptId: n.attemptId!, studentName: names[n.studentId] ?? t('الطالب', 'The student'))));
 }
 
+/// The student's result link of the «answer key sent» e-mail (`/exams/<id>/result`): their result pushed on [nav].
+/// False when nothing about it is visible yet (held or unpublished), and nothing was pushed.
+Future<bool> openStudentResultLink(NavigatorState nav, int examId, {int? attemptId, ExamEngineApi? api}) =>
+    _openStudentResult(nav, ExamNotice(kind: 'answer_key_sent', examId: examId, attemptId: attemptId), api ?? ExamEngineApi());
+
 /// The student's own result: by attempt when the notice names it, else the exam in their list (its latest result).
-Future<void> _openStudentResult(NavigatorState nav, ExamNotice n, ExamEngineApi api) async {
+/// False when there is nothing visible to open.
+Future<bool> _openStudentResult(NavigatorState nav, ExamNotice n, ExamEngineApi api) async {
   Map<String, dynamic>? result;
   var title = n.title;
   if (n.attemptId != null) {
@@ -134,9 +140,10 @@ Future<void> _openStudentResult(NavigatorState nav, ExamNotice n, ExamEngineApi 
       }
     }
   }
-  if (result == null) return; // nothing visible (held or unpublished): stay where the tap came from
+  if (result == null) return false; // nothing visible (held or unpublished): stay where the tap came from
   await nav.push(MaterialPageRoute(
       settings: const RouteSettings(name: '/exam-result'), builder: (_) => ExamResultScreen(result: result!, examTitle: title.isEmpty ? t('نتيجة الاختبار', 'Exam result') : title)));
+  return true;
 }
 
 /// Opens the screen a notice points at. Returns false when it names nothing this app can open (the caller falls back).
