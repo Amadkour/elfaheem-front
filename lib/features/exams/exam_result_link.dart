@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_notice.dart' deferred as exam_notice;
@@ -31,8 +32,7 @@ class _ExamResultLinkOpenerState extends State<ExamResultLinkOpener> {
   }
 
   Future<void> _go() async {
-    await exam_notice.loadLibrary();
-    if (!mounted) return;
+    if (!await loadDeferredShown('exam_notice', exam_notice.loadLibrary) || !mounted) return;
     final nav = Navigator.of(context);
     final shown = await exam_notice.openStudentResultLink(
       nav,
