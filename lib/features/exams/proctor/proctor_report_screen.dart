@@ -136,7 +136,7 @@ class _ProctorReportScreenState extends State<ProctorReportScreen> {
     final reason = await showAppSheet<String>(
         context,
         (_) => ProctorReasonSheet(
-              title: unlock ? t('فتح الاختبار', 'Unlock the exam') : t('السماح بمحاولة أخرى', 'Allow another attempt'),
+              title: unlock ? t('فتح الاختبار له', 'Unlock the exam for them') : t('السماح بمحاولة أخرى', 'Allow another attempt'),
               hint: unlock ? t('مثال: انقطع الاتصال عن الطالب', 'For example: the student lost their connection') : t('مثال: عطل في جهاز الطالب', "For example: a fault on the student's device"),
               confirmLabel: unlock ? t('فتح', 'Unlock') : t('السماح', 'Allow'),
             ));

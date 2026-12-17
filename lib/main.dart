@@ -68,6 +68,7 @@ import 'package:flutter_education_app/features/attendance/attendance_store.dart'
 import 'package:flutter_education_app/features/attendance/attendance_teacher_banner.dart';
 import 'package:flutter_education_app/features/guest/guest_live_api.dart' show guestLiveTokenFromRoute, legacyHashRoute;
 import 'package:flutter_education_app/features/exams/guest/exam_invite_page.dart' show ExamInvitePage, ExamLinkOpener, examInviteTokenFromRoute, examLinkIdFromRoute;
+import 'package:flutter_education_app/features/exams/proctor/proctor_link.dart' show ProctorLinkOpener, proctorLinkFromRoute;
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_logic.dart' show certVerifyTokenFromRoute;
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_logic.dart' show isCertVerifyHomeRoute;
 import 'design/export/export_studio_api.dart' show exportLinkTokenFromRoute;
@@ -834,6 +835,9 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
     // /exam-invite#<token> — an invited guest's exam (D-2463): no account, outside _Guard, public routes only
     final inviteToken = examInviteTokenFromRoute(settings.name);
     if (inviteToken != null) return _fade(ExamInvitePage(token: inviteToken), settings);
+    // /exams/<id>/attempts/<attempt>/proctor — the teacher's lock e-mail: that attempt's report (D-2494)
+    final proctorLink = proctorLinkFromRoute(settings.name);
+    if (proctorLink != null) return _fade(_Guard(child: ProctorLinkOpener(link: proctorLink)), settings);
     // /exams/<id> — a student's exam invitation link: signed in, the exam opens as from the list
     final examLink = examLinkIdFromRoute(settings.name);
     if (examLink != null) return _fade(_Guard(child: ExamLinkOpener(examId: examLink)), settings);

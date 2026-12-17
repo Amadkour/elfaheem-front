@@ -28,6 +28,10 @@ const proctorUrgentKinds = {
 /// Leave kinds: each one stamps `away_since` on the server and starts the countdown.
 const proctorLeaveKinds = {'tab_switch', 'background', 'other_app'};
 
+/// The leave kinds of [config]: in the strict hall leaving full screen is one too (D-2490).
+Set<String> proctorLeaveKindsOf(ProctorConfig config) =>
+    config.fullscreenIsLeave ? {...proctorLeaveKinds, 'fullscreen_exit'} : proctorLeaveKinds;
+
 /// One action of an events / pulse reply, with the hall's extra fields.
 class ProctorAction {
   const ProctorAction(this.consequence, this.category, {this.count, this.max, this.lockIn, this.reason});
@@ -81,16 +85,20 @@ List<ProctorAction> proctorActionsOf(Map<String, dynamic> reply) {
 
 /// `POST /attempts/{aid}/pulse` → `{state, away_since, lock_in, actions}`.
 class PulseReply {
-  const PulseReply({required this.state, this.awaySince, this.lockIn, this.actions = const []});
+  const PulseReply({required this.state, this.awaySince, this.lockIn, this.awayLeft, this.actions = const []});
   final String state;
   final DateTime? awaySince;
   final int? lockIn;
+
+  /// The strict hall's total: the seconds of time away the sitting still has (null outside `leave.cumulative`).
+  final int? awayLeft;
   final List<ProctorAction> actions;
 
   factory PulseReply.fromJson(Map<String, dynamic> m) => PulseReply(
         state: '${m['state'] ?? ''}',
         awaySince: parseEngineUtc(m['away_since']),
         lockIn: m['lock_in'] == null ? null : asInt(m['lock_in']),
+        awayLeft: m['away_left'] == null ? null : asInt(m['away_left']),
         actions: proctorActionsOf(m),
       );
 
@@ -105,9 +113,13 @@ class PulseReply {
 class LeaveCountdown {
   LeaveCountdown._(this._clock, {required this.confirmed});
 
-  /// Started by the app before the server answered.
-  factory LeaveCountdown.provisional(ProctorLeave leave, {DateTime? receivedAt, Duration Function()? elapsed, DateTime Function()? now}) =>
-      LeaveCountdown._(_clockOf(leave.seconds, receivedAt, elapsed, now), confirmed: false);
+  /// Started by the app before the server answered. With a TOTAL time away (strict hall, `leave.cumulative`) it starts
+  /// from what the sitting still has ([awayLeft], the server's last word), never from the full allowance.
+  factory LeaveCountdown.provisional(ProctorLeave leave,
+          {int? awayLeft, DateTime? receivedAt, Duration Function()? elapsed, DateTime Function()? now}) =>
+      LeaveCountdown._(
+          _clockOf(leave.cumulative && awayLeft != null && awayLeft < leave.seconds ? awayLeft : leave.seconds, receivedAt, elapsed, now),
+          confirmed: false);
 
   /// From a server reply's `lock_in`, counted from the moment the reply arrived ([receivedAt]).
   factory LeaveCountdown.fromServer(int lockIn, {DateTime? receivedAt, Duration Function()? elapsed, DateTime Function()? now}) =>

@@ -342,11 +342,12 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
             if (await openExamLiveSettings(context, examId: widget.page.examId, title: widget.page.title)) _load();
           }),
           if (!AppConfig.disableList.contains('exam.proctor.report'))
-            IconButton(
+            // a labelled ghost, not an eye icon nobody read as the report (D-2495)
+            TextButton.icon(
                 key: const ValueKey('result.proctorReport'),
                 onPressed: () => openProctorReport(context, examId: widget.page.examId, examTitle: widget.page.title),
-                icon: const Icon(Icons.visibility_outlined),
-                tooltip: t('تقرير المراقبة', 'Proctoring report')),
+                icon: const Icon(Icons.shield_outlined),
+                label: Text(t('تقرير المراقبة', 'Proctoring report'), maxLines: 1, overflow: TextOverflow.ellipsis)),
           AppRefreshAction(onRefresh: () => _load()),
         ],
       ),

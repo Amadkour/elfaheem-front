@@ -174,7 +174,7 @@ HubStage hubInitialStage(AllExamsData d, {DateTime? now}) {
 
 // ─────────────────────────────── what needs the teacher now ───────────────────────────────
 
-enum HubAttentionKind { toCorrect, inCorrection, unpublished, drafts }
+enum HubAttentionKind { locked, toCorrect, inCorrection, unpublished, drafts }
 
 class HubAttention {
   const HubAttention(this.kind, this.count);
@@ -184,24 +184,40 @@ class HubAttention {
 
 /// Is [e] one of the exams an attention card stands for?
 bool hubInFocus(AllExam e, HubAttentionKind k) => switch (k) {
+      HubAttentionKind.locked => e.lockedAttempts > 0,
       HubAttentionKind.toCorrect => hubNeedsCorrection(e),
       HubAttentionKind.inCorrection => hubCorrectionOf(e) == HubCorrection.inProgress,
       HubAttentionKind.unpublished => hubUnpublished(e),
       HubAttentionKind.drafts => e.draft,
     };
 
+/// The exam's page shows «تقرير المراقبة» (D-2495): an online exam with an exam hall, or one with a locked student,
+/// once it left the draft state; never while `exam.proctor.report` is switched off.
+bool hubShowsProctorReport(AllExam e) =>
+    !e.draft && e.type == AllExamType.online && (e.proctored || e.lockedAttempts > 0) && !_off('exam.proctor.report');
+
 /// "Needs you now": most urgent first, only what is not zero. The grading cards need a server that sends `grading`;
-/// drafts are known from the status alone.
+/// drafts are known from the status alone, the locked students from `attempts.by_state` (D-2495). The locked card
+/// counts STUDENTS (attempts), every other card exams.
 List<HubAttention> hubAttention(AllExamsData d) {
-  int n(HubAttentionKind k) => d.exams.where((e) => hubInFocus(e, k)).length;
+  int n(HubAttentionKind k) => k == HubAttentionKind.locked
+      ? d.exams.fold(0, (sum, e) => sum + e.lockedAttempts)
+      : d.exams.where((e) => hubInFocus(e, k)).length;
   final flags = hubHasFlags(d);
   return [
     for (final k in HubAttentionKind.values)
-      if ((flags || k == HubAttentionKind.drafts) && n(k) > 0) HubAttention(k, n(k)),
+      if ((flags || k == HubAttentionKind.drafts || k == HubAttentionKind.locked) && n(k) > 0) HubAttention(k, n(k)),
   ];
 }
 
 String hubAttentionText(HubAttention a) => switch (a.kind) {
+      HubAttentionKind.locked => countText(a.count,
+          ar1: 'طالب واحد أُغلق اختباره لمخالفة قاعدة، ويحتاج أن تفتحه له',
+          ar2: 'طالبان أُغلق اختبارهما لمخالفة قاعدة، ويحتاجان أن تفتحه لهما',
+          arFew: '{n} طلاب أُغلقت اختباراتهم لمخالفة قاعدة، ويحتاجون أن تفتحها لهم',
+          arMany: '{n} طالباً أُغلقت اختباراتهم لمخالفة قاعدة، ويحتاجون أن تفتحها لهم',
+          en1: '1 student was locked out for a rule break and needs you to unlock the exam',
+          en: '{n} students were locked out for a rule break and need you to unlock the exam'),
       HubAttentionKind.toCorrect => countText(a.count,
           ar1: 'اختبار واحد به إجابات تنتظر تصحيحك',
           ar2: 'اختباران بهما إجابات تنتظر تصحيحك',
@@ -253,6 +269,7 @@ double? hubPassPercent(AllExamsData d) {
 }
 
 String hubAttentionAction(HubAttentionKind k) => switch (k) {
+      HubAttentionKind.locked => t('افتح تقرير المراقبة', 'Open the proctoring report'),
       HubAttentionKind.toCorrect => t('صحّح الآن', 'Grade now'),
       HubAttentionKind.inCorrection => t('أكمل التصحيح', 'Continue grading'),
       HubAttentionKind.unpublished => t('انشر النتائج', 'Publish results'),
@@ -261,6 +278,7 @@ String hubAttentionAction(HubAttentionKind k) => switch (k) {
 
 /// The short name of a card's exams, on the "Showing" line above the list it narrows.
 String hubFocusLabel(HubAttentionKind k) => switch (k) {
+      HubAttentionKind.locked => t('طلاب ينتظرون فتح الامتحان', 'Students waiting to be let back in'),
       HubAttentionKind.toCorrect => t('تنتظر التصحيح', 'Waiting for grading'),
       HubAttentionKind.inCorrection => t('تصحيح لم يكتمل', 'Grading not finished'),
       HubAttentionKind.unpublished => t('نتائج لم تُنشر', 'Results not published'),

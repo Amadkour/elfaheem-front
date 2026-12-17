@@ -190,7 +190,7 @@ class ProctorReportBody extends StatelessWidget {
           AppSpace.gapMd,
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
             if (report.locked)
-              AppButton.primary(key: const ValueKey('proctor.unlock'), label: t('فتح الاختبار', 'Unlock the exam'), icon: Icons.lock_open_rounded, busy: busy, onPressed: onUnlock == null ? null : () async => onUnlock!()),
+              AppButton.primary(key: const ValueKey('proctor.unlock'), label: t('فتح الاختبار له', 'Unlock the exam for them'), icon: Icons.lock_open_rounded, busy: busy, onPressed: onUnlock == null ? null : () async => onUnlock!()),
             AppButton.ghost(key: const ValueKey('proctor.retry'), label: t('السماح بمحاولة أخرى', 'Allow another attempt'), icon: Icons.replay_rounded, onPressed: busy || onRetry == null ? null : () async => onRetry!()),
           ]),
         ]),

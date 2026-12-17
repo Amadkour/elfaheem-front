@@ -30,7 +30,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asM
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
-import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show kProctorPresets;
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show kProctorPresets, newExamProctorPreset;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show staffOrgs;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
@@ -294,8 +294,10 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   }
 
   /// A new exam starts from the platform's (or the organization's) hall defaults; a platform that never chose one gives
-  /// `off`, and then the wizard proposes `standard` (device check + leave lock, owner decision 12). Custom defaults, or
-  /// a teacher who may not change the hall, keep what the server seeds (nothing is sent).
+  /// `off`, and then the wizard proposes the strict hall «صارم» (D-2493: the owner wants new proctored exams strict;
+  /// it was `standard`, owner decision 12), also over a `standard` default. While `exam.proctor.strict` is off it
+  /// proposes `standard`. Custom defaults, or a teacher who may not change the hall, keep what the server seeds
+  /// (nothing is sent).
   bool get _hallOn => !AppConfig.disableList.contains('exam.proctor');
 
   void _seedProctor() {
@@ -303,7 +305,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     final part = ExamPolicy.current.proctor;
     final d = part.defaults.preset;
     if (!part.limits.teacherCanChange || !kProctorPresets.contains(d)) return;
-    _plan.proctorPreset = d == 'off' ? 'standard' : d;
+    _plan.proctorPreset = newExamProctorPreset(d, strictOn: !AppConfig.disableList.contains('exam.proctor.strict'));
   }
 
   @override

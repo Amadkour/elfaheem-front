@@ -220,6 +220,7 @@
  "exam.proctor.face",
  "exam.proctor.leave_lock",
  "exam.proctor.report",
+ "exam.proctor.strict",
  "exam.question_void",
  "exam.results.datalab",
  "exam.results.import",
