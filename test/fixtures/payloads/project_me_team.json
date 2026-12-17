@@ -1,0 +1,100 @@
+{
+ "_source": {
+  "route": "GET /api/v1/courses/1/projects/13/me",
+  "uid": 6
+ },
+ "payload": {
+  "locked": false,
+  "project": {
+   "id": 13,
+   "course_id": 1,
+   "title": "GROUP-S",
+   "brief": "PRJ-BRIEF-QUOKKA",
+   "description": "# وصف\nDESC-AXOLOTL",
+   "status": "published",
+   "mode": "group",
+   "team_min": 2,
+   "team_max": 2,
+   "team_formation": "self",
+   "team_lock_at": null,
+   "workspace_kinds": [
+    "python",
+    "document"
+   ],
+   "opens_at": null,
+   "due_at": "2026-12-24T20:34:48Z",
+   "late_policy": "none",
+   "late_penalty_pct": null,
+   "late_cutoff_at": null,
+   "max_points": 20.0,
+   "grade_mode": "individual",
+   "show_rubric": true,
+   "position": 13,
+   "criteria": [
+    {
+     "id": 25,
+     "title": "CRIT-NARWHAL",
+     "description": "x",
+     "points": 12.0,
+     "position": 0
+    },
+    {
+     "id": 26,
+     "title": "التوثيق",
+     "description": null,
+     "points": 8.0,
+     "position": 1
+    }
+   ],
+   "attachments": []
+  },
+  "team": {
+   "id": 23,
+   "number": 1,
+   "name": "النجوم",
+   "solo": false,
+   "locked": false,
+   "members": [
+    {
+     "id": 6,
+     "name": "s2",
+     "avatar": null,
+     "role": "leader"
+    }
+   ],
+   "join_code": "G7YF84"
+  },
+  "workspace": {
+   "kinds": [
+    "python",
+    "document"
+   ],
+   "files": [
+    {
+     "path": "report.md",
+     "kind": "doc",
+     "language": "markdown",
+     "rev": 1,
+     "size": 83,
+     "updated_by": 5,
+     "updated_at": "2026-12-17T20:35:02Z"
+    },
+    {
+     "path": "starter_okapi.py",
+     "kind": "code",
+     "language": "python",
+     "rev": 1,
+     "size": 12,
+     "updated_by": 5,
+     "updated_at": "2026-12-17T20:35:02Z"
+    }
+   ]
+  },
+  "submissions": [],
+  "grade": null,
+  "can_submit": false,
+  "submit_block": "team_too_small",
+  "due_effective": "2026-12-24T20:34:48Z",
+  "state": "not_submitted"
+ }
+}

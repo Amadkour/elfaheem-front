@@ -125,6 +125,7 @@ charcoal ink — no blue, no mint.
 | attention count | `AttentionBadge(tabKey: AttentionTabs.x, child: …)` (tappable, opens the items) | `attention_badge.dart` |
 | language | `AppLanguageTile()` · `AppLanguageSegmented(current:, onChanged:)` | `app_language_switch.dart` |
 | table export | `showAppExportSheet(context, AppTableExport(…))` | `app_table_export.dart` |
+| code (D-2764) | `AppCodeTheme.of(context)` — the code face (`AppFonts.code`, JetBrains Mono, not a UI font) and the syntax inks from the live palette (keywords primary, strings accent, numbers success, comments light ink; each moved to AA on the editor's paper, no purple); the editor, console and markdown code blocks of the course projects (`features/courses/projects/workspace/`) | `app_code_theme.dart` |
 
 **Premium dashboard (D-631).** The wide shell now draws the sidebar's tabs in two groups ("General": the home tab;
 "Workspace": the rest), each under a soft tinted header with one line, the open tab a TINTED pill (an opaque blend of

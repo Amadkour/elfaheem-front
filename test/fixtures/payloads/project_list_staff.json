@@ -1,0 +1,251 @@
+{
+ "_source": {
+  "route": "GET /api/v1/courses/1/projects",
+  "uid": 2
+ },
+ "payload": {
+  "items": [
+   {
+    "id": 1,
+    "title": "PRJ-TITLE-ZEBRA",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-16T20:34:59Z",
+    "position": 1,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 2,
+     "teams": 2,
+     "submitted": 1,
+     "graded": 1,
+     "published": 1
+    }
+   },
+   {
+    "id": 2,
+    "title": "P2",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 2,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 1,
+     "teams": 1,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 3,
+    "title": "P3",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 3,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 1,
+     "teams": 1,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 4,
+    "title": "P4",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 4,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 5,
+     "teams": 4,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 5,
+    "title": "P5-HIDDEN",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 5,
+    "locked_visibility": "hidden",
+    "counts": {
+     "unlocked": 2,
+     "teams": 1,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 6,
+    "title": "P6",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 6,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 3,
+     "teams": 2,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 7,
+    "title": "LATE-NONE",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-15T08:34:57Z",
+    "position": 7,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 3,
+     "teams": 2,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 8,
+    "title": "LATE-ACCEPT",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-15T08:34:57Z",
+    "position": 8,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 3,
+     "teams": 2,
+     "submitted": 1,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 9,
+    "title": "LATE-PEN",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-15T08:34:57Z",
+    "position": 9,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 3,
+     "teams": 2,
+     "submitted": 1,
+     "graded": 1,
+     "published": 0
+    }
+   },
+   {
+    "id": 10,
+    "title": "LATE-CUT",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-15T08:34:57Z",
+    "position": 10,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 3,
+     "teams": 2,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 11,
+    "title": "GROUP-T",
+    "status": "archived",
+    "mode": "group",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 11,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 3,
+     "teams": 1,
+     "submitted": 1,
+     "graded": 1,
+     "published": 0
+    }
+   },
+   {
+    "id": 12,
+    "title": "GROUP-R",
+    "status": "published",
+    "mode": "group",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 12,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 6,
+     "teams": 2,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 13,
+    "title": "GROUP-S",
+    "status": "published",
+    "mode": "group",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 13,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 5,
+     "teams": 1,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 14,
+    "title": "P7",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 14,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 1,
+     "teams": 0,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   },
+   {
+    "id": 15,
+    "title": "P8",
+    "status": "published",
+    "mode": "individual",
+    "due_at": "2026-12-24T20:34:48Z",
+    "position": 15,
+    "locked_visibility": "card",
+    "counts": {
+     "unlocked": 1,
+     "teams": 0,
+     "submitted": 0,
+     "graded": 0,
+     "published": 0
+    }
+   }
+  ],
+  "can_manage": true
+ }
+}

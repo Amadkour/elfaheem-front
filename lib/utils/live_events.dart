@@ -180,6 +180,12 @@ class LiveEvents {
   static const liveCompanionRequest = 'live_companion_request';
   static const liveCompanionState = 'live_companion_state';
 
+  /// Course projects (D-2760, ../back features/courses/projects/events.py): a project changed ({course_id, project_id}) ·
+  /// a team submitted ({project_id, team_id, status}) · a teammate saved the workspace (to the other members only).
+  static const projectUpdated = 'project_updated';
+  static const projectSubmission = 'project_submission';
+  static const projectWorkspaceChanged = 'project_workspace_changed';
+
   /// The legacy silent pushes, sent with `type` (older server) as well as `event`.
   static const silentTypes = {complaints, transfers, payments, payouts};
 
@@ -214,6 +220,9 @@ class LiveEvents {
     accountApproval,
     gamesChampions,
     rewards,
+    projectUpdated,
+    projectSubmission,
+    projectWorkspaceChanged,
     showcaseUpdated,
   };
 

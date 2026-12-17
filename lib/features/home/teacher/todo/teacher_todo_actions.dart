@@ -41,13 +41,14 @@ Future<bool> openTodoAction(BuildContext context, TodoItem item) async {
       final id = n('course_id') ?? item.courseId;
       if (id == null) return false;
       final course = context.read<TeacherHomeProvider>().homeCourses.where((c) => c.id == id).firstOrNull;
+      final tab = '${a['tab'] ?? ''}'; // project_grading: the course on its Projects tab (D-2760)
       if (course == null) {
-        await AppNavigator.openModule('course_profile', targetId: id);
+        await AppNavigator.openModule(tab == 'projects' ? 'course_project' : 'course_profile', targetId: id);
       } else {
         await nav.push(MaterialPageRoute(
           builder: (_) => ChangeNotifierProvider(
             create: (_) => TeacherCourseScreenProvider(initialCourse: course),
-            child: deferredTeacherSessionsScreen(),
+            child: deferredTeacherSessionsScreen(initialTab: tab == 'projects' ? tab : null),
           ),
         ));
       }

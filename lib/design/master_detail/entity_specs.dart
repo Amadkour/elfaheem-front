@@ -848,7 +848,11 @@ Widget gradeBadge(GradeRow g) {
   return AppStatusBadge(label: mdPercent(g.percentage), tone: tone, dense: true);
 }
 
-IconData gradeIcon(String source) => source == 'assignment' ? Icons.assignment_outlined : Icons.quiz_outlined;
+IconData gradeIcon(String source) => switch (source) {
+      'assignment' => Icons.assignment_outlined,
+      'project' => Icons.rocket_launch_outlined, // a course project (D-2770): published grades only, no exam, no pass / fail
+      _ => Icons.quiz_outlined,
+    };
 
 /// "Quiz 1" · the course (or the student) · the date, its score as marks once it has them.
 Widget gradeRowFor(BuildContext context, GradeRow g, {EntityKind? ownerKind, bool link = true}) {

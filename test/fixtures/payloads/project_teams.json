@@ -1,0 +1,83 @@
+{
+ "_source": {
+  "route": "GET /api/v1/courses/1/projects/12/teams",
+  "uid": 4
+ },
+ "payload": {
+  "teams": [
+   {
+    "id": 21,
+    "number": 1,
+    "name": "",
+    "solo": false,
+    "locked": true,
+    "members": [
+     {
+      "id": 5,
+      "name": "s1",
+      "avatar": null,
+      "role": "leader",
+      "unlocked": true
+     },
+     {
+      "id": 8,
+      "name": "s4",
+      "avatar": null,
+      "role": "member",
+      "unlocked": true
+     },
+     {
+      "id": 7,
+      "name": "s3",
+      "avatar": null,
+      "role": "member",
+      "unlocked": true
+     }
+    ],
+    "due_override_at": null,
+    "reopen_until": null,
+    "status": "not_submitted"
+   },
+   {
+    "id": 22,
+    "number": 2,
+    "name": "",
+    "solo": false,
+    "locked": true,
+    "members": [
+     {
+      "id": 6,
+      "name": "s2",
+      "avatar": null,
+      "role": "leader",
+      "unlocked": true
+     },
+     {
+      "id": 9,
+      "name": "s5",
+      "avatar": null,
+      "role": "member",
+      "unlocked": true
+     }
+    ],
+    "due_override_at": null,
+    "reopen_until": null,
+    "status": "not_submitted"
+   }
+  ],
+  "unassigned": [
+   {
+    "id": 10,
+    "name": "s6",
+    "avatar": null,
+    "unlocked": false
+   },
+   {
+    "id": 11,
+    "name": "s7",
+    "avatar": null,
+    "unlocked": false
+   }
+  ]
+ }
+}

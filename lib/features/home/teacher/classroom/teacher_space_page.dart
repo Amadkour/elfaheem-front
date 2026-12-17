@@ -180,7 +180,7 @@ Widget _mark(BuildContext context, GradeRow g) {
 }
 
 Widget _assessment(BuildContext context, GradeRow g) {
-  final homework = g.source == 'assignment';
+  final homework = g.source == 'assignment' || g.source == 'project';
   return Row(mainAxisSize: MainAxisSize.min, children: [
     AppIconBox(
         icon: homework ? Icons.format_list_bulleted_rounded : Icons.check_box_outlined,

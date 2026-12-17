@@ -1,0 +1,194 @@
+{
+ "_source": {
+  "route": "GET /api/v1/courses/1/projects",
+  "uid": 5
+ },
+ "payload": {
+  "items": [
+   {
+    "id": 1,
+    "position": 1,
+    "locked": false,
+    "title": "PRJ-TITLE-ZEBRA",
+    "brief": "PRJ-BRIEF-QUOKKA",
+    "mode": "individual",
+    "status": "published",
+    "due_at": "2026-12-24T20:34:48Z",
+    "due_effective": "2026-12-24T20:34:48Z",
+    "state": "submitted",
+    "grade": null,
+    "team": {
+     "id": 1,
+     "number": 1,
+     "name": ""
+    }
+   },
+   {
+    "id": 2,
+    "position": 2,
+    "locked": true,
+    "requirements": [
+     {
+      "kind": "session_completed",
+      "ref_id": 3,
+      "done": false,
+      "label_ar": "أنهِ درس «الدرس الثالث»",
+      "label_en": "Finish the lesson “الدرس الثالث”",
+      "target": {
+       "type": "session",
+       "session_id": 3
+      }
+     }
+    ],
+    "unlocked_count": 0,
+    "total_count": 1
+   },
+   {
+    "id": 3,
+    "position": 3,
+    "locked": true,
+    "requirements": [
+     {
+      "kind": "exam_finished",
+      "ref_id": 902,
+      "done": false,
+      "label_ar": "أنهِ اختبارًا في هذه الدورة",
+      "label_en": "Finish an exam in this course",
+      "target": null
+     },
+     {
+      "kind": "material_completed",
+      "ref_id": 1,
+      "done": true,
+      "label_ar": "شاهد «شرائح الدرس»",
+      "label_en": "Complete “شرائح الدرس”",
+      "target": {
+       "type": "material",
+       "material_id": 1,
+       "session_id": 1
+      }
+     },
+     {
+      "kind": "material_completed",
+      "ref_id": 4,
+      "done": true,
+      "label_ar": "شاهد مادة في هذه الدورة",
+      "label_en": "Complete a material in this course",
+      "target": null
+     }
+    ],
+    "unlocked_count": 2,
+    "total_count": 3
+   },
+   {
+    "id": 4,
+    "position": 4,
+    "locked": false,
+    "title": "P4",
+    "brief": "PRJ-BRIEF-QUOKKA",
+    "mode": "individual",
+    "status": "published",
+    "due_at": "2026-12-24T20:34:48Z",
+    "due_effective": "2026-12-24T20:34:48Z",
+    "state": "not_submitted",
+    "grade": null,
+    "team": {
+     "id": 14,
+     "number": 4,
+     "name": ""
+    }
+   },
+   {
+    "id": 6,
+    "position": 6,
+    "locked": false,
+    "title": "P6",
+    "brief": "PRJ-BRIEF-QUOKKA",
+    "mode": "individual",
+    "status": "published",
+    "due_at": "2026-12-24T20:34:48Z",
+    "due_effective": "2026-12-24T20:34:48Z",
+    "state": "not_submitted",
+    "grade": null,
+    "team": {
+     "id": 15,
+     "number": 2,
+     "name": ""
+    }
+   },
+   {
+    "id": 7,
+    "position": 7,
+    "locked": false,
+    "title": "LATE-NONE",
+    "brief": "PRJ-BRIEF-QUOKKA",
+    "mode": "individual",
+    "status": "published",
+    "due_at": "2026-12-15T08:34:57Z",
+    "due_effective": "2026-12-15T08:34:57Z",
+    "state": "not_submitted",
+    "grade": null,
+    "team": {
+     "id": 16,
+     "number": 2,
+     "name": ""
+    }
+   },
+   {
+    "id": 8,
+    "position": 8,
+    "locked": false,
+    "title": "LATE-ACCEPT",
+    "brief": "PRJ-BRIEF-QUOKKA",
+    "mode": "individual",
+    "status": "published",
+    "due_at": "2026-12-15T08:34:57Z",
+    "due_effective": "2026-12-15T08:34:57Z",
+    "state": "not_submitted",
+    "grade": null,
+    "team": {
+     "id": 17,
+     "number": 2,
+     "name": ""
+    }
+   },
+   {
+    "id": 9,
+    "position": 9,
+    "locked": false,
+    "title": "LATE-PEN",
+    "brief": "PRJ-BRIEF-QUOKKA",
+    "mode": "individual",
+    "status": "published",
+    "due_at": "2026-12-15T08:34:57Z",
+    "due_effective": "2026-12-15T08:34:57Z",
+    "state": "not_submitted",
+    "grade": null,
+    "team": {
+     "id": 18,
+     "number": 2,
+     "name": ""
+    }
+   },
+   {
+    "id": 10,
+    "position": 10,
+    "locked": false,
+    "title": "LATE-CUT",
+    "brief": "PRJ-BRIEF-QUOKKA",
+    "mode": "individual",
+    "status": "published",
+    "due_at": "2026-12-15T08:34:57Z",
+    "due_effective": "2026-12-15T08:34:57Z",
+    "state": "not_submitted",
+    "grade": null,
+    "team": {
+     "id": 19,
+     "number": 2,
+     "name": ""
+    }
+   }
+  ],
+  "can_manage": false
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "_source": {
+  "route": "GET /api/v1/courses/1/projects/1/me",
+  "uid": 5
+ },
+ "payload": {
+  "id": 1,
+  "position": 1,
+  "locked": true,
+  "requirements": [
+   {
+    "kind": "exam_passed",
+    "ref_id": 900,
+    "done": false,
+    "label_ar": "اجتز اختبار «اختبار الوحدة الأولى»",
+    "label_en": "Pass the exam “اختبار الوحدة الأولى”",
+    "target": {
+     "type": "exam",
+     "exam_id": 900
+    }
+   },
+   {
+    "kind": "session_completed",
+    "ref_id": 2,
+    "done": false,
+    "label_ar": "أنهِ الدروس حتى «الدرس الثاني»",
+    "label_en": "Finish the lessons up to “الدرس الثاني”",
+    "target": {
+     "type": "session",
+     "session_id": 2
+    }
+   }
+  ],
+  "unlocked_count": 0,
+  "total_count": 2
+ }
+}

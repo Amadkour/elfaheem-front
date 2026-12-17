@@ -1,0 +1,137 @@
+{
+ "_source": {
+  "route": "PUT /api/v1/courses/1/projects/1/teams/1/grade",
+  "uid": 3
+ },
+ "payload": {
+  "project_rubric": {
+   "criteria": [
+    {
+     "id": 1,
+     "title": "CRIT-NARWHAL",
+     "description": "x",
+     "points": 12.0,
+     "position": 0
+    },
+    {
+     "id": 2,
+     "title": "التوثيق",
+     "description": null,
+     "points": 8.0,
+     "position": 1
+    }
+   ],
+   "max_points": 20.0,
+   "grade_mode": "same",
+   "show_rubric": true,
+   "late_policy": "none",
+   "late_penalty_pct": null
+  },
+  "team": {
+   "id": 1,
+   "number": 1,
+   "name": "",
+   "solo": true,
+   "locked": false,
+   "members": [
+    {
+     "id": 5,
+     "name": "s1",
+     "avatar": null,
+     "role": "leader",
+     "unlocked": true
+    }
+   ],
+   "due_override_at": null,
+   "reopen_until": null,
+   "status": "graded"
+  },
+  "submission": {
+   "id": 2,
+   "number": 2,
+   "submitted_at": "2026-12-17T20:34:56Z",
+   "submitted_by": 5,
+   "late_days": 0,
+   "status": "graded",
+   "note": null,
+   "return_note": null,
+   "reopen_until": null
+  },
+  "files": [
+   {
+    "path": "report.md",
+    "kind": "doc",
+    "language": "markdown",
+    "size": 83,
+    "content": "# عنوان المشروع\n\n## الفكرة\n\n## الخطوات\n\n## النتائج\n"
+   },
+   {
+    "path": "starter_okapi.py",
+    "kind": "code",
+    "language": "python",
+    "size": 12,
+    "content": "print('hi')\n"
+   }
+  ],
+  "history": [
+   {
+    "id": 2,
+    "number": 2,
+    "submitted_at": "2026-12-17T20:34:56Z",
+    "submitted_by": 5,
+    "late_days": 0,
+    "status": "graded",
+    "note": null,
+    "return_note": null,
+    "reopen_until": null
+   },
+   {
+    "id": 1,
+    "number": 1,
+    "submitted_at": "2026-12-17T20:34:56Z",
+    "submitted_by": 5,
+    "late_days": 0,
+    "status": "superseded",
+    "note": "أول تسليم",
+    "return_note": null,
+    "reopen_until": null
+   }
+  ],
+  "contribution": [
+   {
+    "student": {
+     "id": 5,
+     "name": "s1",
+     "avatar": null
+    },
+    "saves": 0,
+    "runs": 0,
+    "files": 0,
+    "versions": 0,
+    "submissions": 2,
+    "last_at": "2026-12-17T20:34:56Z"
+   }
+  ],
+  "grades": [
+   {
+    "student_id": 5,
+    "scores": {
+     "1": 10.0,
+     "2": 6.0
+    },
+    "subtotal": 16.0,
+    "penalty_auto": 0.0,
+    "penalty": 0.0,
+    "penalty_override_reason": null,
+    "final": 16.0,
+    "feedback": "عمل جيد",
+    "private_note": "PRIVATE-NOTE-IBIS",
+    "graded_by": 3,
+    "graded_at": "2026-12-17T20:34:58Z",
+    "published_at": null
+   }
+  ],
+  "suggested_penalty": 0.0,
+  "version": 1
+ }
+}

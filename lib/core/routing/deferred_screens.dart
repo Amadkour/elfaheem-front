@@ -65,6 +65,10 @@ import 'package:flutter_education_app/features/data_lab/data_lab_screen.dart' de
 import 'package:flutter_education_app/features/live/room/join_args.dart' show JoinArgs;
 import 'package:flutter_education_app/features/live/room/prejoin.dart' deferred as prejoin;
 import 'package:flutter_education_app/features/sessions/teacher/sessions_screen.dart' deferred as sessions;
+import 'package:flutter_education_app/features/courses/projects/grading/prj_grading_page.dart' deferred as prj_grading;
+import 'package:flutter_education_app/features/courses/projects/prj_api.dart' show PrjApi, RemotePrjApi;
+import 'package:flutter_education_app/features/courses/projects/prj_models.dart' show PrjMe, PrjMeUnlocked;
+import 'package:flutter_education_app/features/courses/projects/workspace/prj_workspace_page.dart' deferred as prj_workspace;
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_models.dart' show TodoItem;
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_page.dart' deferred as teacher_todo;
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' deferred as chat_page;
@@ -453,6 +457,24 @@ Widget deferredTeacherSessionsScreen({bool? expandDetails, CourseProfileHub? pro
     id: 'sessions',
     load: sessions.loadLibrary,
     builder: (_) => sessions.TeacherSessionsScreen(expandDetails: expandDetails, profileHub: profileHub, initialTab: initialTab));
+
+/// Course projects (D-2760): the workspace (the code editor and the runner come with it) and the grading page, one part
+/// each; the project lists, the student page and the staff panel stay eager (no editor in them).
+Widget deferredPrjWorkspace({
+  required int courseId,
+  required int projectId,
+  PrjMeUnlocked? me,
+  Widget? help,
+  Future<PrjMe?> Function(BuildContext context, PrjMeUnlocked me)? onSubmit,
+}) => DeferredPage(
+    id: 'prj_workspace',
+    load: prj_workspace.loadLibrary,
+    builder: (_) => prj_workspace.PrjWorkspacePage(courseId: courseId, projectId: projectId, me: me, help: help, onSubmit: onSubmit));
+
+Widget deferredPrjGrading({required int courseId, required int projectId, required String title, Widget? help, PrjApi? api}) => DeferredPage(
+    id: 'prj_grading',
+    load: prj_grading.loadLibrary,
+    builder: (_) => prj_grading.PrjGradingPage(courseId: courseId, projectId: projectId, api: api ?? RemotePrjApi(), title: title, help: help));
 
 /// The teacher's whole to-do list (D-303).
 Widget deferredTeacherTodoPage() => DeferredPage(id: 'teacher_todo', load: teacher_todo.loadLibrary, builder: (_) => teacher_todo.TeacherTodoPage());

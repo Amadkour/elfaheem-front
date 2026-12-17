@@ -27,7 +27,7 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-import 'package:flutter_education_app/config/app_config.dart' show Trans;
+import 'package:flutter_education_app/config/app_config.dart' show AppConfig, Trans;
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -97,6 +97,8 @@ class SubjectSpace extends StatefulWidget {
     this.onSchedule,
     this.onExams,
     this.examsNote,
+    this.onProjects,
+    this.projectsNote,
     this.onAttendance,
     this.attendanceNote,
     this.extras = const [],
@@ -173,6 +175,10 @@ class SubjectSpace extends StatefulWidget {
   final VoidCallback? onSchedule;
   final VoidCallback? onExams;
   final String? examsNote;
+
+  /// The course's projects (D-2760): a tool next to the exams; null = the course has none to show.
+  final VoidCallback? onProjects;
+  final String? projectsNote;
   final VoidCallback? onAttendance;
   final String? attendanceNote;
 
@@ -549,6 +555,15 @@ class _SubjectSpaceState extends State<SubjectSpace> {
               onTap: w.onExams!,
               accent: AppAccent.grape,
               featureKey: 'exams',
+            ),
+          if (w.onProjects != null)
+            SubjectTool(
+              icon: Icons.rocket_launch_outlined,
+              label: AppConfig.lang == 'ar' ? 'مشاريع المادة' : 'Subject projects',
+              note: w.projectsNote,
+              onTap: w.onProjects!,
+              accent: AppAccent.sky,
+              featureKey: 'course.projects',
             ),
           if (w.onAttendance != null)
             SubjectTool(

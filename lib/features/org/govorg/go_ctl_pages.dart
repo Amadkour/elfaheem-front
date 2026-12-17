@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
 import '../../admin/admin_common.dart' show askText;
@@ -251,7 +252,7 @@ class GoCtlScopeBody extends StatelessWidget {
           if (onGrid != null) AppButton(label: gs('ct_grid'), icon: Icons.grid_view_rounded, variant: AppButtonVariant.ghost, onPressed: onGrid),
           if (onPresence != null) AppButton(label: gs('ct_presence'), icon: Icons.event_available_rounded, variant: AppButtonVariant.ghost, onPressed: onPresence),
           if (onEnvelopes != null) AppButton(label: gs('ct_envelopes'), icon: Icons.inventory_2_rounded, variant: AppButtonVariant.ghost, onPressed: onEnvelopes),
-          if (onCheckin != null) AppButton(label: gs('ct_checkin'), icon: Icons.login_rounded, variant: AppButtonVariant.secondary, onPressed: onCheckin),
+          if (onCheckin != null) AppButton(label: gs('ct_checkin'), icon: DirIcons.login, variant: AppButtonVariant.secondary, onPressed: onCheckin),
         ]),
       ),
       _gap,
