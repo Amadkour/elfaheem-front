@@ -21,13 +21,15 @@ import 'go_fin_pages.dart' show goFinHomeCards;
 import 'go_hr_pages.dart' show goHrHomeCards;
 import 'go_pg_pages.dart' show GoPgHomeCards;
 import 'go_slc_pages.dart' show GoSlcHomeCards;
-import 'go_space_pages.dart' show GoSpaceHomeCards;
+import 'go_space_pages.dart' show GoSpaceHomeCards, GoTtTurnCard, GoVersionsPage;
 import 'go_ctl_pages.dart' show GoCtlHomeCards;
 import 'go_prw_pages.dart' show GoPrwHomeCards;
 import 'go_ov_pages.dart' show GoLeadZone, GoOvStaffCards, goOvAdminTiles;
 import 'go_sa_pages.dart' show GoSaJourneyCard;
 import 'go_unit_page.dart';
 import 'go_wizard_page.dart';
+import 'timetable/go_tt_build.dart' show goTtS;
+import 'timetable/go_tt_page.dart' show openGoTtMyWeek;
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
 
@@ -56,6 +58,14 @@ class GoHomePage extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
         ],
         GoSaJourneyCard(orgId: orgId),
+        GoTtTurnCard(orgId: orgId),
+        AppActionCard(icon: Icons.calendar_month_rounded, title: goTtS('gov_tt_my_title', 'جدولي', 'My timetable'), subtitle: goTtS('gov_tt_my_sub', 'محاضراتك هذا الأسبوع من الجدول المنشور', 'Your meetings this week from the published timetable'), onTap: () => openGoTtMyWeek(context, orgId)),
+        const SizedBox(height: AppSpace.sm),
+        // the planner's own work one tap from the faculty home, not three levels down in the unit (T11)
+        if (me.units.any((u) => u.templateKeys.contains('planning_timetabling'))) ...[
+          AppActionCard(icon: Icons.calendar_view_week_rounded, title: gs('tt_title'), subtitle: gs('tt_sub'), onTap: () => goPush(context, GoVersionsPage(orgId: orgId))),
+          const SizedBox(height: AppSpace.sm),
+        ],
         GoAcadHomeCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
         GoSpaceHomeCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
         GoCtlHomeCards(orgId: orgId),

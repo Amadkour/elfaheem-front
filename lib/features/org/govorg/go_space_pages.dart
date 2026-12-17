@@ -22,6 +22,8 @@ import 'go_models.dart';
 import 'go_requests_pages.dart' show GoRequestPage;
 import 'go_space_api.dart';
 import 'go_space_models.dart';
+import 'timetable/go_tt_page.dart' show GoTtPage;
+import 'timetable/go_tt_build.dart' show goTtS;
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
 const _gap = SizedBox(height: AppSpace.sm);
@@ -927,12 +929,67 @@ class GoVersionsPage extends StatelessWidget {
           builder: (context, vs, reload) => GoVersionsBody(
             versions: vs,
             onOpen: (v) async {
-              await goPush(context, GoBuilderPage(orgId: orgId, versionId: v.id));
+              await goPush(context, GoTtPage(orgId: orgId, versionId: v.id, termName: v.name));
               await reload();
             },
           ),
         ),
       );
+}
+
+/// The faculty home's «جدول بانتظارك» card: shown only while a timetable version waits on the caller (a
+/// department head's sign-off, the planner's hand-over, the leadership's approval or publish), so the person whose
+/// turn it is finds it without a link and without the planning unit's pages (T11). Hidden on any error.
+class GoTtTurnCard extends StatefulWidget {
+  const GoTtTurnCard({super.key, required this.orgId});
+
+  final int orgId;
+
+  @override
+  State<GoTtTurnCard> createState() => _GoTtTurnCardState();
+}
+
+class _GoTtTurnCardState extends State<GoTtTurnCard> {
+  GoTtVersion? _v;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final vs = await GoSpaceApi(widget.orgId).versions();
+      final v = vs.where((x) => x.myTurn).firstOrNull;
+      if (mounted) setState(() => _v = v);
+    } on Object catch (_) {
+      if (mounted) setState(() => _v = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _v;
+    if (v == null) return const SizedBox.shrink();
+    final sub = switch (v.status) {
+      'department_review' => goTtS('gov_tt_turn_sign', 'جدول الفصل بانتظار توقيع قسمك أو إرساله للجنة', 'The term timetable waits for your department\'s sign-off or hand-over'),
+      'committee_review' => goTtS('gov_tt_turn_approve', 'جدول الفصل بانتظار اعتمادك', 'The term timetable waits for your approval'),
+      _ => goTtS('gov_tt_turn_publish', 'جدول الفصل معتمد وجاهز للنشر', 'The term timetable is approved and ready to publish'),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      child: AppActionCard(
+        icon: Icons.pending_actions_rounded,
+        title: v.name.isEmpty ? gs('tt_title') : v.name,
+        subtitle: sub,
+        onTap: () async {
+          await goPush(context, GoTtPage(orgId: widget.orgId, versionId: v.id, termName: v.name));
+          await _load();
+        },
+      ),
+    );
+  }
 }
 
 /// The builder: day sections × period rows (phones get a list, never a wide grid), the tray of unplaced

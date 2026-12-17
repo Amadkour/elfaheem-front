@@ -1,0 +1,14 @@
+{
+  "id": "gov_tt_my_week",
+  "group": "organization",
+  "roles": ["student", "teacher", "org-admin", "org-staff"],
+  "name_ar": "جدولي",
+  "name_en": "My timetable",
+  "summary_ar": "عرض للقراءة فقط لأسبوعك من جدول الكلية المنشور: مواعيد اللقاءات والقاعات، مع وسم الأسبوع الفردي أو الزوجي، وشارة «مبدئي» للطالب قبل تثبيت التسجيل.",
+  "summary_en": "A read-only view of your own week from the published faculty timetable: meeting times and rooms, with odd / even week labels and a «Provisional» badge for a student whose registration is not final.",
+  "place_ar": "الكلية > الجدول > جدولي",
+  "place_en": "Faculty > Timetable > My timetable",
+  "steps_ar": ["افتح صفحة الجدول من الكلية.", "اختر «جدولي».", "تنقَّل بين الأسابيع بالسهمين أو ارجع إلى «هذا الأسبوع»."],
+  "steps_en": ["Open the timetable from the faculty page.", "Choose «My timetable».", "Move between weeks with the arrows, or return to «This week»."],
+  "kill_switch_keys": ["org.gov_org"]
+}

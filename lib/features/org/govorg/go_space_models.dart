@@ -338,7 +338,7 @@ class GoQrCard {
 // ═════ timetable ═════
 
 class GoTtVersion {
-  const GoTtVersion({required this.id, this.number = 1, this.revision = 0, this.status = 'draft', this.name = '', this.councilRef, this.canUndo = false, this.signoffs = const {}});
+  const GoTtVersion({required this.id, this.number = 1, this.revision = 0, this.status = 'draft', this.name = '', this.councilRef, this.canUndo = false, this.signoffs = const {}, this.myTurn = false});
 
   factory GoTtVersion.fromJson(Map<String, dynamic> j) => GoTtVersion(
         id: asInt(j['id']),
@@ -349,6 +349,7 @@ class GoTtVersion {
         councilRef: asStrOrNull(j['council_ref']),
         canUndo: asBool(j['can_undo']),
         signoffs: {for (final e in asMap(j['signoffs']).entries) int.tryParse(e.key) ?? 0: asStr(asMap(e.value)['ref'])},
+        myTurn: asBool(j['my_turn']),
       );
 
   final int id;
@@ -359,6 +360,9 @@ class GoTtVersion {
   final String? councilRef;
   final bool canUndo;
   final Map<int, String> signoffs;
+
+  /// The review waits on the caller now (a department head's sign-off, the planner, the leadership): T11.
+  final bool myTurn;
 }
 
 class GoPlacement {

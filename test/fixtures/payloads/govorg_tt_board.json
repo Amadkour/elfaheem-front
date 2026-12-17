@@ -1,0 +1,9 @@
+{"version":{"id":7,"schedule_id":70,"term_id":3,"number":1,"revision":4,"status":"draft","name":"جدول الفصل الأول","can_undo":true,"can_redo":false},
+ "revision":4,"days":["sat","sun","mon"],
+ "periods":[{"id":1,"label":"1","from":"08:00","to":"08:50"},{"id":2,"label":"2","from":"09:00","to":"09:50"}],
+ "placements":[{"slot_id":11,"key":"ga5.1","period_ids":[1],"activity_id":5,"title":"قواعد البيانات","kind":"lecture","day":"sun","period_id":1,"room_id":2,"room":"مدرج 1","locked":false,"parity":null,"groups":["الفرقة 2"],"instructor_ids":[9]},
+  {"slot_id":12,"key":"ga6.1","period_ids":[2],"activity_id":6,"title":"الشبكات","kind":"lecture","day":"mon","period_id":2,"room_id":3,"room":"مدرج 2","locked":true,"parity":"odd","groups":["الفرقة 2"],"instructor_ids":[9]}],
+ "tray":[{"id":8,"title":"نظم التشغيل","left":1}],
+ "findings":[{"code":"load_excess","severity":"soft","keys":["ga5.1"],"activity_ids":[5],"day":"sun","period_ids":[1],"room_id":2,"ref":null,"who":9,"dates":null,"text_ar":"النصاب زائد","text_en":"Load above quota","fixes":[{"kind":"move","label_ar":"انقل «الشبكات» إلى الاثنين — الفترة 1","label_en":"Move to Monday, period 1","ops":[{"op":"move","key":"ga6.1","day":"mon","period_id":1}]}]}],
+ "locks":["ga6.1"],"can_undo":true,"can_redo":false,"can_edit":true,
+ "health":{"hard":0,"soft":1,"unplaced":1,"ready":false}}
