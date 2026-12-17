@@ -12,6 +12,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_table_export.dart' show AppColType, AppExportColumn, AppStatusTone, AppTableExport, AppTotal;
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asDouble, asInt, asMap, asMapList, t;
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_insights.dart';
@@ -48,6 +49,7 @@ class ResultEntry {
     this.imported = false,
     this.form = '',
     this.questions = const [],
+    this.info = const {},
   });
 
   final String key;
@@ -61,6 +63,9 @@ class ResultEntry {
   final bool imported;
   final String form;
   final List<ResultQuestionMark> questions;
+
+  /// The information fields the student filled in (back D-2730), `{key: value}`.
+  final Map<String, String> info;
 
   bool get graded => state == ResultState.graded && percent != null;
   bool get open => state == ResultState.open;
@@ -163,7 +168,11 @@ class ResultsBoard {
     this.questionCount = 0,
     this.passingPercent = 50,
     this.courseIds = const [],
+    this.infoColumns = const [],
   });
+
+  /// The information fields' columns (back D-2730): the exam's list, then keys only old attempts hold.
+  final List<InfoColumn> infoColumns;
 
   /// `[home, …extras]` of a shared exam (empty or one id: not shared): the results can be filtered by course.
   final List<int> courseIds;
@@ -261,6 +270,7 @@ class ResultsBoard {
         passed: r.passed,
         form: s?.formText == '—' ? '' : (s?.formText ?? ''),
         questions: perQuestion[r.attemptId] ?? const [],
+        info: r.info,
       );
     });
 
@@ -307,6 +317,7 @@ class ResultsBoard {
       questionCount: view.questionCount,
       passingPercent: d.passingPercent,
       courseIds: parseSharedInfo(exam).courseIds,
+      infoColumns: infoColumnsOf(examInfoFieldsOf(settings['info_fields']), [for (final e in entries) e.info]),
     );
   }
 }
@@ -558,6 +569,7 @@ AppTableExport examHubResultsExport(ResultsBoard b) {
     columns: [
       AppExportColumn('student', b.anonymous ? t('الرمز', 'Code') : t('الطالب', 'Student'), locked: true),
       if (hasForms) AppExportColumn('form', t('النموذج', 'Form')),
+      for (final c in b.infoColumns) AppExportColumn('info.${c.key}', c.label),
       AppExportColumn('score', t('الدرجة', 'Score'), type: AppColType.number, decimals: 2),
       AppExportColumn('max', t('من', 'Out of'), type: AppColType.number, decimals: 2),
       AppExportColumn('percentage', t('النسبة', 'Percent'), type: AppColType.percent, total: AppTotal.average),
@@ -580,6 +592,7 @@ AppTableExport examHubResultsExport(ResultsBoard b) {
         {
           'student': e.name,
           if (hasForms) 'form': e.form,
+          for (final c in b.infoColumns) 'info.${c.key}': e.info[c.key] ?? '',
           'score': e.score,
           'max': e.maxScore,
           'percentage': e.percent,

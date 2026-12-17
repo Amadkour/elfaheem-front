@@ -2,27 +2,41 @@
 // checkbox per rule, «ابدأ الاختبار» off until every rule is ticked. It pops with the ticked rules (the start sends them
 // as `rules_ack`), or null when the student goes back. The words and the rules are in exam_rules.dart; the body is a
 // plain-values widget ([ExamRulesBody]) the layout harness pumps.
+// The same page asks the exam's information fields (back D-2730) under the rules, or alone when the exam has no rules:
+// [ExamRulesScreen.openStart] pops with both.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
+import 'package:flutter_education_app/features/exams/exam_info_fields_widgets.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/proctor/exam_rules.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
+/// What the start page gives back: the ticked rules and the information fields' values.
+typedef ExamStartAnswers = ({List<ExamRule> rules, Map<String, String> info});
+
 class ExamRulesScreen extends StatefulWidget {
-  const ExamRulesScreen({super.key, required this.rules, this.examTitle = ''});
+  const ExamRulesScreen({super.key, required this.rules, this.examTitle = '', this.infoFields = const [], this.initialInfo = const {}});
   final List<ExamRule> rules;
   final String examTitle;
+  final List<ExamInfoField> infoFields;
+  final Map<String, String> initialInfo;
 
   /// → the accepted rules, or null (the student went back).
-  static Future<List<ExamRule>?> open(BuildContext context, {required List<ExamRule> rules, String examTitle = ''}) =>
-      Navigator.of(context, rootNavigator: true).push<List<ExamRule>>(MaterialPageRoute(
+  static Future<List<ExamRule>?> open(BuildContext context, {required List<ExamRule> rules, String examTitle = ''}) async =>
+      (await openStart(context, rules: rules, examTitle: examTitle))?.rules;
+
+  /// The rules and the information fields on one page → both, or null (the student went back).
+  static Future<ExamStartAnswers?> openStart(BuildContext context,
+          {required List<ExamRule> rules, String examTitle = '', List<ExamInfoField> infoFields = const [], Map<String, String> initialInfo = const {}}) =>
+      Navigator.of(context, rootNavigator: true).push<ExamStartAnswers>(MaterialPageRoute(
         fullscreenDialog: true,
         settings: const RouteSettings(name: '/exam_rules'),
-        builder: (_) => ExamRulesScreen(rules: rules, examTitle: examTitle),
+        builder: (_) => ExamRulesScreen(rules: rules, examTitle: examTitle, infoFields: infoFields, initialInfo: initialInfo),
       ));
 
   @override
@@ -31,20 +45,35 @@ class ExamRulesScreen extends StatefulWidget {
 
 class _ExamRulesScreenState extends State<ExamRulesScreen> {
   late final RulesTicks _ticks = RulesTicks(widget.rules);
+  late Map<String, String> _info = Map.of(widget.initialInfo);
+  bool _showErrors = false;
 
   @override
-  Widget build(BuildContext context) => BasePage(
-        key: const ValueKey('exam.rules'),
-        appBar: AppHeader(title: t('قواعد الاختبار', 'Exam rules')),
-        child: ExamRulesBody(
-          rules: widget.rules,
-          ticked: {for (final r in widget.rules) if (_ticks.ticked(r.id)) r.id},
-          examTitle: widget.examTitle,
-          onToggle: (id) => setState(() => _ticks.toggle(id)),
-          onStart: () => Navigator.of(context).pop(widget.rules),
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final fields = widget.infoFields;
+    return BasePage(
+      key: const ValueKey('exam.rules'),
+      appBar: AppHeader(title: widget.rules.isEmpty ? t('قبل ما تبدأ', 'Before you start') : t('قواعد الاختبار', 'Exam rules')),
+      child: ExamRulesBody(
+        rules: widget.rules,
+        ticked: {for (final r in widget.rules) if (_ticks.ticked(r.id)) r.id},
+        examTitle: widget.examTitle,
+        infoForm: fields.isEmpty
+            ? null
+            : ExamInfoFieldsForm(fields: fields, values: _info, showErrors: _showErrors, onChanged: (v) => setState(() => _info = v)),
+        infoReady: infoValuesReady(fields, _info),
+        onToggle: (id) => setState(() => _ticks.toggle(id)),
+        onStart: () {
+          if (!infoValuesReady(fields, _info)) {
+            setState(() => _showErrors = true);
+            return;
+          }
+          Navigator.of(context).pop<ExamStartAnswers>((rules: widget.rules, info: _info));
+        },
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+    );
+  }
 }
 
 IconData _ruleIcon(String id) => switch (id) {
@@ -109,6 +138,8 @@ class ExamRulesBody extends StatelessWidget {
     this.onToggle,
     this.onStart,
     this.onBack,
+    this.infoForm,
+    this.infoReady = true,
   });
   final List<ExamRule> rules;
   final Set<String> ticked;
@@ -116,7 +147,13 @@ class ExamRulesBody extends StatelessWidget {
   final ValueChanged<String>? onToggle;
   final VoidCallback? onStart, onBack;
 
-  bool get _all => rules.isNotEmpty && rules.every((r) => ticked.contains(r.id));
+  /// The information fields' form (D-2730) under the rules, or null.
+  final Widget? infoForm;
+
+  /// Every required information field filled (the Start tap shows what is missing otherwise).
+  final bool infoReady;
+
+  bool get _all => (rules.isNotEmpty || infoForm != null) && rules.every((r) => ticked.contains(r.id));
 
   @override
   Widget build(BuildContext context) {
@@ -136,17 +173,23 @@ class ExamRulesBody extends StatelessWidget {
               Text(examTitle, style: AppType.label(context).copyWith(color: c.textMedium)),
             ],
             const SizedBox(height: AppSpace.xxs),
-            Text(
-              t('هذا الاختبار مراقَب. اقرأ كل قاعدة وأكّدها بعلامة؛ الاختبار ما يبدأ لين تأكّدها كلها.',
-                  'This exam is proctored. Read each rule and tick it; the exam starts only once every rule is ticked.'),
-              style: AppType.body(context).copyWith(color: c.textMedium, height: 1.6),
-            ),
+            if (rules.isNotEmpty)
+              Text(
+                t('هذا الاختبار مراقَب. اقرأ كل قاعدة وأكّدها بعلامة؛ الاختبار ما يبدأ لين تأكّدها كلها.',
+                    'This exam is proctored. Read each rule and tick it; the exam starts only once every rule is ticked.'),
+                style: AppType.body(context).copyWith(color: c.textMedium, height: 1.6),
+              ),
             AppSpace.gapMd,
             for (final r in rules) ...[
               ExamRuleTile(rule: r, ticked: ticked.contains(r.id), onToggle: toggle == null ? null : () => toggle(r.id)),
               AppSpace.gapSm,
             ],
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (infoForm != null) ...[
+              if (rules.isNotEmpty) AppSpace.gapSm,
+              AppCard(key: const ValueKey('rules.info'), child: infoForm!),
+              AppSpace.gapMd,
+            ],
+            if (rules.isNotEmpty) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(Icons.lock_outline_rounded, size: AppIconSize.sm, color: c.textMedium),
               const SizedBox(width: AppSpace.xs),
               Expanded(
@@ -168,9 +211,13 @@ class ExamRulesBody extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.xs),
             Text(
-              _all
-                  ? t('أكّدت كل القواعد', 'Every rule is ticked')
-                  : t('أكّدت $done من ${rules.length}', '$done of ${rules.length} ticked'),
+              !_all
+                  ? t('أكّدت $done من ${rules.length}', '$done of ${rules.length} ticked')
+                  : !infoReady
+                      ? t('كمّل البيانات المطلوبة', 'Fill in the required details')
+                      : rules.isEmpty
+                          ? t('بياناتك جاهزة', 'Your details are ready')
+                          : t('أكّدت كل القواعد', 'Every rule is ticked'),
               textAlign: TextAlign.center,
               style: AppType.meta(context).copyWith(color: c.textMedium),
             ),

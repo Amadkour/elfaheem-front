@@ -6,7 +6,7 @@
 //   GET /api/v1/exam/exams/{id}/live-settings   → LiveSettings (`editable` says what may change now)
 //   PUT /api/v1/exam/exams/{id}/live-settings   {starts_at?, ends_at?, duration_minutes?, extra_minutes?, passcode?,
 //        max_attempts?, results_policy?, results_view?, show_explanations?, shuffle_questions?, shuffle_options?,
-//        expected_version}  → the same + {changed, moved}
+//        info_fields?, expected_version}  → the same + {changed, moved}
 //
 // A student sitting the exam gets a later end at once and an earlier one never under now + 2 minutes; the engine tells
 // the sitting through `job_updated {kind: exam_settings, id: <attempt id>}` (exam_taking_screen.dart follows it).
@@ -17,6 +17,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show engineIso, parseEngineUtc;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult, ExamEngineApi, engineCall;
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart' show examPolicyCodeText;
 
 /// The live event kind a sitting and the owner's open pages follow.
@@ -43,6 +44,7 @@ class LiveSettings {
     this.sitting = 0,
     this.started = false,
     this.editable = const {},
+    this.infoFields = const [],
   });
 
   final int examId;
@@ -59,6 +61,9 @@ class LiveSettings {
   final int sitting;
   final bool started;
   final Set<String> editable;
+
+  /// «بيانات يكتبها الطالب» (back D-2730).
+  final List<ExamInfoField> infoFields;
 
   bool can(String field) => editable.contains(field);
   bool get draft => status == 'draft';
@@ -84,6 +89,7 @@ class LiveSettings {
         sitting: asInt(j['sitting']),
         started: j['started'] == true,
         editable: {for (final f in (j['editable'] as List? ?? const [])) '$f'},
+        infoFields: examInfoFieldsOf(j['info_fields']),
       );
 }
 
@@ -101,13 +107,15 @@ class LiveSettingsDraft {
         resultsView = s.resultsView,
         showExplanations = s.showExplanations,
         shuffleQuestions = s.shuffleQuestions,
-        shuffleOptions = s.shuffleOptions;
+        shuffleOptions = s.shuffleOptions,
+        infoFields = List.of(s.infoFields);
 
   DateTime? startsAt, endsAt;
   int? durationMinutes;
   int maxAttempts;
   String resultsPolicy, resultsView;
   bool showExplanations, shuffleQuestions, shuffleOptions;
+  List<ExamInfoField> infoFields;
 
   /// Extra minutes for everyone (0 = none): the duration and the window end move with it.
   int extraMinutes = 0;
@@ -137,12 +145,17 @@ Map<String, dynamic> liveSettingsBody(LiveSettings s, LiveSettingsDraft d) {
   if (s.showExplanations != d.showExplanations) put('show_explanations', d.showExplanations);
   if (s.shuffleQuestions != d.shuffleQuestions) put('shuffle_questions', d.shuffleQuestions);
   if (s.shuffleOptions != d.shuffleOptions) put('shuffle_options', d.shuffleOptions);
+  if (!sameInfoFields(s.infoFields, d.infoFields)) put('info_fields', examInfoFieldsJson(d.infoFields));
   if (out.isEmpty) return out;
   return {...out, 'expected_version': s.version};
 }
 
 /// A refusal the page can tell before sending (null: fine).
 String? liveSettingsProblem(LiveSettings s, LiveSettingsDraft d) {
+  if (s.can('info_fields')) {
+    final p = infoFieldsProblem(d.infoFields);
+    if (p != null) return p;
+  }
   if (d.code == CodeChange.set) {
     final n = d.newCode.trim().length;
     if (n < 3 || n > 32) return t('رمز الدخول لازم يكون من 3 إلى 32 حرف', 'The access code is 3 to 32 characters');
@@ -184,6 +197,10 @@ List<String> liveApplyLines(LiveSettings s, LiveSettingsDraft d, Map<String, dyn
   if (s.sitting > 0 && (body.containsKey('shuffle_questions') || body.containsKey('shuffle_options'))) {
     out.add(t('ترتيب الأسئلة يتغير للمحاولات الجديدة بس.', 'The new order applies to new attempts only.'));
   }
+  if (s.sitting > 0 && body.containsKey('info_fields')) {
+    out.add(t('البيانات الجديدة تنطلب من اللي يبدأ بعد الحفظ، وبيانات اللي بدأ تبقى مثل ما هي.',
+        'The new details are asked of students who start after saving; what others already wrote stays.'));
+  }
   return out;
 }
 
@@ -202,6 +219,7 @@ String? liveSettingsCodeText(String? code) => switch (code) {
       'duration_required' => t('الاختبار المنشور يبي له مدة أو موعد انتهاء', 'A published exam needs a duration or an end time'),
       'answers_key_needs_end' => t('إظهار الإجابات النموذجية بعد التسليم على طول يبي له موعد انتهاء', 'Showing the answer key right after submitting needs an end time'),
       'live_field_unknown' => t('هذي الإعدادات ما تتعدّل من هنا', 'These settings are not changed here'),
+      'bad_info_fields' => infoFieldsCodeText(code),
       null => null,
       _ => examPolicyCodeText(code),
     };

@@ -2183,13 +2183,7 @@ class _ExamEditorScreenState extends State<_ExamEditorPage> {
 
   // ── lifecycle ──
   Future<void> _action(ExamAction a) async {
-    final msg = switch (a) {
-      ExamAction.publish => t('نشر الاختبار للطلاب؟ بعد النشر تثبت الأسئلة وبنية الأقسام', 'Publish the exam to students? Questions and section structure become fixed'),
-      ExamAction.unpublish => t('إعادة الاختبار إلى مسودة؟', 'Return the exam to draft?'),
-      ExamAction.close => t('إغلاق الاختبار؟ لن يبدأ أحد بعدها', 'Close the exam? Nobody can start after this'),
-      ExamAction.reopen => t('تفتح الاختبار من جديد؟ كل طالب ما خلّص يكمّل من حيث وقف، بالوقت اللي كان باقي له', 'Reopen the exam? Every student who had not finished goes on from where they stopped, with the time they had left'),
-      ExamAction.publishResults => t('نشر النتائج؟ يراها الطلاب حسب سياسة النتائج', 'Publish the results? Students see them per the results policy'),
-    };
+    final msg = examActionConfirmText(a);
     final ok = await appConfirm(context, message: msg, confirmLabel: examActionLabel(a), danger: a == ExamAction.close);
     if (!ok || !mounted) return;
     setState(() {

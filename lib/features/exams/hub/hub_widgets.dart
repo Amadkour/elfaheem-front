@@ -53,6 +53,7 @@ IconData hubActionIcon(HubAction a) => switch (a) {
       HubAction.revision => Icons.compare_arrows_rounded,
       HubAction.duplicate => Icons.content_copy_rounded,
       HubAction.settings => Icons.tune_rounded,
+      HubAction.reopen => Icons.lock_open_rounded,
     };
 
 /// "Mathematics · Online": where the exam belongs and how it is sat, to tell two exams of the same name apart.

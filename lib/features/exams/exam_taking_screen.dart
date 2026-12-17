@@ -29,6 +29,7 @@ import 'package:flutter_education_app/features/exams/exam_live_settings.dart' sh
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/features/exams/exam_consent_screen.dart';
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/guest/exam_invite_page.dart' show GuestExamDonePage;
 import 'package:flutter_education_app/features/exams/exam_integrity.dart';
@@ -81,18 +82,26 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
   final brief = ProctorBrief.fromItem(exam);
   DeviceCheckToken? token;
 
-  // the strict hall (D-2490): the rules page first, one tick per rule; the acceptance goes with the start
+  // the strict hall (D-2490): the rules page first, one tick per rule; the acceptance goes with the start.
+  // The information fields (back D-2730) are asked on the same page, under the rules (or alone)
   List<ExamRule>? accepted;
   var rulesAsked = 0;
-  Future<bool> askRules(BuildContext ctx, List<Map<String, dynamic>> raw) async {
-    rulesAsked++;
-    final rules = examRulesFor(raw, web: kIsWeb);
-    if (rules.isEmpty) return true; // nothing for this device: the server's answer decides
-    final got = await ExamRulesScreen.open(ctx, rules: rules, examTitle: title);
+  var infoFields = examInfoFieldsOf(exam['info_fields']);
+  Map<String, String>? info;
+  var infoAsked = 0;
+  Future<bool> askStart(BuildContext ctx, List<Map<String, dynamic>> raw, {bool rules = true}) async {
+    if (rules) rulesAsked++;
+    final list = rules ? examRulesFor(raw, web: kIsWeb) : <ExamRule>[];
+    final askInfo = infoFields.isNotEmpty;
+    if (askInfo) infoAsked++;
+    if (list.isEmpty && !askInfo) return true; // nothing for this device: the server's answer decides
+    final got = await ExamRulesScreen.openStart(ctx, rules: list, examTitle: title, infoFields: infoFields, initialInfo: info ?? const {});
     if (got == null || !ctx.mounted) return false;
-    accepted = got;
+    if (list.isNotEmpty) accepted = got.rules;
+    if (askInfo) info = got.info;
     return true;
   }
+  Future<bool> askRules(BuildContext ctx, List<Map<String, dynamic>> raw) => askStart(ctx, raw);
   Future<bool> check(BuildContext ctx, ProctorBrief b) async {
     token = await DeviceCheckScreen.open(ctx, examId: examId, brief: b);
     return token != null && ctx.mounted;
@@ -109,6 +118,8 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
   Future<void> start(BuildContext ctx, {bool rechecked = false}) async {
     if (brief.rulesAck && accepted == null && rulesAsked == 0) {
       if (!await askRules(ctx, brief.rules) || !ctx.mounted) return;
+    } else if (infoFields.isNotEmpty && info == null && infoAsked == 0) {
+      if (!await askStart(ctx, const [], rules: false) || !ctx.mounted) return;
     }
     if (brief.deviceCheck && !(token?.validAt(DateTime.now()) ?? false)) {
       dropPhone(); // an expired check's phone: the new check pairs again
@@ -119,6 +130,7 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
       if (pass0 != null && pass0.viaCompanion)
         ...companionStartExtras(linkId: pass0.companionLinkId, v2Engine: true), // the engine took `via: companion`: it is v2
       if (accepted != null) ...rulesAckBody(accepted!),
+      if (info != null) ...infoStartBody(infoFields, info!),
     };
     final r = await api.start(examId, platform: platform, deviceId: deviceId, passcode: passcode, deviceCheck: token?.token, extra: extra);
     if (!ctx.mounted) {
@@ -135,6 +147,20 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
         }
         await start(ctx, rechecked: rechecked);
         return;
+      }
+      if (isInfoRefusal(r.code) && infoAsked < 3) {
+        // the list item had no fields (a shared link, a course gate) or the teacher changed them: the page from the refusal
+        final fromServer = infoFieldsOfRefusal(r.detail);
+        if (fromServer.isNotEmpty) infoFields = fromServer;
+        if (infoFields.isNotEmpty) {
+          if (r.code == 'info_invalid') showAppNotice(infoFieldsCodeText(r.code) ?? r.message, error: true);
+          if (!await askStart(ctx, const [], rules: false) || !ctx.mounted) {
+            dropPhone();
+            return;
+          }
+          await start(ctx, rechecked: rechecked);
+          return;
+        }
       }
       if (r.code != 'consent_required') dropPhone(); // the consent's round trip reuses this check and its phone
       if (r.code == 'device_check_required' && !rechecked) {

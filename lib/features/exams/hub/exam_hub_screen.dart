@@ -126,6 +126,8 @@ Future<void> runHubStep(
       await run(() => openExamRevision(context, examId: e.id, courseId: e.courseId, orgId: e.orgId, title: e.displayTitle));
     case HubAction.settings:
       await run(() => openHubExamSettings(context, e, course: course, onSaved: onDone));
+    case HubAction.reopen:
+      await hubReopen(context, e, onDone: onDone, onBusy: onBusy);
     case HubAction.duplicate:
       // a new draft with the same questions (D-665), opened in the editor like any draft; the list shows it on return
       onBusy?.call(true);
@@ -152,6 +154,23 @@ Future<void> openHubExamSettings(BuildContext context, AllExam e, {String course
       : null;
   final coursesOn = examCoursesMenuOn(e, courses.length) ? () => openExamCoursesDrawer(context, exam: e, candidates: courses, onSaved: refresh) : null;
   await openExamLiveSettings(context, examId: e.id, title: e.displayTitle, onStudents: students, onCourses: coursesOn);
+}
+
+/// «إعادة فتح الاختبار» from the ⋯ menu: the editor's question, then `POST /exams/{id}/reopen`.
+Future<void> hubReopen(BuildContext context, AllExam e, {VoidCallback? onDone, ValueChanged<bool>? onBusy}) async {
+  const a = ExamAction.reopen;
+  final ok = await appConfirm(context, message: examActionConfirmText(a), confirmLabel: examActionLabel(a));
+  if (!ok || !context.mounted) return;
+  onBusy?.call(true);
+  final r = await ExamAuthoringApi().lifecycle(e.id, a);
+  onBusy?.call(false);
+  if (!context.mounted) return;
+  if (!r.ok) {
+    showAppNotice(authoringError(r), error: true);
+    return;
+  }
+  showAppNotice(t('أُعيد فتح «${e.displayTitle}»', '"${e.displayTitle}" is open again'));
+  onDone?.call();
 }
 
 Future<void> _hubPublish(BuildContext context, AllExam e, {VoidCallback? onDone, ValueChanged<bool>? onBusy}) async {

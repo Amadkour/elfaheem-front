@@ -19,7 +19,7 @@ import 'package:flutter_education_app/features/exams/hub/correct/exam_correct_fl
 import 'package:flutter_education_app/features/exams/hub/deliver/exam_deliver_screen.dart' show openExamDeliver;
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run_screen.dart' show openEssayRunScreen;
 import 'package:flutter_education_app/features/exams/hub/hub_degrees_import_sheet.dart' show openHubDegreesImport;
-import 'package:flutter_education_app/features/exams/hub/exam_hub_screen.dart' show openHubExamSettings;
+import 'package:flutter_education_app/features/exams/hub/exam_hub_screen.dart' show hubReopen, openHubExamSettings;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_widgets.dart' show HubNoDegreesBody, HubNotEndedBody;
@@ -100,6 +100,8 @@ Future<void> runHubStep(BuildContext context, AllExam e, HubAction a, {String co
       await flow(() => openExamRevision(context, examId: e.id, courseId: e.courseId, orgId: e.orgId, title: e.displayTitle));
     case HubAction.settings:
       await flow(() => openHubExamSettings(context, e, course: course, onSaved: onDone));
+    case HubAction.reopen:
+      await hubReopen(context, e, onDone: onDone);
     case HubAction.duplicate:
       final r = await ExamDuplicateApi().duplicate(e.id);
       final id = duplicatedExamId(r);

@@ -18,6 +18,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart' show InfoColumn, infoSummary;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart' show omrLtr, omrNum;
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show KeyFixCandidate;
@@ -374,8 +375,11 @@ enum _Filter { all, passed, failed, open }
 /// Every student: the kit's table — a search once the list is long, a filter by outcome, one calm row each (a card each
 /// on a phone).
 class ResultStudentsCard extends StatefulWidget {
-  const ResultStudentsCard({super.key, required this.entries, required this.anonymous, this.onOpen, this.wide = false});
+  const ResultStudentsCard({super.key, required this.entries, required this.anonymous, this.onOpen, this.wide = false, this.infoColumns = const []});
   final List<ResultEntry> entries;
+
+  /// The information fields' columns (back D-2730), after the name.
+  final List<InfoColumn> infoColumns;
   final bool anonymous, wide;
   final ValueChanged<ResultEntry>? onOpen;
 
@@ -396,7 +400,8 @@ class _ResultStudentsCardState extends State<ResultStudentsCard> {
       _Filter.failed => e.graded && e.passed == false,
       _Filter.open => e.open,
     };
-    return f && (_q.isEmpty || e.name.toLowerCase().contains(_q.toLowerCase()));
+    final q = _q.toLowerCase();
+    return f && (q.isEmpty || e.name.toLowerCase().contains(q) || e.info.values.any((v) => v.toLowerCase().contains(q)));
   }
 
   @override
@@ -447,7 +452,7 @@ class _ResultStudentsCardState extends State<ResultStudentsCard> {
             padding: const EdgeInsets.all(AppSpace.lg),
             child: Text(t('لا نتائج مطابقة', 'Nothing matches'), textAlign: TextAlign.center, style: AppType.body(context)),
           ),
-          mobileCard: (context, e) => _StudentCard(entry: e),
+          mobileCard: (context, e) => _StudentCard(entry: e, info: infoSummary(widget.infoColumns, e.info)),
           columns: [
             AppTableColumn<ResultEntry>(
               key: 'name',
@@ -463,6 +468,13 @@ class _ResultStudentsCardState extends State<ResultStudentsCard> {
                 ]),
               ),
             ),
+            for (final c in widget.infoColumns)
+              AppTableColumn<ResultEntry>(
+                key: 'info.${c.key}',
+                label: c.label,
+                flex: 3,
+                cell: (context, e) => Text(e.info[c.key] ?? '—', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ),
             AppTableColumn<ResultEntry>(key: 'status', label: 'status'.tr, flex: 4, cell: (context, e) => _StudentTags(entry: e)),
             AppTableColumn<ResultEntry>(
               key: 'score',
@@ -527,8 +539,9 @@ class _Percent extends StatelessWidget {
 
 /// One student on a phone: the name and standing beside the percent and the score.
 class _StudentCard extends StatelessWidget {
-  const _StudentCard({required this.entry});
+  const _StudentCard({required this.entry, this.info = ''});
   final ResultEntry entry;
+  final String info;
 
   @override
   Widget build(BuildContext context) {
@@ -539,6 +552,7 @@ class _StudentCard extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
+          if (info.isNotEmpty) Text(info, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
           const SizedBox(height: AppSpace.xxs),
           _StudentTags(entry: e),
         ]),

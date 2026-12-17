@@ -31,6 +31,7 @@ import 'package:flutter_education_app/features/rag/rag_learning.dart' show Learn
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show kProctorPresets, newExamProctorPreset;
+import 'package:flutter_education_app/features/exams/exam_info_fields_widgets.dart' show ExamInfoFieldsEditor;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show staffOrgs;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
@@ -1578,6 +1579,16 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         onProctorPreset: _hallOn ? (v) => setState(() => _plan.proctorPreset = v) : null,
         proctorLimits: ExamPolicy.current.proctor.limits,
       ),
+      if (_plan.isElectronic) ...[
+        const SizedBox(height: AppSpace.md),
+        ExamInfoFieldsEditor(
+          key: const ValueKey('create.info_fields'),
+          fields: _plan.infoFields,
+          onChanged: (v) => setState(() => _plan
+            ..infoFields = v
+            ..infoFieldsEdited = true),
+        ),
+      ],
       if (errors.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
         TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: errors.map(quickCodeText).join('\n')),
