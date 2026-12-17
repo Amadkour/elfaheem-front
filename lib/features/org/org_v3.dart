@@ -432,8 +432,8 @@ String _orgErrorBase(ApiException e) {
     final rs = asMapList(asMap(ApiException.asMap(e.body)?['detail'])['reasons']);
     if (rs.isNotEmpty) return rs.map((r) => t('${r['text_ar']}', '${r['text_en']}')).join(' · ');
   }
-  if (e.statusCode == 429 || c == 'rate_limited') {   // the public pages' hourly share (gov-org B9, signed-out routes)
-    return t('كثرت المحاولات؛ برجاء المحاولة مرة أخرى بعد قليل.', 'Too many attempts; please try again a little later.');
+  if (c == 'rate_limited') {                          // the public pages' hourly share (gov-org B9, signed-out routes)
+    return _tooMany();
   }
   if (c == 'number_invalid') {                        // a field-level text: which field wants the whole number
     final f = asStr(asMap(ApiException.asMap(e.body)?['detail'])['field']);
@@ -458,8 +458,11 @@ String _orgErrorBase(ApiException e) {
       return txt;
     }
   }
+  if (e.statusCode == 429) return _tooMany();         // any other 429 without a code of its own (a mapped code wins)
   return e.message;
 }
+
+String _tooMany() => t('كثرت المحاولات؛ برجاء المحاولة مرة أخرى بعد قليل.', 'Too many attempts; please try again a little later.');
 
 /// The id of the printed join code's row in the join settings (`legacy_code_id`); null when the server lacks it
 /// (older server, or the caller is not the admin) → the legacy regenerate route is used.

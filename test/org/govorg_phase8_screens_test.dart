@@ -81,7 +81,9 @@ void main() {
   group('readers', () {
     test('wallets, cards, sheets, schedules, limits', () {
       final w = GoWallet.fromJson(_wallet('draft'));
-      expect((w.moves, w.shares, w.spendable), (['active'], ['faculty 60%', 'university 40%'], 300000.0));
+      expect(w.moves, ['active']);   // a record holding a list never equals another
+      expect(w.shares, ['faculty 60%', 'university 40%']);
+      expect(w.spendable, 300000.0);
       expect(GoWallet.fromJson(_wallet('closed')).moves, isEmpty);
       final c = GoCard.fromJson(_card('draft'));
       expect((c.rates['phd'], c.cap), (6000.0, 20000.0));
@@ -97,7 +99,8 @@ void main() {
       });
       expect((s.items.single.amount, s.blockRegistration), (3000.0, true));
       final l = GoLimit.fromJson({'id': 1, 'name': _long, 'ceiling': 50000, 'chapters': [2, 6], 'decision_ref': '77'});
-      expect((l.ceiling, l.chapters), (50000.0, ['2', '6']));
+      expect(l.ceiling, 50000.0);
+      expect(l.chapters, ['2', '6']);
     });
 
     test('decisions, promotion, perf, attendance', () {
@@ -111,12 +114,16 @@ void main() {
           {'user_id': 1, 'name': _long},
         ],
       });
-      expect((d.superseded, d.persons), (true, [_long]));
+      expect(d.superseded, isTrue);
+      expect(d.persons, [_long]);
       final p = GoPromotion.fromJson(_promo('submitted'));
-      expect((p.moves, p.completeness, p.canSubmit), (['department_council', 'returned', 'withdrawn'], 20, false));
+      expect(p.moves, ['department_council', 'returned', 'withdrawn']);
+      expect((p.completeness, p.canSubmit), (20, false));
       expect(GoPromotion.fromJson(_promo('granted')).moves, isEmpty);
       final r = GoPerfReport.fromJson({'id': 1, 'year': 2026, 'status': 'interim_2', 'grievance_days_left': 4});
-      expect((r.actions(own: false), r.actions(own: true), r.daysLeft), (['final'], <String>[], 4));
+      expect(r.actions(own: false), ['final']);
+      expect(r.actions(own: true), isEmpty);
+      expect(r.daysLeft, 4);
       expect(GoPerfReport.fromJson({'id': 1, 'status': 'notified'}).actions(own: true), ['grievance']);
       final a = GoAttendanceSheet.fromJson({
         'month': '2026-12',

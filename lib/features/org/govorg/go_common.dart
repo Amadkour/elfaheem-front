@@ -103,7 +103,7 @@ class GoSection extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(child: Semantics(header: true, child: Text(title, style: AppType.section(context)))),
-          ?trailing,
+          if (trailing != null) Flexible(child: trailing!),   // a long action label wraps, never overflows
         ]),
         const SizedBox(height: AppSpace.sm),
         child,

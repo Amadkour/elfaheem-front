@@ -310,11 +310,20 @@ void _extraTests() {
     });
     testWidgets('the file body draws the pay section only when entitlements exist', (t) async {
       AppConfig.lang = 'ar';
+      t.view.physicalSize = const Size(1400, 6000);   // the committees sit at the end of a lazy list
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
       for (final shown in [true, false]) {
         final f = _file(state: 'defended');
-        (f['committees'] as List).first['entitlements'] = shown ? {'lines': [{'kind': 'examination', 'name': 'x'}], 'sent_to': 'manual'} : null;
-        await t.pumpWidget(MaterialApp(home: Scaffold(body: GoPgFileBody(file: GoPgFile.fromJson(f)))));
-        await t.pumpAndSettle();
+        final cm = (f['committees'] as List).first as Map;
+        if (shown) {
+          cm['entitlements'] = {'lines': [{'kind': 'examination', 'name': 'x'}], 'sent_to': 'manual'};
+        } else {
+          cm.remove('entitlements');   // the server hides it: no key (a typed map takes no null)
+        }
+        await t.pumpWidget(layoutHost(GoPgFileBody(file: GoPgFile.fromJson(f)), scale: 1));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
         expect(find.text(gs('pg_pay_title')), shown ? findsOneWidget : findsNothing);
       }
     });

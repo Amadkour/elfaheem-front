@@ -287,6 +287,7 @@ void main() {
 
     test('server refusals: 429 on public pages, number_invalid field text, break-glass hours', () {
       AppConfig.lang = 'ar';
+      translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;   // the field labels
       const limited = ApiException(statusCode: 429, message: 'x', code: 'rate_limited');
       expect(orgErrorText(limited), contains('المحاولة مرة أخرى بعد قليل'));
       expect(orgErrorText(const ApiException(statusCode: 429, message: 'x')), contains('كثرت المحاولات'));

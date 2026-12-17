@@ -5,7 +5,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../governance/gov_ui.dart' show pickGovPerson;
@@ -13,6 +12,7 @@ import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
 import 'go_acad_pages.dart' show GoNoticeLine;
 import 'go_common.dart';
+import 'go_models.dart' show gs;
 import 'go_pg_api.dart';
 import 'go_pg_models.dart';
 import 'go_pg_pages.dart' show pgDegree;
@@ -20,7 +20,7 @@ import 'go_pg_pages.dart' show pgDegree;
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
 const _gap = SizedBox(height: AppSpace.sm);
 
-Widget _wide(Widget child) => Align(alignment: AlignmentDirectional.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.form), child: child));
+Widget _wide(Widget child) => Align(alignment: AlignmentDirectional.topCenter, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: AppWidth.form.max), child: child));
 
 Widget _card(List<Widget> children) => Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.sm),
@@ -259,7 +259,7 @@ class GoPgProfilesBody extends StatelessWidget {
             _card([
               Row(children: [
                 Expanded(child: Text(pgDegree(p.degree), style: AppType.bodyStrong(context))),
-                AppStatusBadge(label: gs('pg_pf_version').replaceAll('{n}', '${p.version}'), dense: true),
+                Flexible(child: AppStatusBadge(label: gs('pg_pf_version').replaceAll('{n}', '${p.version}'), dense: true)),
               ]),
               _gap,
               for (final e in p.numbers.entries)
