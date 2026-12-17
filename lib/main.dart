@@ -956,6 +956,11 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
       case 'org.onboarding_case': // one admission case on its own page (staff)
         final onbOrg = page!.intParam('orgId'), onbCase = page.intParam('caseId');
         if (onbOrg != null && onbCase != null) return _fade(_Guard(child: OrgsGate(child: deferredOnbCasePage(orgId: onbOrg, caseId: onbCase))), settings);
+      case 'org.showcase_project': // a member's share link to a showcase project (D-2745); the server checks membership
+        final scOrg = page!.intParam('orgId'), scProject = page.intParam('projectId');
+        if (scOrg != null && scProject != null && !AppConfig.disableList.contains('org.showcase')) {
+          return _fade(_Guard(child: OrgsGate(child: deferredScProject(orgId: scOrg, projectId: scProject))), settings);
+        }
       case 'org.memberships':
         return _fade(_Guard(child: OrgsGate(child: deferredOrgMemberships())), settings);
       case 'meetings.links': // every meeting / live session link (D-307): the schedule on its Links tab (D-2325)

@@ -76,6 +76,7 @@ import 'students/my_requests.dart' show openMyRequests;
 import 'students/my_status_card.dart' show MyStatusCard;
 import 'students/students_models.dart' show kStudentsFeatureKey;
 import 'governance/gov_wiring.dart' show govMemberPills;
+import 'showcase/sc_wiring.dart' show scMemberPills;
 import 'org_messages_models.dart' show orgMessagesEnabled;
 import 'org_my_journey.dart' show OrgJourneyStore, OrgMyJourney;
 import 'org_must_ack.dart' show OrgMyMessagesPage;
@@ -272,6 +273,10 @@ List<OrgQuickGroup> orgQuickGroups(BuildContext context, Map<String, dynamic> en
         ],
         if (roles.contains('teacher'))
           OrgQuickAction(icon: Icons.support_rounded, label: t('الإرشاد الأكاديمي', 'Advising'), onTap: () => openAdvising(context, orgId)),
+        // projects showcase (D-2745): every member browses; students add their projects there
+        for (final w in scMemberPills(context, org,
+            ({required icon, required label, required onTap}) => _ActionCarrier(OrgQuickAction(icon: icon, label: label, onTap: onTap))))
+          if (w is _ActionCarrier) w.action,
       ],
     ]),
     OrgQuickGroup(t('الطلبات والنماذج', 'Requests & forms'), [

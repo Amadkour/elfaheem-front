@@ -70,6 +70,7 @@ import 'org_feedback_risk.dart';
 import 'org_academic_pages.dart' show OrgAcademicPage;
 import 'org_join_pages.dart' show OrgJoinInboxPage;
 import 'advising/adv_wiring.dart' show advServiceSubs;
+import 'showcase/sc_wiring.dart' show scAcademicSubs;
 import 'governance/gov_wiring.dart' show govServiceSubs;
 import 'govorg/go_wiring.dart' show goServiceSubs;
 import 'org_messages.dart' show msgServiceSubs;
@@ -491,6 +492,8 @@ List<OrgSub> _academicSubs(OrgSession s, String role) => [
       if (s.can('academic'))
         ('registrar', t('التسجيل والدرجات', 'Registrar'), Icons.how_to_reg_rounded, const OrgRegistrarPage()),
       if (role == 'teacher_assistant') ('sections', t('سكاشني', 'My sections'), Icons.science_rounded, const OrgSectionsPage()),
+      // projects showcase (D-2745): the main page · the review board for curators (kill switch org.showcase)
+      ...scAcademicSubs(s),
     ];
 
 List<OrgSub> _serviceSubs(OrgSession s) => [

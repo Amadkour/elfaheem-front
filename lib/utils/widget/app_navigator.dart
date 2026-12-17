@@ -41,6 +41,7 @@ import '../../features/org/org_must_ack.dart' show OrgMyMessagesPage;
 import '../../features/org/governance/gov_wiring.dart' deferred as gov_wiring;
 import '../../features/org/advising/adv_wiring.dart' deferred as adv_wiring;
 import '../../features/org/students/students_wiring.dart' deferred as students_wiring;
+import '../../features/org/showcase/sc_wiring.dart' deferred as sc_wiring;
 import '../../features/org/org_inst_notify.dart' deferred as org_notify;
 import '../../features/org/org_institution_health.dart' deferred as org_health;
 import 'package:flutter_education_app/features/live/companion/companion_incoming.dart' show CompanionIncoming;
@@ -407,6 +408,19 @@ class AppNavigator {
       case 'action_inbox': // UX v3 phase 2: a grouped summary / a badge with several items → Needs my action
         await _deferred('needs_my_action', needs_action.loadLibrary,
             () => nav.push(MaterialPageRoute(settings: const RouteSettings(name: '/needs-my-action'), builder: (_) => needs_action.NeedsMyActionPage())));
+        return;
+      // projects showcase (D-2745): a push / notification (`module: showcase`, `project_id`), an inbox to-do
+      // (`focus: consent | endorse`) or an org task row (`org_showcase` + id) → the project, «مشاريعي» or the board
+      case 'showcase':
+      case 'org_showcase':
+        final pid = targetId ?? int.tryParse('${data['project_id'] ?? ''}');
+        final scOrg = orgId ?? int.tryParse('${data['org_id'] ?? ''}');
+        if (scOrg != null &&
+            await _deferred('sc_wiring', sc_wiring.loadLibrary,
+                () => sc_wiring.scOpenLink(nav, ctx, orgId: scOrg, projectId: pid, focus: '${data['focus'] ?? ''}'))) {
+          return;
+        }
+        await nav.pushNamed('/notifications');
         return;
       case 'org_work':
         // student lifecycle (D-1400): a lifecycle request keeps `org_work` + id and adds lifecycle_request_id / role

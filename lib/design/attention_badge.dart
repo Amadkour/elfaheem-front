@@ -137,6 +137,7 @@ String? orgSubPage(String section, String? sub) => switch ((section, sub)) {
       ('people', 'unit_requests') => 'join_requests',
       ('academics', 'program_choices') => 'structure',
       ('academics', 'decisions') => 'registrar',
+      ('academics', 'showcase') => 'showcase',             // projects showcase reviews → «تنظيم المعرض»
       ('services', 'forms') => 'forms',
       ('services', 'complaints') => 'complaints',
       ('timetable', 'generate') => 'generate',           // the term cards ("Generate now")

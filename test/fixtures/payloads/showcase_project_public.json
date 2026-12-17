@@ -1,0 +1,144 @@
+{
+ "_source": {
+  "route": "GET /api/v1/org/public/1/showcase/projects/1",
+  "uid": 15
+ },
+ "payload": {
+  "id": 1,
+  "title": "مشروع سري",
+  "summary": "نبذة",
+  "cover_thumb_url": "https://files.test/showcase/1/2026/1.thumb.webp",
+  "year": 2026,
+  "year_label": "2026/2027",
+  "program": {
+   "id": 1,
+   "name_ar": "علوم الحاسب",
+   "name_en": "Computer Science"
+  },
+  "level": {
+   "key": "4",
+   "label_ar": "الفرقة الرابعة",
+   "label_en": "Year 4"
+  },
+  "tags": [],
+  "team": {
+   "count": 2,
+   "names": [
+    "عضو في الفريق",
+    "عضو في الفريق"
+   ],
+   "line_ar": "فريق من طالبين",
+   "line_en": "A team of 2 students"
+  },
+  "awards": [],
+  "featured": false,
+  "likes_count": 0,
+  "saves_count": 0,
+  "views_count": 0,
+  "liked": false,
+  "saved": false,
+  "approved_at": "2026-12-17T18:36:15.568347",
+  "status": "approved",
+  "stage": null,
+  "status_ar": "منشور",
+  "status_en": "Published",
+  "origin": "self",
+  "version": 4,
+  "updated_at": "2026-12-17T18:36:15.568693",
+  "description": "",
+  "visibility": "org",
+  "hide_names": true,
+  "links": [],
+  "course": null,
+  "supervisor": {
+   "user_id": 8,
+   "name": "t1",
+   "avatar": null
+  },
+  "team_members": [
+   {
+    "user_id": null,
+    "name": "عضو في الفريق",
+    "avatar": null,
+    "kind": "student",
+    "role_label": null,
+    "hidden": true
+   },
+   {
+    "user_id": null,
+    "name": "عضو في الفريق",
+    "avatar": null,
+    "kind": "student",
+    "role_label": null,
+    "hidden": true
+   }
+  ],
+  "media": [
+   {
+    "id": 1,
+    "kind": "image",
+    "name": "cover.webp",
+    "caption": null,
+    "position": 0,
+    "is_cover": true,
+    "thumb_url": "https://files.test/showcase/1/2026/1.thumb.webp",
+    "url": "https://files.test/showcase/1/2026/1.webp"
+   }
+  ],
+  "highlights": [],
+  "evaluation": null,
+  "decision_note": null,
+  "recommended_to_org": false,
+  "related": [
+   {
+    "id": 2,
+    "title": "محطة طقس",
+    "summary": "قياس الحرارة",
+    "cover_thumb_url": "https://files.test/showcase/1/2026/2.thumb.webp",
+    "year": 2026,
+    "year_label": "2026/2027",
+    "program": {
+     "id": 1,
+     "name_ar": "علوم الحاسب",
+     "name_en": "Computer Science"
+    },
+    "level": {
+     "key": "4",
+     "label_ar": "الفرقة الرابعة",
+     "label_en": "Year 4"
+    },
+    "tags": [],
+    "team": {
+     "count": 2,
+     "names": [
+      "كريم البنا",
+      "عضو في الفريق"
+     ],
+     "line_ar": "فريق من طالبين",
+     "line_en": "A team of 2 students"
+    },
+    "awards": [],
+    "featured": false,
+    "likes_count": 0,
+    "saves_count": 0,
+    "views_count": 0,
+    "liked": false,
+    "saved": false,
+    "approved_at": "2026-12-17T18:36:16.320425"
+   }
+  ],
+  "timeline": null,
+  "me": {
+   "liked": false,
+   "saved": false,
+   "can_edit": false,
+   "can_submit": false,
+   "can_withdraw": false,
+   "can_delete": false,
+   "can_endorse": false,
+   "can_curate": false,
+   "my_consent": null,
+   "is_team": false
+  }
+ }
+}

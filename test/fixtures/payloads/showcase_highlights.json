@@ -1,0 +1,490 @@
+{
+ "_source": {
+  "route": "GET /api/v1/org/orgs/1/showcase/highlights?year=2026",
+  "uid": 5
+ },
+ "payload": {
+  "items": [
+   {
+    "id": 3,
+    "scope": "level",
+    "program_id": 1,
+    "level_key": "4",
+    "year": 2026,
+    "award_key": "first",
+    "award": {
+     "label_ar": "المركز الأول",
+     "label_en": "First place"
+    },
+    "note": null,
+    "position": 1,
+    "visible": true,
+    "created_at": "2026-12-17T18:35:08.357520",
+    "can_edit": true,
+    "project": {
+     "id": 1,
+     "title": "نظام ري ذكي",
+     "summary": "حساسات رطوبة وطاقة",
+     "cover_thumb_url": "https://files.test/showcase/1/2026/1.thumb.webp",
+     "year": 2026,
+     "year_label": "2026/2027",
+     "program": {
+      "id": 1,
+      "name_ar": "علوم الحاسب",
+      "name_en": "Computer Science"
+     },
+     "level": {
+      "key": "4",
+      "label_ar": "الفرقة الرابعة",
+      "label_en": "Year 4"
+     },
+     "tags": [],
+     "team": {
+      "count": 2,
+      "names": [
+       "s1",
+       "عضو في الفريق"
+      ],
+      "line_ar": "فريق من طالبين",
+      "line_en": "A team of 2 students"
+     },
+     "awards": [
+      {
+       "key": "first",
+       "label_ar": "المركز الأول",
+       "label_en": "First place",
+       "scope": "level",
+       "year": 2026
+      },
+      {
+       "key": "innovation",
+       "label_ar": "الأكثر ابتكارًا",
+       "label_en": "Most innovative",
+       "scope": "org",
+       "year": 2026
+      }
+     ],
+     "featured": true,
+     "likes_count": 1,
+     "saves_count": 1,
+     "views_count": 2,
+     "liked": false,
+     "saved": false,
+     "approved_at": "2026-12-17T18:35:03.233364",
+     "status": "approved",
+     "stage": null,
+     "status_ar": "منشور",
+     "status_en": "Published",
+     "origin": "self",
+     "version": 5,
+     "updated_at": "2026-12-17T18:35:03.234066"
+    }
+   },
+   {
+    "id": 4,
+    "scope": "level",
+    "program_id": 1,
+    "level_key": "4",
+    "year": 2026,
+    "award_key": null,
+    "award": null,
+    "note": null,
+    "position": 2,
+    "visible": true,
+    "created_at": "2026-12-17T18:35:08.624732",
+    "can_edit": true,
+    "project": {
+     "id": 3,
+     "title": "تطبيق صحي",
+     "summary": "متابعة المرضى",
+     "cover_thumb_url": "https://files.test/showcase/1/2026/3.thumb.webp",
+     "year": 2026,
+     "year_label": "2026/2027",
+     "program": {
+      "id": 1,
+      "name_ar": "علوم الحاسب",
+      "name_en": "Computer Science"
+     },
+     "level": {
+      "key": "4",
+      "label_ar": "الفرقة الرابعة",
+      "label_en": "Year 4"
+     },
+     "tags": [],
+     "team": {
+      "count": 1,
+      "names": [
+       "s4"
+      ],
+      "line_ar": "طالب واحد",
+      "line_en": "One student"
+     },
+     "awards": [
+      {
+       "key": "best_of_year",
+       "label_ar": "مشروع العام",
+       "label_en": "Project of the year",
+       "scope": "program",
+       "year": 2026
+      },
+      {
+       "key": "best_of_year",
+       "label_ar": "مشروع العام",
+       "label_en": "Project of the year",
+       "scope": "org",
+       "year": 2026
+      }
+     ],
+     "featured": true,
+     "likes_count": 0,
+     "saves_count": 0,
+     "views_count": 0,
+     "liked": false,
+     "saved": false,
+     "approved_at": "2026-12-17T18:35:06.821681",
+     "status": "approved",
+     "stage": null,
+     "status_ar": "منشور",
+     "status_en": "Published",
+     "origin": "self",
+     "version": 3,
+     "updated_at": "2026-12-17T18:35:06.824205"
+    }
+   },
+   {
+    "id": 5,
+    "scope": "org",
+    "program_id": null,
+    "level_key": null,
+    "year": 2026,
+    "award_key": "best_of_year",
+    "award": {
+     "label_ar": "مشروع العام",
+     "label_en": "Project of the year"
+    },
+    "note": null,
+    "position": 1,
+    "visible": true,
+    "created_at": "2026-12-17T18:35:09.590013",
+    "can_edit": false,
+    "project": {
+     "id": 3,
+     "title": "تطبيق صحي",
+     "summary": "متابعة المرضى",
+     "cover_thumb_url": "https://files.test/showcase/1/2026/3.thumb.webp",
+     "year": 2026,
+     "year_label": "2026/2027",
+     "program": {
+      "id": 1,
+      "name_ar": "علوم الحاسب",
+      "name_en": "Computer Science"
+     },
+     "level": {
+      "key": "4",
+      "label_ar": "الفرقة الرابعة",
+      "label_en": "Year 4"
+     },
+     "tags": [],
+     "team": {
+      "count": 1,
+      "names": [
+       "s4"
+      ],
+      "line_ar": "طالب واحد",
+      "line_en": "One student"
+     },
+     "awards": [
+      {
+       "key": "best_of_year",
+       "label_ar": "مشروع العام",
+       "label_en": "Project of the year",
+       "scope": "program",
+       "year": 2026
+      },
+      {
+       "key": "best_of_year",
+       "label_ar": "مشروع العام",
+       "label_en": "Project of the year",
+       "scope": "org",
+       "year": 2026
+      }
+     ],
+     "featured": true,
+     "likes_count": 0,
+     "saves_count": 0,
+     "views_count": 0,
+     "liked": false,
+     "saved": false,
+     "approved_at": "2026-12-17T18:35:06.821681",
+     "status": "approved",
+     "stage": null,
+     "status_ar": "منشور",
+     "status_en": "Published",
+     "origin": "self",
+     "version": 3,
+     "updated_at": "2026-12-17T18:35:06.824205"
+    }
+   },
+   {
+    "id": 6,
+    "scope": "org",
+    "program_id": null,
+    "level_key": null,
+    "year": 2026,
+    "award_key": "innovation",
+    "award": {
+     "label_ar": "الأكثر ابتكارًا",
+     "label_en": "Most innovative"
+    },
+    "note": null,
+    "position": 2,
+    "visible": true,
+    "created_at": "2026-12-17T18:35:09.901220",
+    "can_edit": false,
+    "project": {
+     "id": 1,
+     "title": "نظام ري ذكي",
+     "summary": "حساسات رطوبة وطاقة",
+     "cover_thumb_url": "https://files.test/showcase/1/2026/1.thumb.webp",
+     "year": 2026,
+     "year_label": "2026/2027",
+     "program": {
+      "id": 1,
+      "name_ar": "علوم الحاسب",
+      "name_en": "Computer Science"
+     },
+     "level": {
+      "key": "4",
+      "label_ar": "الفرقة الرابعة",
+      "label_en": "Year 4"
+     },
+     "tags": [],
+     "team": {
+      "count": 2,
+      "names": [
+       "s1",
+       "عضو في الفريق"
+      ],
+      "line_ar": "فريق من طالبين",
+      "line_en": "A team of 2 students"
+     },
+     "awards": [
+      {
+       "key": "first",
+       "label_ar": "المركز الأول",
+       "label_en": "First place",
+       "scope": "level",
+       "year": 2026
+      },
+      {
+       "key": "innovation",
+       "label_ar": "الأكثر ابتكارًا",
+       "label_en": "Most innovative",
+       "scope": "org",
+       "year": 2026
+      }
+     ],
+     "featured": true,
+     "likes_count": 1,
+     "saves_count": 1,
+     "views_count": 2,
+     "liked": false,
+     "saved": false,
+     "approved_at": "2026-12-17T18:35:03.233364",
+     "status": "approved",
+     "stage": null,
+     "status_ar": "منشور",
+     "status_en": "Published",
+     "origin": "self",
+     "version": 5,
+     "updated_at": "2026-12-17T18:35:03.234066"
+    }
+   },
+   {
+    "id": 2,
+    "scope": "program",
+    "program_id": 1,
+    "level_key": null,
+    "year": 2026,
+    "award_key": "best_of_year",
+    "award": {
+     "label_ar": "مشروع العام",
+     "label_en": "Project of the year"
+    },
+    "note": null,
+    "position": 0,
+    "visible": true,
+    "created_at": "2026-12-17T18:35:08.079633",
+    "can_edit": true,
+    "project": {
+     "id": 3,
+     "title": "تطبيق صحي",
+     "summary": "متابعة المرضى",
+     "cover_thumb_url": "https://files.test/showcase/1/2026/3.thumb.webp",
+     "year": 2026,
+     "year_label": "2026/2027",
+     "program": {
+      "id": 1,
+      "name_ar": "علوم الحاسب",
+      "name_en": "Computer Science"
+     },
+     "level": {
+      "key": "4",
+      "label_ar": "الفرقة الرابعة",
+      "label_en": "Year 4"
+     },
+     "tags": [],
+     "team": {
+      "count": 1,
+      "names": [
+       "s4"
+      ],
+      "line_ar": "طالب واحد",
+      "line_en": "One student"
+     },
+     "awards": [
+      {
+       "key": "best_of_year",
+       "label_ar": "مشروع العام",
+       "label_en": "Project of the year",
+       "scope": "program",
+       "year": 2026
+      },
+      {
+       "key": "best_of_year",
+       "label_ar": "مشروع العام",
+       "label_en": "Project of the year",
+       "scope": "org",
+       "year": 2026
+      }
+     ],
+     "featured": true,
+     "likes_count": 0,
+     "saves_count": 0,
+     "views_count": 0,
+     "liked": false,
+     "saved": false,
+     "approved_at": "2026-12-17T18:35:06.821681",
+     "status": "approved",
+     "stage": null,
+     "status_ar": "منشور",
+     "status_en": "Published",
+     "origin": "self",
+     "version": 3,
+     "updated_at": "2026-12-17T18:35:06.824205"
+    }
+   },
+   {
+    "id": 1,
+    "scope": "program",
+    "program_id": 1,
+    "level_key": null,
+    "year": 2026,
+    "award_key": null,
+    "award": null,
+    "note": "تحديث",
+    "position": 1,
+    "visible": true,
+    "created_at": "2026-12-17T18:35:07.477272",
+    "can_edit": true,
+    "project": {
+     "id": 1,
+     "title": "نظام ري ذكي",
+     "summary": "حساسات رطوبة وطاقة",
+     "cover_thumb_url": "https://files.test/showcase/1/2026/1.thumb.webp",
+     "year": 2026,
+     "year_label": "2026/2027",
+     "program": {
+      "id": 1,
+      "name_ar": "علوم الحاسب",
+      "name_en": "Computer Science"
+     },
+     "level": {
+      "key": "4",
+      "label_ar": "الفرقة الرابعة",
+      "label_en": "Year 4"
+     },
+     "tags": [],
+     "team": {
+      "count": 2,
+      "names": [
+       "s1",
+       "عضو في الفريق"
+      ],
+      "line_ar": "فريق من طالبين",
+      "line_en": "A team of 2 students"
+     },
+     "awards": [
+      {
+       "key": "first",
+       "label_ar": "المركز الأول",
+       "label_en": "First place",
+       "scope": "level",
+       "year": 2026
+      },
+      {
+       "key": "innovation",
+       "label_ar": "الأكثر ابتكارًا",
+       "label_en": "Most innovative",
+       "scope": "org",
+       "year": 2026
+      }
+     ],
+     "featured": true,
+     "likes_count": 1,
+     "saves_count": 1,
+     "views_count": 2,
+     "liked": false,
+     "saved": false,
+     "approved_at": "2026-12-17T18:35:03.233364",
+     "status": "approved",
+     "stage": null,
+     "status_ar": "منشور",
+     "status_en": "Published",
+     "origin": "self",
+     "version": 5,
+     "updated_at": "2026-12-17T18:35:03.234066"
+    }
+   }
+  ],
+  "awards": [
+   {
+    "key": "best_of_year",
+    "label_ar": "مشروع العام",
+    "label_en": "Project of the year"
+   },
+   {
+    "key": "first",
+    "label_ar": "المركز الأول",
+    "label_en": "First place"
+   },
+   {
+    "key": "second",
+    "label_ar": "المركز الثاني",
+    "label_en": "Second place"
+   },
+   {
+    "key": "third",
+    "label_ar": "المركز الثالث",
+    "label_en": "Third place"
+   },
+   {
+    "key": "innovation",
+    "label_ar": "الأكثر ابتكارًا",
+    "label_en": "Most innovative"
+   },
+   {
+    "key": "impact",
+    "label_ar": "أثر مجتمعي",
+    "label_en": "Community impact"
+   },
+   {
+    "key": "mention",
+    "label_ar": "تنويه خاص",
+    "label_en": "Special mention"
+   }
+  ],
+  "max_featured": 8,
+  "can_org": false
+ }
+}

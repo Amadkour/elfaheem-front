@@ -1,0 +1,198 @@
+{
+ "_source": {
+  "route": "GET /api/v1/org/public/1/showcase/projects/1",
+  "uid": 11
+ },
+ "payload": {
+  "id": 1,
+  "title": "نظام ري ذكي",
+  "summary": "حساسات رطوبة وطاقة شمسية",
+  "cover_thumb_url": "https://files.test/showcase/1/2026/1.thumb.webp",
+  "year": 2026,
+  "year_label": "2026/2027",
+  "program": {
+   "id": 1,
+   "name_ar": "علوم الحاسب",
+   "name_en": "Computer Science"
+  },
+  "level": {
+   "key": "4",
+   "label_ar": "الفرقة الرابعة",
+   "label_en": "Year 4"
+  },
+  "tags": [
+   "IoT",
+   "زراعة"
+  ],
+  "team": {
+   "count": 2,
+   "names": [
+    "s1",
+    "s2"
+   ],
+   "line_ar": "فريق من طالبين",
+   "line_en": "A team of 2 students"
+  },
+  "awards": [],
+  "featured": false,
+  "likes_count": 0,
+  "saves_count": 0,
+  "views_count": 0,
+  "liked": false,
+  "saved": false,
+  "approved_at": "2026-12-17T18:34:19.210149",
+  "status": "changes",
+  "stage": null,
+  "status_ar": "مطلوب تعديل",
+  "status_en": "Changes requested",
+  "origin": "self",
+  "version": 10,
+  "updated_at": "2026-12-17T18:34:20.594053",
+  "description": "تفاصيل",
+  "visibility": "org",
+  "hide_names": false,
+  "links": [
+   {
+    "kind": "repo",
+    "url": "https://github.com/x/y",
+    "label": ""
+   }
+  ],
+  "course": null,
+  "supervisor": {
+   "user_id": 8,
+   "name": "t1",
+   "avatar": null
+  },
+  "team_members": [
+   {
+    "user_id": 11,
+    "name": "s1",
+    "avatar": null,
+    "kind": "student",
+    "role_label": null,
+    "hidden": false,
+    "consent": "accepted",
+    "show_name": true
+   },
+   {
+    "user_id": 12,
+    "name": "s2",
+    "avatar": null,
+    "kind": "student",
+    "role_label": "مطوّر",
+    "hidden": false,
+    "consent": "accepted",
+    "show_name": true
+   }
+  ],
+  "media": [
+   {
+    "id": 1,
+    "kind": "image",
+    "name": "cover.webp",
+    "caption": null,
+    "position": 0,
+    "is_cover": true,
+    "thumb_url": "https://files.test/showcase/1/2026/1.thumb.webp",
+    "url": "https://files.test/showcase/1/2026/1.webp"
+   }
+  ],
+  "highlights": [],
+  "evaluation": {
+   "grade_label": "امتياز",
+   "score": 95.0,
+   "out_of": 100.0,
+   "public": false
+  },
+  "decision_note": null,
+  "recommended_to_org": false,
+  "related": [],
+  "timeline": [
+   {
+    "kind": "created",
+    "actor": "s1",
+    "note": null,
+    "at": "2026-12-17T18:34:16.027370"
+   },
+   {
+    "kind": "edited",
+    "actor": "s1",
+    "note": null,
+    "at": "2026-12-17T18:34:16.433454"
+   },
+   {
+    "kind": "consent",
+    "actor": "s2",
+    "note": "accepted",
+    "at": "2026-12-17T18:34:16.909929"
+   },
+   {
+    "kind": "submitted",
+    "actor": "s1",
+    "note": null,
+    "at": "2026-12-17T18:34:17.097897"
+   },
+   {
+    "kind": "withdrawn",
+    "actor": "s1",
+    "note": null,
+    "at": "2026-12-17T18:34:17.364766"
+   },
+   {
+    "kind": "submitted",
+    "actor": "s1",
+    "note": null,
+    "at": "2026-12-17T18:34:17.475619"
+   },
+   {
+    "kind": "changes",
+    "actor": "t1",
+    "note": "أضف مخطط الدائرة",
+    "at": "2026-12-17T18:34:17.807707"
+   },
+   {
+    "kind": "submitted",
+    "actor": "s1",
+    "note": null,
+    "at": "2026-12-17T18:34:17.997416"
+   },
+   {
+    "kind": "endorsed",
+    "actor": "t1",
+    "note": null,
+    "at": "2026-12-17T18:34:18.144342"
+   },
+   {
+    "kind": "approved",
+    "actor": "head_cs",
+    "note": null,
+    "at": "2026-12-17T18:34:19.213129"
+   },
+   {
+    "kind": "consent_withdrawn",
+    "actor": "s2",
+    "note": null,
+    "at": "2026-12-17T18:34:20.315209"
+   },
+   {
+    "kind": "consent",
+    "actor": "s2",
+    "note": "accepted",
+    "at": "2026-12-17T18:34:20.595054"
+   }
+  ],
+  "me": {
+   "liked": false,
+   "saved": false,
+   "can_edit": true,
+   "can_submit": true,
+   "can_withdraw": false,
+   "can_delete": false,
+   "can_endorse": false,
+   "can_curate": false,
+   "my_consent": "accepted",
+   "is_team": true
+  }
+ }
+}

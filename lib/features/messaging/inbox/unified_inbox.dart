@@ -53,6 +53,8 @@ import 'package:flutter_education_app/features/org/org_v3.dart' show orgParseUtc
 import 'package:flutter_education_app/features/parent/parent_dashboard_screen.dart' show ParentTabProvider;
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart' show NotificationsProvider;
 import 'package:flutter_education_app/features/messaging/inbox/inbox_page.dart';
+import 'package:flutter_education_app/design/attention_badge.dart' show openOrgSection, orgSubPage;
+import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  Model + pure logic (unit-tested)
@@ -270,8 +272,11 @@ IconData _kindIcon(InboxItem x) => switch (x.kind) {
           'complaints' => Icons.support_agent_rounded,
           'join_requests' => Icons.person_add_alt_1_rounded,
           'unit_requests' => Icons.group_add_rounded,
+          'showcase' => Icons.emoji_objects_rounded,
           _ => Icons.fact_check_rounded,
         },
+      'showcase_consent' => Icons.how_to_reg_rounded,
+      'showcase_endorse' => Icons.workspace_premium_rounded,
       'announcement' => x.data['is_pinned'] == true ? Icons.push_pin_rounded : Icons.campaign_rounded,
       'ad' => Icons.local_offer_rounded,
       'parent_link' => Icons.family_restroom_rounded,
@@ -292,6 +297,7 @@ String _kindLabel(InboxItem x) => switch (x.kind) {
       'ad' => 'inbox_kind_ad'.tr,
       'parent_link' => 'inbox_kind_parent_link'.tr,
       'exam' => 'inbox_kind_exam'.tr,
+      'showcase_consent' || 'showcase_endorse' => t('معرض المشاريع', 'Projects showcase'),
       _ => '',
     };
 
@@ -320,6 +326,10 @@ String approvalCountText(String what, int n, {String? lang}) => switch (what) {
           ar1: 'طلب انضمام واحد لقسم', ar2: 'طلبا انضمام لأقسام', arFew: '{n} طلبات انضمام لأقسام',
           arMany: '{n} طلب انضمام لأقسام', en1: '1 department join request', en: '{n} department join requests',
           lang: lang),
+      'showcase' => countText(n,
+          ar1: 'مشروع واحد ينتظر اعتمادك للنشر', ar2: 'مشروعان ينتظران اعتمادك للنشر', arFew: '{n} مشاريع تنتظر اعتمادك للنشر',
+          arMany: '{n} مشروعًا ينتظر اعتمادك للنشر', en1: '1 project waiting for your approval',
+          en: '{n} projects waiting for your approval', lang: lang),
       _ => countText(n,
           ar1: 'طلب واحد ينتظر مراجعتك', ar2: 'طلبان ينتظران مراجعتك', arFew: '{n} طلبات تنتظر مراجعتك',
           arMany: '{n} طلبًا تنتظر مراجعتك', en1: '1 request waiting for your review',
@@ -1219,6 +1229,14 @@ Future<bool> openInboxItem(BuildContext context, InboxItem x) async {
     case 'exam':
       await nav.push(MaterialPageRoute(builder: (_) => deferredMyExams(orgId: a['org_id'] == null ? null : asInt(a['org_id']))));
       return false;
+    case 'showcase': // projects showcase (B3): my consent · a project to endorse → the project page on that part
+      await AppNavigator.openModule('showcase',
+          targetId: asInt(a['id']), orgId: asInt(a['org_id']), data: {'focus': '${a['focus'] ?? ''}'});
+      return true;
+    case 'org_tab': // a section of the org dashboard (the showcase reviews row: academics → showcase)
+      final section = '${a['tab']}';
+      await openOrgSection(asInt(a['org_id']), section, sub: orgSubPage(section, a['sub']?.toString()));
+      return true;
     case 'parent_link':
       // inside the parent dashboard → its "Link" tab; from the full inbox page → back to the dashboard
       try {

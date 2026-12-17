@@ -1,0 +1,48 @@
+{
+ "_source": {
+  "route": "GET /api/v1/org/public/1/showcase/projects?sort=popular",
+  "uid": 15
+ },
+ "payload": {
+  "items": [
+   {
+    "id": 1,
+    "title": "نظام ري ذكي",
+    "summary": "حساسات رطوبة وطاقة",
+    "cover_thumb_url": "https://files.test/showcase/1/2026/1.thumb.webp",
+    "year": 2026,
+    "year_label": "2026/2027",
+    "program": {
+     "id": 1,
+     "name_ar": "علوم الحاسب",
+     "name_en": "Computer Science"
+    },
+    "level": {
+     "key": "4",
+     "label_ar": "الفرقة الرابعة",
+     "label_en": "Year 4"
+    },
+    "tags": [],
+    "team": {
+     "count": 2,
+     "names": [
+      "s1",
+      "عضو في الفريق"
+     ],
+     "line_ar": "فريق من طالبين",
+     "line_en": "A team of 2 students"
+    },
+    "awards": [],
+    "featured": false,
+    "likes_count": 1,
+    "saves_count": 1,
+    "views_count": 2,
+    "liked": false,
+    "saved": true,
+    "approved_at": "2026-12-17T18:35:03.233364"
+   }
+  ],
+  "next_cursor": null,
+  "total": 1
+ }
+}

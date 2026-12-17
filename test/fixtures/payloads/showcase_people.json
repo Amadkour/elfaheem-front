@@ -1,0 +1,16 @@
+{
+ "_source": {
+  "route": "GET /api/v1/org/public/1/showcase/people?q=s2&role=student",
+  "uid": 11
+ },
+ "payload": {
+  "items": [
+   {
+    "user_id": 12,
+    "name": "s2",
+    "avatar": null,
+    "level_label": "الفرقة الرابعة"
+   }
+  ]
+ }
+}

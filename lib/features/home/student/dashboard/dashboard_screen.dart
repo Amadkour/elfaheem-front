@@ -21,7 +21,7 @@ import 'package:flutter_education_app/features/messaging/notification/notificati
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_education_app/features/notebook/notebooks_page.dart' deferred as notebooks;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart'
-    show deferredGamesTab, deferredNahwTab, deferredQuranTab, deferredStoreTab, deferredStudentAnalytics, deferredTeachersTab;
+    show loadDeferredShown, deferredGamesTab, deferredNahwTab, deferredQuranTab, deferredStoreTab, deferredStudentAnalytics, deferredTeachersTab;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherDiscoveryFeature;
 
 // The shells (WideShell / RailShell / MobileShell), DashboardItem and the top-bar icons live in the design layer
@@ -113,7 +113,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     AppNavigator.requestedTab.addListener(_onTabRequested);
     // the top bar's notebook button (home v2): the page and its editor load on the first tap
     ShellStudentTools.openNotebook = (ctx) async {
-      await notebooks.loadLibrary();
+      if (!await loadDeferredShown('notebooks', notebooks.loadLibrary) || !ctx.mounted) return;
       if (ctx.mounted) notebooks.openNotebooksPage(ctx);
     };
     WidgetsBinding.instance.addPostFrameCallback((_) async {

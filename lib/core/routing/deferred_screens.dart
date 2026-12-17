@@ -49,6 +49,7 @@ import '../../features/org/org_member_dashboard.dart' deferred as org_member_das
 import '../../features/org/org_member_pages.dart' deferred as org_member_pages;
 import '../../features/org/org_member_space.dart' deferred as org_member_space;
 import '../../features/org/org_my_exams.dart' deferred as org_my_exams;
+import '../../features/org/showcase/sc_routes.dart' deferred as sc_routes;
 import '../../features/org/org_reports/report_page.dart' deferred as org_report_page;
 import '../../features/parent/parent_dashboard_screen.dart' deferred as parent_dashboard;
 import '../../features/parent/parent_org_view.dart' deferred as parent_org_view;
@@ -551,6 +552,25 @@ Widget deferredCertificateDesigns({int? orgId, int? certificateId}) => DeferredP
 
 Widget deferredCertificateRequests() =>
     DeferredPage(id: 'cert_requests', load: cert_requests.loadLibrary, builder: (_) => cert_requests.CertificateRequestsScreen());
+
+// ── Projects showcase (D-2745): the whole module is ONE part; sc_wiring.dart is the eager side ──
+
+Widget deferredScVitrine({required int orgId, String orgName = '', String? logoUrl, bool canSettings = false, bool? showBack}) =>
+    DeferredPage(
+        id: 'sc_routes',
+        load: sc_routes.loadLibrary,
+        builder: (_) => sc_routes.scVitrineRoute(orgId: orgId, orgName: orgName, logoUrl: logoUrl, canSettings: canSettings, showBack: showBack));
+
+Widget deferredScProject({required int orgId, required int projectId}) => DeferredPage(
+    id: 'sc_routes', load: sc_routes.loadLibrary, builder: (_) => sc_routes.scProjectRoute(orgId: orgId, projectId: projectId));
+
+Widget deferredScMine({required int orgId}) =>
+    DeferredPage(id: 'sc_routes', load: sc_routes.loadLibrary, builder: (_) => sc_routes.scMineRoute(orgId: orgId));
+
+Widget deferredScCuration({required int orgId, bool canSettings = false, bool canApprove = true, bool canUpdate = true, bool embedded = false}) => DeferredPage(
+    id: 'sc_routes',
+    load: sc_routes.loadLibrary,
+    builder: (_) => sc_routes.scCurationRoute(orgId: orgId, canSettings: canSettings, canApprove: canApprove, canUpdate: canUpdate, embedded: embedded));
 
 Widget deferredOrgReceivedReports() =>
     DeferredPage(id: 'org_report_page', load: org_report_page.loadLibrary, builder: (_) => org_report_page.OrgReceivedReportsPage());
