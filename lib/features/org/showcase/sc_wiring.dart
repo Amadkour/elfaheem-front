@@ -17,8 +17,16 @@ import '../org_providers.dart' show OrgSession;
 /// The module's kill switch (`org.showcase`, feature_catalog.py).
 bool scEnabled() => !AppConfig.disableList.contains('org.showcase');
 
-/// May curate somewhere: an org-wide or a department grant of `showcase: approve` (the board filters by department).
-bool scCanCurate(OrgSession s) => s.isOrgAdmin || s.canAny('showcase', 'approve');
+/// Opens the board: anyone the server's board accepts, an org-wide or a department grant of `showcase: view` (the
+/// board filters by department). What a view-only staff member may not do is hidden by [scCanApprove] /
+/// [scCanUpdate].
+bool scCanCurate(OrgSession s) => s.isOrgAdmin || s.canAny('showcase', 'view');
+
+/// Decide, feature, recommend (`showcase: approve` somewhere; the server re-checks the project's department).
+bool scCanApprove(OrgSession s) => s.isOrgAdmin || s.canAny('showcase', 'approve');
+
+/// Edit the data, archive, restore (`showcase: update` somewhere).
+bool scCanUpdate(OrgSession s) => s.isOrgAdmin || s.canAny('showcase', 'update');
 
 /// The faculty-wide curator who may change the settings (`PUT …/showcase/settings`, the server re-checks).
 bool scCanSettings(OrgSession s) => s.isOrgAdmin || s.can('showcase', 'approve');
@@ -34,7 +42,7 @@ List<(String, String, IconData, Widget)> scAcademicSubs(OrgSession s) {
         deferredScVitrine(orgId: oid, orgName: s.name, logoUrl: logo.isEmpty ? null : logo, canSettings: scCanSettings(s), showBack: false)),
     if (scCanCurate(s))
       ('showcase', t('تنظيم المعرض', 'Organize the showcase'), Icons.fact_check_rounded,
-          deferredScCuration(orgId: oid, canSettings: scCanSettings(s), embedded: true)),
+          deferredScCuration(orgId: oid, canSettings: scCanSettings(s), canApprove: scCanApprove(s), canUpdate: scCanUpdate(s), embedded: true)),
   ];
 }
 
@@ -65,6 +73,16 @@ bool _canSettingsFor(BuildContext ctx, int orgId) {
   }
 }
 
+/// The board's approve / update rights when [orgId] is the organization open in the dashboard; another organization
+/// (a push for it) keeps every action and the server answers for it.
+(bool, bool) _boardRightsFor(BuildContext ctx, int orgId) {
+  try {
+    final s = ctx.read<OrgSession>();
+    if (s.currentId == orgId) return (scCanApprove(s), scCanUpdate(s));
+  } catch (_) {}
+  return (true, true);
+}
+
 /// A deep link: `showcase` / `org_showcase` with the project id. `focus: consent | endorse` (an inbox to-do) opens
 /// «مشاريعي», where the consent card and the endorsement are; `focus: review` the board; anything else the project.
 /// Without a project id: the main page. False when the module is off (the caller falls back).
@@ -74,7 +92,8 @@ Future<bool> scOpenLink(NavigatorState nav, BuildContext ctx, {required int orgI
   if (focus == 'consent' || focus == 'endorse') {
     page = deferredScMine(orgId: orgId);
   } else if (focus == 'review') {
-    page = deferredScCuration(orgId: orgId, canSettings: _canSettingsFor(ctx, orgId));
+    final (approve, update) = _boardRightsFor(ctx, orgId);
+    page = deferredScCuration(orgId: orgId, canSettings: _canSettingsFor(ctx, orgId), canApprove: approve, canUpdate: update);
   } else if (projectId != null && projectId > 0) {
     page = deferredScProject(orgId: orgId, projectId: projectId);
   } else {

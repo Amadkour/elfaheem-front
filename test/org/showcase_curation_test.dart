@@ -43,13 +43,27 @@ void main() {
     AppConfig.lang = 'en';
   });
 
-  Future<void> pump(WidgetTester t, ScApi api) async {
+  Future<void> pump(WidgetTester t, ScApi api, {bool canApprove = true, bool canUpdate = true}) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(900, 1200);
     addTearDown(t.view.reset);
-    await t.pumpWidget(layoutHost(ScCurationView(api: api), scale: 1));
+    await t.pumpWidget(layoutHost(ScCurationView(api: api, canApprove: canApprove, canUpdate: canUpdate), scale: 1));
     await t.pump(const Duration(milliseconds: 300));
   }
+
+  testWidgets('view-only staff see the board without the approve / update actions', (t) async {
+    await pump(t, FakeScApi(projects: [ScProject(card: _c(1))]), canApprove: false, canUpdate: false);
+    expect(find.text('مشروع 1'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sc.action.approve.1')), findsNothing);
+    expect(find.byKey(const ValueKey('sc.action.reject.1')), findsNothing);
+  });
+
+  test('the department picker lists every program, not only the published ones', () async {
+    final api = FakeScApi(projects: [ScProject(card: _c(1))])..extraPrograms.add(const ScFacet(id: 7, title: 'هندسة'));
+    final home = await api.home();
+    expect(home.programs, isEmpty, reason: 'nothing is published yet');
+    expect((await api.programs()).map((p) => p.id), containsAll([1, 7]));
+  });
 
   for (final code in ['already_decided', 'stale_version']) {
     testWidgets('approve answers $code: explained and the board reloads', (t) async {

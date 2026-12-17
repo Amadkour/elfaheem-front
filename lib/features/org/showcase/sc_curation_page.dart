@@ -276,7 +276,7 @@ class _ScMetaSheetState extends State<ScMetaSheet> {
 
 /// The page: the pushed-page header around [ScCurationView].
 class ScCurationPage extends StatelessWidget {
-  const ScCurationPage({super.key, required this.orgId, this.api, this.canSettings = false, this.reload});
+  const ScCurationPage({super.key, required this.orgId, this.api, this.canSettings = false, this.canApprove = true, this.canUpdate = true, this.reload});
 
   final int orgId;
 
@@ -286,6 +286,10 @@ class ScCurationPage extends StatelessWidget {
   /// The faculty admin: the settings in the More menu.
   final bool canSettings;
 
+  /// `showcase: approve` / `update` somewhere (sc_wiring.dart): a view-only staff member sees the board without them.
+  final bool canApprove;
+  final bool canUpdate;
+
   /// Fires a board reload from outside (the live event `showcase_updated`, sc_routes.dart).
   final Listenable? reload;
 
@@ -294,15 +298,19 @@ class ScCurationPage extends StatelessWidget {
         helpPageId: 'org.showcase.curate',
         title: t('تنظيم المعرض', 'Organize the showcase'),
         subtitle: t('راجع المشاريع المقدّمة وميّز أفضلها في الواجهة', 'Review the submitted projects and feature the best on the front'),
-        child: ScCurationView(api: api ?? RemoteScApi(orgId), canSettings: canSettings, reload: reload),
+        child: ScCurationView(api: api ?? RemoteScApi(orgId), canSettings: canSettings, canApprove: canApprove, canUpdate: canUpdate, reload: reload),
       );
 }
 
 class ScCurationView extends StatefulWidget {
-  const ScCurationView({super.key, required this.api, this.canSettings = false, this.reload});
+  const ScCurationView({super.key, required this.api, this.canSettings = false, this.canApprove = true, this.canUpdate = true, this.reload});
 
   final ScApi api;
   final bool canSettings;
+
+  /// Decide / feature / recommend, and edit the data / archive / restore: hidden without the right.
+  final bool canApprove;
+  final bool canUpdate;
   final Listenable? reload;
 
   @override
@@ -455,9 +463,20 @@ class ScCurationViewState extends State<ScCurationView> {
       return;
     }
     final project = detail.data as ScProject;
+    // every program of the organization, not only those with published projects (/home's facets); the facets are
+    // the fallback when the list can not be read
+    final all = await orgCall(() => widget.api.programs(), quiet: true);
+    if (!mounted) return;
+    final listed = all.ok && all.data is List<ScFacet> && (all.data as List<ScFacet>).isNotEmpty
+        ? all.data as List<ScFacet>
+        : (home?.programs ?? const <ScFacet>[]);
+    final programs = [
+      ...listed,
+      if (c.programId != null && !listed.any((p) => p.id == c.programId)) ScFacet(id: c.programId, title: c.programTitle),
+    ];
     final edit = await showAppSheet<ScMetaEdit>(
       context,
-      (_) => ScMetaSheet(card: c, programs: home?.programs ?? const [], levels: home?.levels ?? const [], years: home?.years ?? const []),
+      (_) => ScMetaSheet(card: c, programs: programs, levels: home?.levels ?? const [], years: home?.years ?? const []),
     );
     if (edit == null) return;
     // the server replaces the four fields together: the course is sent back as it was
@@ -528,7 +547,16 @@ class ScCurationViewState extends State<ScCurationView> {
     );
   }
 
-  List<ScCardAction> _actions(ScCard c) => switch (_column) {
+  List<ScCardAction> _actions(ScCard c) {
+    final approve = widget.canApprove;
+    final update = widget.canUpdate;
+    return [
+      for (final a in _allActions(c))
+        if (switch (a.id) { 'approve' || 'changes' || 'reject' || 'feature' || 'recommend' => approve, _ => update }) a,
+    ];
+  }
+
+  List<ScCardAction> _allActions(ScCard c) => switch (_column) {
         'review' => [
             ScCardAction('approve', t('اعتماد للنشر', 'Approve'), Icons.check_rounded, () => _decide(c, 'approve'), variant: AppButtonVariant.primary),
             ScCardAction('changes', t('اطلب تعديلًا', 'Ask for changes'), Icons.edit_note_rounded, () => _decide(c, 'changes')),
@@ -597,7 +625,7 @@ class ScCurationViewState extends State<ScCurationView> {
           ScColumnTabs(counts: _counts, selected: _column, onChanged: _setColumn),
         ],
       ]),
-      primary: front ? OrgPrimaryAction(id: 'sc.add', icon: Icons.add_rounded, label: t('أضف مشروعًا', 'Add a project'), onTap: () async => _front.currentState?.add()) : null,
+      primary: front && widget.canApprove ? OrgPrimaryAction(id: 'sc.add', icon: Icons.add_rounded, label: t('أضف مشروعًا', 'Add a project'), onTap: () async => _front.currentState?.add()) : null,
       more: [
         if (!front && _items.isNotEmpty) OrgMenuItem(icon: Icons.ios_share_rounded, label: t('تصدير القائمة', 'Export the list'), onTap: _export),
         if (widget.canSettings) OrgMenuItem(icon: Icons.tune_rounded, label: t('إعدادات المعرض', 'Showcase settings'), onTap: _settings),

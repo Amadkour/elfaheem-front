@@ -147,9 +147,9 @@ Widget scMineRoute({required int orgId}) {
 }
 
 /// «تنظيم المعرض». [embedded] = the board alone, for the dashboard's Academic section (its own header is there).
-Widget scCurationRoute({required int orgId, bool canSettings = false, bool embedded = false}) => ScLiveHost(
+Widget scCurationRoute({required int orgId, bool canSettings = false, bool canApprove = true, bool canUpdate = true, bool embedded = false}) => ScLiveHost(
       orgId: orgId,
       builder: (context, reload) => embedded
-          ? ScCurationView(api: RemoteScApi(orgId), canSettings: canSettings, reload: reload)
-          : ScCurationPage(orgId: orgId, canSettings: canSettings, reload: reload),
+          ? ScCurationView(api: RemoteScApi(orgId), canSettings: canSettings, canApprove: canApprove, canUpdate: canUpdate, reload: reload)
+          : ScCurationPage(orgId: orgId, canSettings: canSettings, canApprove: canApprove, canUpdate: canUpdate, reload: reload),
     );

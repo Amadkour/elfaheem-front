@@ -45,6 +45,10 @@ abstract class ScApi {
 
   // ── staff side ───────────────────────────────────────────────────────────
   Future<ScBoard> board(String column, {int? programId, String? cursor});
+
+  /// Every academic program of the organization (`GET …/academic/programs`, any staff member), for the curator's
+  /// department picker: /home's facets list only the programs that already have published projects.
+  Future<List<ScFacet>> programs();
   Future<ScProject> decide(int id, {required String decision, String note = '', required int version});
   Future<ScProject> archive(int id, {required int version});
   Future<ScProject> restore(int id, {required int version});
@@ -113,7 +117,7 @@ class RemoteScApi implements ScApi {
 
   @override
   Future<ScProject> update(int id, ScDraft draft) async =>
-      ScProject.fromJson(await _api.patch('$_m/projects/$id', body: draft.toBody()));
+      ScProject.fromJson(await _api.patch('$_m/projects/$id', body: draft.toBody(patch: true)));
 
   @override
   Future<ScProject> submit(int id, {required int version}) async =>
@@ -188,6 +192,15 @@ class RemoteScApi implements ScApi {
       queryParams: {'column': column, if (programId != null) 'program_id': '$programId', if (cursor != null) 'cursor': cursor}));
 
   @override
+  Future<List<ScFacet>> programs() async {
+    final r = await _api.get('$orgBase/orgs/$orgId/academic/programs');
+    return [
+      for (final p in asMapList(r is List ? r : asMap(r)['items']))
+        if (p['is_active'] != false) ScFacet.fromJson(p),
+    ];
+  }
+
+  @override
   Future<ScProject> decide(int id, {required String decision, String note = '', required int version}) async =>
       ScProject.fromJson(await _api.post('$_s/projects/$id/decide', body: {'decision': decision, 'note': note, 'version': version}));
 
@@ -257,7 +270,7 @@ int _count(dynamic v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
 /// An in-memory showcase for tests and the layout harness: the same rules the screens rely on (consents gate the
 /// submit, the CAS version, hidden names stay hidden, one project of the year per scope+year), no network.
 class FakeScApi implements ScApi {
-  FakeScApi({List<ScProject>? projects, ScSettings? settings, this.canCurate = false, this.userId = 1})
+  FakeScApi({List<ScProject>? projects, ScSettings? settings, this.canCurate = false, this.canNominate = false, this.userId = 1})
       : _projects = {for (final p in projects ?? const <ScProject>[]) p.id: p},
         _settings = settings ?? const ScSettings(),
         _nextId = (projects ?? const <ScProject>[]).fold<int>(100, (m, p) => p.id >= m ? p.id + 1 : m);
@@ -265,6 +278,7 @@ class FakeScApi implements ScApi {
   final Map<int, ScProject> _projects;
   ScSettings _settings;
   final bool canCurate;
+  final bool canNominate;
   final int userId;
   int _nextId;
   final List<ScHighlight> _highlights = [];
@@ -304,6 +318,7 @@ class FakeScApi implements ScApi {
       totalPrograms: programs.length,
       me: ScMeHome(
         canSubmit: _settings.allowSubmit,
+        canNominate: canNominate,
         canCurate: canCurate,
         drafts: _projects.values.where((p) => p.card.status == 'draft').length,
         pendingConsents: _pendingFor().length,
@@ -526,6 +541,20 @@ class FakeScApi implements ScApi {
   Future<String> mediaLink(int projectId, int mediaId, {bool inline = true}) async => 'https://files.invalid/$projectId/$mediaId';
 
   // ── staff ──
+
+  /// Every program the fake knows (any status), plus [extraPrograms].
+  final List<ScFacet> extraPrograms = [];
+
+  @override
+  Future<List<ScFacet>> programs() async {
+    log.add('programs');
+    final out = <int, ScFacet>{
+      for (final p in _projects.values)
+        if (p.card.programId != null) p.card.programId!: ScFacet(id: p.card.programId, title: p.card.programTitle),
+      for (final f in extraPrograms) if (f.id != null) f.id!: f,
+    };
+    return out.values.toList();
+  }
 
   @override
   Future<ScBoard> board(String column, {int? programId, String? cursor}) async {

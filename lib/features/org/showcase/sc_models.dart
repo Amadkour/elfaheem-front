@@ -854,10 +854,17 @@ class ScSettings {
 
 /// My place in the showcase (the badges and the primary button).
 class ScMeHome {
-  const ScMeHome({this.canSubmit = false, this.canCurate = false, this.drafts = 0, this.pendingConsents = 0, this.toEndorse = 0});
+  const ScMeHome({this.canSubmit = false, this.canNominate = false, this.canCurate = false, this.drafts = 0, this.pendingConsents = 0, this.toEndorse = 0});
 
+  /// A student while the organization takes submissions (`allow_student_submit`, already folded in by the server).
   final bool canSubmit;
+
+  /// A live teacher / teaching assistant: nominates a project for students (and supervises it).
+  final bool canNominate;
   final bool canCurate;
+
+  /// «أضف مشروعك» is offered.
+  bool get canAdd => canSubmit || canNominate;
   final int drafts;
   final int pendingConsents;
   final int toEndorse;
@@ -868,6 +875,7 @@ class ScMeHome {
     final j = asMap(json);
     return ScMeHome(
       canSubmit: asBool(j['can_submit']),
+      canNominate: asBool(j['can_nominate']),
       canCurate: asBool(j['can_curate']),
       drafts: asInt(j['drafts']),
       pendingConsents: asInt(j['pending_consents']),
@@ -1030,6 +1038,7 @@ class ScDraft {
     this.visibility,
     this.nominate = false,
     this.version,
+    this.clear = const {},
   });
 
   final String? title;
@@ -1050,6 +1059,12 @@ class ScDraft {
   /// The CAS version of the project (PATCH only).
   final int? version;
 
+  /// Fields to empty on a PATCH, sent as an explicit `null` (the server clears a field it receives as null and
+  /// leaves an absent one alone): any of [clearable].
+  final Set<String> clear;
+
+  static const clearable = {'supervisor_id', 'program_id', 'level_key', 'course_id'};
+
   /// Tags the server keeps: trimmed, no empties, no duplicates, at most 8.
   static List<String> normaliseTags(Iterable<String> raw) {
     final out = <String>[];
@@ -1060,21 +1075,23 @@ class ScDraft {
     return out.take(8).toList();
   }
 
-  Map<String, dynamic> toBody() => {
+  /// The body of `POST /projects`, or of the PATCH with [patch] (no `nominate`: a project's origin is fixed when
+  /// it is created, and the PATCH refuses unknown fields).
+  Map<String, dynamic> toBody({bool patch = false}) => {
         if (title != null) 'title': title,
         if (summary != null) 'summary': summary,
         if (description != null) 'description': description,
-        if (programId != null) 'program_id': programId,
-        if (levelKey != null) 'level_key': levelKey,
-        if (courseId != null) 'course_id': courseId,
-        if (supervisorId != null) 'supervisor_id': supervisorId,
+        if (programId != null) 'program_id': programId else if (patch && clear.contains('program_id')) 'program_id': null,
+        if (levelKey != null) 'level_key': levelKey else if (patch && clear.contains('level_key')) 'level_key': null,
+        if (courseId != null) 'course_id': courseId else if (patch && clear.contains('course_id')) 'course_id': null,
+        if (supervisorId != null) 'supervisor_id': supervisorId else if (patch && clear.contains('supervisor_id')) 'supervisor_id': null,
         if (year != null) 'year': year,
         if (tags != null) 'tags': normaliseTags(tags!),
         if (links != null) 'links': [for (final l in links!.take(6)) l.toJson()],
         if (team != null) 'team': [for (final m in team!) m.toBody()],
         if (hideNames != null) 'hide_names': hideNames,
         if (visibility != null) 'visibility': visibility,
-        if (nominate) 'nominate': true,
+        if (nominate && !patch) 'nominate': true,
         if (version != null) 'version': version,
       };
 }

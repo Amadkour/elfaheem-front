@@ -104,7 +104,9 @@ ScDraft? scDraftForStep(int step, ScWizardInput i, {int? version}) {
         version: version,
       );
     case 1:
-      return ScDraft(team: i.team, supervisorId: i.supervisorId, hideNames: i.hideNames, version: version);
+      // no supervisor picked: an explicit null, so a removed supervisor is cleared on the server
+      return ScDraft(team: i.team, supervisorId: i.supervisorId, hideNames: i.hideNames, version: version,
+          clear: {if (i.supervisorId == null) 'supervisor_id'});
     case 3:
       return ScDraft(tags: ScDraft.normaliseTags(i.tags), links: [for (final l in i.links) if (l.url.trim().isNotEmpty) l], version: version);
   }
@@ -301,6 +303,7 @@ class _ScSubmitWizardState extends State<ScSubmitWizard> {
     if (saved == null) return false;
     // a PATCH answer carries the whole detail; keep the media we already know when the server leaves it out
     _project = saved;
+    if (p == null) _adoptSupervisor(saved);
     return true;
   }
 
@@ -308,7 +311,18 @@ class _ScSubmitWizardState extends State<ScSubmitWizard> {
     if (_project != null) return;
     final draft = scDraftForStep(0, _input);
     final saved = await _run<ScProject>(() => _api.create(draft!));
-    if (saved != null) setState(() => _project = saved);
+    if (saved != null) {
+      setState(() => _project = saved);
+      _adoptSupervisor(saved);
+    }
+  }
+
+  /// On create the server may set the supervisor itself (a nomination: the teacher). The team step sends "no
+  /// supervisor" as an explicit clear, so the picker must start from what the server holds.
+  void _adoptSupervisor(ScProject saved) {
+    if (_supervisor == null && saved.supervisors.isNotEmpty) {
+      setState(() => _supervisor = saved.supervisors.first);
+    }
   }
 
   Future<void> _refreshProject() async {

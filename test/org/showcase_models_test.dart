@@ -237,6 +237,20 @@ void main() {
       expect(body, {'title': 'ع', 'tags': ['x'], 'nominate': true, 'version': 3});
     });
 
+    test('a PATCH sends an explicit null to clear, and never nominate', () {
+      const d = ScDraft(levelKey: '4', nominate: true, version: 3, clear: {'supervisor_id', 'program_id', 'course_id', 'level_key'});
+      expect(d.toBody(patch: true), {'level_key': '4', 'supervisor_id': null, 'program_id': null, 'course_id': null, 'version': 3});
+      expect(d.toBody().containsKey('supervisor_id'), isFalse, reason: 'a create leaves an empty field out');
+      expect(d.toBody()['nominate'], true);
+    });
+
+    test('me: can_nominate is read; a teacher may add a project', () {
+      final me = ScMeHome.fromJson({'can_submit': false, 'can_nominate': true});
+      expect(me.canNominate, isTrue);
+      expect(me.canAdd, isTrue);
+      expect(ScMeHome.fromJson({'can_submit': false, 'can_nominate': false}).canAdd, isFalse);
+    });
+
     test('links must be https with a host', () {
       expect(scLinkValid('https://github.com/a'), isTrue);
       expect(scLinkValid('http://github.com/a'), isFalse);

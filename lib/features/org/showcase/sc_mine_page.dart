@@ -194,6 +194,20 @@ class _ScMinePageState extends State<ScMinePage> {
   bool _loading = true;
   Object? _error;
 
+  /// /home's `me` and settings (the server caches it): who may add a project, and the organization's rules.
+  ScHome? _home;
+  bool _homeFailed = false;
+
+  ScSettings get _settings => _home?.settings ?? widget.settings;
+
+  /// «أضف مشروعك»: a student while submissions are open, or a teacher who nominates. Until /home answers the
+  /// button waits; if it can not be read, the settings decide as before.
+  bool get _canAdd {
+    final h = _home;
+    if (h != null) return h.me.canAdd && (h.me.canNominate || _settings.allowSubmit);
+    return _homeFailed && widget.settings.allowSubmit;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -208,12 +222,21 @@ class _ScMinePageState extends State<ScMinePage> {
   }
 
   Future<void> _load() async {
+    final home = _home == null ? orgCall(() => widget.api.home(), quiet: true) : null;
     final r = await orgCall(widget.api.mine, quiet: true);
+    final h = home == null ? null : await home;
     if (!mounted) return;
     setState(() {
       _loading = false;
       _mine = r.ok ? r.data as ScMine : _mine;
       _error = r.error;
+      if (h != null) {
+        if (h.ok && h.data is ScHome) {
+          _home = h.data as ScHome;
+        } else {
+          _homeFailed = true;
+        }
+      }
     });
   }
 
@@ -227,14 +250,16 @@ class _ScMinePageState extends State<ScMinePage> {
     final r = await orgCall(() => widget.api.project(c.id), quiet: true);
     if (!r.ok || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ScSubmitWizardPage(api: widget.api, settings: widget.settings, initial: r.data as ScProject, userId: widget.userId),
+      builder: (_) => ScSubmitWizardPage(api: widget.api, settings: _settings, initial: r.data as ScProject, userId: widget.userId),
     ));
     if (mounted) await _load();
   }
 
   Future<void> _add() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ScSubmitWizardPage(api: widget.api, settings: widget.settings, userId: widget.userId),
+      // a teacher who can not submit as a student nominates (the server would make it a nomination anyway)
+      builder: (_) => ScSubmitWizardPage(api: widget.api, settings: _settings, userId: widget.userId,
+          nominate: _home != null && _home!.me.canNominate && !_home!.me.canSubmit),
     ));
     if (mounted) await _load();
   }
@@ -252,7 +277,7 @@ class _ScMinePageState extends State<ScMinePage> {
 
   @override
   Widget build(BuildContext context) {
-    final canSubmit = widget.settings.allowSubmit;
+    final canSubmit = _canAdd;
     return OrgPushedPage(
       helpPageId: 'org.showcase.submit',
       title: t('مشاريعي', 'My projects'),

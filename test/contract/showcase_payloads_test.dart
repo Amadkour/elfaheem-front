@@ -101,6 +101,7 @@ void main() {
     final me = _m(j['me']);
     _keys(me, ['can_submit', 'can_curate', 'drafts', 'pending_consents', 'to_endorse'], 'me');
     expect(h.me.canSubmit, me['can_submit']);
+    expect(h.me.canNominate, me['can_nominate']);
     expect(h.me.drafts, me['drafts']);
   });
 

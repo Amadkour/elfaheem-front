@@ -545,10 +545,10 @@ Widget deferredScProject({required int orgId, required int projectId}) => Deferr
 Widget deferredScMine({required int orgId}) =>
     DeferredPage(id: 'sc_routes', load: sc_routes.loadLibrary, builder: (_) => sc_routes.scMineRoute(orgId: orgId));
 
-Widget deferredScCuration({required int orgId, bool canSettings = false, bool embedded = false}) => DeferredPage(
+Widget deferredScCuration({required int orgId, bool canSettings = false, bool canApprove = true, bool canUpdate = true, bool embedded = false}) => DeferredPage(
     id: 'sc_routes',
     load: sc_routes.loadLibrary,
-    builder: (_) => sc_routes.scCurationRoute(orgId: orgId, canSettings: canSettings, embedded: embedded));
+    builder: (_) => sc_routes.scCurationRoute(orgId: orgId, canSettings: canSettings, canApprove: canApprove, canUpdate: canUpdate, embedded: embedded));
 
 Widget deferredOrgReceivedReports() =>
     DeferredPage(id: 'org_report_page', load: org_report_page.loadLibrary, builder: (_) => org_report_page.OrgReceivedReportsPage());
