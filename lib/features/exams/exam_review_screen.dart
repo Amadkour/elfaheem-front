@@ -98,10 +98,23 @@ String approvableProposalsText(int n) => countText(n,
     en: '{n} high-confidence proposals can be approved at once');
 
 /// Fills [names] (student id → name) for the ids in [want]: the exam's audience first, then the course roster for
-/// anyone it did not list (a class larger than one audience page). Best effort: a failed read leaves the ids out.
+/// anyone it did not list (a class larger than one audience page), then the engine's `people/names` for whoever is on
+/// neither (invited without a course, left the course, a guest). Best effort: a failed read leaves the ids out.
 Future<void> loadExamStudentNames(int examId, Set<int> want, Map<int, String> names, {bool audience = true, bool roster = true}) async {
-  want = {...want}..removeAll(names.keys);
+  Set<int> missing() => {for (final id in want) if ((names[id] ?? '').trim().isEmpty) id};
+  if (missing().isEmpty) return;
+  await _loadKnownNames(examId, missing(), names, audience: audience, roster: roster);
+  want = missing();
   if (want.isEmpty) return;
+  final r = await ExamAuthoringApi().peopleNames(examId, want);
+  if (!r.ok) return;
+  asMap(r.map['names']).forEach((k, v) {
+    final id = int.tryParse(k), n = '${v ?? ''}'.trim();
+    if (id != null && n.isNotEmpty) names[id] = n;
+  });
+}
+
+Future<void> _loadKnownNames(int examId, Set<int> want, Map<int, String> names, {required bool audience, required bool roster}) async {
   if (audience) {
     final r = await OmrReviewApi().audience(examId, '', limit: kOmrAudiencePage);
     if (r.ok) {
@@ -109,7 +122,7 @@ Future<void> loadExamStudentNames(int examId, Set<int> want, Map<int, String> na
         if (s.name.trim().isNotEmpty) names[s.id] = s.name;
       }
     }
-    want.removeAll(names.keys);
+    want.removeWhere((id) => (names[id] ?? '').trim().isNotEmpty);
   }
   if (want.isNotEmpty && roster) {
     final api = ExamAuthoringApi();
@@ -124,7 +137,7 @@ Future<void> loadExamStudentNames(int examId, Set<int> want, Map<int, String> na
       final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
       for (final s in list) {
         final name = '${s['name'] ?? ''}'.trim();
-        if (name.isNotEmpty) names.putIfAbsent(asInt(s['id']), () => name);
+        if (name.isNotEmpty && (names[asInt(s['id'])] ?? '').trim().isEmpty) names[asInt(s['id'])] = name;
       }
     }
   }

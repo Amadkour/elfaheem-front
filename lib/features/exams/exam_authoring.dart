@@ -1505,4 +1505,8 @@ class ExamAuthoringApi {
   Future<Uint8List> answerFile(int attemptId, int questionId) => _api.getBytes('$base/attempts/$attemptId/files/$questionId');
   Future<EngineResult> enterMarks(int examId, List<Map<String, dynamic>> rows) => engineCall(() => _api.post('$base/exams/$examId/marks', body: {'rows': rows}));
   Future<EngineResult> courseStudents(int courseId) => engineCall(() => _api.get('/api/v1/courses/$courseId/students'));
+
+  /// The display names of the exam's own people (attempts, invites, marks; a guest by its invited name), by id.
+  Future<EngineResult> peopleNames(int examId, Iterable<int> ids) =>
+      engineCall(() => _api.get('$base/exams/$examId/people/names', queryParams: {'ids': ids.join(',')}));
 }
