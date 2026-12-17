@@ -13,12 +13,13 @@ import 'package:flutter_education_app/features/exams/exam_authoring.dart' show E
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show ResultAnswer, ReviewPending;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examParseUtc;
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' show PublishBlockedSheet, PublishChoice;
+import 'package:flutter_education_app/features/exams/exam_preview_screen.dart' show openExamPreview;
 import 'package:flutter_education_app/features/exams/hub/tea_sections.dart' show TeaBanner;
 
-/// F3's teacher preview (`openExamPreview` in exam_preview_screen.dart) is set here by the integration, so this file never
-/// imports it; while it is null the «معاينة نموذج الإجابة» buttons are not drawn.
+/// The teacher preview the «معاينة نموذج الإجابة» buttons open: F3's `openExamPreview` (exam_preview_screen.dart). Kept
+/// as a settable hook so a test can swap or clear it; while it is null those buttons are not drawn.
 typedef ExamPreviewOpener = Future<void> Function(BuildContext context, {required int examId, required String title, bool initialKey});
-ExamPreviewOpener? examPreviewOpener;
+ExamPreviewOpener? examPreviewOpener = openExamPreview;
 
 /// What the confirm sheet answers: send, with or without the explanations.
 class KeySendChoice {

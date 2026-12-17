@@ -1,0 +1,289 @@
+{
+ "attempt_id": 1,
+ "state": "graded",
+ "key_sent_at": "2026-12-17T19:05:16.773319",
+ "waiting": false,
+ "answers": [
+  {
+   "question_id": 1,
+   "position": 1,
+   "type": "mcq_single",
+   "prompt": "2+2?",
+   "body": {
+    "prompt": "2+2?",
+    "options": [
+     {
+      "id": "a",
+      "text": "3"
+     },
+     {
+      "id": "b",
+      "text": "4"
+     },
+     {
+      "id": "c",
+      "text": "5"
+     }
+    ]
+   },
+   "your_answer": {
+    "option": "b"
+   },
+   "your_answer_display": "B) 4",
+   "score": 2.0,
+   "max": 2.0,
+   "voided": false,
+   "correct_answer": {
+    "correct": "b"
+   },
+   "correct_display": "B) 4",
+   "comment": null,
+   "criteria": []
+  },
+  {
+   "question_id": 2,
+   "position": 2,
+   "type": "mcq_multi",
+   "prompt": "Primes?",
+   "body": {
+    "prompt": "Primes?",
+    "options": [
+     {
+      "id": "b",
+      "text": "4"
+     },
+     {
+      "id": "a",
+      "text": "2"
+     },
+     {
+      "id": "c",
+      "text": "7"
+     }
+    ]
+   },
+   "your_answer": {
+    "options": [
+     "a",
+     "c"
+    ]
+   },
+   "your_answer_display": "B) 2, C) 7",
+   "score": 1.0,
+   "max": 1.0,
+   "voided": false,
+   "correct_answer": {
+    "correct": [
+     "a",
+     "c"
+    ]
+   },
+   "correct_display": "B) 2, C) 7",
+   "comment": null,
+   "criteria": []
+  },
+  {
+   "question_id": 3,
+   "position": 3,
+   "type": "true_false",
+   "prompt": "The sky is blue",
+   "body": {
+    "prompt": "The sky is blue"
+   },
+   "your_answer": {
+    "value": true
+   },
+   "your_answer_display": "True",
+   "score": 1.0,
+   "max": 1.0,
+   "voided": false,
+   "correct_answer": {
+    "correct": true
+   },
+   "correct_display": "True",
+   "comment": null,
+   "criteria": []
+  },
+  {
+   "question_id": 4,
+   "position": 4,
+   "type": "fill_blank",
+   "prompt": "The capital of Egypt is ___",
+   "body": {
+    "prompt": "The capital of Egypt is ___",
+    "blanks_count": 1
+   },
+   "your_answer": {
+    "blanks": [
+     "cairo"
+    ]
+   },
+   "your_answer_display": "cairo",
+   "score": 1.0,
+   "max": 1.0,
+   "voided": false,
+   "correct_answer": {
+    "blanks": [
+     [
+      "Cairo",
+      "القاهرة"
+     ]
+    ]
+   },
+   "correct_display": "Cairo",
+   "comment": null,
+   "criteria": []
+  },
+  {
+   "question_id": 5,
+   "position": 5,
+   "type": "matching",
+   "prompt": "Match",
+   "body": {
+    "prompt": "Match",
+    "left": [
+     "H2O",
+     "NaCl"
+    ],
+    "right": [
+     "salt",
+     "water"
+    ]
+   },
+   "your_answer": {
+    "pairs": {
+     "H2O": "water",
+     "NaCl": "salt"
+    }
+   },
+   "your_answer_display": "H2O → water; NaCl → salt",
+   "score": 1.0,
+   "max": 1.0,
+   "voided": false,
+   "correct_answer": {
+    "pairs": {
+     "H2O": "water",
+     "NaCl": "salt"
+    }
+   },
+   "correct_display": "H2O → water; NaCl → salt",
+   "comment": null,
+   "criteria": []
+  },
+  {
+   "question_id": 6,
+   "position": 6,
+   "type": "ordering",
+   "prompt": "Order",
+   "body": {
+    "prompt": "Order",
+    "items": [
+     "three",
+     "one",
+     "two"
+    ]
+   },
+   "your_answer": {
+    "order": [
+     "one",
+     "two",
+     "three"
+    ]
+   },
+   "your_answer_display": "one → two → three",
+   "score": 1.0,
+   "max": 1.0,
+   "voided": false,
+   "correct_answer": {
+    "order": [
+     "one",
+     "two",
+     "three"
+    ]
+   },
+   "correct_display": "one → two → three",
+   "comment": null,
+   "criteria": []
+  },
+  {
+   "question_id": 7,
+   "position": 7,
+   "type": "numeric",
+   "prompt": "g?",
+   "body": {
+    "prompt": "g?"
+   },
+   "your_answer": {
+    "value": "9.8"
+   },
+   "your_answer_display": "9.8",
+   "score": 1.0,
+   "max": 1.0,
+   "voided": false,
+   "correct_answer": {
+    "value": 9.8,
+    "tolerance": 0.1,
+    "unit": "m/s2"
+   },
+   "correct_display": "9.8 ± 0.1 m/s2",
+   "comment": null,
+   "criteria": []
+  },
+  {
+   "question_id": 8,
+   "position": 8,
+   "type": "essay",
+   "prompt": "Explain photosynthesis",
+   "body": {
+    "prompt": "Explain photosynthesis"
+   },
+   "your_answer": {
+    "text": "Plants use sunlight and make glucose."
+   },
+   "your_answer_display": "Plants use sunlight and make glucose.",
+   "score": 2.0,
+   "max": 2.0,
+   "voided": false,
+   "correct_answer": {
+    "model": "Plants use light energy to make glucose.",
+    "rubric": [
+     {
+      "criterion": "light energy",
+      "points": 1
+     },
+     {
+      "criterion": "glucose",
+      "points": 1
+     }
+    ]
+   },
+   "correct_display": "Plants use light energy to make glucose.",
+   "model_answer": "Plants use light energy to make glucose.",
+   "rubric": [
+    {
+     "criterion": "light energy",
+     "points": 1
+    },
+    {
+     "criterion": "glucose",
+     "points": 1
+    }
+   ],
+   "comment": "well explained",
+   "criteria": [
+    {
+     "criterion": "light energy",
+     "score": 1.0,
+     "points": 1.0,
+     "justification": "Stated in «Plants use sunlight and make glucose» (keywords: light)"
+    },
+    {
+     "criterion": "glucose",
+     "score": 1.0,
+     "points": 1.0,
+     "justification": "Stated in «Plants use sunlight and make glucose» (keywords: glucose)"
+    }
+   ]
+  }
+ ]
+}
