@@ -16,6 +16,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
 import 'package:flutter_education_app/features/exams/exam_open_key.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
@@ -518,7 +519,7 @@ Map<String, dynamic>? paperFileOf(Map<String, dynamic> exam) {
 /// Engine exam rows for a results list: `GET /exams/{id}/attempts` items with the roster's names.
 class ResultRow {
   ResultRow({required this.attemptId, required this.studentId, required this.name, required this.state, this.percentage, this.score,
-      this.maxScore, this.passed, required this.needsReview});
+      this.maxScore, this.passed, required this.needsReview, this.info = const {}});
   final int attemptId;
   final int? studentId;
   final String name;
@@ -526,6 +527,9 @@ class ResultRow {
   final double? percentage, score, maxScore;
   final bool? passed;
   final bool needsReview;
+
+  /// The information fields the student filled in before starting (back D-2730), `{key: value}`.
+  final Map<String, String> info;
 
   bool get finished => const {'submitted', 'auto_submitted', 'graded'}.contains(state);
 
@@ -546,6 +550,7 @@ class ResultRow {
         maxScore: d('max_score'),
         passed: a['passed'] is bool ? a['passed'] as bool : null,
         needsReview: a['needs_review'] == true,
+        info: infoValuesOf(a['info']),
       ));
     }
     // waiting for the teacher first, then by name

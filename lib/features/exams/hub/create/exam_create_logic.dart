@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' sh
 
 import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExamPlace;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show fmtPoints;
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart' show ExamInfoField, examInfoFieldsJson;
 import 'package:flutter_education_app/features/exams/exam_quick.dart';
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ObjectiveQuestion, OmrTemplateItem;
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart' show omrMinutesText;
@@ -108,6 +109,12 @@ class ExamCreatePlan {
 
   /// «نهاية دورة»; «بداية دورة» is the entry role of [exam] itself.
   bool finalExam = false;
+
+  /// «بيانات يكتبها الطالب» (back D-2730): ungraded details asked before the first question, online exams only.
+  List<ExamInfoField> infoFields = [];
+
+  /// The teacher touched the list (an emptied list is sent then, so a removed field leaves the draft too).
+  bool infoFieldsEdited = false;
 
   ExamPurpose get purpose => exam.isEntry ? ExamPurpose.entry : (finalExam ? ExamPurpose.finalExam : ExamPurpose.none);
 
@@ -426,6 +433,7 @@ class ExamCreatePlan {
         if (isPaper) 'answer_booklet': answerBooklet,
         if (isPaper) 'paper_plan': paperPlanJson,
         if (offlinePlan != null) 'sheet_plan': offlinePlan!.toJson(),
+        if (isElectronic && (infoFields.isNotEmpty || infoFieldsEdited)) 'info_fields': examInfoFieldsJson(infoFields),
       };
 
   /// What is left to print, and how the Deliver step reads it (`settings.paper_plan`).

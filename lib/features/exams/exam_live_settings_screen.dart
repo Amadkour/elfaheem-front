@@ -14,6 +14,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asM
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi, ProctoringDraft, resultsPolicyLabel;
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show pickEngineDateTime;
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show ExamGradingApi, resultsViewLabel, resultsViews;
+import 'package:flutter_education_app/features/exams/exam_info_fields_widgets.dart' show ExamInfoFieldsEditor;
 import 'package:flutter_education_app/features/exams/exam_live_settings.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/hub/tea_sections.dart';
@@ -222,6 +223,14 @@ class ExamLiveSettingsBody extends StatelessWidget {
         AppSectionTitle(t('ترتيب الأسئلة', 'Question order'), subtitle: t('يسري على المحاولات الجديدة', 'Applies to new attempts')),
         AppSwitchTile(title: t('خلط ترتيب الأسئلة', 'Shuffle the questions'), value: d.shuffleQuestions, onChanged: (v) => set(() => d.shuffleQuestions = v)),
         AppSwitchTile(title: t('خلط ترتيب الخيارات', 'Shuffle the choices'), value: d.shuffleOptions, onChanged: (v) => set(() => d.shuffleOptions = v)),
+      ],
+      if (s.can('info_fields')) ...[
+        const SizedBox(height: AppSpace.md),
+        ExamInfoFieldsEditor(
+          key: ValueKey('live.info_fields.${s.version}'),
+          fields: d.infoFields,
+          onChanged: (v) => set(() => d.infoFields = v),
+        ),
       ],
       if (!s.closed && (onStudents != null || onCourses != null)) ...[
         AppSectionTitle(t('الطلاب والدورات', 'Students and courses')),

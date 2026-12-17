@@ -505,7 +505,7 @@ class ResultBoardView extends StatelessWidget {
       ResultToolsCard(lab: _lab, column: columnLabel, onDataLab: cb.onDataLab, onImport: cb.onImport, onAttempts: cb.onAttempts, onStudio: cb.onStudio,
           onUnpublish: b.published && b.publishable && !b.onlyImported && cb.onStudents != null && !busy ? () => cb.onStudents!(false) : null, enabled: !s.empty),
     ];
-    final list = ResultStudentsCard(entries: s.entries, anonymous: b.anonymous, wide: wide, onOpen: cb.onOpenAttempt);
+    final list = ResultStudentsCard(entries: s.entries, anonymous: b.anonymous, wide: wide, onOpen: cb.onOpenAttempt, infoColumns: b.infoColumns);
     if (wide) {
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...results, list])),

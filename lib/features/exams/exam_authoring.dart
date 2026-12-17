@@ -965,6 +965,15 @@ String examActionLabel(ExamAction a) => switch (a) {
       ExamAction.publishResults => t('نشر النتائج للطلاب', 'Publish results to students'),
     };
 
+/// The question asked before [a] runs (the editor's lifecycle bar and the Exam Hub's ⋯ menu say the same).
+String examActionConfirmText(ExamAction a) => switch (a) {
+      ExamAction.publish => t('نشر الاختبار للطلاب؟ بعد النشر تثبت الأسئلة وبنية الأقسام', 'Publish the exam to students? Questions and section structure become fixed'),
+      ExamAction.unpublish => t('إعادة الاختبار إلى مسودة؟', 'Return the exam to draft?'),
+      ExamAction.close => t('إغلاق الاختبار؟ لن يبدأ أحد بعدها', 'Close the exam? Nobody can start after this'),
+      ExamAction.reopen => t('إعادة فتح الاختبار؟ يكمل كل طالب لم ينهِ من حيث توقف، بالوقت الذي كان متبقياً له', 'Reopen the exam? Every student who had not finished goes on from where they stopped, with the time they had left'),
+      ExamAction.publishResults => t('نشر النتائج؟ يراها الطلاب حسب سياسة النتائج', 'Publish the results? Students see them per the results policy'),
+    };
+
 /// New order of section ids after moving [id] by [delta] (−1 up, +1 down); the same list when it cannot move.
 List<int> moveInOrder(List<int> ids, int id, int delta) {
   final i = ids.indexOf(id);

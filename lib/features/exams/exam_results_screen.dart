@@ -4,6 +4,7 @@
 // (delivery paper, any paper_format) always shows its "Paper exam" card on top (`PaperExamEntry`): print, scan /
 // upload, review and results stay reachable before the first scan and after the last paper is graded.
 // Students see only their own result (exam_result_screen.dart, from the student exam list).
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
 import 'package:flutter_education_app/features/exams/exam_live_settings_screen.dart' show ExamSettingsButton, openExamLiveSettings;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -51,7 +52,7 @@ double? averagePercent(List<ResultRow> rows) {
 
 /// The results table for Excel / Word / PDF (`showAppExportSheet`). Build it inside `bilingualExport(() => …)` so an
 /// English or "Both" file gets English headers in the Arabic app. Pure (unit-tested).
-AppTableExport examResultsExport({required String title, required List<ResultRow> rows}) {
+AppTableExport examResultsExport({required String title, required List<ResultRow> rows, List<InfoColumn> infoColumns = const []}) {
   String status(ResultRow r) => r.needsReview ? 'waiting' : (r.finished ? (r.passed == true ? 'passed' : (r.passed == false ? 'failed' : 'submitted')) : 'not_submitted');
   return AppTableExport(
     id: 'exam.results',
@@ -59,6 +60,7 @@ AppTableExport examResultsExport({required String title, required List<ResultRow
     fileName: title,
     columns: [
       AppExportColumn('name', t('الطالب', 'Student'), locked: true),
+      for (final c in infoColumns) AppExportColumn('info.${c.key}', c.label),
       AppExportColumn('score', t('الدرجة', 'Score'), type: AppColType.number, decimals: 2),
       AppExportColumn('max', t('من', 'Out of'), type: AppColType.number, decimals: 2),
       AppExportColumn('percentage', t('النسبة', 'Percentage'), type: AppColType.percent, decimals: 1),
@@ -71,7 +73,7 @@ AppTableExport examResultsExport({required String title, required List<ResultRow
       }),
     ],
     rows: [
-      for (final r in rows) {'name': r.name, 'score': r.score, 'max': r.maxScore, 'percentage': r.percentage, 'status': status(r)},
+      for (final r in rows) {'name': r.name, for (final c in infoColumns) 'info.${c.key}': r.info[c.key] ?? '', 'score': r.score, 'max': r.maxScore, 'percentage': r.percentage, 'status': status(r)},
     ],
   );
 }
@@ -99,6 +101,8 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
   final _api = ExamAuthoringApi();
   ExamView? _exam;
   List<ResultRow>? _rows;
+  List<ExamInfoField> _infoFields = const [];
+  List<InfoColumn> get _infoColumns => infoColumnsOf(_infoFields, [for (final r in _rows ?? const <ResultRow>[]) r.info]);
   Map<int, String> _names = {};
   String? _error;
   bool _busy = false;
@@ -127,6 +131,7 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
     setState(() {
       _error = !ex.ok ? authoringError(ex) : (!at.ok ? authoringError(at) : null);
       if (ex.ok) _exam = ExamView.fromJson(ex.map);
+      if (ex.ok) _infoFields = examInfoFieldsOf(asMap(ex.map['settings'])['info_fields']);
       if (at.ok) _rows = ResultRow.fromAttempts(at.map, _names);
     });
   }
@@ -184,7 +189,7 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
   void _exportResults() {
     final rows = _rows;
     if (rows == null || rows.isEmpty) return;
-    showAppExportSheet(context, bilingualExport(() => examResultsExport(title: widget.page.examTitle, rows: rows)));
+    showAppExportSheet(context, bilingualExport(() => examResultsExport(title: widget.page.examTitle, rows: rows, infoColumns: _infoColumns)));
   }
 
   void _openGradeLog() => Navigator.of(context).push(MaterialPageRoute(
@@ -286,7 +291,7 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
                       final cols = (box.maxWidth / 360).floor().clamp(1, 3);
                       final w = (box.maxWidth - AppSpace.xs * (cols - 1)) / cols;
                       return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-                        for (final r in rows) SizedBox(width: w, child: ResultRowCard(row: r, onTap: () => _open(r))),
+                        for (final r in rows) SizedBox(width: w, child: ResultRowCard(row: r, info: infoSummary(_infoColumns, r.info), onTap: () => _open(r))),
                       ]);
                     }),
             ),
@@ -299,8 +304,11 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
 
 /// One student's result (plain values; under the layout harness).
 class ResultRowCard extends StatelessWidget {
-  const ResultRowCard({super.key, required this.row, this.onTap});
+  const ResultRowCard({super.key, required this.row, this.onTap, this.info = ''});
   final ResultRow row;
+
+  /// The information fields in one line ("البريد الأكاديمي: … · الشعبة: …"), empty for none.
+  final String info;
   final VoidCallback? onTap;
 
   @override
@@ -315,6 +323,7 @@ class ResultRowCard extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
+            if (info.isNotEmpty) Text(info, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
             const SizedBox(height: 4),
             Wrap(spacing: 6, runSpacing: 4, children: [
               if (row.needsReview) TeaBadge(t('ينتظر التصحيح', 'Waiting for marking'), color: c.warning)

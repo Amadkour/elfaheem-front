@@ -25,6 +25,7 @@ import 'package:flutter_education_app/features/exams/exam_autograde_widgets.dart
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
 import 'package:flutter_education_app/features/exams/exam_grade_log_screen.dart' show ExamGradeLogScreen;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi, ExamView, authoringError, examStatusLabel;
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show ExamEditorScreen, QuestionBankScreen;
 import 'package:flutter_education_app/features/exams/exam_insights.dart' show Appeal, ExamInsightsApi;
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAnalyticsScreen, ExamAppealsScreen;
@@ -154,9 +155,12 @@ String reviewStudentText(ReviewItem item, Map<int, String> names) {
 /// Plain-values card of one answer to review (under the layout harness).
 class ReviewAnswerCard extends StatelessWidget {
   const ReviewAnswerCard({super.key, required this.item, required this.threshold, this.studentName, this.onAccept, this.onEdit, this.onScan, this.onSheet,
-      this.busy = false, this.crop, this.onMemory});
+      this.busy = false, this.crop, this.onMemory, this.studentInfo = ''});
   final ReviewItem item;
   final double threshold;
+
+  /// The information fields the student filled in, in one line (back D-2730); empty for none.
+  final String studentInfo;
 
   /// The student in words ([reviewStudentText]); the item's own label when null.
   final String? studentName;
@@ -218,6 +222,8 @@ class ReviewAnswerCard extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                  if (studentInfo.isNotEmpty)
+                    Text(studentInfo, key: ValueKey('review.info.${item.answerId}'), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
                   AutoDirText(item.prompt, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                   if (bar && !side) ...[const SizedBox(height: AppSpace.xxs), conf],
                 ]),
@@ -537,6 +543,24 @@ class _ExamReviewScreenState extends State<_ExamReviewPage> {
   /// The open appeals (the hero's figure and the rail card); null until read.
   List<Appeal>? _appeals;
 
+  /// attempt id → the information fields in one line (back D-2730), read once.
+  final Map<int, String> _info = {};
+  bool _infoTried = false;
+
+  Future<void> _loadInfo() async {
+    if (_infoTried) return;
+    _infoTried = true;
+    final api = ExamAuthoringApi();
+    final at = await api.attempts(widget.page.examId);
+    if (!at.ok) return;
+    final rows = {for (final a in asMapList(at.map['items'])) asInt(a['id']): infoValuesOf(a['info'])}..removeWhere((_, v) => v.isEmpty);
+    if (rows.isEmpty) return;
+    final ex = await api.exam(widget.page.examId);
+    final cols = infoColumnsOf(ex.ok ? examInfoFieldsOf(asMap(ex.map['settings'])['info_fields']) : const [], rows.values);
+    if (!mounted) return;
+    setState(() => _info.addAll({for (final e in rows.entries) e.key: infoSummary(cols, e.value)}));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -608,6 +632,7 @@ class _ExamReviewScreenState extends State<_ExamReviewPage> {
     final q = _queue;
     if (r.ok && q != null) _loadNames(q.items);
     _loadAppeals();
+    _loadInfo();
   }
 
   Future<void> _loadAppeals() async {
@@ -744,7 +769,7 @@ class _ExamReviewScreenState extends State<_ExamReviewPage> {
           cards: [
             if (q != null)
               for (final it in q.items)
-                ReviewAnswerCard(item: it, threshold: q.threshold, studentName: reviewStudentText(it, _names), busy: _busy.contains(it.answerId),
+                ReviewAnswerCard(item: it, threshold: q.threshold, studentName: reviewStudentText(it, _names), studentInfo: _info[it.attemptId] ?? '', busy: _busy.contains(it.answerId),
                     onAccept: () => _accept(it), onEdit: () => _edit(it),
                     onScan: it.scanPageId == null ? null : () => _scans(pageId: it.scanPageId),
                     onSheet: _omrReview && it.fromPaperReader ? () => _openSheetReview(it) : null,

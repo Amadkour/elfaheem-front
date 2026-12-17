@@ -10,10 +10,11 @@ import 'package:flutter_education_app/core/plural.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
+import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAction, examActionLabel;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart' show hubCanDuplicate;
 
 /// Everything a person can do to an exam from the hub.
-enum HubAction { edit, deliver, results, publish, paper, correct, getResult, addDegrees, importDegrees, revision, duplicate, settings }
+enum HubAction { edit, deliver, results, publish, paper, correct, getResult, addDegrees, importDegrees, revision, duplicate, settings, reopen }
 
 /// Kill switches the hub respects on its own buttons (the servers refuse them too).
 const kHubImportKey = 'exam.results.import';
@@ -446,10 +447,14 @@ List<HubAction> hubMenuActions(AllExam e, {DateTime? now}) {
       if (finished && hubCanImport(e)) HubAction.importDegrees,
       if (!e.draft && e.courseId != null && !_off(kHubRevisionKey)) HubAction.revision,
       if (hubCanDuplicate(e)) HubAction.duplicate,
+      if (hubCanReopen(e)) HubAction.reopen,
     ])
       if (a != next) a,
   ];
 }
+
+/// «إعادة فتح الاختبار»: a closed exam the person manages (`POST /exams/{id}/reopen`, the editor's ExamAction.reopen).
+bool hubCanReopen(AllExam e) => e.canManage && e.status == 'closed';
 
 /// «إعدادات الاختبار» (D-2480): every exam the person manages, until it is archived.
 bool hubCanSettings(AllExam e) => e.canManage && e.status != 'archived';
@@ -475,6 +480,7 @@ String hubActionLabel(HubAction a) => switch (a) {
       HubAction.importDegrees => t('استيراد الدرجات من Excel', 'Import grades from Excel'),
       HubAction.revision => t('مراجعة الدرجات', 'Grade review'),
       HubAction.duplicate => t('نسخ الاختبار', 'Duplicate'),
+      HubAction.reopen => examActionLabel(ExamAction.reopen),
       HubAction.settings => t('إعدادات الاختبار', 'Exam settings'),
     };
 
@@ -488,7 +494,7 @@ enum HubStepState { done, current, upcoming }
 /// Which step an action belongs to.
 HubStep hubStepOfAction(HubAction a) => switch (a) {
       HubAction.edit || HubAction.duplicate => HubStep.questions,
-      HubAction.publish || HubAction.deliver || HubAction.paper || HubAction.settings => HubStep.send,
+      HubAction.publish || HubAction.deliver || HubAction.paper || HubAction.settings || HubAction.reopen => HubStep.send,
       HubAction.correct || HubAction.addDegrees || HubAction.importDegrees || HubAction.revision => HubStep.grade,
       HubAction.results || HubAction.getResult => HubStep.results,
     };
