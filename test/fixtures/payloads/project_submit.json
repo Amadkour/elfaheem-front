@@ -7,7 +7,7 @@
   "submission": {
    "id": 1,
    "number": 1,
-   "submitted_at": "2026-12-17T17:56:15Z",
+   "submitted_at": "2026-12-17T20:34:56Z",
    "submitted_by": 5,
    "late_days": 0,
    "status": "submitted",
@@ -34,7 +34,7 @@
      "document"
     ],
     "opens_at": null,
-    "due_at": "2026-12-24T17:56:01Z",
+    "due_at": "2026-12-24T20:34:48Z",
     "late_policy": "none",
     "late_penalty_pct": null,
     "late_cutoff_at": null,
@@ -96,7 +96,7 @@
       "rev": 1,
       "size": 83,
       "updated_by": 5,
-      "updated_at": "2026-12-17T17:56:11Z"
+      "updated_at": "2026-12-17T20:34:53Z"
      },
      {
       "path": "starter_okapi.py",
@@ -105,7 +105,7 @@
       "rev": 1,
       "size": 12,
       "updated_by": 5,
-      "updated_at": "2026-12-17T17:56:11Z"
+      "updated_at": "2026-12-17T20:34:53Z"
      }
     ]
    },
@@ -113,7 +113,7 @@
     {
      "id": 1,
      "number": 1,
-     "submitted_at": "2026-12-17T17:56:15Z",
+     "submitted_at": "2026-12-17T20:34:56Z",
      "submitted_by": 5,
      "late_days": 0,
      "status": "submitted",
@@ -125,7 +125,7 @@
    "grade": null,
    "can_submit": true,
    "submit_block": null,
-   "due_effective": "2026-12-24T17:56:01Z",
+   "due_effective": "2026-12-24T20:34:48Z",
    "state": "submitted"
   }
  }

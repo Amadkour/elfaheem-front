@@ -20,7 +20,7 @@
    "document"
   ],
   "opens_at": null,
-  "due_at": "2026-12-24T17:56:01Z",
+  "due_at": "2026-12-24T20:34:48Z",
   "late_policy": "none",
   "late_penalty_pct": null,
   "late_cutoff_at": null,
@@ -38,8 +38,8 @@
   "locked_visibility": "card",
   "version": 2,
   "published_at": null,
-  "created_at": "2026-12-17T17:56:04Z",
-  "updated_at": "2026-12-17T17:56:05Z",
+  "created_at": "2026-12-17T20:34:49Z",
+  "updated_at": "2026-12-17T20:34:50Z",
   "requirements": [
    {
     "id": 1,

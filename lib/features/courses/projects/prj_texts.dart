@@ -87,6 +87,17 @@ String _invalid(Map<String, dynamic> d) {
   return m.trim().isNotEmpty ? m.trim() : _t('إحدى القيم غير صحيحة — راجع الحقول', 'One of the values is not valid — check the fields');
 }
 
+/// Codes other features answer too (their own sentence, or a generic one, wins outside the projects).
+const _kSharedCodes = {'feature_disabled', 'not_found', 'course_forbidden', 'course_closed', 'bad_status', 'invalid', 'too_many_attempts', 'file_too_large', 'file_type', 'not_implemented'};
+
+/// What `apiErrorText` chains in (D-2760): only the codes that belong to the projects alone, so a generic code from
+/// another screen keeps its own text. A project screen reads [prjErrorMessage], which knows the shared ones too.
+String? courseProjectErrorText(ApiException e) {
+  final code = e.code;
+  if (code == null || !kPrjErrorCodes.contains(code) || _kSharedCodes.contains(code)) return null;
+  return prjErrorText(code, apiErrorDetail(e));
+}
+
 /// The sentence for [e]: ours, else the server's own message.
 String prjErrorMessage(ApiException e) => prjErrorText(e.code, apiErrorDetail(e)) ?? e.message;
 

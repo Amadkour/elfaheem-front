@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter_education_app/features/org/org_v3.dart' show orgParseUtc;
+import 'package:flutter_education_app/features/courses/projects/prj_models.dart' show PrjList;
 
 Map<String, dynamic> _m(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 List<Map<String, dynamic>> _l(dynamic v) =>
@@ -447,6 +448,7 @@ class CoursePage {
     this.attendance,
     this.personal,
     this.attendanceEnabled = true,
+    this.projects,
   });
 
   factory CoursePage.fromJson(Map<String, dynamic> j) {
@@ -465,6 +467,7 @@ class CoursePage {
       attendance: j['attendance'] is Map ? CoursePageAttendance.fromJson(_m(j['attendance'])) : null,
       personal: j['personal'] is Map ? CoursePagePersonal.fromJson(_m(j['personal'])) : null,
       attendanceEnabled: j['attendance_enabled'] != false,
+      projects: j['projects'] is Map ? PrjList.fromJson(j['projects']) : null,
     );
   }
 
@@ -488,6 +491,10 @@ class CoursePage {
 
   /// D-1110: the course's attendance switch (an older server: on).
   final bool attendanceEnabled;
+
+  /// The course's projects (D-2774: `{items, can_manage}` inside the page block, no request of its own); null = none to
+  /// show (switch off, a visitor, a student with nothing visible, an older server).
+  final PrjList? projects;
 
   int get setupDone => setup?.where((s) => s.done).length ?? 0;
   bool get setupComplete => setup == null || setup!.every((s) => s.done);

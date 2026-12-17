@@ -22,7 +22,7 @@
     "document"
    ],
    "opens_at": null,
-   "due_at": "2026-12-24T17:56:01Z",
+   "due_at": "2026-12-24T20:34:48Z",
    "late_policy": "none",
    "late_penalty_pct": null,
    "late_cutoff_at": null,
@@ -62,7 +62,7 @@
      "role": "leader"
     }
    ],
-   "join_code": "FCKWGZ"
+   "join_code": "G7YF84"
   },
   "workspace": {
    "kinds": [
@@ -77,7 +77,7 @@
      "rev": 1,
      "size": 83,
      "updated_by": 5,
-     "updated_at": "2026-12-17T17:56:26Z"
+     "updated_at": "2026-12-17T20:35:02Z"
     },
     {
      "path": "starter_okapi.py",
@@ -86,7 +86,7 @@
      "rev": 1,
      "size": 12,
      "updated_by": 5,
-     "updated_at": "2026-12-17T17:56:26Z"
+     "updated_at": "2026-12-17T20:35:02Z"
     }
    ]
   },
@@ -94,7 +94,7 @@
   "grade": null,
   "can_submit": false,
   "submit_block": "team_too_small",
-  "due_effective": "2026-12-24T17:56:01Z",
+  "due_effective": "2026-12-24T20:34:48Z",
   "state": "not_submitted"
  }
 }

@@ -1,7 +1,7 @@
 // lib/features/courses/projects/grading/prj_grades_export.dart — «تصدير» of the grading queue through the Export
 // Studio (showAppExportSheet inside bilingualExport, docs/guides/export-studio.md): one row a student — team,
-// state, submission, when, how late. The grades themselves reach the gradebook through the grades union once
-// published (D-2770); this file is the grader's working list.
+// state, submission, when, how late, and the final score (a draft is marked: the grader's working list; the gradebook
+// gets only published grades, through the grades union, D-2770).
 //
 //   await showPrjGradesExport(context, api, courseId: cid, projectId: pid, title: project.title, first: queue, state: filter)
 library;
@@ -17,7 +17,7 @@ import '../prj_texts.dart';
 import 'prj_team_review.dart' show prjGradingTeamName;
 
 /// The export of [items] (built in the current language; wrap it in [bilingualExport]).
-AppTableExport prjGradesExport(List<PrjQueueItem> items, {String? title}) {
+AppTableExport prjGradesExport(List<PrjQueueItem> items, {String? title, double maxPoints = 0}) {
   final rows = <Map<String, dynamic>>[
     for (final it in items)
       for (final m in it.team.members.isEmpty ? const [PrjMember(id: 0, name: '—')] : it.team.members)
@@ -28,6 +28,12 @@ AppTableExport prjGradesExport(List<PrjQueueItem> items, {String? title}) {
           'submission': it.latest?.number,
           'submitted_at': it.latest?.submittedAt,
           'late_days': it.latest?.lateDays ?? 0,
+          'final': it.scoreOf(m.id)?.finalPoints,
+          'out_of': maxPoints > 0 ? maxPoints : null,
+          'score_state': switch (it.scoreOf(m.id)) {
+            null => null,
+            final f => f.published ? 'published' : 'draft',
+          },
         },
   ];
   final name = title?.trim() ?? '';
@@ -49,6 +55,15 @@ AppTableExport prjGradesExport(List<PrjQueueItem> items, {String? title}) {
       AppExportColumn('submission', t('رقم التسليم', 'Submission'), type: AppColType.integer),
       AppExportColumn('submitted_at', t('وقت التسليم', 'Submitted at'), type: AppColType.dateTime),
       AppExportColumn('late_days', t('أيام التأخير', 'Days late'), type: AppColType.integer),
+      AppExportColumn('final', t('الدرجة النهائية', 'Final score'), type: AppColType.number),
+      AppExportColumn('out_of', t('من', 'Out of'), type: AppColType.number),
+      AppExportColumn('score_state', t('حالة الدرجة', 'Score state'), type: AppColType.status, statusLabels: {
+        'published': t('منشورة', 'Published'),
+        'draft': t('مسودة (غير منشورة)', 'Draft (not published)'),
+      }, statusTones: const {
+        'published': AppStatusTone.good,
+        'draft': AppStatusTone.warn,
+      }),
     ],
     rows: rows,
   );
@@ -66,10 +81,12 @@ Future<void> showPrjGradesExport(
   String? title,
 }) async {
   final items = <PrjQueueItem>[];
+  var maxPoints = 0.0;
   String? cursor;
   try {
     final head = first ?? await api.grading(courseId, projectId, state: state);
     items.addAll(head.items);
+    maxPoints = head.maxPoints;
     cursor = head.nextCursor;
     while (cursor != null) {
       final page = await api.grading(courseId, projectId, state: state, cursor: cursor);
@@ -81,5 +98,5 @@ Future<void> showPrjGradesExport(
     return;
   }
   if (!context.mounted) return;
-  await showAppExportSheet(context, bilingualExport(() => prjGradesExport(items, title: title)));
+  await showAppExportSheet(context, bilingualExport(() => prjGradesExport(items, title: title, maxPoints: maxPoints)));
 }

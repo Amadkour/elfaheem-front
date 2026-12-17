@@ -23,6 +23,7 @@ import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_page_models.dart';
+import 'package:flutter_education_app/features/courses/projects/prj_overview_card.dart';
 import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart' show ClColumns, ClDashRule, ClLink;
 import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show SharedExamChip;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
@@ -95,6 +96,7 @@ class CourseOverviewActions {
     this.onAttendance,
     this.onTeam,
     this.onReviews,
+    this.onProjects,
     this.onOpenPathCourse,
     this.onEditPath,
     this.examItems,
@@ -102,7 +104,7 @@ class CourseOverviewActions {
 
   final ValueChanged<int>? onOpenSession;
   final VoidCallback? onAllSessions, onNewSession, onEditSchedule, onOpenExams, onEditRules, onManageSections;
-  final VoidCallback? onPickSection, onAttendance, onTeam, onReviews, onEditPath;
+  final VoidCallback? onPickSection, onAttendance, onTeam, onReviews, onEditPath, onProjects;
   final ValueChanged<int>? onOpenPathCourse;
 
   /// Staff: the course's exams with their next step (null = not loaded, the card keeps its summary).
@@ -183,11 +185,17 @@ class _CourseOverviewState extends State<CourseOverview> {
       featureKey: 'course.rules',
       child: CourseRulesCard(rules: p.rules, staff: widget.staff, onEdit: a.onEditRules),
     );
+    // the course's projects (D-2760): from the page block, nothing drawn without it (a switch off, a visitor, an older server)
+    final prj = p.projects;
+    final projects = prj == null || (!widget.staff && prj.isEmpty)
+        ? null
+        : ParentComponent(featureKey: 'course.projects', child: PrjOverviewCard(projects: prj, staff: widget.staff, onOpen: a.onProjects));
     // Tea1Course: the main side (appointments, exams, reviews) and the side column (week, attendance, rules, team,
     // the path); a phone reads the main side first
     final main = <Widget>[
       appts,
       exams,
+      ?projects,
       if (p.personal != null) CourseReviewsCard(personal: p.personal!, onOpen: a.onReviews),
     ];
     final side = <Widget>[
@@ -207,6 +215,7 @@ class _CourseOverviewState extends State<CourseOverview> {
           appts,
           if (!draft || p.week.isNotEmpty) week,
           if (!draft || (a.examItems ?? const []).isNotEmpty) exams,
+          ?projects,
           ?widget.shelf,
         ];
         return Padding(
@@ -224,6 +233,7 @@ class _CourseOverviewState extends State<CourseOverview> {
               ...widget.lead,
               if (!draft) appts,
               if (!draft || (a.examItems ?? const []).isNotEmpty) exams,
+              if (!draft) ?projects,
               if (p.personal != null && (!draft || p.personal!.reviews > 0)) CourseReviewsCard(personal: p.personal!, onOpen: a.onReviews),
             ],
             // a draft (no class yet): its steps already say what is missing, so only "no classes yet" and the cards that

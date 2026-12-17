@@ -9,6 +9,7 @@ import '../config/app_config.dart';
 import 'api_client.dart';
 import 'app_time.dart';
 import 'course_access.dart';
+import '../features/courses/projects/prj_texts.dart' show courseProjectErrorText;
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
@@ -551,6 +552,8 @@ String apiErrorText(ApiException e) {
   if (path != null) return path;
   final hub = hubErrorText(e.code, d);
   if (hub != null) return hub;
+  final project = courseProjectErrorText(e);
+  if (project != null) return project;
   if (e.type == ApiErrorType.rateLimited) {
     return _t('طلبات كثيرة — انتظر قليلاً ثم حاول مجدداً', 'Too many requests — wait a moment and try again') + _wait(apiRetryAfter(e));
   }

@@ -32,8 +32,8 @@ import 'prj_team_review.dart';
 
 /// The live events of a project the grading page reloads on (../back features/courses/projects/events.py; F6 adds
 /// them to LiveEvents).
-const kPrjSubmissionEvent = 'project_submission';
-const kPrjUpdatedEvent = 'project_updated';
+const kPrjSubmissionEvent = LiveEvents.projectSubmission;
+const kPrjUpdatedEvent = LiveEvents.projectUpdated;
 
 abstract final class PrjGradingLayout {
   static const double splitFrom = 1100;

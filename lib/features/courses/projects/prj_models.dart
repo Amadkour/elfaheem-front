@@ -1040,23 +1040,51 @@ class PrjQueueCounts {
   }
 }
 
+/// A member's final score on the latest submission (a draft too: [published] false), from the grading queue.
+class PrjFinalScore {
+  const PrjFinalScore({required this.studentId, required this.finalPoints, this.published = false});
+  final int studentId;
+  final double finalPoints;
+  final bool published;
+
+  factory PrjFinalScore.fromJson(Map<String, dynamic> j) => PrjFinalScore(
+        studentId: asInt(j['student_id']),
+        finalPoints: (j['final'] is num) ? (j['final'] as num).toDouble() : 0,
+        published: asBool(j['published']),
+      );
+}
+
 class PrjQueueItem {
-  const PrjQueueItem({required this.team, this.latest, this.state = PrjGradeState.notSubmitted});
+  const PrjQueueItem({required this.team, this.latest, this.state = PrjGradeState.notSubmitted, this.finalScores = const []});
   final PrjTeam team;
   final PrjSubmission? latest;
   final PrjGradeState state;
+
+  /// Each member's final score (empty until graded).
+  final List<PrjFinalScore> finalScores;
+
+  PrjFinalScore? scoreOf(int studentId) {
+    for (final f in finalScores) {
+      if (f.studentId == studentId) return f;
+    }
+    return null;
+  }
 
   factory PrjQueueItem.fromJson(Map<String, dynamic> j) => PrjQueueItem(
         team: PrjTeam.fromJson(j['team']) ?? const PrjTeam(id: 0),
         latest: j['latest_submission'] is Map ? PrjSubmission.fromJson(j['latest_submission']) : null,
         state: PrjGradeState.of(j['grade_state']),
+        finalScores: _list(j['final_scores'], PrjFinalScore.fromJson),
       );
 }
 
 /// `GET …/grading` (50 per page; [nextCursor] null = the last page).
 class PrjQueue {
-  const PrjQueue({this.counts = const PrjQueueCounts(), this.items = const [], this.nextCursor});
+  const PrjQueue({this.counts = const PrjQueueCounts(), this.items = const [], this.nextCursor, this.maxPoints = 0});
   final PrjQueueCounts counts;
+
+  /// The project's total points (the export's «من»).
+  final double maxPoints;
   final List<PrjQueueItem> items;
   final String? nextCursor;
 
@@ -1066,6 +1094,7 @@ class PrjQueue {
       counts: PrjQueueCounts.fromJson(j['counts']),
       items: _list(j['items'], PrjQueueItem.fromJson),
       nextCursor: asStrOrNull(j['next_cursor']),
+      maxPoints: j['max_points'] is num ? (j['max_points'] as num).toDouble() : 0,
     );
   }
 }

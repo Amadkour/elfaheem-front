@@ -390,7 +390,7 @@ class _CoursePageState extends State<_CoursePage> {
 
   void _openTab(CourseDetailProvider p, String id) {
     _openingDone = true;
-    if (const {kCpTabOverview, kCpTabAnnouncements, kCpTabProgress, kCpTabArchive, kCpTabTeam, kCpTabClass, kRoadmapTab}.contains(id)) {
+    if (const {kCpTabOverview, kCpTabAnnouncements, kCpTabProgress, kCpTabArchive, kCpTabTeam, kCpTabClass, kCpTabProjects, kRoadmapTab}.contains(id)) {
       setState(() => _profileTab = id);
     } else {
       setState(() => _profileTab = null);
@@ -635,6 +635,7 @@ class _CoursePageState extends State<_CoursePage> {
             onAttendance: () => _openTab(p, kCpTabProgress),
             onTeam: () => _openTab(p, 'about'),
             onReviews: () => _openTab(p, 'about'),
+            onProjects: () => _openTab(p, kCpTabProjects),
             onOpenPathCourse: (id) => AppNavigator.openCourse(id),
           ),
         ),
@@ -1336,6 +1337,7 @@ class _CoursePageState extends State<_CoursePage> {
             subjectKey: c.setup.subject?.nameEn ?? c.setup.subject?.nameAr,
           ),
       onExams: _subjectTabs.containsKey('exam') ? () => _openSubjectTab('exam') : null,
+      onProjects: _subjectTabs.containsKey(kCpTabProjects) ? () => _openSubjectTab(kCpTabProjects) : null,
       onAttendance: () => _openSubjectAttendance(p, title, teacherName),
       // the spotlight's next-class card is the page's own next card
       extras: [
@@ -1344,7 +1346,7 @@ class _CoursePageState extends State<_CoursePage> {
       ],
       more: [
         for (final t in tabs)
-          if (!_subjectOwnTabs.contains(t.id) && t.id != 'exam')
+          if (!_subjectOwnTabs.contains(t.id) && t.id != 'exam' && t.id != kCpTabProjects)
             CourseSpaceAction(
               icon: t.icon,
               label: t.label,

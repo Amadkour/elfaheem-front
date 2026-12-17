@@ -111,6 +111,7 @@ const kDeskAnnouncements = kCpTabAnnouncements;
 const kDeskAbout = 'about';
 const kDeskExams = 'exams';
 const kDeskAnalytics = 'analytics';
+const kDeskProjects = kCpTabProjects;
 
 /// The About tab's boxes, in order (their ids are the old tab ids).
 const kDeskAboutBoxes = [_tabDetails, _tabRules, kCpTabTeam, 'reviews', kRoadmapTab, kCpTabArchive];
@@ -121,7 +122,7 @@ const kDeskAboutBoxes = [_tabDetails, _tabRules, kCpTabTeam, 'reviews', kRoadmap
 ({String tab, String? section}) courseDeskResolve(String? id) => switch (id) {
       kCpTabClass || _tabStudents => (tab: kDeskPeople, section: id),
       _tabRules || kCpTabTeam || kCpTabArchive || kRoadmapTab || _tabDetails || 'reviews' => (tab: kDeskAbout, section: id),
-      kDeskSessions || kDeskAnnouncements || kDeskPeople || kDeskAbout || kDeskHome || kDeskExams || kDeskAnalytics => (tab: id!, section: null),
+      kDeskSessions || kDeskAnnouncements || kDeskPeople || kDeskAbout || kDeskHome || kDeskExams || kDeskAnalytics || kDeskProjects => (tab: id!, section: null),
       'lecture' || 'section' => (tab: kDeskSessions, section: null),
       'attendance' || 'certificates' => (tab: kDeskPeople, section: kCpTabClass),
       _ => (tab: kDeskHome, section: null),
@@ -730,6 +731,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         onAttendance: p.isStaff ? () => _setTab(kCpTabClass) : null,
         onTeam: () => _setTab(kCpTabTeam),
         onReviews: () => _setTab('reviews'),
+        onProjects: () => _setTab(kDeskProjects),
         onEditPath: course.org == null && roadmapAllowedHere(context) ? () => _setTab(kRoadmapTab) : null,
       ),
     );
@@ -823,6 +825,16 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                 onOpenHub: () => _openExams(title),
               ),
             ),
+          ),
+        // the course's projects (D-2760): the page block says whether there is the feature (switch off → no tab)
+        if (profileTabs[kCpTabProjects] case final projectsTab?)
+          CourseSpaceTab(
+            id: kDeskProjects,
+            label: projectsTab.label,
+            hint: _t('مشاريع الطلاب: التعريف والفرق والتصحيح', 'Student projects: the brief, the teams and the grading'),
+            icon: projectsTab.icon,
+            featureKey: projectsTab.featureKey,
+            builder: projectsTab.builder,
           ),
         CourseSpaceTab(
           id: kDeskPeople,

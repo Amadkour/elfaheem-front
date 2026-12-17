@@ -13,22 +13,22 @@
     "locked": true,
     "members": [
      {
-      "id": 9,
-      "name": "s5",
+      "id": 5,
+      "name": "s1",
       "avatar": null,
       "role": "leader",
       "unlocked": true
      },
      {
-      "id": 7,
-      "name": "s3",
+      "id": 8,
+      "name": "s4",
       "avatar": null,
       "role": "member",
       "unlocked": true
      },
      {
-      "id": 6,
-      "name": "s2",
+      "id": 7,
+      "name": "s3",
       "avatar": null,
       "role": "member",
       "unlocked": true
@@ -46,15 +46,15 @@
     "locked": true,
     "members": [
      {
-      "id": 8,
-      "name": "s4",
+      "id": 6,
+      "name": "s2",
       "avatar": null,
       "role": "leader",
       "unlocked": true
      },
      {
-      "id": 5,
-      "name": "s1",
+      "id": 9,
+      "name": "s5",
       "avatar": null,
       "role": "member",
       "unlocked": true

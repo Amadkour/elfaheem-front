@@ -202,6 +202,26 @@
    "teacher"
   ],
   [
+   "course.project.grading",
+   "org_member"
+  ],
+  [
+   "course.project.grading",
+   "teacher"
+  ],
+  [
+   "course.project.workspace",
+   "student"
+  ],
+  [
+   "course.projects",
+   "student"
+  ],
+  [
+   "course.projects",
+   "teacher"
+  ],
+  [
    "course",
    "org_admin"
   ],
@@ -603,6 +623,22 @@
   ],
   [
    "org.onboarding",
+   "org_member"
+  ],
+  [
+   "org.showcase.curate",
+   "org_admin"
+  ],
+  [
+   "org.showcase.curate",
+   "org_member"
+  ],
+  [
+   "org.showcase.submit",
+   "org_member"
+  ],
+  [
+   "org.showcase",
    "org_member"
   ],
   [

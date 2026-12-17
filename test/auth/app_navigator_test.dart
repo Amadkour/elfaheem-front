@@ -110,6 +110,10 @@ void main() {
       expect(await landing(tester, () => AppNavigator.openModule('course')), ['/notifications']);
       expect(await landing(tester, () => AppNavigator.openModule('course_profile', targetId: 12)), ['/course-profile']);
       expect(await landing(tester, () => AppNavigator.openModule('course_profile')), ['/notifications']);
+      // course projects (D-2760): the link {module: course_project, course_id, project_id} opens the course on its Projects tab
+      expect(await landing(tester, () => AppNavigator.openModule('course_project', targetId: 12)), ['/course-profile']);
+      expect(await landing(tester, () => AppNavigator.openModule('course_project', data: {'course_id': '12', 'project_id': '3'})), ['/course-profile']);
+      expect(await landing(tester, () => AppNavigator.openModule('course_project')), ['/notifications']);
     });
 
     testWidgets('the inbox opens on the tab the notice names', (tester) async {
@@ -198,6 +202,7 @@ void main() {
         {'module': 'inbox', 'tab': 'offers'}: '/inbox',
         {'course_id': '12'}: '/course-by-id', // a bare course id → that course
         {'type': 'course_profile', 'id': '12'}: '/course-profile',
+        {'module': 'course_project', 'course_id': '12', 'project_id': '3'}: '/course-profile',
         {'type': 'points'}: '/points',
         {'type': 'live_plan_expiring'}: '/points',
         {'type': 'live_lobby'}: '/notifications', // no room id

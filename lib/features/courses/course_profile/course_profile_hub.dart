@@ -44,6 +44,7 @@ import 'package:flutter_education_app/features/rag/rag_chat_screen.dart' show Ra
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_announcements.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_models.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_parts.dart';
+import 'package:flutter_education_app/features/courses/projects/prj_wiring.dart';
 import 'package:flutter_education_app/features/store/store_shelf.dart' show CourseBookShelf;
 import 'package:flutter_education_app/features/courses/course_profile/t1_class_attendance.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_screen.dart' show CourseProfileScreen, cpErrorMessage;
@@ -54,6 +55,7 @@ const kCpTabProgress = 'progress';
 const kCpTabClass = 'class';
 const kCpTabTeam = 'team';
 const kCpTabArchive = 'archive';
+const kCpTabProjects = 'projects';
 
 /// The course's own dashboard, the first tab (D-1090).
 const kCpTabOverview = 'overview';
@@ -232,7 +234,7 @@ String? cpMergedTab(String? old, {required bool staff}) => switch (old) {
   null || 'overview' => null,
   'lecture' || 'section' => 'sessions',
   'attendance' || 'certificates' => staff ? kCpTabClass : kCpTabProgress,
-  'announcements' || 'team' || 'archive' || 'progress' || 'class' || 'path' => old,   // path: the roadmap (D-120)
+  'announcements' || 'team' || 'archive' || 'progress' || 'class' || 'path' || 'projects' => old,   // path: the roadmap (D-120)
   _ => null,
 };
 
@@ -257,6 +259,10 @@ List<CourseSpaceTab> courseProfileTabs({
   final showProgress = student && (p == null ? enrolled : p.isStudent);
   final showClass = staff && (p == null || p.isStaff);
   final showTeam = staff && (p == null ? org : p.caps.manageAssistants || (p.caps.manageStaff || p.role == 'ta') && (org || p.assistants.isNotEmpty));
+  // the course's projects (D-2760): the block rides on the page payload (no request); a student sees the tab only when
+  // something shows, a staff member always (its empty state offers the first project)
+  final prj = p?.page?.projects;
+  final showProjects = prj != null && (staff || !prj.isEmpty);
   final showArchive = p == null
       ? (staff && org) || forced == kCpTabArchive
       : p.caps.manageArchive || p.caps.approveArchive || p.caps.viewVersions || (p.closed && p.isStudent);
@@ -312,6 +318,19 @@ List<CourseSpaceTab> courseProfileTabs({
         label: t('الفريق', 'Team'),
         icon: staff ? Icons.school_outlined : Icons.groups_2_rounded,
         builder: (_) => CourseProfileTabBody(hub: hub, builder: (p) => CpTeamTab(profile: p, onChanged: hub.load)),
+      ),
+    if (showProjects || forced == kCpTabProjects)
+      CourseSpaceTab(
+        id: kCpTabProjects,
+        label: t('المشاريع', 'Projects'),
+        icon: Icons.rocket_launch_outlined,
+        featureKey: 'course.projects',
+        builder: (_) => CourseProfileTabBody(
+          hub: hub,
+          builder: (p) => staff
+              ? PrjStaffTab(courseId: hub.courseId, onChanged: hub.load)
+              : PrjStudentTab(courseId: hub.courseId, items: p.page?.projects?.student.items ?? const [], onChanged: hub.load),
+        ),
       ),
     if (showArchive || forced == kCpTabArchive)
       CourseSpaceTab(

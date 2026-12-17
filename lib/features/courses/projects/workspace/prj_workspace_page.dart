@@ -43,7 +43,7 @@ import 'prj_runner.dart';
 import 'prj_versions_sheet.dart';
 
 /// The live event a teammate's save sends (../back features/courses/projects/events.py EVENT_WORKSPACE).
-const kPrjWorkspaceEvent = 'project_workspace_changed';
+const kPrjWorkspaceEvent = LiveEvents.projectWorkspaceChanged;
 
 /// The widths the layout switches at, and the panes' sizes.
 abstract final class PrjWorkspaceLayout {

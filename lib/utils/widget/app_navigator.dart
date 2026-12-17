@@ -21,7 +21,7 @@ import '../../design/action_banner.dart' deferred as action_banner;
 import '../../features/org/needs_my_action_page.dart' deferred as needs_action;
 import '../../core/offline/downloads_availability.dart' show linkAvailableHere;
 import '../../core/attention/attention_service.dart' show AttentionService, OrgTabRequest;
-import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart' show CoursePageLoader;
+import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart' show CoursePageLoader, kCpTabProjects;
 import 'package:flutter_education_app/features/messaging/inbox/inbox_page.dart' show inboxTabFromName, InboxTab;
 import 'package:flutter_education_app/features/profile/compalints/complaint_provider.dart' show ComplaintProvider;
 import 'package:flutter_education_app/features/profile/compalints/complaints_screen.dart' show ComplaintDetailScreen, ComplaintsScreen;
@@ -215,6 +215,16 @@ class AppNavigator {
         } else {
           await nav.pushNamed('/notifications');
         }
+        return;
+      case 'course_project': // course projects (D-2760): a to-do / a notification {course_id, project_id?} → the course on its Projects tab
+        final cid = targetId ?? int.tryParse('${data['course_id'] ?? ''}');
+        if (cid == null) {
+          await nav.pushNamed('/notifications');
+          return;
+        }
+        await nav.push(MaterialPageRoute(
+            settings: RouteSettings(name: '/course-profile', arguments: cid),
+            builder: (_) => CoursePageLoader(courseId: cid, tab: kCpTabProjects)));
         return;
       case 'support': // "Contact support" from the assistant (Track F) → the help center (complaints)
         if (targetId != null) { // a complaint notification / @mention (D-075) → that complaint
