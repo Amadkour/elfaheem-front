@@ -19,7 +19,7 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart';
 import 'package:flutter_education_app/features/exams/exam_paper_sheet.dart' show openExamPaper;
 import 'package:flutter_education_app/features/exams/exam_quick.dart';
 import 'package:flutter_education_app/features/exams/exam_review.dart' show ExamReviewApi;
-import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen;
+import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen, loadExamStudentNames;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
 import 'package:flutter_education_app/features/exams/paper/paper_exam_entry.dart' show PaperExamEntry;
 import 'package:flutter_education_app/core/api_error_text.dart';
@@ -116,6 +116,12 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
       final r = await _api.courseStudents(widget.page.courseId!);
       final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
       _names = {for (final s in list) asInt(s['id']): '${s['name'] ?? ''}'};
+    }
+    if (at.ok) {
+      final names = {..._names};
+      await loadExamStudentNames(widget.page.examId, {for (final a in asMapList(at.map['items'])) if (a['student_id'] != null) asInt(a['student_id'])}, names,
+          audience: false, roster: false);
+      _names = names;
     }
     if (!mounted) return;
     setState(() {

@@ -29,7 +29,7 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' 
 import 'package:flutter_education_app/features/exams/exam_insights.dart' show ExamInsightsApi;
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAppealsScreen;
 import 'package:flutter_education_app/features/exams/exam_results_screen.dart' show AttemptAnswersSheet, ExamResultsScreen;
-import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen;
+import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen, loadExamStudentNames;
 import 'package:flutter_education_app/features/exams/paper/review/omr_results_parts.dart' show OmrQuestionStatsView;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review_page.dart' show OmrReviewPage, omrScanWatch;
 import 'package:flutter_education_app/features/exams/hub/correct/exam_correct_flow.dart' show openExamCorrection;
@@ -116,6 +116,17 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
     final linked = parseSharedInfo(ex.map).courseIds;
     if (linked.length > 1 && examSharedCoursesOn()) await _loadSharedCourses(courseId, linked, withNames: ex.map['anonymous_grading'] != true);
     final attempts = results[1], omr = results[2], degrees = results[3], analytics = results[4];
+    if (ex.map['anonymous_grading'] != true) {
+      // anyone the rosters did not name (invited, left the course, a guest): the engine names the exam's own people
+      final want = {
+        for (final x in [...asMapList(attempts.ok ? attempts.map['items'] : null), ...asMapList(degrees.ok ? degrees.map['items'] : null)])
+          if (x['student_id'] != null) asInt(x['student_id']),
+      };
+      final names = {..._names};
+      await loadExamStudentNames(id, want, names, audience: false, roster: false);
+      if (!mounted) return;
+      _names = names;
+    }
     final board = ResultsBoard.fromSources(
       exam: ex.map,
       attempts: attempts.ok ? attempts.map : null,
