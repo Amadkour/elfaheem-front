@@ -13,6 +13,9 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asDouble, asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
+import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show ExamAnswerKeyApi, keyViewAnswers;
+import 'package:flutter_education_app/features/exams/exam_answer_key.dart' as exam_key show keyCodeText;
+import 'package:flutter_education_app/features/exams/exam_answer_key_send_sheet.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_grade_log_screen.dart' show ExamGradeLogScreen;
 import 'package:flutter_education_app/features/exams/exam_grading.dart';
@@ -343,8 +346,13 @@ class ResultRowCard extends StatelessWidget {
 
 /// One attempt's answers, each with its grade and a way to change it.
 class AttemptAnswersSheet extends StatefulWidget {
-  const AttemptAnswersSheet({super.key, required this.attemptId, required this.title, required this.api, this.examId, this.examTitle = ''});
+  const AttemptAnswersSheet({super.key, required this.attemptId, required this.title, required this.api, this.examId, this.examTitle = '', this.keySent, this.keyWaiting = false, this.canSendKey = false});
   final int? examId;
+
+  /// The model answer (D-2782): null = this caller does not offer it; else whether it was sent to this student, whether it waits for
+  /// their marking, and whether the teacher may send it now (graded, not switched off).
+  final bool? keySent;
+  final bool keyWaiting, canSendKey;
   final String examTitle;
   final int attemptId;
   final String title;
@@ -356,8 +364,46 @@ class AttemptAnswersSheet extends StatefulWidget {
 
 class _AttemptAnswersSheetState extends State<AttemptAnswersSheet> {
   final _review = ExamReviewApi();
+  final _keyApi = ExamAnswerKeyApi();
   List<Map<String, dynamic>>? _items;
   String? _error;
+  late bool _keySent = widget.keySent ?? false;
+  bool _keyBusy = false;
+
+  bool get _keyOffered => widget.examId != null && widget.keySent != null && widget.canSendKey;
+
+  Future<void> _sendKey() async {
+    final pick = await showAppSheet<KeySendChoice>(context, (_) => KeySendSheet(title: widget.title, count: 1, single: true, onPreview: _previewKey));
+    if (pick == null || !mounted) return;
+    setState(() => _keyBusy = true);
+    final r = await runKeySend(context, examId: widget.examId!, api: _keyApi, authoring: widget.api, attemptIds: [widget.attemptId], explain: pick.explain);
+    if (!mounted) return;
+    setState(() {
+      _keyBusy = false;
+      if (r.sent && (r.outcome?.sent ?? 0) + (r.outcome?.already ?? 0) > 0) _keySent = true;
+    });
+  }
+
+  Future<void> _withdrawKey() async {
+    setState(() => _keyBusy = true);
+    final done = await runKeyWithdraw(context, examId: widget.examId!, api: _keyApi, attemptIds: [widget.attemptId]);
+    if (!mounted) return;
+    setState(() {
+      _keyBusy = false;
+      if (done) _keySent = false;
+    });
+  }
+
+  /// «معاينة ما سيصل للطالب»: the real payload (`key-view`), not a guess drawn here.
+  Future<void> _previewKey() async {
+    final r = await _keyApi.keyView(widget.attemptId);
+    if (!mounted) return;
+    if (!r.ok) {
+      showAppNotice(exam_key.keyCodeText(r), error: true);
+      return;
+    }
+    await showAppSheet<void>(context, (_) => KeyViewSheet(title: widget.title, answers: keyViewAnswers(r.map)));
+  }
 
   @override
   void initState() {
@@ -410,6 +456,19 @@ class _AttemptAnswersSheetState extends State<AttemptAnswersSheet> {
       if (_error != null) TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: _error!),
       if (items == null && _error == null) const AppListSkeleton(items: 3, withAvatar: false, padding: EdgeInsets.zero),
       if (items != null && items.isEmpty) AppEmpty(icon: Icons.inbox_outlined, title: t('لا توجد إجابات', 'No answers')),
+      if (_keyOffered)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!_keySent && widget.keyWaiting)
+              Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: Align(alignment: AlignmentDirectional.centerStart, child: TeaBadge(t('ينتظر التصحيح', 'Waiting for marking'), color: c.warning, icon: Icons.hourglass_empty_rounded))),
+            if (_keySent)
+              AppButton.secondary(key: const ValueKey('attempt.key.withdraw'), label: t('سحب نموذج الإجابة', 'Withdraw the model answer'), icon: Icons.undo_rounded, expand: true, busy: _keyBusy, onPressed: _keyBusy ? null : _withdrawKey)
+            else
+              AppButton.primary(key: const ValueKey('attempt.key.send'), label: t('إرسال نموذج الإجابة لهذا الطالب', 'Send the model answer to this student'), icon: Icons.key_rounded, expand: true, busy: _keyBusy, onPressed: _keyBusy ? null : _sendKey),
+            AppButton.link(key: const ValueKey('attempt.key.preview'), label: t('معاينة ما سيصل للطالب', 'Preview what the student will get'), icon: Icons.visibility_outlined, onPressed: _previewKey),
+          ]),
+        ),
       if (widget.examId != null)
         Align(
           alignment: AlignmentDirectional.centerStart,

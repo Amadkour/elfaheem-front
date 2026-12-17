@@ -21,7 +21,9 @@ import 'package:flutter_education_app/features/data_lab/data_lab_api.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList, t;
-import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
+import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show ExamAnswerKeyApi;
+import 'package:flutter_education_app/features/exams/exam_answer_key_send_sheet.dart';
+import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAction, ExamAuthoringApi;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_grade_log_screen.dart' show ExamGradeLogScreen;
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show PublishOutcome, ReviewPending;
@@ -73,12 +75,13 @@ class _ExamGetResultPage extends StatefulWidget {
 class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   late final ResultsHubApi _api = widget.page.api ?? ResultsHubApi();
   final _authoring = ExamAuthoringApi();
+  final _keyApi = ExamAnswerKeyApi();
   EventOrPoll? _watch;
   ResultsBoard? _board;
   List<LabColumnChoice> _columns = const [];
   Map<int, String> _names = const {};
   String? _error;
-  bool _busy = false, _students = true, _parents = false;
+  bool _busy = false, _students = true, _parents = false, _keyBusy = false, _keyMailFailed = false;
   int _appeals = 0;
 
   /// A shared exam: the linked courses (titles from the home course's exam-links) and the one the results are narrowed to.
@@ -267,9 +270,77 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   }
 
   void _openAttempt(ResultEntry e) {
-    showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: e.attemptId!, title: e.name, api: _authoring, examId: widget.page.examId, examTitle: widget.page.title)).then((_) {
+    showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: e.attemptId!, title: e.name, api: _authoring, examId: widget.page.examId, examTitle: widget.page.title, keySent: _board?.keyRelease.all == true || e.keySent, keyWaiting: e.keyWaiting, canSendKey: e.graded && !AppConfig.disableList.contains('exam.answer_key_send'))).then((_) {
       if (mounted) _load(silent: true);
     });
+  }
+
+  // ── the model answer (D-2782 – D-2787) ──────────────────────────────────────────────────────────────────────────────
+
+  Future<void> _previewKey() async {
+    final open = examPreviewOpener;
+    if (open != null) await open(context, examId: widget.page.examId, title: widget.page.title, initialKey: true);
+  }
+
+  /// Confirm, then send to everyone (waiting ones follow when their marking is done); the 409s are [runKeySend]'s.
+  Future<void> _sendKeyAll({bool notifyAgain = false}) async {
+    final b = _board;
+    if (b == null || _keyBusy) return;
+    var explain = true;
+    if (!notifyAgain) {
+      final pick = await showAppSheet<KeySendChoice>(
+          context,
+          (_) => KeySendSheet(
+              title: widget.page.title,
+              count: b.keyRecipients,
+              waiting: b.keyWaiting,
+              explain: b.keyRelease.explain || !b.keyRelease.any,
+              onPreview: examPreviewOpener == null ? null : _previewKey));
+      if (pick == null || !mounted) return;
+      explain = pick.explain;
+    } else {
+      explain = b.keyRelease.explain;
+    }
+    setState(() => _keyBusy = true);
+    final r = await runKeySend(context, examId: widget.page.examId, api: _keyApi, authoring: _authoring, all: true, explain: explain, notifyAgain: notifyAgain, examClosed: b.examOver);
+    if (!mounted) return;
+    setState(() {
+      _keyBusy = false;
+      _keyMailFailed = r.outcome?.mailFailed ?? _keyMailFailed;
+    });
+    if (r.end == KeyFlowEnd.goToReview) {
+      return b.stats.openStudents > 0 ? _openAnswers() : _openScans();
+    }
+    if (r.sent) await _load(silent: true);
+  }
+
+  Future<void> _withdrawKey() async {
+    if (_keyBusy) return;
+    setState(() => _keyBusy = true);
+    final done = await runKeyWithdraw(context, examId: widget.page.examId, api: _keyApi, all: true);
+    if (!mounted) return;
+    setState(() {
+      _keyBusy = false;
+      if (done) _keyMailFailed = false;
+    });
+    if (done) await _load(silent: true);
+  }
+
+  Future<void> _closeNow() async {
+    final ok = await appConfirm(context,
+        danger: true,
+        message: t('يُغلق الاختبار فلا يبدأه أحد بعد الآن. متابعة؟', 'The exam closes and nobody can start it any more. Continue?'),
+        confirmLabel: t('إنهاء الاختبار الآن', 'End the exam now'));
+    if (!ok || !mounted) return;
+    setState(() => _keyBusy = true);
+    final r = await _authoring.lifecycle(widget.page.examId, ExamAction.close);
+    if (!mounted) return;
+    setState(() => _keyBusy = false);
+    if (!r.ok) {
+      showAppNotice(resultErrorText(r), error: true);
+      return;
+    }
+    await _load(silent: true);
   }
 
   Future<void> _fixKey(KeyFixCandidate q) async {
@@ -330,6 +401,11 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
         onAttempts: () => _push(ExamResultsScreen(examId: widget.page.examId, examTitle: widget.page.title, courseId: b.courseId)),
         onGradeLog: () => _push(ExamGradeLogScreen(examId: widget.page.examId, examTitle: widget.page.title)),
         onFixKey: _fixKey,
+        onSendKey: _sendKeyAll,
+        onWithdrawKey: _withdrawKey,
+        onPreviewKey: examPreviewOpener == null ? null : _previewKey,
+        onCloseNow: _closeNow,
+        onResendKey: () => _sendKeyAll(notifyAgain: true),
         onAppeals: () => _push(ExamAppealsScreen(examId: widget.page.examId, examTitle: widget.page.title)),
       );
 
@@ -352,6 +428,12 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
           ExamSettingsButton(onPressed: () async {
             if (await openExamLiveSettings(context, examId: widget.page.examId, title: widget.page.title)) _load();
           }),
+          if (examPreviewOpener != null && !AppConfig.disableList.contains('exam.preview'))
+            TextButton.icon(
+                key: const ValueKey('result.keyView'),
+                onPressed: _previewKey,
+                icon: const Icon(Icons.key_rounded),
+                label: Text(t('نموذج الإجابة', 'Model answer'), maxLines: 1, overflow: TextOverflow.ellipsis)),
           if (!AppConfig.disableList.contains('exam.proctor.report'))
             // a labelled ghost, not an eye icon nobody read as the report (D-2495)
             TextButton.icon(
@@ -376,7 +458,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
               duration: AppMotion.of(context).base,
               child: b == null
                   ? _waiting()
-                  : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: cb!, students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error, appeals: _appeals, courses: _courses, courseFilter: _courseFilter, onCourseFilter: _filterCourse),
+                  : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: cb!, students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error, appeals: _appeals, courses: _courses, courseFilter: _courseFilter, onCourseFilter: _filterCourse, keyBusy: _keyBusy, keyMailFailed: _keyMailFailed),
             ),
           ),
         );
@@ -404,9 +486,15 @@ class ResultBoardCallbacks {
     this.onGradeLog,
     this.onFixKey,
     this.onAppeals,
+    this.onSendKey,
+    this.onWithdrawKey,
+    this.onPreviewKey,
+    this.onCloseNow,
+    this.onResendKey,
   });
   final ValueChanged<KeyFixCandidate>? onFixKey;
   final VoidCallback? onScans, onAnswers, onPublish, onDataLab, onExport, onStudio, onCorrect, onImport, onAllQuestions, onAttempts, onGradeLog, onAppeals;
+  final VoidCallback? onSendKey, onWithdrawKey, onPreviewKey, onCloseNow, onResendKey;
   final ValueChanged<bool>? onStudents, onParents;
   final ValueChanged<ResultEntry>? onOpenAttempt;
 }
@@ -427,7 +515,12 @@ class ResultBoardView extends StatelessWidget {
     this.courses = const [],
     this.courseFilter,
     this.onCourseFilter,
+    this.keyBusy = false,
+    this.keyMailFailed = false,
   });
+
+  /// The model answer's call is running / its e-mails did not go.
+  final bool keyBusy, keyMailFailed;
 
   /// Open appeals on this exam.
   final int appeals;
@@ -441,6 +534,9 @@ class ResultBoardView extends StatelessWidget {
   final bool wide, students, parents, busy;
   final ResultBoardCallbacks callbacks;
   final String? columnLabel, error;
+
+  /// The model-answer card: an exam with attempts (not imported totals) while its kill switch is on.
+  bool get _showKey => callbacks.onSendKey != null && board.hasAttempts && !board.onlyImported && !AppConfig.disableList.contains('exam.answer_key_send');
 
   LabAccess get _lab => labAccessOf(hubServer: board.hubServer, disabled: AppConfig.disableList, courseId: board.courseId, anonymous: board.anonymous);
 
@@ -500,6 +596,21 @@ class ResultBoardView extends StatelessWidget {
       if (open) ...[
         gap,
         ResultStillOpenCard(students: s.openStudents, scanItems: s.openScanItems, appeals: appeals, keyChecks: b.keyChecks, onScans: cb.onScans, onAnswers: cb.onAnswers, onAppeals: cb.onAppeals, onFixKey: cb.onFixKey),
+      ],
+      if (_showKey) ...[
+        gap,
+        KeyStatusCard(
+            state: b.keyRelease,
+            examOver: b.examOver,
+            canSend: b.keyRecipients > 0 || b.keyWaiting > 0,
+            waiting: b.keyWaiting,
+            busy: keyBusy,
+            mailFailed: keyMailFailed,
+            onSendAll: cb.onSendKey,
+            onWithdraw: cb.onWithdrawKey,
+            onPreview: cb.onPreviewKey,
+            onCloseNow: cb.onCloseNow,
+            onResend: cb.onResendKey),
       ],
       gap,
       ResultToolsCard(lab: _lab, column: columnLabel, onDataLab: cb.onDataLab, onImport: cb.onImport, onAttempts: cb.onAttempts, onStudio: cb.onStudio,
