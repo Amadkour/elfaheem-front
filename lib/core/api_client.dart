@@ -1675,10 +1675,11 @@ class ApiClient {
   // ── Binary downloads and multi-file uploads (Exam Engine scans, answer sheets) ──
 
   /// GET raw bytes (an image, a PDF). Outside the envelope encryption (see `noEnc` in the interceptor).
-  Future<Uint8List> getBytes(String path, {Map<String, dynamic>? queryParams, Map<String, String>? headers}) async {
+  /// [auth] false: no account token and no refresh / sign-in redirect (a public page passes its own bearer in [headers]).
+  Future<Uint8List> getBytes(String path, {Map<String, dynamic>? queryParams, Map<String, String>? headers, bool auth = true}) async {
     final res = await _execute(() => _dio.get(path, queryParameters: queryParams,
         options: Options(method: 'GET', responseType: ResponseType.bytes, headers: headers,
-            extra: {'auth': true, 'noEnc': true})));
+            extra: {'auth': auth, 'noEnc': true})));
     return _asBytes(res);
   }
 

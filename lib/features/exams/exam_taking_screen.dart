@@ -1722,8 +1722,12 @@ String examOptionMark(int i) {
 }
 
 class ExamQuestionCard extends StatefulWidget {
-  const ExamQuestionCard({super.key, required this.question, required this.section, required this.enabled, required this.onAnswer, this.onPickFile, this.attemptId, this.mediaApi, this.imageBytes, this.imageOmitted = false, this.number, this.flagged = false, this.onFlag, this.saved = true, this.reveal, this.imageLoader, this.pointsBadge});
+  const ExamQuestionCard({super.key, required this.question, required this.section, required this.enabled, required this.onAnswer, this.onPickFile, this.attemptId, this.mediaApi, this.imageBytes, this.imageOmitted = false, this.number, this.flagged = false, this.onFlag, this.saved = true, this.reveal, this.imageLoader, this.pointsBadge, this.embedded = false});
   final PaperQuestion question;
+
+  /// Drawn as one block inside another scrolling page (the student's returned answers): no scroll and no page padding
+  /// of its own. False (the default) = the sitting's own scrolling page.
+  final bool embedded;
 
   /// The answer key drawn on the question (a preview in key mode, a student's returned answers): the right choices in
   /// the ok tint with a check, a wrong pick in the live tint with a cross, the model answer and rubric under it.
@@ -1813,7 +1817,11 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
     final inline = q.type == 'fill_blank' && ExamBlankLine.fits(q.prompt, _blanks.length);
     return ExamPageWidth(
       width: AppWidth.reading,
-      builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, AppSpace.xl), children: [
+      builder: (side) => ListView(
+          shrinkWrap: widget.embedded,
+          physics: widget.embedded ? const NeverScrollableScrollPhysics() : null,
+          padding: widget.embedded ? EdgeInsets.zero : EdgeInsets.fromLTRB(side, AppSpace.md, side, AppSpace.xl),
+          children: [
         if (widget.section.title.isNotEmpty)
           Padding(
             padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs, bottom: AppSpace.sm),

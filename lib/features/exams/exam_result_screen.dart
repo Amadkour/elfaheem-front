@@ -1,6 +1,18 @@
-// What a student sees after an Exam Engine attempt: by the exam's results policy (nothing before it allows).
+// What a student sees after an Exam Engine attempt: by the exam's results policy (nothing before it allows). Once the
+// teacher sends the model answer (D-2782, `key_sent_at`) or the exam shows the key, the answers become the
+// «نموذج الإجابة» section ([ExamKeySection]): every question as the student saw it, read-only, with the key drawn on it.
+import 'dart:async' show StreamSubscription;
+import 'dart:typed_data';
+
 import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show QuestionReveal, optionIdsOf;
+import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show ExamEngineApi;
+import 'package:flutter_education_app/features/exams/exam_media.dart' show QuestionMediaApi;
+import 'package:flutter_education_app/features/exams/exam_taking.dart' show PaperQuestion, PaperSection, examParseUtc;
+import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show ExamQuestionCard;
+import 'package:flutter_education_app/features/exams/hub/tea_sections.dart' show TeaBadge;
+import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppBurst, AppFill, AppOdometer, AppReveal, AppSlap, AppTilt, BurstMoment;
@@ -11,7 +23,7 @@ import 'package:flutter_education_app/core/display/app_fonts.dart' show AppFonts
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList, t;
-import 'package:flutter_education_app/features/exams/exam_grading.dart' show ResultAnswer;
+import 'package:flutter_education_app/features/exams/exam_grading.dart' show ResultAnswer, gradeLogValueText, voidedChipText;
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' show ExamVerdict, ExamVerdictMark, ResultAnswerCard, examVerdictOf;
 import 'package:flutter_education_app/features/exams/exam_insights.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
@@ -44,8 +56,11 @@ const double examTopMarkPercent = 90;
 /// filter row (all · right · wrong · partial) and the regrade request on each marked answer.
 class ExamResultBody extends StatelessWidget {
   const ExamResultBody({super.key, required this.result, required this.examTitle, this.appeals = const {}, this.onAppeal, this.firstName, this.onDone, this.onEnroll, this.onReview,
-      this.onRetry, this.canRetry, this.notes = const [], this.warning});
+      this.onRetry, this.canRetry, this.notes = const [], this.warning, this.imageLoader});
   final Map<String, dynamic> result;
+
+  /// A question image of this attempt by its media id (the «نموذج الإجابة» section); null = drawn without images.
+  final Future<Uint8List> Function(String id)? imageLoader;
 
   /// "Try again" (null: no button here, the next attempt starts from the list).
   final Future<void> Function()? onRetry;
@@ -141,7 +156,15 @@ class ExamResultBody extends StatelessWidget {
           onRetry: onRetry,
           notes: notes,
         ),
-      if (visible && answers.isNotEmpty)
+      if (visible && answers.isNotEmpty && (result['key_sent_at'] != null || answers.any((a) => a.hasCorrect)))
+        ExamKeySection(
+            answers: answers,
+            sentAt: examParseUtc(result['key_sent_at']),
+            score: score,
+            maxScore: max,
+            imageLoader: imageLoader,
+            appealLine: (a) => a.score == null || a.isVoided ? null : _appealLine(context, a.questionId))
+      else if (visible && answers.isNotEmpty)
         _AnswersCard(answers: answers, appealLine: (a) => a.score == null || a.isVoided ? null : _appealLine(context, a.questionId))
       else if (visible && questions.isNotEmpty)
         AppCard(
@@ -511,6 +534,292 @@ class _AnswersCardState extends State<_AnswersCard> {
   }
 }
 
+/// «نموذج الإجابة» (D-2789): what the teacher sent back. A head card (the score, «صحيحة ٨ · خاطئة ٢ · جزئية ١»,
+/// «أرسله معلمك في …», the verdict filter), then every question as THIS student saw it (their own option order), read-only,
+/// with the key drawn on it: the right choices ticked, a wrong pick crossed, the correct answer / model answer and
+/// rubric under it, then «إجابتك», «ملاحظة المعلم», «الشرح» and the regrade line. Plain values (the harness pumps it);
+/// an answer without its question body (an older engine) falls back to [ResultAnswerCard].
+class ExamKeySection extends StatefulWidget {
+  const ExamKeySection({super.key, required this.answers, this.sentAt, this.score, this.maxScore, this.imageLoader, this.appealLine});
+  final List<ResultAnswer> answers;
+
+  /// When the teacher sent it (null: the exam's own "answers + key" view).
+  final DateTime? sentAt;
+
+  /// The attempt's mark ("8" of "10"), already in the page's digits; null = still being marked.
+  final String? score;
+  final String? maxScore;
+  final Future<Uint8List> Function(String id)? imageLoader;
+  final Widget? Function(ResultAnswer a)? appealLine;
+
+  @override
+  State<ExamKeySection> createState() => _ExamKeySectionState();
+}
+
+class _ExamKeySectionState extends State<ExamKeySection> {
+  ExamVerdict? _only;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = widget.answers;
+    int count(ExamVerdict v) => all.where((a) => _verdict(a) == v).length;
+    final right = count(ExamVerdict.correct), wrong = count(ExamVerdict.wrong), partial = count(ExamVerdict.partial);
+    final shown = _only == null ? all : all.where((a) => _verdict(a) == _only).toList();
+    final filters = <(ExamVerdict?, String)>[
+      (null, t('الكل', 'All')),
+      (ExamVerdict.correct, t('الصحيحة', 'Right')),
+      (ExamVerdict.wrong, t('الخاطئة', 'Wrong')),
+      if (partial > 0) (ExamVerdict.partial, t('جزئية', 'Partial')),
+    ];
+    final head = AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const AppIconBox(icon: Icons.fact_check_outlined),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t('نموذج الإجابة', 'Model answer'), style: AppType.section(context)),
+              if (widget.score != null && widget.maxScore != null)
+                Text(appDigits(t('درجتك ${widget.score} من ${widget.maxScore}', 'Your mark: ${widget.score} of ${widget.maxScore}')),
+                    style: AppType.bodyStrong(context)),
+            ]),
+          ),
+        ]),
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          AppStatusBadge(label: appDigits(t('صحيحة $right', 'Right $right')), tone: AppTone.success, icon: Icons.check_rounded),
+          AppStatusBadge(label: appDigits(t('خاطئة $wrong', 'Wrong $wrong')), tone: AppTone.danger, icon: Icons.close_rounded),
+          if (partial > 0) AppStatusBadge(label: appDigits(t('جزئية $partial', 'Partial $partial')), tone: AppTone.warning, icon: Icons.contrast_rounded),
+        ]),
+        if (widget.sentAt != null) ...[
+          AppSpace.gapXs,
+          Text(appDigits(t('أرسله معلمك في ${AppTime.dateTime(widget.sentAt!)}', 'Sent by your teacher on ${AppTime.dateTime(widget.sentAt!)}')),
+              style: AppType.meta(context)),
+        ],
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (final (v, label) in filters) AppChip(label: label, selected: _only == v, onTap: () => setState(() => _only = v)),
+        ]),
+      ]),
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      head,
+      if (shown.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+          child: Text(t('لا أسئلة هنا', 'No questions here'), textAlign: TextAlign.center, style: AppType.meta(context)),
+        ),
+      for (final a in shown)
+        Padding(
+          key: ValueKey('exam.key.q${a.questionId}'),
+          padding: const EdgeInsets.only(top: AppSpace.md),
+          child: ExamKeyQuestion(answer: a, imageLoader: widget.imageLoader, footer: widget.appealLine?.call(a)),
+        ),
+    ]);
+  }
+}
+
+/// Option types: the key is drawn on the choices themselves, so no "correct answer" text is repeated under them.
+bool _optionType(String type) => type == 'mcq_single' || type == 'mcq_multi';
+
+bool _openType(String type) => type == 'short_answer' || type == 'essay' || type == 'file_upload';
+
+/// The section a returned question is drawn in (no title row: the result has its own).
+final _keySection = PaperSection(sectionId: 0, title: '', mode: 'online', navigation: 'free', questions: const []);
+
+/// The reveal of one returned answer: ticks / crosses on the choices, and for every other type the correct answer in
+/// words (`correct_display`, else the public key as text); an open question shows its model answer instead.
+QuestionReveal examKeyReveal(ResultAnswer a) {
+  final v = _verdict(a);
+  final option = _optionType(a.type);
+  final open = _openType(a.type);
+  String? display;
+  if (!option && !(open && (a.modelAnswer ?? '').isNotEmpty) && a.hasCorrect) {
+    final s = a.correctText.trim();
+    display = s.isEmpty || s == '—' ? null : s;
+  }
+  return QuestionReveal(
+    correctIds: option ? optionIdsOf(a.correctAnswer) : const {},
+    studentPickIds: option ? optionIdsOf(a.yourAnswer) : const {},
+    modelText: a.modelAnswer,
+    rubric: a.rubric,
+    display: display,
+    verdict: switch (v) {
+      ExamVerdict.correct => 'correct',
+      ExamVerdict.wrong => 'wrong',
+      ExamVerdict.partial => 'partial',
+      ExamVerdict.pending => 'pending',
+      ExamVerdict.cancelled => null,
+    },
+  );
+}
+
+ExamVerdict _verdict(ResultAnswer a) => examVerdictOf(score: a.score, max: a.max, voided: a.isVoided);
+
+/// Nothing was answered: no value, or one that reads as empty.
+bool examKeyUnanswered(ResultAnswer a) {
+  final y = a.yourAnswer;
+  if (y == null) return true;
+  if (a.yourAnswerDisplay != null) return false;
+  return a.yourAnswerText.trim() == '—' || a.yourAnswerText.trim().isEmpty;
+}
+
+/// «درجتك ٢ من ٣» / «قيد التصحيح» / «من ٣».
+String examKeyMarkText(ResultAnswer a) {
+  if (a.score == null) {
+    return a.max == null ? t('قيد التصحيح', 'Being marked') : appDigits(t('قيد التصحيح · من ${gradeLogValueText(a.max)}', 'Being marked · of ${gradeLogValueText(a.max)}'));
+  }
+  return appDigits(a.max == null
+      ? t('درجتك ${gradeLogValueText(a.score)}', 'Your mark ${gradeLogValueText(a.score)}')
+      : t('درجتك ${gradeLogValueText(a.score)} من ${gradeLogValueText(a.max)}', 'Your mark ${gradeLogValueText(a.score)} of ${gradeLogValueText(a.max)}'));
+}
+
+/// One returned question: the sitting's card read-only with the key on it, then the answer lines and notes.
+class ExamKeyQuestion extends StatelessWidget {
+  const ExamKeyQuestion({super.key, required this.answer, this.imageLoader, this.footer});
+  final ResultAnswer answer;
+  final Future<Uint8List> Function(String id)? imageLoader;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = answer;
+    final body = a.body;
+    if (body == null || body.isEmpty) {
+      return AppCard(child: ResultAnswerCard(answer: a, footer: footer));
+    }
+    final c = context.colors;
+    final k = c.kit;
+    final wrong = _verdict(a) == ExamVerdict.wrong;
+    final unanswered = examKeyUnanswered(a);
+    final q = PaperQuestion(
+        questionId: a.questionId,
+        type: a.type,
+        points: a.max ?? 0,
+        body: {...body, if ((body['prompt'] ?? '').toString().isEmpty && a.prompt.isNotEmpty) 'prompt': a.prompt},
+        answer: a.yourAnswer is Map ? Map<String, dynamic>.from(a.yourAnswer as Map) : null,
+        sectionIndex: 0,
+        index: a.position > 0 ? a.position - 1 : 0);
+    final details = <Widget>[
+      if (a.isVoided)
+        Align(alignment: AlignmentDirectional.centerStart, child: TeaBadge(voidedChipText(a.voided!), color: c.warning, icon: Icons.block_rounded)),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        unanswered
+            ? _KeyPill(label: t('إجابتك', 'Your answer'), value: t('لم تُجب', 'Not answered'), tone: k.accent(AppAccent.sun))
+            : _KeyPill(label: t('إجابتك', 'Your answer'), value: a.yourAnswerText, tone: wrong ? k.live : null),
+        if (_optionType(a.type) && a.hasCorrect) _KeyPill(label: t('الإجابة الصحيحة', 'Correct answer'), value: a.correctText, tone: k.ok),
+      ]),
+      if (a.comment != null || a.criteria.isNotEmpty) _KeyNote(comment: a.comment, criteria: a.criteria),
+      if (a.explanation != null)
+        _KeyText(icon: Icons.menu_book_outlined, label: t('الشرح', 'Explanation'), text: a.explanation!),
+      ?footer,
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ExamQuestionCard(
+        question: q,
+        section: _keySection,
+        enabled: false,
+        onAnswer: (_) {},
+        number: a.position > 0 ? a.position : null,
+        reveal: examKeyReveal(a),
+        pointsBadge: examKeyMarkText(a),
+        imageLoader: imageLoader,
+        embedded: true,
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, w) in details.indexed) ...[if (i > 0) AppSpace.gapXs, w],
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// «إجابتك: …» as a pill: calm grey, the live tint when wrong, the ok tint for the right one, sun when unanswered.
+class _KeyPill extends StatelessWidget {
+  const _KeyPill({required this.label, required this.value, this.tone});
+  final String label;
+  final String value;
+  final KitTone? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      decoration: BoxDecoration(color: tone?.tint ?? c.inputBg, borderRadius: AppRadius.controlAll),
+      child: Text(appDigits('$label: $value'), maxLines: 6, overflow: TextOverflow.ellipsis,
+          style: AppType.label(context).copyWith(color: tone?.ink ?? c.textMedium, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// A labelled block of text under a returned question («الشرح»).
+class _KeyText extends StatelessWidget {
+  const _KeyText({required this.icon, required this.label, required this.text});
+  final IconData icon;
+  final String label;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, size: AppIconSize.sm, color: c.textMedium),
+      const SizedBox(width: AppSpace.xs),
+      Expanded(
+        child: Text(appDigits('$label: $text'),
+            style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w400, height: 1.7)),
+      ),
+    ]);
+  }
+}
+
+/// «ملاحظة المعلم»: the teacher's comment and the marks per criterion.
+class _KeyNote extends StatelessWidget {
+  const _KeyNote({this.comment, this.criteria = const []});
+  final String? comment;
+  final List<Map<String, dynamic>> criteria;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final sun = c.kit.accent(AppAccent.sun);
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(color: sun.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.chat_bubble_outline_rounded, size: AppIconSize.sm, color: sun.ink),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text(t('ملاحظة المعلم', "Teacher's note"), style: AppType.label(context).copyWith(color: sun.ink, fontWeight: FontWeight.w700))),
+        ]),
+        if (comment != null) ...[
+          const SizedBox(height: AppSpace.xxs),
+          Text(comment!, style: AppType.body(context).copyWith(color: c.textDark)),
+        ],
+        for (final r in criteria)
+          if ('${r['criterion'] ?? ''}'.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xxs),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Text('${r['criterion']}', style: AppType.meta(context).copyWith(color: c.textDark))),
+                if (r['score'] != null) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  Text(
+                      appDigits(r['points'] == null
+                          ? gradeLogValueText(r['score'])
+                          : t('${gradeLogValueText(r['score'])} من ${gradeLogValueText(r['points'])}', '${gradeLogValueText(r['score'])} of ${gradeLogValueText(r['points'])}')),
+                      style: AppType.meta(context).copyWith(fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+                ],
+              ]),
+            ),
+      ]),
+    );
+  }
+}
+
 /// THE moment of the result page: the score as a large rolling figure on a block whose tone is the outcome — gold for
 /// a top mark, emerald for a pass, peach otherwise (never danger: a result is not an error) — with the outcome also in
 /// words and a glyph. It leans a little under the pointer.
@@ -633,21 +942,58 @@ class ExamResultScreen extends StatefulWidget {
   State<ExamResultScreen> createState() => _ExamResultScreenState();
 }
 
+/// An `exam_notice` that changes what this result shows (the model answer sent, results published) for [attemptId]
+/// or, when the notice names no attempt, its [examId]. The fields come flat or under `data`.
+bool examResultNoticeConcerns(Map<String, dynamic> data, {required int attemptId, int? examId}) {
+  final inner = data['data'] is Map ? Map<String, dynamic>.from(data['data'] as Map) : const <String, dynamic>{};
+  Object? pick(String k) => data[k] ?? inner[k];
+  final kind = '${pick('kind') ?? ''}';
+  if (kind != 'answer_key_sent' && kind != 'results_published') return false;
+  final aid = int.tryParse('${pick('attempt_id') ?? ''}');
+  if (aid != null) return aid == attemptId;
+  final eid = int.tryParse('${pick('exam_id') ?? ''}');
+  return eid != null && examId != null && eid == examId;
+}
+
 class _ExamResultScreenState extends State<ExamResultScreen> {
   final _api = ExamInsightsApi();
   Map<int, Appeal> _appeals = const {};
   bool _canAppeal = false;
+  late Map<String, dynamic> _result = widget.result;
+  StreamSubscription<LiveEvent>? _sub;
 
-  int get _attemptId => asInt(widget.result['attempt_id']);
+  int get _attemptId => asInt(_result['attempt_id']);
 
   @override
   void initState() {
     super.initState();
     _load();
+    // D-2785: the teacher sends the model answer while this page is open → the result is read again (one GET)
+    if (_attemptId != 0) {
+      _sub = LiveEvents.instance.listen({LiveEvents.examNotice}, (e) {
+        final examId = _result['exam_id'] == null ? null : asInt(_result['exam_id']);
+        if (examResultNoticeConcerns(e.data, attemptId: _attemptId, examId: examId)) _reload();
+      });
+    }
   }
 
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final r = await ExamEngineApi().result(_attemptId);
+    if (!mounted || !r.ok) return;
+    setState(() => _result = {..._result, ...r.map});
+    _load();
+  }
+
+  Future<Uint8List> _image(String id) => QuestionMediaApi().attemptBytes(_attemptId, id);
+
   Future<void> _load() async {
-    if (widget.result['visible'] != true || _attemptId == 0) return;
+    if (_result['visible'] != true || _attemptId == 0) return;
     final r = await _api.myAppeals(_attemptId);
     if (!mounted || !r.ok) return;
     final list = asMapList(r.map['items']).map(Appeal.fromJson).toList();
@@ -685,9 +1031,10 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
   Widget build(BuildContext context) => BasePage(
         key: const ValueKey('exam.result'),
         appBar: AppHeader(title: t('نتيجة الاختبار', 'Exam result'), actions: const [HelpInfoButton(pageId: 'exam.result')]),
-        child: ExamResultBody(result: widget.result, examTitle: widget.examTitle, appeals: _appeals, onAppeal: _canAppeal ? _appeal : null,
+        child: ExamResultBody(result: _result, examTitle: widget.examTitle, appeals: _appeals, onAppeal: _canAppeal ? _appeal : null,
             firstName: _firstName(context), onDone: () => Navigator.maybePop(context),
-            onEnroll: ResultExtras.of(widget.result).courseId == null ? null : () => AppNavigator.openCourse(ResultExtras.of(widget.result).courseId!),
+            imageLoader: _attemptId == 0 ? null : _image,
+            onEnroll: ResultExtras.of(_result).courseId == null ? null : () => AppNavigator.openCourse(ResultExtras.of(_result).courseId!),
             onReview: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentFlagsScreen(initialTab: 1)))),
       );
 }
