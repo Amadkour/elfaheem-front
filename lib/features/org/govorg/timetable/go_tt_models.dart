@@ -305,6 +305,7 @@ Map<String, String> govTtCodeTexts() => {
       'placement_locked': _pick('هذا اللقاء مقفل؛ افتح القفل أولًا.', 'This meeting is locked; unlock it first.'),
       'placement_not_found': _pick('التوزيع غير موجود.', 'Placement not found.'),
       'activity_full': _pick('اكتملت لقاءات هذا النشاط.', 'All meetings of this activity are placed.'),
+      'split_mismatch': _pick('مجموع مجموعات بعض المقررات لا يساوي عدد طلابها؛ صحّح توزيع المجموعات أولًا.', 'Some courses\' groups do not add up to their students; fix the group split first.'),
       'publish_blocked': _pick('لا يمكن نشر الجدول قبل معالجة الملاحظات المانعة.', 'The timetable cannot be published until the blocking issues are fixed.'),
       'council_decision_required': _pick('يلزم قرار مجلس الكلية (أو العميد عند التفويض) قبل النشر.', 'A faculty council decision (or the dean when delegated) is required before publishing.'),
       'import_illegal_rows': _pick('بعض الصفوف غير صالحة؛ راجع المعاينة.', 'Some rows are not valid; review the preview.'),

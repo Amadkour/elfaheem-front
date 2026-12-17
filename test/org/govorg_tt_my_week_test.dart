@@ -2,8 +2,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/org/govorg/timetable/go_tt_my_week.dart';
+import 'package:flutter_education_app/features/org/org_my_journey.dart' show JourneyShortcuts;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../ui/layout_harness.dart';
@@ -41,6 +43,34 @@ void main() {
   testWidgets('unpublished and empty weeks have no layout errors', (t) async {
     await expectNoLayoutErrors(t, () => GoTtMyWeekView(week: GoTtMyWeek.fromJson(_payload(published: false))));
     await expectNoLayoutErrors(t, () => const GoTtMyWeekView(week: GoTtMyWeek(versionId: 1)));
+  });
+
+  testWidgets('a week before the term says when it starts and jumps there (T11)', (t) async {
+    final w = GoTtMyWeek.fromJson({'version_id': 1, 'week_start': '2026-12-12', 'items': [], 'term_start': '2026-12-26'});
+    DateTime? went;
+    await expectNoLayoutErrors(t, () => GoTtMyWeekView(week: w, onJump: (d) => went = d));
+    AppConfig.lang = 'ar'; // the harness leaves the last language it drew
+    await t.pumpWidget(layoutHost(GoTtMyWeekView(week: w, onJump: (d) => went = d)));
+    await t.pump();
+    final go = find.text('اذهب إلى أول أسبوع');
+    expect(go, findsOneWidget);
+    await t.ensureVisible(go);
+    await t.pump();
+    await t.tap(go);
+    expect(went, DateTime(2026, 12, 26));
+  });
+
+  testWidgets('a faculty student finds «جدولي» first in the journey shortcuts (T11)', (t) async {
+    var opened = false;
+    await expectNoLayoutErrors(t, () => JourneyShortcuts(onTimetable: () => opened = true));
+    AppConfig.lang = 'ar';
+    await t.pumpWidget(layoutHost(JourneyShortcuts(onTimetable: () => opened = true)));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('journey.timetable')));
+    expect(opened, isTrue);
+    await t.pumpWidget(layoutHost(const JourneyShortcuts()));
+    await t.pump();
+    expect(find.byKey(const ValueKey('journey.timetable')), findsNothing);
   });
 
   test('sidecar strings have ar + en and the help id exists', () {

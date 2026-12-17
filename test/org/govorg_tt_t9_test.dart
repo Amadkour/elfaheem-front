@@ -111,6 +111,11 @@ void main() {
     final r1 = GoTtPublishRefusal.from(blocked);
     expect(r1.blocked, isTrue);
     expect(r1.reason, 'signoffs_missing');
+    // T11: a group-split refusal lists each course (the server's `lines`), not only the generic code text
+    final split = GoTtPublishRefusal.from(_apiErr(409, {'code': 'publish_blocked', 'message': 'صحّح التوزيع', 'reason': 'split_mismatch',
+      'lines': [{'code': 'split_mismatch', 'severity': 'warning', 'text_ar': 'مجموع مجموعات «مقرر T100» (56) لا يساوي عدد الطلاب (55).', 'text_en': 'T100 adds up to 56, not 55.'}]}));
+    expect(split.findings.single.code, 'split_mismatch');
+    expect(split.findings.single.text, contains('T100'));
     final need = _apiErr(422, {'code': 'council_decision_required', 'message': 'يلزم قرار', 'dean_allowed': true});
     final r2 = GoTtPublishRefusal.from(need);
     expect(r2.field, 'council_ref');
