@@ -8,6 +8,7 @@
 //   AppFonts.fallback   the other language's choice: Arabic names inside English UI (and the reverse) use it;
 //                       the theme carries it, so Text widgets get it through DefaultTextStyle
 //   AppFonts.select(arabic:, latin:)   loads the files, switches, rebuilds every mounted widget
+//   AppFonts.code       the CODE face of the projects' workspace (JetBrains Mono, not a UI font, not in [catalog])
 //   AppFonts.editorial  the HEADING family (D-611, D-631): Amiri (Arabic) or Playfair Display (Latin), or
 //                       [family] when the person set "Headings: Same as text" (DisplayPrefs.editorialHeadings).
 //                       AppType display / headline / pageTitle / section and the theme's display, headline and
@@ -211,6 +212,17 @@ abstract final class AppFonts {
   static const quranFamily = 'uiQuran';
   static List<String> get quranFallback => [editorialArabicFamily, ...fallback];
   static Future<void> ensureQuran() => LazyFonts.ensure(quranFamily);
+
+  /// The CODE face of the course projects' workspace (D-2764): JetBrains Mono Regular (OFL, assets/fonts/code/,
+  /// subset to Latin + box drawing, no ligatures). ONE weight. Not a UI font: it is NOT in [catalog] and never a
+  /// person's choice. Lazy on the web (prune_font_manifest.dart): the workspace calls [ensureCode]. Style:
+  /// `AppCodeTheme.of(context).text` (lib/design/app_code_theme.dart), never a TextStyle of your own.
+  static const code = 'uiCode';
+
+  /// What code falls back to for a glyph the subset lacks (Arabic in a comment or a string): the system monospace,
+  /// then the person's text fonts.
+  static List<String> get codeFallback => ['monospace', ...fallback];
+  static Future<void> ensureCode() => LazyFonts.ensure(code);
 
   /// The heading face of [lang] (default: the open language).
   static String editorialFamilyFor([String? lang]) =>

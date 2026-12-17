@@ -1,0 +1,58 @@
+{
+ "_source": {
+  "route": "GET /api/v1/courses/1/projects/1/grading",
+  "uid": 3
+ },
+ "payload": {
+  "counts": {
+   "awaiting": 1,
+   "returned": 0,
+   "graded": 0,
+   "published": 0,
+   "not_submitted": 1
+  },
+  "items": [
+   {
+    "team": {
+     "id": 1,
+     "number": 1,
+     "name": "",
+     "solo": true,
+     "members": [
+      {
+       "id": 5,
+       "name": "s1",
+       "avatar": null
+      }
+     ]
+    },
+    "latest_submission": {
+     "id": 2,
+     "number": 2,
+     "at": "2026-12-17T17:56:15Z",
+     "late_days": 0,
+     "status": "submitted"
+    },
+    "grade_state": "awaiting"
+   },
+   {
+    "team": {
+     "id": 2,
+     "number": 2,
+     "name": "",
+     "solo": true,
+     "members": [
+      {
+       "id": 6,
+       "name": "s2",
+       "avatar": null
+      }
+     ]
+    },
+    "latest_submission": null,
+    "grade_state": "not_submitted"
+   }
+  ],
+  "next_cursor": null
+ }
+}
