@@ -33,6 +33,8 @@ import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/guest/exam_invite_page.dart' show GuestExamDonePage;
 import 'package:flutter_education_app/features/exams/exam_integrity.dart';
+import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show QuestionReveal;
+import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' show ExamVerdict, ExamVerdictMark;
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart';
@@ -1720,8 +1722,19 @@ String examOptionMark(int i) {
 }
 
 class ExamQuestionCard extends StatefulWidget {
-  const ExamQuestionCard({super.key, required this.question, required this.section, required this.enabled, required this.onAnswer, this.onPickFile, this.attemptId, this.mediaApi, this.imageBytes, this.imageOmitted = false, this.number, this.flagged = false, this.onFlag, this.saved = true});
+  const ExamQuestionCard({super.key, required this.question, required this.section, required this.enabled, required this.onAnswer, this.onPickFile, this.attemptId, this.mediaApi, this.imageBytes, this.imageOmitted = false, this.number, this.flagged = false, this.onFlag, this.saved = true, this.reveal, this.imageLoader, this.pointsBadge});
   final PaperQuestion question;
+
+  /// The answer key drawn on the question (a preview in key mode, a student's returned answers): the right choices in
+  /// the ok tint with a check, a wrong pick in the live tint with a cross, the model answer and rubric under it.
+  /// Null (the default) = the sitting, unchanged. Pass `enabled: false` with it: a revealed question is read-only.
+  final QuestionReveal? reveal;
+
+  /// Loads a question image by its media id when there is no attempt (a teacher's preview). Used only when [attemptId] is null.
+  final Future<Uint8List> Function(String id)? imageLoader;
+
+  /// The marks as a pill at the end of the header («٢ درجة», «درجتك ٢ من ٣»); null = the marks stay in the hint line.
+  final String? pointsBadge;
 
   /// "Save for review" (this sitting only); null [onFlag]: no pill.
   final bool flagged;
@@ -1833,10 +1846,18 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                 ),
                 const SizedBox(width: AppSpace.xs),
                 Expanded(
-                  child: Text(examTypeHint(q.type, points),
+                  child: Text(widget.pointsBadge == null ? examTypeHint(q.type, points) : examTypeWhat(q.type),
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: AppType.label(context).copyWith(color: AppAreaScope.of(context).ink, fontWeight: FontWeight.w600)),
                 ),
+                if (widget.pointsBadge != null) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  Flexible(child: AppStatusBadge(label: widget.pointsBadge!, tone: AppTone.brand, dense: true)),
+                ],
+                if (widget.reveal?.verdict != null) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  ExamVerdictMark(verdict: _verdictOf(widget.reveal!.verdict!)),
+                ],
                 if (widget.onFlag != null) ...[
                   const SizedBox(width: AppSpace.xs),
                   ConstrainedBox(
@@ -1853,17 +1874,34 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
                 const SizedBox(height: AppSpace.md),
                 Center(child: QuestionImage.attempt(attemptId: widget.attemptId!, media: QuestionMedia(q.image!.id, q.image!.alt), api: widget.mediaApi)),
               ],
-              if (q.image != null && widget.attemptId == null && (widget.imageBytes != null || widget.imageOmitted)) ...[
+              if (q.image != null && widget.attemptId == null && widget.imageLoader != null) ...[
+                const SizedBox(height: AppSpace.md),
+                Center(child: QuestionImage(
+                    cacheKey: 'loader:${q.questionId}:${q.image!.id}', load: () => widget.imageLoader!(q.image!.id), alt: q.image!.alt, maxHeight: 260)),
+              ],
+              if (q.image != null && widget.attemptId == null && widget.imageLoader == null && (widget.imageBytes != null || widget.imageOmitted)) ...[
                 const SizedBox(height: AppSpace.md),
                 Center(child: _InlineQuestionImage(bytes: widget.imageBytes, alt: q.image!.alt)),
               ],
               if (!inline) const SizedBox(height: AppSpace.sm + AppSpace.hair),
               ..._body(context, q, a),
+              if (widget.reveal != null) _RevealBlock(reveal: widget.reveal!),
             ]),
         )),
       ]),
     );
   }
+
+  /// The reveal state of one option: a right choice, or the student's wrong pick; null when nothing is revealed.
+  ExamOptionReveal? _optionReveal(String id) {
+    final r = widget.reveal;
+    if (r == null) return null;
+    if (r.correctIds.contains(id)) return ExamOptionReveal.correct;
+    if (r.studentPickIds.contains(id)) return ExamOptionReveal.wrong;
+    return null;
+  }
+
+  bool _picked(String id, bool local) => local || (widget.reveal?.studentPickIds.contains(id) ?? false);
 
   List<Widget> _body(BuildContext context, PaperQuestion q, Map<String, dynamic> a) {
     final enabled = widget.enabled;
@@ -1872,6 +1910,7 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
         return [
           for (final (i, o) in q.options.indexed)
             ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: '${a['option'] ?? ''}' == '${o['id']}', last: i == q.options.length - 1,
+                reveal: _optionReveal('${o['id']}'), picked: _picked('${o['id']}', '${a['option'] ?? ''}' == '${o['id']}'),
                 onTap: enabled ? () => widget.onAnswer(encodeSingle('${o['id']}')) : null),
         ];
       case 'mcq_multi':
@@ -1879,6 +1918,7 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
         return [
           for (final (i, o) in q.options.indexed)
             ExamOptionTile(text: '${o['text'] ?? o['id']}', mark: examOptionMark(i), selected: chosen.contains('${o['id']}'), multi: true, last: i == q.options.length - 1,
+                reveal: _optionReveal('${o['id']}'), picked: _picked('${o['id']}', chosen.contains('${o['id']}')),
                 onTap: enabled ? () {
                   final next = Set<String>.from(chosen);
                   next.contains('${o['id']}') ? next.remove('${o['id']}') : next.add('${o['id']}');
@@ -2021,6 +2061,9 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
   }
 }
 
+/// How an option is revealed against the answer key.
+enum ExamOptionReveal { correct, wrong }
+
 /// One choice of a question: a well on the paper with its letter (or [markIcon]) in a ring; chosen, the well takes
 /// the primary tint and the ring fills with a check (a square box for a multi-choice question), so the choice reads
 /// by shape as well as colour.
@@ -2029,8 +2072,13 @@ class _ExamQuestionCardState extends State<ExamQuestionCard> {
 /// and the ring fills with a check that pops in (M3), so the choice reads by shape as well as colour (a square ring
 /// for a multi-choice question). A press squashes (M9).
 class ExamOptionTile extends StatelessWidget {
-  const ExamOptionTile({super.key, required this.text, required this.selected, this.mark, this.markIcon, this.multi = false, this.last = false, this.onTap});
+  const ExamOptionTile({super.key, required this.text, required this.selected, this.mark, this.markIcon, this.multi = false, this.last = false, this.onTap, this.reveal, this.picked = false});
   final String text;
+
+  /// The answer key on this choice (default null: the sitting): [ExamOptionReveal.correct] = ok tint with a check,
+  /// [ExamOptionReveal.wrong] = the student's wrong pick, live tint with a cross. [picked] outlines the student's choice.
+  final ExamOptionReveal? reveal;
+  final bool picked;
 
   /// The last choice keeps no room under it.
   final bool last;
@@ -2052,6 +2100,8 @@ class ExamOptionTile extends StatelessWidget {
     final set = AppAreaScope.of(context);
     final motion = AppMotion.of(context);
     final enabled = onTap != null;
+    final rv = reveal;
+    final tone = rv == null ? null : (rv == ExamOptionReveal.correct ? c.kit.ok : c.kit.live);
     final ringRadius = multi ? BorderRadius.circular(AppSpace.xs) : BorderRadius.circular(AppRadius.pill);
     final markBox = AnimatedContainer(
       duration: motion.fast,
@@ -2059,13 +2109,15 @@ class ExamOptionTile extends StatelessWidget {
       width: _markSize,
       height: _markSize,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: selected ? set.a : Color.lerp(c.cardBg, set.tint, .8), borderRadius: BorderRadius.circular(AppRadius.glyph)),
-      child: markIcon != null
+      decoration: BoxDecoration(color: tone != null ? tone.tint : selected ? set.a : Color.lerp(c.cardBg, set.tint, .8), borderRadius: BorderRadius.circular(AppRadius.glyph)),
+      child: tone != null
+          ? Icon(rv == ExamOptionReveal.correct ? Icons.check_rounded : Icons.close_rounded, size: AppIconSize.md, color: tone.ink)
+          : markIcon != null
           ? Icon(markIcon, size: AppIconSize.md, color: selected ? c.onHero : set.ink)
           : Text(mark ?? '', style: AppType.bodyStrong(context).copyWith(color: selected ? c.onHero : set.ink)),
     );
     // a narrow row keeps the words: the end ring folds into the letter box (it fills and the check shows there)
-    Widget markFor(bool narrow) => !narrow || !selected
+    Widget markFor(bool narrow) => tone != null || !narrow || !selected
         ? markBox
         : AnimatedContainer(
             duration: motion.fast,
@@ -2096,7 +2148,9 @@ class ExamOptionTile extends StatelessWidget {
         enabled: enabled,
         checked: selected,
         inMutuallyExclusiveGroup: !multi,
-        label: text,
+        label: rv == null
+            ? text
+            : '$text, ${rv == ExamOptionReveal.correct ? t('الإجابة الصحيحة', 'correct answer') : t('إجابة خاطئة', 'wrong answer')}',
         excludeSemantics: true,
         onTap: onTap,
         child: AppJelly(
@@ -2106,9 +2160,11 @@ class ExamOptionTile extends StatelessWidget {
             duration: motion.fast,
             curve: AppEase.out,
             decoration: BoxDecoration(
-              color: selected ? set.tint : c.cardBg,
+              color: tone != null ? tone.tint : selected ? set.tint : c.cardBg,
               borderRadius: BorderRadius.circular(AppRadius.tile),
-              border: Border.all(color: selected ? set.a : c.kit.line, width: AppBorder.strong),
+              border: Border.all(
+                  color: tone != null ? (picked ? tone.ink : tone.color) : selected ? set.a : c.kit.line,
+                  width: tone != null && picked ? AppBorder.focus : AppBorder.strong),
             ),
             child: Material(
               type: MaterialType.transparency,
@@ -2129,7 +2185,7 @@ class ExamOptionTile extends StatelessWidget {
                               style: AppType.bodyStrong(context).copyWith(
                                   fontFamilyFallback: AppFonts.fallback, fontSize: 16.5, color: enabled || selected ? c.textDark : c.textMedium, fontWeight: FontWeight.w700)),
                         ),
-                        if (!narrow) ...[
+                        if (!narrow && tone == null) ...[
                           const SizedBox(width: AppSpace.sm),
                           AppPop(trigger: selected, child: ring),
                         ],
@@ -2359,7 +2415,17 @@ class _InlineQuestionImage extends StatelessWidget {
 
 /// The line beside a question's number: what to do and what it is worth ("Choose, 2 marks").
 String examTypeHint(String type, String points) {
-  final what = switch (type) {
+  final what = examTypeWhat(type);
+  final whole = int.tryParse(points);
+  final marks = whole == null
+      ? t('$points درجة', '$points marks') // a fraction ("1.5"): Arabic takes the singular after it
+      : countText(whole, ar1: 'درجة', ar2: 'درجتان', arFew: '{n} درجات', arMany: '{n} درجة', en1: '1 mark', en: '{n} marks');
+  return appDigits(t('$what، $marks', '$what, $marks'));
+}
+
+/// What to do for a question type ("Choose"), without its marks.
+String examTypeWhat(String type) {
+  return switch (type) {
     'mcq_single' => t('اختر', 'Choose'),
     'mcq_multi' => t('اختر كل الإجابات الصحيحة', 'Choose all that apply'),
     'true_false' => t('صح أو خطأ', 'True or false'),
@@ -2371,12 +2437,14 @@ String examTypeHint(String type, String points) {
     'file_upload' => t('ارفع حلّك', 'Upload your answer'),
     _ => t('على الورق', 'On paper'),
   };
-  final whole = int.tryParse(points);
-  final marks = whole == null
-      ? t('$points درجة', '$points marks') // a fraction ("1.5"): Arabic takes the singular after it
-      : countText(whole, ar1: 'درجة', ar2: 'درجتان', arFew: '{n} درجات', arMany: '{n} درجة', en1: '1 mark', en: '{n} marks');
-  return appDigits(t('$what، $marks', '$what, $marks'));
 }
+
+ExamVerdict _verdictOf(String v) => switch (v) {
+      'correct' => ExamVerdict.correct,
+      'wrong' => ExamVerdict.wrong,
+      'partial' => ExamVerdict.partial,
+      _ => ExamVerdict.pending,
+    };
 
 /// "Hand in now?" (redesign S-C, Stu2Exams?sheet=submit): answered · left, the first question left unanswered (it
 /// counts as zero) and the time still left, then "Yes, hand in" (forward) and "Back to the questions". Pops true on
@@ -2458,5 +2526,65 @@ class ExamSubmitSheet extends StatelessWidget {
         return Row(children: [Expanded(child: yes), const SizedBox(width: AppSpace.sm), ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .5), child: back)]);
       }),
     ]);
+  }
+}
+
+/// Under a revealed question: the correct answer in words, the model answer and the rubric rows (ok tint, check).
+class _RevealBlock extends StatelessWidget {
+  const _RevealBlock({required this.reveal});
+  final QuestionReveal reveal;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ok = c.kit.ok;
+    Widget panel(String label, String text, {IconData icon = Icons.check_rounded}) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(color: ok.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: AppIconSize.md, color: ok.ink),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: AppType.label(context).copyWith(color: ok.ink, fontWeight: FontWeight.w700)),
+                const SizedBox(height: AppSpace.xxs),
+                ExamRichText(text, style: AppType.body(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ]),
+        );
+    final children = <Widget>[
+      if (reveal.display != null && reveal.display!.isNotEmpty) panel(t('الإجابة الصحيحة', 'Correct answer'), reveal.display!),
+      if (reveal.hasModel) panel(t('الإجابة النموذجية', 'Model answer'), reveal.modelText!, icon: Icons.lightbulb_outline_rounded),
+      if (reveal.rubric.isNotEmpty)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.tile), border: Border.all(color: c.kit.line, width: AppBorder.hairline)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t('معايير التقييم', 'Marking criteria'), style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
+            for (final r in reveal.rubric)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.xs),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: ExamRichText(r.criterion, style: AppType.body(context))),
+                  if (r.points != null) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    Text(appDigits(r.points! == r.points!.roundToDouble() ? '${r.points!.toInt()}' : '${r.points}'),
+                        style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
+                  ],
+                ]),
+              ),
+          ]),
+        ),
+    ];
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.xs), children[i]],
+      ]),
+    );
   }
 }
