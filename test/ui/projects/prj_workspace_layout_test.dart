@@ -4,6 +4,7 @@
 // failed; tall and short), the key bar, the conflict sheet, the versions list, the document editor and the
 // markdown view (raw HTML stays text, unsafe links do nothing). The code editor is left-to-right inside an Arabic
 // page.
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -323,7 +324,7 @@ void main() {
       expect(all, contains('<script>alert("x")</script>'));
       expect(all, contains('<img src=x onerror=alert(1)>'));
       expect(all, contains('[remote]')); // an image not from the attachments shows its alt text
-      // exactly the two safe links carry a recognizer
+      // exactly the two safe links and the outside image (a link, never fetched) carry a recognizer
       var taps = 0;
       for (final r in tester.widgetList<RichText>(find.byType(RichText))) {
         r.text.visitChildren((s) {
@@ -331,7 +332,18 @@ void main() {
           return true;
         });
       }
-      expect(taps, 2);
+      expect(taps, 3);
+      expect(find.byType(Image), findsNothing);
+      TapGestureRecognizer? remote;
+      for (final r in tester.widgetList<RichText>(find.byType(RichText))) {
+        r.text.visitChildren((s) {
+          if (s is TextSpan && s.text == '[remote]') remote = s.recognizer as TapGestureRecognizer?;
+          return true;
+        });
+      }
+      remote!.onTap!(); // below the fold: the span's own recognizer
+      expect(opened.map((u) => '$u'), ['https://evil.example/x.png']);
+      opened.clear();
       await tester.tapOnText(find.textRange.ofSubstring('unsafe one'));
       expect(opened, isEmpty);
       await tester.tapOnText(find.textRange.ofSubstring('safe link'));
@@ -339,6 +351,15 @@ void main() {
       // a Latin paragraph reads left to right inside the English page, an Arabic one right to left
       final ar = tester.widgetList<RichText>(find.byType(RichText)).firstWhere((r) => r.text.toPlainText().startsWith('هذا'));
       expect(ar.textDirection, TextDirection.rtl);
+      // a resolver is asked for attachments only: the outside image stays a link even if it would answer https
+      final asked = <String>[];
+      await tester.pumpWidget(layoutHost(
+          SingleChildScrollView(
+              child: PrjMarkdownView(data: wsMarkdown, selectable: false, imageUrl: (src) => (asked..add(src)).isEmpty ? null : 'https://cdn.example/$src')),
+          scale: 1));
+      await tester.pump();
+      expect(asked, [prjAttachmentSrc(11)]);
+      expect(find.byType(Image), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 

@@ -21,12 +21,6 @@ String prjReportTemplate() => t(
       '# Project title\n\n## Introduction\n\nWrite the idea and the goal of the project here.\n\n## Steps\n\n- First step\n- Second step\n\n## Results\n\n## References\n',
     );
 
-/// The image source a document uses for a project attachment (PrjMarkdownView's `imageUrl` resolves it).
-String prjAttachmentSrc(int attachmentId) => 'attachment:$attachmentId';
-
-/// The attachment id of an image source written by [prjAttachmentSrc], or null.
-int? prjAttachmentIdOf(String src) => src.startsWith('attachment:') ? int.tryParse(src.substring('attachment:'.length)) : null;
-
 /// The markdown edits of the toolbar, on a [TextEditingController] (pure: the tests call them directly).
 abstract final class PrjMarkdownEdit {
   /// Wraps the selection in [before] / [after] (or inserts [placeholder] wrapped and selects it).

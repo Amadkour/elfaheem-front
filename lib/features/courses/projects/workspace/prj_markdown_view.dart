@@ -6,8 +6,10 @@
 // Parsed by package:markdown (GitHub flavour: tables, task lists, strikethrough, fenced code) into an AST that is
 // drawn here — nothing is ever turned into HTML, and raw HTML in the text (`<script>`, `<img onerror>`, …) is shown as
 // the plain characters it is. Links open only when they are `https:` or `mailto:` ([prjSafeLink]; never
-// `javascript:`, `data:`, `file:` or a bare path), through openExternalLink. An image draws only when [imageUrl]
-// turns its source into an https address (the project's attachments); anything else shows its alt text. Each block
+// `javascript:`, `data:`, `file:` or a bare path), through openExternalLink. An image draws only when its source is
+// one of the project's attachments (`attachment:<id>`, [prjAttachmentSrc]) and [imageUrl] turns that into an https
+// address: no image is ever fetched from an address the text chose. Any other image shows its alt text, as a link when
+// the source is a safe https address (the reader decides to open it). Each block
 // takes its own direction from its first strong letter (an English paragraph in an Arabic report reads left to
 // right), code is always left-to-right in the code face. The whole view is one selection area.
 library;
@@ -34,6 +36,12 @@ Uri? prjSafeLink(String? href) {
   };
 }
 
+/// The image source a document uses for a project attachment (PrjMarkdownView's `imageUrl` resolves it).
+String prjAttachmentSrc(int attachmentId) => 'attachment:$attachmentId';
+
+/// The attachment id of an image source written by [prjAttachmentSrc], or null.
+int? prjAttachmentIdOf(String src) => src.startsWith('attachment:') ? int.tryParse(src.substring('attachment:'.length)) : null;
+
 /// The direction of [text] by its first strong letter (Arabic → rtl, Latin → ltr), or null (digits / symbols only).
 TextDirection? prjTextDirection(String text) {
   for (final r in text.runes) {
@@ -59,7 +67,8 @@ class PrjMarkdownView extends StatefulWidget {
 
   final String data;
 
-  /// An image source → an https URL to draw it from (the project's attachments), or null (its alt text is shown).
+  /// An attachment image source (`attachment:<id>`) → an https URL to draw it from, or null (its alt text is shown).
+  /// Never called for any other source.
   final String? Function(String src)? imageUrl;
 
   /// Opens a safe link (tests); default: openExternalLink.
@@ -333,12 +342,19 @@ class _Renderer {
   }
 
   InlineSpan _image(md.Element img, TextStyle style) {
-    final src = img.attributes['src'] ?? '';
+    final src = (img.attributes['src'] ?? '').trim();
     final alt = img.attributes['alt'] ?? '';
-    final url = state.widget.imageUrl?.call(src);
+    final label = alt.isEmpty ? t('[صورة]', '[image]') : '[$alt]';
+    final url = prjAttachmentIdOf(src) == null ? null : state.widget.imageUrl?.call(src);
     final ok = url != null && prjSafeLink(url)?.scheme == 'https';
     if (!ok) {
-      return TextSpan(text: alt.isEmpty ? t('[صورة]', '[image]') : '[$alt]', style: style.copyWith(color: c.textMedium));
+      if (prjAttachmentIdOf(src) == null && prjSafeLink(src) != null) {
+        // an outside image is never fetched (it would tell that address who reads the document): a link to it
+        final link = TapGestureRecognizer()..onTap = () => state._open(src);
+        state._taps.add(link);
+        return TextSpan(text: label, style: style.copyWith(color: c.textAction, decoration: TextDecoration.underline), recognizer: link);
+      }
+      return TextSpan(text: label, style: style.copyWith(color: c.textMedium));
     }
     return WidgetSpan(
       child: ConstrainedBox(
