@@ -190,7 +190,7 @@ List<String> liveApplyLines(LiveSettings s, LiveSettingsDraft d, Map<String, dyn
 /// Server codes in words (null: unknown, show the server's message).
 String? liveSettingsCodeText(String? code) => switch (code) {
       'exam_started' => t('الاختبار بدأ: موعد بدايته ما يتغير، غيّر موعد النهاية أو المدة', 'The exam has started: change its end or duration instead of its start'),
-      'exam_closed' => t('الاختبار مقفل: تقدر تعدّل إعدادات النتائج بس', 'The exam is closed: only its results settings change'),
+      'exam_closed' => t('الاختبار مغلق: تُعدَّل إعدادات النتائج فقط', 'The exam is closed: only its results settings change'),
       'exam_archived' => t('ما تقدر تعدّل اختبار مؤرشف', 'An archived exam cannot be edited'),
       'stale_version' => t('انعدّل الاختبار من جهاز ثاني، حدّث الصفحة', 'The exam was changed elsewhere: reload the page'),
       'ends_in_past' => t('موعد النهاية راح: اختر موعد بعده', 'That end time has passed: pick a later one'),

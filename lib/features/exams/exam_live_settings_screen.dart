@@ -95,7 +95,7 @@ class ExamLiveSettingsBody extends StatelessWidget {
     final dur = d.durationMinutes;
     final children = <Widget>[
       if (s.closed)
-        TeaBanner(icon: Icons.lock_outline_rounded, text: t('الاختبار مقفل: تقدر تعدّل إعدادات النتائج بس.', 'The exam is closed: only its results settings change.'))
+        TeaBanner(icon: Icons.lock_outline_rounded, text: t('الاختبار مغلق: تُعدَّل إعدادات النتائج فقط.', 'The exam is closed: only its results settings change.'))
       else if (s.sitting > 0)
         TeaBanner(
             icon: Icons.groups_2_outlined,

@@ -212,10 +212,10 @@ List<HubAttention> hubAttention(AllExamsData d) {
 
 String hubAttentionText(HubAttention a) => switch (a.kind) {
       HubAttentionKind.locked => countText(a.count,
-          ar1: 'طالب واحد انقفل اختباره لأنه خالف قاعدة، ويحتاجك تفتحه له',
-          ar2: 'طالبين انقفل اختبارهم لأنهم خالفوا قاعدة، ويحتاجونك تفتحه لهم',
-          arFew: '{n} طلاب انقفلت اختباراتهم لأنهم خالفوا قاعدة، ويحتاجونك تفتحها لهم',
-          arMany: '{n} طالب انقفلت اختباراتهم لأنهم خالفوا قاعدة، ويحتاجونك تفتحها لهم',
+          ar1: 'طالب واحد أُغلق اختباره لمخالفة قاعدة، ويحتاج أن تفتحه له',
+          ar2: 'طالبان أُغلق اختبارهما لمخالفة قاعدة، ويحتاجان أن تفتحه لهما',
+          arFew: '{n} طلاب أُغلقت اختباراتهم لمخالفة قاعدة، ويحتاجون أن تفتحها لهم',
+          arMany: '{n} طالباً أُغلقت اختباراتهم لمخالفة قاعدة، ويحتاجون أن تفتحها لهم',
           en1: '1 student was locked out for a rule break and needs you to unlock the exam',
           en: '{n} students were locked out for a rule break and need you to unlock the exam'),
       HubAttentionKind.toCorrect => countText(a.count,

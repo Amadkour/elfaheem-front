@@ -82,7 +82,7 @@ class ExamRule {
   bool get locks => consequence == 'lock';
 
   String get title => switch (id) {
-        'fullscreen' => t('خلك في وضع ملء الشاشة', 'Stay in full screen'),
+        'fullscreen' => t('ابقَ في وضع ملء الشاشة', 'Stay in full screen'),
         'no_leave' => t('لا تفتح تطبيق أو تبويب ثاني', 'Do not open another app or tab'),
         'camera' => t('الكاميرا شغّالة ووجهك باين', 'Camera on, your face in view'),
         'mic' => t('الميكروفون شغّال والغرفة هادية', 'Microphone on, a quiet room'),
@@ -125,7 +125,7 @@ class ExamRule {
         'mic' => sound
             ? t('الكلام أو الضجيج المتواصل ${ruleSeconds(seconds ?? 0)} مخالفة؛ $_then $_warnings. لا يُحفَظ أي صوت.',
                 'Talking or noise that lasts ${ruleSeconds(seconds ?? 0)} is a breach; $_then $_warnings. No sound is kept.')
-            : t('خلّ الميكروفون شغّال طول الاختبار. ما ينحفظ أي صوت.', 'Keep the microphone on for the whole exam. No sound is kept.'),
+            : t('أبقِ الميكروفون يعمل طوال الاختبار. لا يُحفَظ أي صوت.', 'Keep the microphone on for the whole exam. No sound is kept.'),
         'pin_screen' => t('ما تقدر ترجع أو تروح لتطبيق ثاني لين تسلّم الاختبار. إذا سألك الجوال عن تثبيت الشاشة وافق.',
             'You cannot go back or switch to another app until you hand in. If the phone asks to pin the screen, accept.'),
         _ => t('اقرأ هذي القاعدة وأكّدها.', 'Read this rule and confirm it.'),
