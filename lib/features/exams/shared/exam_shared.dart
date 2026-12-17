@@ -93,13 +93,15 @@ SharedInfo parseSharedInfo(Map<String, dynamic>? j) {
 }
 
 /// The body of `PUT /exams/{id}/courses`: the home course first, then the extras (no duplicates, at most
-/// [kExamSharedMaxCourses]). [links] is `{course_id, session_id?, gates_next?}` per extra; a null value is left out.
+/// [kExamSharedMaxCourses]). [links] is `{course_id, session_id?, gates_next?, shown?}` per extra; a null value is left
+/// out. [homeShown] is whether the home course's page shows the exam (D-2460; null = unchanged).
 Map<String, dynamic> sharedCoursesBody({
   required int homeId,
   required Iterable<int> extraIds,
   List<Map<String, dynamic>>? links,
   bool confirmUnlink = false,
   int? expectedVersion,
+  bool? homeShown,
 }) {
   final ids = <int>[homeId];
   for (final id in extraIds) {
@@ -110,6 +112,7 @@ Map<String, dynamic> sharedCoursesBody({
     if (links != null) 'links': [for (final l in links) {for (final e in l.entries) if (e.value != null) e.key: e.value}],
     if (confirmUnlink) 'confirm_unlink': true,
     if (expectedVersion != null) 'expected_version': expectedVersion,
+    if (homeShown != null) 'home_shown': homeShown,
   };
 }
 
@@ -131,7 +134,7 @@ String? examSharedCodeText(String? code) => switch (code) {
   'bad_course_ids' => t('قائمة الدورات غير صحيحة: تبدأ بالدورة الأساسية للاختبار', 'The course list is not valid: it starts with the exam\'s home course'),
   'shared_needs_course' => t('الاختبار المشترك يحتاج دورة أساسية', 'A shared exam needs a home course'),
   'too_many_courses' => t('الحد الأقصى $kExamSharedMaxCourses دورة لكل اختبار', 'An exam can be on $kExamSharedMaxCourses courses at most'),
-  'shared_no_entry' => t('اختبار القبول لا يكون مشتركًا بين دورات.', 'An entry exam cannot be shared between courses.'),
+  'shared_no_entry' => t('اختبار القبول لا يكون مشتركًا بين دورات.', 'An entry exam cannot be shared between courses.'),   // older servers
   'shared_online_only' => t('الاختبار الورقي لا يُشترك بين دورات، فالاشتراك للاختبارات عبر الإنترنت فقط', 'Paper exams cannot be shared; only online exams can'),
   'course_not_in_org' => t('إحدى الدورات ليست في مساحة الاختبار نفسها', 'One of the courses is not in the exam\'s own space'),
   'shared_course_in_progress' => t('الدورة بدأت فعلًا ولا يمكن إضافتها الآن', 'The course has already started and cannot be added now'),

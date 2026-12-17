@@ -1,7 +1,8 @@
 // The cabinet behind the teacher bookcase's knob (teacher home v2): every course and book the home carried in ONE
-// case (StudentShelfWall), the courses first. It draws what the home already holds (no request); "All my courses"
-// and "My store items" lead to the full lists when the shelf carried only the first 30. Opened through
-// libraryCabinetRoute (the two wooden doors; under Reduce motion the page just appears).
+// case (StudentShelfWall), the courses first. It draws what the home already holds (no request); "My store items"
+// leads to the full store list. Opened through libraryCabinetRoute (the two wooden doors; under Reduce motion the
+// page just appears) only when the My courses tab is switched off: with it on, the knob opens My courses, which IS
+// the library (D-2470), so the cabinet carries no "All my courses" button.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -20,13 +21,12 @@ class TeacherLibraryPage extends StatelessWidget {
     this.coursesTotal,
     this.booksTotal,
     this.onNewCourse,
-    this.onAllCourses,
     this.onStore,
   });
 
   final List<StudentShelfBook> courses, books;
   final int? coursesTotal, booksTotal;
-  final VoidCallback? onNewCourse, onAllCourses, onStore;
+  final VoidCallback? onNewCourse, onStore;
 
   @override
   Widget build(BuildContext context) => BasePage(
@@ -38,7 +38,6 @@ class TeacherLibraryPage extends StatelessWidget {
           coursesTotal: coursesTotal,
           booksTotal: booksTotal,
           onNewCourse: onNewCourse,
-          onAllCourses: onAllCourses,
           onStore: onStore,
         ),
       );
@@ -53,7 +52,6 @@ class TeacherLibraryView extends StatelessWidget {
     this.coursesTotal,
     this.booksTotal,
     this.onNewCourse,
-    this.onAllCourses,
     this.onStore,
   });
 
@@ -61,7 +59,7 @@ class TeacherLibraryView extends StatelessWidget {
 
   /// How many there are in all (the shelf carries at most 30 of each); null = the lists' length.
   final int? coursesTotal, booksTotal;
-  final VoidCallback? onNewCourse, onAllCourses, onStore;
+  final VoidCallback? onNewCourse, onStore;
 
   @override
   Widget build(BuildContext context) {
@@ -97,14 +95,6 @@ class TeacherLibraryView extends StatelessWidget {
                     icon: Icons.add_rounded,
                     size: AppButtonSize.sm,
                     onPressed: onNewCourse,
-                  ),
-                if (onAllCourses != null)
-                  AppButton.secondary(
-                    key: const ValueKey('teacher_home.cabinet.courses'),
-                    label: 'th_c1_all_courses'.tr,
-                    icon: Icons.menu_book_outlined,
-                    size: AppButtonSize.sm,
-                    onPressed: onAllCourses,
                   ),
                 if (onStore != null)
                   AppButton.secondary(

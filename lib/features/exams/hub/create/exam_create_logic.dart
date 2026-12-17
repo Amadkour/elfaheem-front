@@ -25,15 +25,17 @@ import 'package:flutter_education_app/features/exams/paper/omr_counts.dart' show
 import 'package:flutter_education_app/features/exams/hub/create/answer_format.dart';
 import 'package:flutter_education_app/features/exams/hub/create/answer_sheet_plan.dart';
 import 'package:flutter_education_app/features/exams/hub/create/offline_flow.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_audience.dart';
 
 export 'package:flutter_education_app/features/exams/hub/create/answer_format.dart';
 export 'package:flutter_education_app/features/exams/hub/create/answer_sheet_plan.dart';
 export 'package:flutter_education_app/features/exams/hub/create/offline_flow.dart';
+export 'package:flutter_education_app/features/exams/hub/create/exam_audience.dart';
 
 /// `answer` is "How": online or on paper. `publish` is the online exam's Settings; `review` is the paper exam's last step
 /// (its own settings, the versions, live in Copies). `sheets` is Copies, `identify` the student list of an exam with no
 /// course.
-enum CreateStep { where, courses, answer, questions, layout, template, publish, sheets, identify, attributes, design, review }
+enum CreateStep { where, visibility, answer, questions, layout, template, publish, sheets, identify, attributes, design, review }
 
 enum CreateType { normal, bubble }
 
@@ -74,9 +76,47 @@ class ExamCreatePlan {
   NewExamPlace? place;
   QuickExam exam;
 
-  /// The other courses this online exam also appears in (SHARED_EXAM_PLAN, the «الدورات» step); the home course is
-  /// [QuickExam.courseId] and is never in here.
+  /// The other courses of this online exam (SHARED_EXAM_PLAN; ticked in the «الدورات» step since D-2463, in the order
+  /// they were ticked); the home course is [QuickExam.courseId], the first one ticked, and is never in here.
   Set<int> extraCourseIds = {};
+
+  /// Every course of the exam, the home course first.
+  List<int> get courseIds => [if (exam.courseId != null) exam.courseId!, ...extraCourseIds.where((c) => c != exam.courseId)];
+
+  /// The «الظهور» step (D-2463): where the exam shows inside the course pages.
+  ExamVisibility visibility = ExamVisibility.all;
+
+  /// The courses ticked under "some courses".
+  Set<int> shownIds = {};
+
+  /// The courses whose page shows the exam.
+  Set<int> get shownCourseIds => switch (visibility) {
+        ExamVisibility.all => courseIds.toSet(),
+        ExamVisibility.none => <int>{},
+        ExamVisibility.some => shownIds.where(courseIds.contains).toSet(),
+      };
+
+  /// Who may take it, and the invitation options (the Settings step).
+  final ExamAudience audience = ExamAudience();
+
+  /// `exam.shared_courses` was on when the wizard opened: only then are the audience and the purpose written (off, the
+  /// settings are exactly the ones before D-2463).
+  bool sharedOn = false;
+
+  /// The access code goes in the invitation email (off unless the teacher ticks it).
+  bool inviteSendCode = false;
+
+  /// «نهاية دورة»; «بداية دورة» is the entry role of [exam] itself.
+  bool finalExam = false;
+
+  ExamPurpose get purpose => exam.isEntry ? ExamPurpose.entry : (finalExam ? ExamPurpose.finalExam : ExamPurpose.none);
+
+  void setPurpose(ExamPurpose v) {
+    exam.setEntry(v == ExamPurpose.entry);
+    finalExam = v == ExamPurpose.finalExam;
+    if (v != ExamPurpose.finalExam) exam.certificateId = null;
+    if (v == ExamPurpose.entry) audience.kind = AudienceKind.all;   // an entry exam is for the course's visitors
+  }
 
   /// How students answer: online, or a paper format that follows [layout]; [type] and [publish] follow it.
   AnswerFormat? answer;
@@ -333,7 +373,9 @@ class ExamCreatePlan {
   /// Keeps the choices consistent after any change, and the exam's own mode in step with them.
   void normalize() {
     if (isPaper && exam.isEntry) exam.setEntry(false);   // an entry exam is taken online (PROCTOR_PLAN §3.1)
-    if (isPaper || exam.isEntry || !hasCourse) extraCourseIds = {};   // only an online, non-entry course exam is shared
+    if (isPaper || !hasCourse) extraCourseIds = {};   // only an online course exam is shared (an entry one too, D-2461)
+    if (exam.isEntry) finalExam = false;
+    audience.fit(courseIds);
     exam.mode = isBubble || isPaper ? QuickMode.offline : (isElectronic ? QuickMode.online : exam.mode);
     if (isPaper) paperPlan = effectiveCopies == SheetCopies.personal && !exam.isFile ? PaperPlan.personal : PaperPlan.versions;
     if (paperPlan == PaperPlan.personal && !personalAllowed) paperPlan = PaperPlan.versions;
@@ -377,6 +419,9 @@ class ExamCreatePlan {
   /// What the wizard writes into `settings`: the answer format always; on paper the booklet, the print plan and the
   /// sheet plan v2 (contract §1; `PUT /exams/{id}/offline-plan` checks it again on Finish).
   Map<String, dynamic> get settingsJson => {
+        if (sharedOn && hasCourse) 'purpose': purposeWire(purpose),
+        if (sharedOn && hasCourse) 'audience': exam.isEntry ? const {'kind': 'all'} : audience.toJson(),
+        if (sharedOn && hasCourse) 'invite_send_code': inviteSendCode && audience.kind == AudienceKind.students,
         if (answer != null) 'answer_format': answerFormatKey(answer!),
         if (isPaper) 'answer_booklet': answerBooklet,
         if (isPaper) 'paper_plan': paperPlanJson,
@@ -507,13 +552,13 @@ bool needsDesignStep(ExamCreatePlan p) => p.isPaper && !p.exam.isFile;
 /// The Answer sheet step: a paper exam, while `exam.answer_sheet` is on (off, the best fit is taken without asking).
 bool needsLayoutStep(ExamCreatePlan p) => p.isPaper && p.answerSheetOn;
 
-/// The «الدورات» step: a course exam that may be online, not an entry exam, with at least two courses in its space
-/// ([candidates] counts the home course; pass 0 while the switch is off).
-bool needsCoursesStep(ExamCreatePlan p, {required int candidates}) => p.hasCourse && !p.isPaper && !p.exam.isEntry && candidates >= 2;
+/// The «الظهور» step (D-2463): a course exam while `exam.shared_courses` is on ([sharedOn]; off, the wizard is exactly
+/// the one before).
+bool needsVisibilityStep(ExamCreatePlan p, {required bool sharedOn}) => sharedOn && p.hasCourse;
 
-List<CreateStep> createSteps(ExamCreatePlan p, {required bool whereNeeded, required bool omrOn, required bool identifiersOn, int sharedCandidates = 0}) => [
+List<CreateStep> createSteps(ExamCreatePlan p, {required bool whereNeeded, required bool omrOn, required bool identifiersOn, bool sharedOn = false}) => [
       if (whereNeeded) CreateStep.where,
-      if (needsCoursesStep(p, candidates: sharedCandidates)) CreateStep.courses,
+      if (needsVisibilityStep(p, sharedOn: sharedOn)) CreateStep.visibility,
       CreateStep.answer,
       CreateStep.questions,
       if (!p.isPaper) CreateStep.publish,
@@ -530,7 +575,7 @@ List<CreateStep> createSteps(ExamCreatePlan p, {required bool whereNeeded, requi
 
 String createStepLabel(CreateStep s) => switch (s) {
       CreateStep.where => t('المكان', 'Where'),
-      CreateStep.courses => t('الدورات', 'Courses'),
+      CreateStep.visibility => t('الظهور', 'Visibility'),
       CreateStep.answer => t('طريقة الاختبار', 'How'),
       CreateStep.questions => t('الأسئلة', 'Questions'),
       CreateStep.layout => t('ورقة الإجابة', 'Answer sheet'),
@@ -569,8 +614,8 @@ String answerFormatHint(AnswerFormat f) => switch (f) {
 
 /// One line for the summary rail / the chips; null = nothing chosen yet.
 String? createStepValue(CreateStep s, ExamCreatePlan p) => switch (s) {
-      CreateStep.where => p.place?.name,
-      CreateStep.courses => p.extraCourseIds.isEmpty ? null : sharedCoursesCount(p.extraCourseIds.length + 1),
+      CreateStep.where => p.extraCourseIds.isEmpty ? p.place?.name : sharedCoursesCount(p.courseIds.length),
+      CreateStep.visibility => p.visibility == ExamVisibility.some ? sharedCoursesCount(p.shownCourseIds.length) : visibilityLabel(p.visibility),
       CreateStep.answer => p.answer == null ? null : answerFormatLabel(createModeOf(p.answer!)),
       CreateStep.questions => _questionsValue(p),
       CreateStep.layout => p.layout == null ? null : paperLayoutShort(p.layout!),
@@ -702,8 +747,8 @@ bool createStepReady(CreateStep s, ExamCreatePlan p, {bool identifierValid = fal
   switch (s) {
     case CreateStep.where:
       return p.place != null;
-    case CreateStep.courses:
-      return true;
+    case CreateStep.visibility:
+      return p.visibility != ExamVisibility.some || p.shownCourseIds.isNotEmpty;
     case CreateStep.answer:
       return p.answer != null;
     case CreateStep.questions:
@@ -717,7 +762,7 @@ bool createStepReady(CreateStep s, ExamCreatePlan p, {bool identifierValid = fal
       // the sheet comes after the questions: it must hold them
       return p.template != null && !bubbleCheckOf(p).blocks;
     case CreateStep.publish:
-      return p.publish != null && publishStepErrors(p).isEmpty;
+      return p.publish != null && publishStepErrors(p).isEmpty && (p.exam.isEntry || p.audience.ready);
     case CreateStep.sheets:
       return true;
     case CreateStep.identify:

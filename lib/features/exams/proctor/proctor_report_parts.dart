@@ -78,6 +78,11 @@ class ProctorAttemptCard extends StatelessWidget {
           AppSpace.gapXs,
           Text(reason, style: AppType.body(context).copyWith(color: c.textMedium)),
         ],
+        if (item.locked && item.lockedMinute != null) ...[
+          AppSpace.gapXs,
+          Text(appDigits(t('أُقفل عند الدقيقة ${item.lockedMinute} من الاختبار، ويكمل منها عند فتحه', 'Locked at minute ${item.lockedMinute} of the exam; it goes on from there when unlocked')),
+              style: AppType.body(context).copyWith(color: c.danger)),
+        ],
         AppSpace.gapXs,
         Text(
           appDigits('${proctorEventsText(item.eventCount)} • ${proctorPhotosText(item.photos)}'),

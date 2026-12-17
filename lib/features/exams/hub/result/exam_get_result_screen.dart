@@ -7,6 +7,7 @@
 // (`GET /degrees` answers FastAPI's bare 404) simply loses the tiles that need them.
 library;
 
+import 'package:flutter_education_app/features/exams/exam_live_settings_screen.dart' show ExamSettingsButton, openExamLiveSettings;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -337,6 +338,9 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
       appBar: AppHeader(
         title: t('النتائج', 'Results'),
         actions: [
+          ExamSettingsButton(onPressed: () async {
+            if (await openExamLiveSettings(context, examId: widget.page.examId, title: widget.page.title)) _load();
+          }),
           if (!AppConfig.disableList.contains('exam.proctor.report'))
             IconButton(
                 key: const ValueKey('result.proctorReport'),

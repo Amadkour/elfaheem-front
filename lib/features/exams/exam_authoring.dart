@@ -947,12 +947,13 @@ List<PublishBlocker> publishBlockers(ExamView v) {
 }
 
 /// The lifecycle actions an exam offers now.
-enum ExamAction { publish, unpublish, close, publishResults }
+enum ExamAction { publish, unpublish, close, reopen, publishResults }
 
 List<ExamAction> lifecycleActions(String status, {required bool resultsPublished}) => [
       if (status == 'draft') ExamAction.publish,
       if (status == 'published') ExamAction.unpublish,
       if (status == 'published') ExamAction.close,
+      if (status == 'closed') ExamAction.reopen,
       if ((status == 'published' || status == 'closed') && !resultsPublished) ExamAction.publishResults,
     ];
 
@@ -960,6 +961,7 @@ String examActionLabel(ExamAction a) => switch (a) {
       ExamAction.publish => t('نشر الاختبار', 'Publish the exam'),
       ExamAction.unpublish => t('إلغاء النشر (مسودة)', 'Unpublish (back to draft)'),
       ExamAction.close => t('إغلاق الاختبار', 'Close the exam'),
+      ExamAction.reopen => t('إعادة فتح الاختبار', 'Reopen the exam'),
       ExamAction.publishResults => t('نشر النتائج للطلاب', 'Publish results to students'),
     };
 
@@ -1419,10 +1421,15 @@ class ExamAuthoringApi {
   Future<EngineResult> exam(int id) => engineCall(() => _api.get('$base/exams/$id'));
   Future<EngineResult> createExam(Map<String, dynamic> body) => engineCall(() => _api.post('$base/exams', body: body));
   Future<EngineResult> updateExam(int id, Map<String, dynamic> body) => engineCall(() => _api.put('$base/exams/$id', body: body));
+  /// Publish with the access code, so the invitation e-mails can carry it (`settings.invite_send_code`, D-2463).
+  Future<EngineResult> publishWithCode(int id, String accessCode) =>
+      engineCall(() => _api.post('$base/exams/$id/publish', body: {'access_code': accessCode}));
+
   Future<EngineResult> lifecycle(int id, ExamAction a) => engineCall(() => _api.post(switch (a) {
         ExamAction.publish => '$base/exams/$id/publish',
         ExamAction.unpublish => '$base/exams/$id/unpublish',
         ExamAction.close => '$base/exams/$id/close',
+        ExamAction.reopen => '$base/exams/$id/reopen',
         ExamAction.publishResults => '$base/exams/$id/results/publish',
       }));
 

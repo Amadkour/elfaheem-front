@@ -255,13 +255,18 @@ const _chipMax = 200.0;
 // ═══════════════════════════════════════ where ═════════════════════════════════════════════════════════════════
 
 class CreateWhereBody extends StatefulWidget {
-  const CreateWhereBody({super.key, required this.places, required this.selected, required this.onPick, this.orgNames = const {}});
+  const CreateWhereBody({super.key, required this.places, required this.selected, required this.onPick, this.orgNames = const {}, this.multi = false, this.selectedCourseIds = const {}});
 
   /// null = loading.
   final List<NewExamPlace>? places;
   final NewExamPlace? selected;
   final ValueChanged<NewExamPlace> onPick;
   final Map<int, String> orgNames;
+
+  /// «الدورات» (D-2463): courses are ticked, several from one space ([selectedCourseIds]); a place without a course is
+  /// still a single choice.
+  final bool multi;
+  final Set<int> selectedCourseIds;
 
   @override
   State<CreateWhereBody> createState() => _CreateWhereBodyState();
@@ -281,18 +286,42 @@ class _CreateWhereBodyState extends State<CreateWhereBody> {
         AppSearchField(hint: t('ابحث عن مقرر', 'Search for a course'), onChanged: (v) => setState(() => _q = v)),
         _gap,
       ],
-      for (final p in list) ...[
+      for (final (i, p) in list.indexed) ...[
+        if (_spaceHead(list, i) case final head?) ...[
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: AppSpace.sm, bottom: AppSpace.xs),
+            child: Text(head, style: AppType.label(context)),
+          ),
+        ],
         SetupChoiceTile(
           key: ValueKey('create.place.${p.courseId}.${p.orgId}'),
           icon: p.courseId != null ? Icons.menu_book_rounded : (p.orgId != null ? Icons.apartment_rounded : Icons.person_outline_rounded),
           title: p.name.trim().isNotEmpty ? p.name : (widget.orgNames[p.orgId]?.trim().isNotEmpty ?? false) ? widget.orgNames[p.orgId]! : t('المؤسسة', 'The organization'),
           subtitle: _sub(p),
-          selected: widget.selected == p,
+          selected: _isSelected(p),
           onTap: () => widget.onPick(p),
         ),
         _gap,
       ],
     ]);
+  }
+
+  /// With several courses ticked (D-2463), a header over each space's first course, when there is more than one space.
+  String? _spaceHead(List<NewExamPlace> list, int i) {
+    if (!widget.multi) return null;
+    final p = list[i];
+    if (p.courseId == null) return null;
+    final spaces = {for (final x in list) if (x.courseId != null) x.orgId};
+    if (spaces.length < 2) return null;
+    final first = list.indexWhere((x) => x.courseId != null && x.orgId == p.orgId);
+    if (first != i) return null;
+    return p.orgId == null ? t('دوراتك الشخصية', 'Your own courses') : (widget.orgNames[p.orgId] ?? t('المؤسسة', 'The organization'));
+  }
+
+  bool _isSelected(NewExamPlace p) {
+    final s = widget.selected;
+    if (!widget.multi || p.courseId == null || s == null || s.courseId == null) return s == p;
+    return s.orgId == p.orgId && widget.selectedCourseIds.contains(p.courseId);
   }
 
   String? _sub(NewExamPlace p) {

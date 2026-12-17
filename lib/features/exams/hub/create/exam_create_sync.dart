@@ -19,6 +19,7 @@ import 'package:flutter_education_app/features/exams/exam_versions.dart' show Ex
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ExamSetupApi, setupErrorText;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart';
 import 'package:flutter_education_app/features/exams/hub/create/offline_plan_api.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_invites.dart' show ExamInviteSaver, addExamStudents, audienceStudentsBody;
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show examSharedCodeText, sharedCoursesBody;
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show ProctorOptions;
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart' show proctorCodeText;
@@ -30,13 +31,14 @@ class _Placed {
 }
 
 class ExamCreateSync {
-  ExamCreateSync({ExamAuthoringApi? api, ExamSetupApi? setup, ExamVersionsApi? versions, OfflinePlanApi? plans, Future<EngineResult> Function(int)? deleter, Future<EngineResult> Function(int, Map<String, dynamic>)? shareSaver})
+  ExamCreateSync({ExamAuthoringApi? api, ExamSetupApi? setup, ExamVersionsApi? versions, OfflinePlanApi? plans, Future<EngineResult> Function(int)? deleter, Future<EngineResult> Function(int, Map<String, dynamic>)? shareSaver, ExamInviteSaver? inviteSaver})
       : api = api ?? ExamAuthoringApi(),
         _setupApi = setup ?? ExamSetupApi(),
         _versionsApi = versions ?? ExamVersionsApi(),
         _plansApi = plans ?? OfflinePlanApi(),
         _deleter = deleter,
-        _shareSaver = shareSaver;
+        _shareSaver = shareSaver,
+        _inviteSaver = inviteSaver;
 
   final ExamAuthoringApi api;
   final ExamSetupApi _setupApi;
@@ -44,6 +46,12 @@ class ExamCreateSync {
   final OfflinePlanApi _plansApi;
   final Future<EngineResult> Function(int)? _deleter;
   final Future<EngineResult> Function(int, Map<String, dynamic>)? _shareSaver;
+  final ExamInviteSaver? _inviteSaver;
+
+  /// What the invitations did on publish (and the guests' after it): {sent_now, guests, mail_configured, …}; empty
+  /// for an exam with no picked students.
+  Map<String, dynamic> invites = {};
+  bool _guestsSent = false;
   String? _planSent;
 
   int? examId;
@@ -89,19 +97,27 @@ class ExamCreateSync {
     return null;
   }
 
-  /// The other courses through `PUT /exams/{id}/courses` (SHARED_EXAM_PLAN §3), once the draft exists; nothing is sent
-  /// for an exam that was never shared. A refusal reads through [examSharedCodeText].
+  /// The other courses and where the exam shows (D-2460) through `PUT /exams/{id}/courses` (SHARED_EXAM_PLAN §3),
+  /// once the draft exists; nothing is sent for a one-course exam shown on its page (the switch off is always that). A
+  /// refusal reads through [examSharedCodeText].
   Future<String?> _shared(ExamCreatePlan p) async {
     final home = p.exam.courseId;
     if (home == null) return null;
-    final extras = p.extraCourseIds.toList()..sort();
-    if (extras.isEmpty && _sharedSent == null) return null;
-    final body = sharedCoursesBody(homeId: home, extraIds: extras);
+    final extras = p.extraCourseIds.toList();
+    final shown = p.shownCourseIds;
+    final plain = extras.isEmpty && p.visibility == ExamVisibility.all;
+    if (plain && _sharedSent == null) return null;
+    final body = sharedCoursesBody(
+      homeId: home,
+      extraIds: extras,
+      homeShown: shown.contains(home),
+      links: [for (final c in extras) {'course_id': c, 'shown': shown.contains(c)}],
+    );
     final sent = jsonEncode(body);
     if (sent == _sharedSent) return null;
     final id = examId!;
     final r = await (_shareSaver?.call(id, body) ?? engineCall(() => ApiClient().put('${ExamEngineApi.base}/exams/$id/courses', body: body)));
-    if (!r.ok) return examSharedCodeText(r.code) ?? authoringError(r);
+    if (!r.ok) return examSharedCodeText(r.code) ?? examAudienceCodeText(r.code) ?? authoringError(r);
     _sharedSent = sent;
     return null;
   }
@@ -214,10 +230,26 @@ class ExamCreateSync {
       final h = await _proctor(p);
       if (h != null) return h;
     }
-    if (published) return null;
-    final r = await api.lifecycle(examId!, ExamAction.publish);
+    if (published) return _guests(p);
+    final picked = p.audience.kind == AudienceKind.students && !p.exam.isEntry;
+    final code = picked && p.inviteSendCode ? p.exam.passcode.trim() : '';
+    final r = code.isEmpty ? await api.lifecycle(examId!, ExamAction.publish) : await api.publishWithCode(examId!, code);
     if (!r.ok) return authoringError(r);
     published = true;
+    if (picked) invites = {...asMap(r.map['invites'])};
+    return _guests(p);
+  }
+
+  /// People without an account, invited once the exam is published (the audience route makes their invites).
+  Future<String?> _guests(ExamCreatePlan p) async {
+    final emails = p.audience.emails;
+    if (_guestsSent || emails.isEmpty || p.audience.kind != AudienceKind.students || p.exam.isEntry) return null;
+    final code = p.inviteSendCode ? p.exam.passcode.trim() : '';
+    final r = await (_inviteSaver ?? addExamStudents)(examId!, audienceStudentsBody(emails: emails, accessCode: code));
+    if (!r.ok) return examAudienceCodeText(r.code) ?? authoringError(r);
+    _guestsSent = true;
+    final m = asMap(r.map);
+    invites = {...invites, 'guests': m['guests'], 'mail_configured': invites['mail_configured'] != false && m['mail_configured'] != false};
     return null;
   }
 
