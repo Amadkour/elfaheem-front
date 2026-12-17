@@ -28,6 +28,7 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' 
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_open_key.dart';
 import 'package:flutter_education_app/features/exams/exam_open_key_widgets.dart';
+import 'package:flutter_education_app/features/exams/exam_preview_screen.dart' show openExamPreview;
 import 'package:flutter_education_app/features/exams/exam_paper_sheet.dart' show openExamPaper;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_teacher.dart';
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ExamSetup, ExamSetupApi;
@@ -2241,6 +2242,12 @@ class _ExamEditorScreenState extends State<_ExamEditorPage> {
               onPressed: () => openPaperSection(context, examId: v.exam.id!, examTitle: v.exam.title),
               icon: const Icon(Icons.document_scanner_outlined),
               tooltip: t('الاختبار الورقي: الطباعة والتصوير والمراجعة والنتائج', 'Paper exam: print, scan, review and results')),
+        if (v != null && v.exam.id != null && v.questionCount > 0)
+          IconButton(
+              key: const ValueKey('exam.authoring.preview'),
+              onPressed: () => openExamPreview(context, examId: v.exam.id!, title: v.exam.title),
+              icon: const Icon(Icons.visibility_outlined),
+              tooltip: t('معاينة', 'Preview')),
         if (v != null && v.questionCount > 0)
           IconButton(
               onPressed: () => openExamPaper(context, examId: v.exam.id!),
