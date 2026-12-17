@@ -4,6 +4,7 @@
 // (delivery paper, any paper_format) always shows its "Paper exam" card on top (`PaperExamEntry`): print, scan /
 // upload, review and results stay reachable before the first scan and after the last paper is graded.
 // Students see only their own result (exam_result_screen.dart, from the student exam list).
+import 'package:flutter_education_app/features/exams/exam_live_settings_screen.dart' show ExamSettingsButton, openExamLiveSettings;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -18,7 +19,7 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart';
 import 'package:flutter_education_app/features/exams/exam_paper_sheet.dart' show openExamPaper;
 import 'package:flutter_education_app/features/exams/exam_quick.dart';
 import 'package:flutter_education_app/features/exams/exam_review.dart' show ExamReviewApi;
-import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen;
+import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen, loadExamStudentNames;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
 import 'package:flutter_education_app/features/exams/paper/paper_exam_entry.dart' show PaperExamEntry;
 import 'package:flutter_education_app/core/api_error_text.dart';
@@ -115,6 +116,12 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
       final r = await _api.courseStudents(widget.page.courseId!);
       final list = r.map['value'] is List ? asMapList(r.map['value']) : asMapList(r.map['items']);
       _names = {for (final s in list) asInt(s['id']): '${s['name'] ?? ''}'};
+    }
+    if (at.ok) {
+      final names = {..._names};
+      await loadExamStudentNames(widget.page.examId, {for (final a in asMapList(at.map['items'])) if (a['student_id'] != null) asInt(a['student_id'])}, names,
+          audience: false, roster: false);
+      _names = names;
     }
     if (!mounted) return;
     setState(() {
@@ -220,7 +227,11 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
     return T2Scope(
       child: BasePage(
       key: const ValueKey('exam.results'),
-      appBar: AppHeader(title: t('النتائج', 'Results')),
+      appBar: AppHeader(title: t('النتائج', 'Results'), actions: [
+        ExamSettingsButton(onPressed: () async {
+          if (await openExamLiveSettings(context, examId: widget.page.examId, title: widget.page.examTitle)) _load();
+        }),
+      ]),
       child: AppRefresh(
         onRefresh: _load,
         // the redesign (Tea2Exams results): the exam on the teacher's hero with its three figures, the rest riding up

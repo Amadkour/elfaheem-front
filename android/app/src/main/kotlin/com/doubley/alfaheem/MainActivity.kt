@@ -225,6 +225,7 @@ class MainActivity : FlutterFragmentActivity() {
         LiveCallService.register(this, flutterEngine.dartExecutor.binaryMessenger) // the room's mic in the background
         VodMediaService.register(this, flutterEngine.dartExecutor.binaryMessenger) // a lecture as sound (D-104)
         ScanFolderChannel.register(this, flutterEngine.dartExecutor.binaryMessenger) // paper scans: a scanner's folder (SAF)
+        ExamPinChannel.register(this, flutterEngine.dartExecutor.binaryMessenger) // strict exam hall: pin the screen (D-2492)
 
         // ── 1. Screen-share channel ───────────────────────────────────────────
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CH_SCREEN_SHARE)

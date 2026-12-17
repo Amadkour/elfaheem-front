@@ -10,6 +10,7 @@ Map<String, String> studentsCodeTexts() => {
       'students_disabled': t('قسم الطلاب غير مفعّل لهذه المؤسسة', 'The Students section is not switched on for this organization'),
       'student_not_found': t('الطالب غير موجود في هذه المؤسسة', 'This student was not found in this organization'),
       'bad_filter': t('قيمة تصفية غير معروفة، أعد ضبط التصفية', 'Unknown filter value; reset the filter'),
+      'activation_locked': t('تعدّيت عدد محاولات التفعيل المسموحة. جرّب بعد ربع ساعة أو راجع شباك الاستقبال.', 'Too many activation attempts. Try again in 15 minutes or visit the desk.'),
       // later phases (kill switches, §12)
       'status_disabled': t('تغيير حالات الطلاب غير مفعّل لهذه المؤسسة', 'Changing student statuses is not switched on for this organization'),
       'asks_disabled': t('طلب البيانات أو الاجتماع من الطالب غير مفعّل', 'Asking students for data or a meeting is not switched on'),

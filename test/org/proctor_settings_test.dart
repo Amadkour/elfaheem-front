@@ -22,10 +22,10 @@ void main() {
   });
 
   test('clamp: forced keys on, ranges, no lock, no photos', () {
-    const l = ProctorLimits(forced: {'camera_required', 'look'}, leaveMin: 10, leaveMax: 20, allowLock: false, allowEvidencePhotos: false);
+    const l = ProctorLimits(forced: {'camera_required', 'look'}, leaveMin: 10, leaveMax: 15, allowLock: false, allowEvidencePhotos: false);
     final o = ProctorOptions.preset('strict').copyWith().clamp(l);
     expect(o.cameraRequired && o.look.enabled, true);
-    expect(o.leave.seconds, 10);
+    expect(o.leave.seconds, 15);
     expect(o.leave.consequence.name, 'flag');
     expect(o.evidence.photos, false);
     expect(ProctorOptions.off.clamp(l).missingForced(l.forced), isEmpty);

@@ -44,13 +44,18 @@ import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_entry_r
 import 'package:provider/provider.dart' show Provider;
 import 'package:flutter_education_app/features/exams/hub/grade/grade_papers_sheet.dart' show openGradePapers;
 import 'package:flutter_education_app/features/exams/hub/hub_degrees_import_sheet.dart' show openHubDegreesImport;
+import 'package:flutter_education_app/features/exams/exam_live_settings_screen.dart' show openExamLiveSettings;
+import 'package:flutter_education_app/features/exams/hub/create/exam_invites.dart' show openExamStudentsSheet;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_courses_drawer.dart' show examCoursesMenuOn, openExamCoursesDrawer;
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedCourse, examSharedCoursesOn;
 import 'package:flutter_education_app/features/exams/hub/hub_entry.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_widgets.dart';
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_screen.dart' show openExamGetResult;
 import 'package:flutter_education_app/features/exams/hub/revision/exam_revision_flow.dart' show openExamRevision;
+import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 
 /// "Run this once that page is on top again" (`whenBackOn` bound to the page a flow started from).
 typedef HubBackOn = void Function(VoidCallback act);
@@ -119,6 +124,8 @@ Future<void> runHubStep(
       if (await openHubDegreesImport(context, examId: e.id, title: e.displayTitle)) onDone?.call();
     case HubAction.revision:
       await run(() => openExamRevision(context, examId: e.id, courseId: e.courseId, orgId: e.orgId, title: e.displayTitle));
+    case HubAction.settings:
+      await run(() => openHubExamSettings(context, e, course: course, onSaved: onDone));
     case HubAction.duplicate:
       // a new draft with the same questions (D-665), opened in the editor like any draft; the list shows it on return
       onBusy?.call(true);
@@ -134,6 +141,17 @@ Future<void> runHubStep(
       showAppNotice(t('أُنشئت نسخة مسودة من «${e.displayTitle}»', 'A draft copy of "${e.displayTitle}" is ready'));
       await run(() => nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId))));
   }
+}
+
+/// «إعدادات الاختبار» of [e] with the hub's own drawers for its students and courses.
+Future<void> openHubExamSettings(BuildContext context, AllExam e, {String course = '', VoidCallback? onSaved}) async {
+  final courses = [for (final id in {?e.courseId, ...e.courseIds}) SharedCourse(id: id, title: id == e.courseId && course.isNotEmpty ? course : t('دورة #$id', 'Course #$id'), home: id == e.courseId)];
+  Future<void> refresh() async => onSaved?.call();
+  final students = e.studentsAudience && examSharedCoursesOn() && e.status != 'closed'
+      ? () => openExamStudentsSheet(context, examId: e.id, courses: courses, onSaved: refresh)
+      : null;
+  final coursesOn = examCoursesMenuOn(e, courses.length) ? () => openExamCoursesDrawer(context, exam: e, candidates: courses, onSaved: refresh) : null;
+  await openExamLiveSettings(context, examId: e.id, title: e.displayTitle, onStudents: students, onCourses: coursesOn);
 }
 
 Future<void> _hubPublish(BuildContext context, AllExam e, {VoidCallback? onDone, ValueChanged<bool>? onBusy}) async {
@@ -269,9 +287,16 @@ class _ExamHubScreenState extends State<_ExamHubPage> {
     final d = _data;
     if (d == null) return;
     final exams = d.exams.where((e) => hubInFocus(e, k)).toList();
+    if (k == HubAttentionKind.locked && exams.length == 1) {
+      // the locked students' list straight away: each opens its report with «فتح الاختبار له» (D-2495)
+      final e = exams.single;
+      _flow(() => openProctorReport(context, examId: e.id, examTitle: e.displayTitle));
+      return;
+    }
     if (exams.length == 1) {
       final e = exams.single;
       _act(e, switch (k) {
+        HubAttentionKind.locked => HubAction.results,
         HubAttentionKind.toCorrect || HubAttentionKind.inCorrection => HubAction.correct,
         HubAttentionKind.unpublished => HubAction.getResult,
         HubAttentionKind.drafts => HubAction.edit,

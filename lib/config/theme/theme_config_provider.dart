@@ -1689,6 +1689,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
       timeFormat: (p['time_format'] as String?) ?? '12h',
     );
     AppConfig.setOrgsEnabled(p['orgs_enabled'] != false);
+    AppConfig.govOrgActivation = p['gov_org_activation'] == true;
     AppDigits.configure(p['digits']);
     MapsConfig.instance.configure(p['maps']); // the address map picker (D-2230)
   }

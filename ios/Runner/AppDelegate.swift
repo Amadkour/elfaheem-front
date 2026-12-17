@@ -673,6 +673,47 @@ import os
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // MARK: - Strict exam hall: the pinned screen (D-2492)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /// `com.doubley.alfaheem/exam_pin` (Dart: lib/features/exams/proctor/screen_pin.dart). iOS lets an app lock
+    /// itself in only through Autonomous Single App Mode, which works on a SUPERVISED device whose profile allows this
+    /// app (`requestGuidedAccessSession` answers false everywhere else). A student who started Guided Access by hand
+    /// (triple click) is reported as `guided`. Otherwise nothing is pinned: the app blocks Back, and the exam's leave
+    /// rule locks after the allowance when the app goes to the background.
+    ///   start → true when single app mode is now on · stop → true when this app had turned it on and now off ·
+    ///   state → "none" | "guided" | "single_app"
+    private var examPinStartedHere = false
+
+    private func registerExamPinChannel(messenger: FlutterBinaryMessenger) {
+        let ch = FlutterMethodChannel(name: "com.doubley.alfaheem/exam_pin", binaryMessenger: messenger)
+        ch.setMethodCallHandler { [weak self] call, result in
+            switch call.method {
+            case "start":
+                if UIAccessibility.isGuidedAccessEnabled { return result(true) }
+                UIAccessibility.requestGuidedAccessSession(enabled: true) { ok in
+                    DispatchQueue.main.async {
+                        self?.examPinStartedHere = ok
+                        result(ok)
+                    }
+                }
+            case "stop":
+                guard self?.examPinStartedHere == true else { return result(false) }
+                UIAccessibility.requestGuidedAccessSession(enabled: false) { ok in
+                    DispatchQueue.main.async {
+                        self?.examPinStartedHere = false
+                        result(ok)
+                    }
+                }
+            case "state":
+                result(UIAccessibility.isGuidedAccessEnabled ? (self?.examPinStartedHere == true ? "single_app" : "guided") : "none")
+            default:
+                result(FlutterMethodNotImplemented)
+            }
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // MARK: - App lifecycle
     // ─────────────────────────────────────────────────────────────────────────
 
@@ -700,6 +741,7 @@ import os
         registerEventChannel(messenger: engine.binaryMessenger)
         registerBroadcastStateChannel(messenger: engine.binaryMessenger)
         registerMapsChannel(messenger: engine.binaryMessenger)
+        registerExamPinChannel(messenger: engine.binaryMessenger) // strict exam hall (D-2492)
         VodNowPlaying.shared.register(messenger: engine.binaryMessenger) // a lecture as sound (D-104)
 
         // Live share: follow the extension's Started / Stopped for the whole

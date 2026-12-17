@@ -7,6 +7,7 @@
 // (`GET /degrees` answers FastAPI's bare 404) simply loses the tiles that need them.
 library;
 
+import 'package:flutter_education_app/features/exams/exam_live_settings_screen.dart' show ExamSettingsButton, openExamLiveSettings;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -28,7 +29,7 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' 
 import 'package:flutter_education_app/features/exams/exam_insights.dart' show ExamInsightsApi;
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAppealsScreen;
 import 'package:flutter_education_app/features/exams/exam_results_screen.dart' show AttemptAnswersSheet, ExamResultsScreen;
-import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen;
+import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen, loadExamStudentNames;
 import 'package:flutter_education_app/features/exams/paper/review/omr_results_parts.dart' show OmrQuestionStatsView;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review_page.dart' show OmrReviewPage, omrScanWatch;
 import 'package:flutter_education_app/features/exams/hub/correct/exam_correct_flow.dart' show openExamCorrection;
@@ -115,6 +116,17 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
     final linked = parseSharedInfo(ex.map).courseIds;
     if (linked.length > 1 && examSharedCoursesOn()) await _loadSharedCourses(courseId, linked, withNames: ex.map['anonymous_grading'] != true);
     final attempts = results[1], omr = results[2], degrees = results[3], analytics = results[4];
+    if (ex.map['anonymous_grading'] != true) {
+      // anyone the rosters did not name (invited, left the course, a guest): the engine names the exam's own people
+      final want = {
+        for (final x in [...asMapList(attempts.ok ? attempts.map['items'] : null), ...asMapList(degrees.ok ? degrees.map['items'] : null)])
+          if (x['student_id'] != null) asInt(x['student_id']),
+      };
+      final names = {..._names};
+      await loadExamStudentNames(id, want, names, audience: false, roster: false);
+      if (!mounted) return;
+      _names = names;
+    }
     final board = ResultsBoard.fromSources(
       exam: ex.map,
       attempts: attempts.ok ? attempts.map : null,
@@ -337,12 +349,16 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
       appBar: AppHeader(
         title: t('النتائج', 'Results'),
         actions: [
+          ExamSettingsButton(onPressed: () async {
+            if (await openExamLiveSettings(context, examId: widget.page.examId, title: widget.page.title)) _load();
+          }),
           if (!AppConfig.disableList.contains('exam.proctor.report'))
-            IconButton(
+            // a labelled ghost, not an eye icon nobody read as the report (D-2495)
+            TextButton.icon(
                 key: const ValueKey('result.proctorReport'),
                 onPressed: () => openProctorReport(context, examId: widget.page.examId, examTitle: widget.page.title),
-                icon: const Icon(Icons.visibility_outlined),
-                tooltip: t('تقرير المراقبة', 'Proctoring report')),
+                icon: const Icon(Icons.shield_outlined),
+                label: Text(t('تقرير المراقبة', 'Proctoring report'), maxLines: 1, overflow: TextOverflow.ellipsis)),
           AppRefreshAction(onRefresh: () => _load()),
         ],
       ),

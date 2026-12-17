@@ -29,6 +29,7 @@ import '../../utils/widget/parent_component.dart';
 import '../org/org_application_screen.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_logic.dart' show kCertVerifyFeature;
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_page.dart' show openCertVerify;
+import 'package:flutter_education_app/features/org/govorg/go_activation.dart' show goAskActivationCode;
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -314,7 +315,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Under the card, text only: verify a certificate · institutions apply.
+  /// Under the card, text only: verify a certificate · activate a nominated student · institutions apply.
   Widget _extras() => Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -324,6 +325,12 @@ class _LoginScreenState extends State<LoginScreen> {
             featureKey: kCertVerifyFeature,
             child: _QuietLink(label: 'cv_entry_title'.tr, onTap: () => openCertVerify(context)),
           ),
+          // a nominated student of a faculty (gov-org Q-27): the code of the nomination letter, kept for after sign-in
+          if (AppConfig.govOrgActivation)
+            ParentComponent(
+              featureKey: 'org.gov_org',
+              child: _QuietLink(label: 'gov.act_entry'.tr, onTap: () => goAskActivationCode(context)),
+            ),
           // institutions apply here; the platform team approves them before any dashboard opens
           ParentComponent(
             featureKey: 'register.organization',

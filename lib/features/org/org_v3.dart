@@ -10,6 +10,7 @@
 //   labels                   membership statuses · cohorts · join methods · solver statuses · conflict types
 library;
 
+import 'package:flutter_education_app/config/app_config.dart' show translate;
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart' show featureDisabledText;
 import 'package:flutter_education_app/design/app_errors.dart' show appSharedFix, showAppError;
@@ -18,9 +19,11 @@ import '../admin/admin_common.dart';
 import 'advising/adv_texts.dart' show advCodeTexts;
 import 'governance/gov_models.dart' show govCodeTexts;
 import 'onboarding/onboarding_errors.dart' show onbCodeTexts;
+import 'govorg/go_p8_codes.dart' show govorgP8CodeTexts;
 import 'students/students_errors.dart' show studentsCodeTexts;
 import 'students/student_asks_models.dart' show askCodeTexts;
 import 'students/student_requests_api.dart' show requestsCodeTexts;
+import 'govorg/timetable/go_tt_models.dart' show govTtCodeTexts;
 import 'students/student_status_models.dart' show statusCodeTexts;
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -72,6 +75,26 @@ Future<OrgCall> orgCall(Future<dynamic> Function() fn, {String? ok, bool quiet =
 // ═════════════════════════════════════════════════════════════════════════════
 
 Map<String, String> _codeTexts() => {
+      // warehouses and procurement (gov-org Phase 9 review)
+      'invalid_input': t('قيمة غير صالحة؛ راجع الأرقام المكتوبة', 'A value is not valid; check the numbers you typed'),
+      'buyer_is_chair': t('لا يجوز لمن يتولى الشراء أن يرأس لجنة الفحص', 'The purchaser cannot chair the inspection committee'),
+      'accepted_above_delivered': t('الكمية المقبولة أكبر من المسلَّمة', 'The accepted quantity is more than was delivered'),
+      'qty_above_request': t('الكمية أكبر من المطلوب في الطلب', 'The quantity is more than the request asks for'),
+      'qty_above_award': t('الكمية أكبر من المرسَّى عليه', 'The quantity is more than the award'),
+      'offer_invalid': t('هذا العرض لا يخص ملف الشراء', 'This offer does not belong to this procurement file'),
+      'asset_qr_rate_limited': t('طلبات كثيرة على بطاقة الأصل؛ حاول بعد دقيقة', 'Too many requests for the asset card; try again in a minute'),
+      // gov-org Phase 10 (B7): the postgraduate journey, research rewards and the library
+      'defense_not_held': t('لم تُعقد المناقشة بعد', 'The defense has not been held yet'),
+      'pg_state': t('لا يسمح وضع القيد الحالي بهذا الإجراء', 'The enrollment status does not allow this action'),
+      'person_not_member': t('الشخص المختار ليس عضوًا في الكلية', 'The chosen person is not a member of the faculty'),
+      'number_invalid': t('أدخل رقمًا صحيحًا', 'Enter a valid number'),
+      'date_invalid': t('التاريخ غير صحيح', 'The date is not valid'),
+      'list_invalid': t('القائمة غير صحيحة', 'The list is not valid'),
+      // gov-org integration (phases 7–12): leave on a Control day, a procurement case linked to a spend file
+      'member_on_leave': t('العضو في إجازة معتمدة في هذا اليوم؛ اختر يومًا أو عضوًا آخر', 'This member is on approved leave that day; choose another day or member'),
+      'file_not_procurable': t('ملف الصرف هذا لا ينتظر شراءً', 'This spend file is not waiting for a purchase'),
+      'file_taken': t('ملف الصرف مرتبط بملف شراء آخر', 'This spend file belongs to another procurement case'),
+      'spend_file_id_invalid': t('اختر ملف صرف صحيحًا', 'Choose a valid spend file'),
       // platform settings (super admin): master switch · creation fee · org features · region
       'orgs_disabled': t('خدمة المؤسسات متوقفة حالياً من إدارة المنصة', 'Organizations are currently unavailable on this platform'),
       'org_fee_required': t('ادفع رسوم إنشاء المؤسسة أولاً ثم أرسل الطلب', 'Pay the organization fee first, then send the request'),
@@ -410,13 +433,24 @@ String _orgErrorBase(ApiException e) {
     final rs = asMapList(asMap(ApiException.asMap(e.body)?['detail'])['reasons']);
     if (rs.isNotEmpty) return rs.map((r) => t('${r['text_ar']}', '${r['text_en']}')).join(' · ');
   }
+  if (c == 'rate_limited') {                          // the public pages' hourly share (gov-org B9, signed-out routes)
+    return _tooMany();
+  }
+  if (c == 'number_invalid') {                        // a field-level text: which field wants the whole number
+    final f = asStr(asMap(ApiException.asMap(e.body)?['detail'])['field']);
+    final label = f.isEmpty ? '' : translate('gov.slc_field_$f');
+    if (label.isNotEmpty && label != 'gov.slc_field_$f') {
+      return t('أدخل رقماً صحيحاً في «$label».', 'Enter a whole number in "$label".');
+    }
+    return t('أدخل رقماً صحيحاً.', 'Enter a whole number.');
+  }
   if (c == 'feature_disabled') {            // a kill switch the server names: the AI controls by name (D-781)
     final f = asStr(asMap(ApiException.asMap(e.body)?['detail'])['feature']);
     if (f.isNotEmpty) return featureDisabledText(f);
   }
   if (c != null) {
     final txt = _codeTexts()[c] ?? govCodeTexts()[c] ?? advCodeTexts()[c] ?? onbCodeTexts()[c] ?? studentsCodeTexts()[c]
-        ?? statusCodeTexts()[c] ?? askCodeTexts()[c] ?? requestsCodeTexts()[c];   // governance (D-057) · advising · student lifecycle (D-1400)
+        ?? statusCodeTexts()[c] ?? askCodeTexts()[c] ?? requestsCodeTexts()[c] ?? govorgP8CodeTexts()[c] ?? govTtCodeTexts()[c];   // governance (D-057) · advising · student lifecycle (D-1400)
     if (txt != null) {
       if (c == 'too_many_attempts') {
         final m = asInt(asMap(ApiException.asMap(e.body)?['detail'])['retry_after_minutes']);
@@ -425,8 +459,11 @@ String _orgErrorBase(ApiException e) {
       return txt;
     }
   }
+  if (e.statusCode == 429) return _tooMany();         // any other 429 without a code of its own (a mapped code wins)
   return e.message;
 }
+
+String _tooMany() => t('المحاولات كثرت؛ جرّب مرة ثانية بعد شوي.', 'Too many attempts; please try again a little later.');
 
 /// The id of the printed join code's row in the join settings (`legacy_code_id`); null when the server lacks it
 /// (older server, or the caller is not the admin) → the legacy regenerate route is used.

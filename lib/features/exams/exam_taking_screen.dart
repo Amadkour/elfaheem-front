@@ -24,6 +24,8 @@ import 'package:flutter_education_app/core/live_focus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t, asMapList;
+import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
+import 'package:flutter_education_app/features/exams/exam_live_settings.dart' show kExamSettingsEventKind;
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/features/exams/exam_consent_screen.dart';
@@ -49,6 +51,12 @@ import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart
 import 'package:flutter_education_app/features/exams/proctor/proctor_logic.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart';
+import 'package:flutter_education_app/features/exams/proctor/companion/companion_mic.dart' show CompanionProctorMic;
+import 'package:flutter_education_app/features/exams/proctor/exam_rules.dart';
+import 'package:flutter_education_app/features/exams/proctor/exam_rules_screen.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_mic.dart';
+import 'package:flutter_education_app/features/exams/proctor/screen_pin.dart';
+import 'package:flutter_education_app/features/exams/proctor/sound_watch.dart';
 import 'package:flutter_education_app/features/live/companion/companion_core.dart' show CompanionStatus;
 import 'package:flutter_education_app/features/messaging/notification/notification_service.dart';
 import 'package:flutter_education_app/features/exams/stu_exam_parts.dart';
@@ -72,6 +80,19 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
   // the consent's round trip
   final brief = ProctorBrief.fromItem(exam);
   DeviceCheckToken? token;
+
+  // the strict hall (D-2490): the rules page first, one tick per rule; the acceptance goes with the start
+  List<ExamRule>? accepted;
+  var rulesAsked = 0;
+  Future<bool> askRules(BuildContext ctx, List<Map<String, dynamic>> raw) async {
+    rulesAsked++;
+    final rules = examRulesFor(raw, web: kIsWeb);
+    if (rules.isEmpty) return true; // nothing for this device: the server's answer decides
+    final got = await ExamRulesScreen.open(ctx, rules: rules, examTitle: title);
+    if (got == null || !ctx.mounted) return false;
+    accepted = got;
+    return true;
+  }
   Future<bool> check(BuildContext ctx, ProctorBrief b) async {
     token = await DeviceCheckScreen.open(ctx, examId: examId, brief: b);
     return token != null && ctx.mounted;
@@ -86,20 +107,35 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
   }
 
   Future<void> start(BuildContext ctx, {bool rechecked = false}) async {
+    if (brief.rulesAck && accepted == null && rulesAsked == 0) {
+      if (!await askRules(ctx, brief.rules) || !ctx.mounted) return;
+    }
     if (brief.deviceCheck && !(token?.validAt(DateTime.now()) ?? false)) {
       dropPhone(); // an expired check's phone: the new check pairs again
       if (!await check(ctx, brief)) return;
     }
     final pass0 = passOf();
-    final extra = pass0 != null && pass0.viaCompanion
-        ? companionStartExtras(linkId: pass0.companionLinkId, v2Engine: true) // the engine took `via: companion`: it is v2
-        : const <String, dynamic>{};
+    final extra = <String, dynamic>{
+      if (pass0 != null && pass0.viaCompanion)
+        ...companionStartExtras(linkId: pass0.companionLinkId, v2Engine: true), // the engine took `via: companion`: it is v2
+      if (accepted != null) ...rulesAckBody(accepted!),
+    };
     final r = await api.start(examId, platform: platform, deviceId: deviceId, passcode: passcode, deviceCheck: token?.token, extra: extra);
     if (!ctx.mounted) {
       dropPhone();
       return;
     }
     if (!r.ok) {
+      if (r.code == 'rules_ack_required' && rulesAsked < 2) {
+        // the list item had no brief (a shared link, a course gate) or the rules changed: the page from the refusal
+        accepted = null;
+        if (!await askRules(ctx, rulesOfRefusal(r.detail)) || !ctx.mounted) {
+          dropPhone();
+          return;
+        }
+        await start(ctx, rechecked: rechecked);
+        return;
+      }
       if (r.code != 'consent_required') dropPhone(); // the consent's round trip reuses this check and its phone
       if (r.code == 'device_check_required' && !rechecked) {
         final b = brief.deviceCheck ? brief : await proctorBriefFor(api, examId);
@@ -230,6 +266,10 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   Timer? _pulser;
   bool _pulsing = false;
 
+  /// The teacher changed the exam's time while it runs (D-2480): the engine's `job_updated {kind: exam_settings,
+  /// id: <attempt>}` re-reads the clock at once; the slow poll is only the fallback while the stream is down.
+  EventOrPoll? _settingsWatch;
+
   /// The page has the student's attention (no leave reported since the last return).
   bool _focused = true;
 
@@ -266,6 +306,19 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   CompanionFeedState _companionSeen = CompanionFeedState.live;
   bool _rePairing = false;
 
+  // ── the strict hall (D-2490 – D-2492) ──
+  /// The pinned phone screen while the sitting runs (released on hand-in, lock and close).
+  final _pin = ScreenPin();
+
+  /// The sound rule: the microphone's levels → `speech` events (the engine counts and locks).
+  SoundWatch? _sound;
+  ProctorMic? _soundMic;
+  StreamSubscription<MicSample>? _soundSub;
+  bool _micOffSent = false;
+
+  /// With a total time away: what the sitting still has, from the server's last word.
+  int? _awayLeft;
+
   @override
   void initState() {
     super.initState();
@@ -280,18 +333,31 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _locked = attempt['locked'] == true || '${attempt['state']}' == 'locked';
     _lockReason = attempt['lock_reason'] as String?;
     _proctor = ProctorConfig.fromAttempt(attempt);
+    _awayLeft = _proctor.awayLeft;
     // a resume while the server still counts a leave: the overlay picks up its `lock_in`
     if (_proctor.active && _proctor.leave.enabled && !_locked) {
       _leave = LeaveCountdown.fromConfig(_proctor, elapsed: ServerClock.monotonic());
       if (_leave != null) _focused = false;
     }
     _integrity = ExamIntegrity((kind, meta) {
+      // the strict hall: back on the page but still outside full screen is not a return yet (the full-screen bar's
+      // own return says it, D-2490)
+      if (kind == 'resumed' && kIsWeb && _proctor.fullscreenIsLeave && !ExamIntegrity.isFullscreen()) {
+        _focused = false;
+        if (mounted) setState(() => _fullscreenAsk = true);
+        return;
+      }
       _events.add(kind, meta: meta);
       _onIntegrity(kind);
-      if (_events.hasUrgent || (_proctor.active && (proctorUrgentKinds.contains(kind) || kind == 'resumed'))) _flushEvents();
+      final urgent = proctorUrgentKinds.contains(kind) || kind == 'resumed' || proctorLeaveKindsOf(_proctor).contains(kind);
+      if (_events.hasUrgent || (_proctor.active && urgent)) _flushEvents();
     }, hall: _proctor.active)..start();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     _saver = Timer.periodic(const Duration(seconds: 4), (_) => _flush());
+    _settingsWatch = EventOrPoll(
+        kind: kExamSettingsEventKind, id: '$_attemptId', every: const Duration(minutes: 1), fallbackEvery: const Duration(minutes: 5),
+        poll: () => _resyncClock(force: true))
+      ..start();
     if (_proctor.active) {
       _pulser = Timer.periodic(Duration(seconds: _proctor.pulseSeconds), (_) => _pulse());
       WidgetsBinding.instance.addPostFrameCallback((_) => _pulse());
@@ -308,6 +374,8 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     // a resumed sitting already had its start photo
     _startPhotoSent = widget.startReply['resumed'] == true;
     if (_proctor.usesCamera && !_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _startFaceWatch());
+    if (_proctor.audio.enabled && !_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _startSoundWatch());
+    if (_proctor.pinScreen && !_locked) unawaited(_pin.start());
     _restorePending();
     _protectScreen(true);
     LiveFocus.enterExam(this); // no must-acknowledge card over a live exam (D-977)
@@ -325,10 +393,13 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _settingsWatch?.dispose();
     _ticker?.cancel();
     _saver?.cancel();
     _pulser?.cancel();
     _stopFaceWatch();
+    _stopSoundWatch();
+    unawaited(_pin.stop());
     _endCompanion();
     _cancelReturnNotice();
     _integrity.stop();
@@ -393,11 +464,12 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   /// its guess as soon as the reply comes), a return hides it, a full-screen exit asks for full screen again.
   void _onIntegrity(String kind) {
     if (!_proctor.active || _finished || !mounted) return;
-    if (proctorLeaveKinds.contains(kind)) {
+    if (proctorLeaveKindsOf(_proctor).contains(kind)) {
       _focused = false;
       if (_proctor.leave.enabled && !_locked && _leave == null) {
-        setState(() => _leave = LeaveCountdown.provisional(_proctor.leave, elapsed: ServerClock.monotonic()));
+        setState(() => _leave = LeaveCountdown.provisional(_proctor.leave, awayLeft: _awayLeft, elapsed: ServerClock.monotonic()));
       }
+      if (kind == 'fullscreen_exit' && kIsWeb) setState(() => _fullscreenAsk = true);
       if (kind == 'background') _showReturnNotice();
     } else if (kind == 'resumed') {
       _focused = true;
@@ -449,6 +521,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
         return;
       }
       final p = PulseReply.fromJson(r.map);
+      if (p.awayLeft != null) _awayLeft = p.awayLeft;
       _applyProctorActions(p.actions);
       if (!mounted || _finished) return;
       if (p.locked) {
@@ -464,6 +537,8 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
           _lockPhotoTaken = false;
           showAppNotice(pxw('px_reopened'));
           WidgetsBinding.instance.addPostFrameCallback((_) => _startFaceWatch());
+          if (_proctor.audio.enabled) WidgetsBinding.instance.addPostFrameCallback((_) => _startSoundWatch());
+          if (_proctor.pinScreen) unawaited(_pin.start());
         }
         if (p.away && p.lockIn != null && !_focused && _proctor.leave.enabled) {
           _leave = LeaveCountdown.fromServer(p.lockIn!, elapsed: ServerClock.monotonic());
@@ -501,6 +576,50 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   /// The uploader reads the CURRENT exam session (it may be renewed during the sitting).
   Future<String?> _uploadEvidence(String kind, Uint8List jpeg) =>
       proctorEvidenceUploader(_proctorApi, _attemptId, session: _session, deviceId: widget.deviceId)(kind, jpeg);
+
+  /// Starts the microphone + the sound rule (D-2491) for this sitting: the phone's microphone when it is the
+  /// microphone, else this device's. Only a sustained sound is reported; the engine counts it and locks.
+  Future<void> _startSoundWatch() async {
+    if (!mounted || _sound != null || _finished || _locked || !_proctor.audio.enabled) return;
+    final phone = _companion;
+    final mic = widget.micViaCompanion && phone != null ? CompanionProctorMic(phone) : ProctorMic();
+    final watch = SoundWatch.of(_proctor.audio);
+    _sound = watch;
+    _soundMic = mic;
+    try {
+      final levels = await mic.start();
+      if (!mounted || _sound != watch) {
+        unawaited(mic.stop());
+        return;
+      }
+      _soundSub = levels.listen((s) {
+        if (_finished || _locked) return;
+        final meta = watch.add(s.db, DateTime.now());
+        if (meta == null) return;
+        _events.add('speech', meta: meta);
+        _flushEvents();
+      }, onError: (Object _) => _micLost('error'), onDone: () => _micLost('ended'));
+    } catch (_) {
+      _micLost('start_failed');
+    }
+  }
+
+  /// The microphone stopped during the sitting: one `mic_off` (the engine flags it; a dead mic is not "quiet").
+  void _micLost(String why) {
+    if (_finished || _locked || _micOffSent || _sound == null) return;
+    _micOffSent = true;
+    _events.add('mic_off', meta: {'via': why});
+    _flushEvents();
+  }
+
+  void _stopSoundWatch() {
+    final mic = _soundMic;
+    _sound = null;
+    _soundMic = null;
+    unawaited(_soundSub?.cancel());
+    _soundSub = null;
+    if (mic != null) unawaited(mic.stop());
+  }
 
   void _stopFaceWatch() {
     final watch = _faceWatch;
@@ -711,6 +830,8 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       _lockChecking = false;
     });
     _cancelReturnNotice();
+    _stopSoundWatch();
+    unawaited(_pin.stop()); // locked: the student may leave the app (only the teacher reopens the attempt)
     if (_hallLock) closeExamSheets(context);
     // the lock photo first (from the face watch's camera when it runs), then the face watch rests until an unlock
     unawaited(_takeLockPhoto().whenComplete(() {
@@ -785,7 +906,14 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
 
   Future<void> _enterFullscreen() async {
     final ok = await proctorEnterFullscreen();
-    if (mounted) setState(() => _fullscreenAsk = !ok);
+    if (!mounted) return;
+    setState(() => _fullscreenAsk = !ok);
+    // the strict hall: back in full screen is the return the server waits for (D-2490)
+    if (ok && _proctor.fullscreenIsLeave && !_focused && !_locked && !_finished) {
+      _events.add('resumed', meta: {'via': 'fullscreen'});
+      _onIntegrity('resumed');
+      _flushEvents();
+    }
   }
 
   Future<void> _leaveLocked() async {
@@ -798,9 +926,11 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
 
   /// Re-reads the attempt's `remaining_seconds` from the server and restarts the clock from it (at most every 10 s,
   /// so an offline phone does not ask every tick; the server ends the attempt at its own deadline anyway).
-  Future<void> _resyncClock() async {
-    if (_resyncing || _finished || !_clock.timed) return;
-    if (_sinceResync.isRunning && _sinceResync.elapsed < const Duration(seconds: 10)) return;
+  /// [force]: the teacher's change event (or its fallback poll), also for an untimed sitting that may just have got a
+  /// deadline, and without the 10 s spacing.
+  Future<void> _resyncClock({bool force = false}) async {
+    if (_resyncing || _finished || (!force && !_clock.timed)) return;
+    if (!force && _sinceResync.isRunning && _sinceResync.elapsed < const Duration(seconds: 10)) return;
     _sinceResync..reset()..start();
     _resyncing = true;
     try {
@@ -811,9 +941,14 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
         _showResult(asMap(r.map['result']));
         return;
       }
-      if (r.map['remaining_seconds'] == null) return;
-      setState(() => _clock = ServerClock(remainingSeconds: asInt(r.map['remaining_seconds']), receivedAt: DateTime.now(),
-          deadlineAt: _clock.deadlineAt, elapsed: ServerClock.monotonic()));
+      if (r.map['remaining_seconds'] == null && !(force && _clock.timed)) return;
+      final to = DateTime.tryParse('${r.map['deadline_at'] ?? ''}');
+      final from = DateTime.tryParse('${r.map['started_at'] ?? ''}');
+      setState(() {
+        _clock = ServerClock(remainingSeconds: r.map['remaining_seconds'] == null ? null : asInt(r.map['remaining_seconds']), receivedAt: DateTime.now(),
+            deadlineAt: to ?? _clock.deadlineAt, elapsed: ServerClock.monotonic());
+        if (from != null && to != null && to.isAfter(from)) _totalSeconds = to.difference(from).inSeconds;
+      });
       if ((_clock.remaining() ?? 1) <= 0) _timeUp();
     } finally {
       _resyncing = false;
@@ -1024,6 +1159,8 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _saver?.cancel();
     _pulser?.cancel();
     _stopFaceWatch();
+    _stopSoundWatch();
+    unawaited(_pin.stop());
     _endCompanion();
     _cancelReturnNotice();
     _integrity.stop();
@@ -1116,6 +1253,11 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
+        // the strict hall's pinned sitting (D-2492): Back does nothing until the exam is handed in (or locked)
+        if (_proctor.pinScreen && !_locked && !_finished) {
+          showAppNotice(t('ما تقدر تطلع قبل ما تسلّم الاختبار', 'You cannot leave before you hand in the exam'));
+          return;
+        }
         final leave = await appConfirm(context,
             message: t('إجاباتك محفوظة ويمكنك المتابعة لاحقًا. هل تريد الخروج الآن؟', 'Your answers are saved and you can continue later. Leave now?'),
             confirmLabel: t('خروج', 'Leave'));

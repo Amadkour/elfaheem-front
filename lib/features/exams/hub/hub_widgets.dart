@@ -16,6 +16,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 
@@ -23,6 +24,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show allExamTypeIcon;
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter_education_app/features/exams/shared/exam_courses_drawer.dart';
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedCourse, examSharedCoursesOn, sharedCoursesCount;
 import 'package:flutter_education_app/features/exams/hub/create/exam_invites.dart' show openExamStudentsSheet;
@@ -50,6 +52,7 @@ IconData hubActionIcon(HubAction a) => switch (a) {
       HubAction.importDegrees => Icons.upload_file_rounded,
       HubAction.revision => Icons.compare_arrows_rounded,
       HubAction.duplicate => Icons.content_copy_rounded,
+      HubAction.settings => Icons.tune_rounded,
     };
 
 /// "Mathematics · Online": where the exam belongs and how it is sat, to tell two exams of the same name apart.
@@ -64,6 +67,7 @@ String hubWhereText(AllExam e, {String? course, String? org}) => [
 KitTone _attentionTone(BuildContext context, HubAttentionKind k) {
   final kit = context.colors.kit;
   return switch (k) {
+    HubAttentionKind.locked => kit.error,
     HubAttentionKind.toCorrect => AppAreaScope.of(context).tone,
     HubAttentionKind.inCorrection => kit.warn,
     HubAttentionKind.unpublished => kit.error,
@@ -73,6 +77,7 @@ KitTone _attentionTone(BuildContext context, HubAttentionKind k) {
 
 /// The card's short name (Tea2Exams "Needs you now").
 String _attentionTitle(HubAttentionKind k) => switch (k) {
+      HubAttentionKind.locked => t('طلاب ينتظرون تفتح لهم الاختبار', 'Students waiting to be let back in'),
       HubAttentionKind.toCorrect => t('تنتظر التصحيح', 'Waiting to be graded'),
       HubAttentionKind.inCorrection => t('تصحيح لم يكتمل', 'Grading not finished'),
       HubAttentionKind.unpublished => t('نتائج لم تُنشر', 'Results not out'),
@@ -533,8 +538,11 @@ class HubExamTile extends StatelessWidget {
 
 /// The selected exam: what it is, where it stands, the four steps with the current one's button, then quiet links.
 class HubExamDetail extends StatelessWidget {
-  const HubExamDetail({super.key, required this.exam, this.course, this.org, this.busy = false, required this.onAction, this.now, this.showTitle = true});
+  const HubExamDetail({super.key, required this.exam, this.course, this.org, this.busy = false, required this.onAction, this.now, this.showTitle = true, this.onProctorReport});
   final AllExam exam;
+
+  /// Opens the proctoring report (tests); null: the report screen itself.
+  final VoidCallback? onProctorReport;
   final String? course, org;
   final bool busy;
   final ValueChanged<HubAction> onAction;
@@ -582,6 +590,18 @@ class HubExamDetail extends StatelessWidget {
             for (var i = 0; i < figures.length; i++) ...[if (i > 0) AppSpace.gapXs, Expanded(child: figures[i])],
           ]),
         ),
+        if (hubCanSettings(e)) ...[
+          AppSpace.gapSm,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.ghost(
+                key: const ValueKey('exam.hub.detail.settings'),
+                label: hubActionLabel(HubAction.settings),
+                icon: hubActionIcon(HubAction.settings),
+                size: AppButtonSize.sm,
+                onPressed: busy ? null : () => onAction(HubAction.settings)),
+          ),
+        ],
         AppSpace.gapMd,
         for (final s in HubStep.values)
           _StepRow(
@@ -600,7 +620,42 @@ class HubExamDetail extends StatelessWidget {
                     onPressed: busy ? null : () => onAction(next))
                 : null,
           ),
+        if (hubShowsProctorReport(e)) ...[
+          AppSpace.gapSm,
+          HubProctorReportButton(
+              locked: e.lockedAttempts,
+              onPressed: onProctorReport ?? () => openProctorReport(context, examId: e.id, examTitle: e.displayTitle)),
+        ],
       ]),
+    );
+  }
+}
+
+/// «تقرير المراقبة» on an exam's page (D-2495): labelled, the locked students' count on its corner, so the teacher
+/// finds the report and its «فتح الاختبار له» without knowing the Results page's icon.
+class HubProctorReportButton extends StatelessWidget {
+  const HubProctorReportButton({super.key, required this.locked, required this.onPressed});
+  final int locked;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = AppButton.secondary(
+      key: const ValueKey('exam.hub.detail.proctor'),
+      label: t('تقرير المراقبة', 'Proctoring report'),
+      icon: Icons.shield_outlined,
+      size: AppButtonSize.sm,
+      expand: true,
+      onPressed: onPressed,
+    );
+    if (locked <= 0) return button;
+    return AppCountBadge(
+      count: locked,
+      semanticLabel: countText(locked,
+          ar1: 'طالب واحد ينتظر تفتح له الاختبار', ar2: 'طالبين ينتظرون تفتح لهم الاختبار',
+          arFew: '{n} طلاب ينتظرون تفتح لهم الاختبار', arMany: '{n} طالب ينتظرون تفتح لهم الاختبار',
+          en1: '1 student waiting to be let back in', en: '{n} students waiting to be let back in'),
+      child: button,
     );
   }
 }

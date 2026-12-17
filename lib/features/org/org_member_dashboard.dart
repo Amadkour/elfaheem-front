@@ -66,6 +66,8 @@ import 'org_member_today.dart' show OrgTodayAgenda, orgTodayEpoch;
 import 'org_people_page.dart' show OrgPeoplePage;
 import 'org_providers.dart' show OrgSession;
 import 'org_schedule_pages.dart' show OrgSchedulePage;
+import 'govorg/go_wiring.dart' show goOrgOn;
+import 'govorg/timetable/go_tt_page.dart' show openGoTtMyWeek;
 import 'org_registrar_member.dart' show openAdvising, openConsents, openMyWeek, openRecord, openRegistration, openTeaching;
 import 'org_services_pages.dart' show OrgAnnouncementsPage, OrgComplaintsPage, OrgFormsPage, OrgMaterialsPage;
 import 'org_ui.dart' show memberRoleLabels, orgNameOf;
@@ -253,8 +255,9 @@ List<OrgQuickGroup> orgQuickGroups(BuildContext context, Map<String, dynamic> en
       if (isMember) ...[
         OrgQuickAction(icon: Icons.menu_book_rounded, label: t('المقررات', 'Courses'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrgCoursesScreen(org: org)))),
+        // a faculty (gov-org): «جدولي» is the published faculty timetable's own week (instructor or student)
         OrgQuickAction(icon: Icons.calendar_month_rounded, label: t('جدولي', 'My timetable'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrgTimetableScreen(orgId: orgId)))),
+            onTap: () => goOrgOn(org) ? openGoTtMyWeek(context, orgId) : Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrgTimetableScreen(orgId: orgId)))),
         OrgQuickAction(icon: Icons.event_note_rounded, label: t('امتحاناتي', 'My exams'), onTap: () => openMyExams(context, orgId: orgId)),
         OrgQuickAction(icon: Icons.event_rounded, label: 'my_schedule'.tr, onTap: () => Navigator.of(context).pushNamed('/calendar', arguments: {'org_id': orgId})),
         if (student) ...[

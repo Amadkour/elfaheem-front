@@ -537,7 +537,9 @@ class ResultRow {
       out.add(ResultRow(
         attemptId: asInt(a['id']),
         studentId: sid,
-        name: sid == null ? t('طالب (تصحيح مجهول الهوية)', 'Student (anonymous marking)') : (names[sid] ?? t('طالب #$sid', 'Student #$sid')),
+        name: sid == null
+            ? t('طالب (تصحيح مجهول الهوية)', 'Student (anonymous marking)')
+            : ((names[sid] ?? '').trim().isNotEmpty ? names[sid]! : ('${a['student_name'] ?? ''}'.trim().isNotEmpty ? '${a['student_name']}'.trim() : t('طالب #$sid', 'Student #$sid'))),
         state: '${a['state'] ?? ''}',
         percentage: d('percentage'),
         score: d('score'),

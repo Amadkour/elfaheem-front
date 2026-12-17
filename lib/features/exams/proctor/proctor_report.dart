@@ -71,10 +71,18 @@ class ProctorAttemptItem {
   final bool needsReview;
   final ProctorCompanion? companion;
 
-  bool get locked => state == 'locked';
+  /// Locked, or ended by the clock while locked (an older engine): the teacher may let the student go on.
+  bool get locked => state == 'locked' || (state == 'auto_submitted' && (lockReason ?? '').isNotEmpty);
 
   /// Worth a look: locked, marked by the engine, or carrying any risk.
   bool get flagged => locked || needsReview || riskScore > 0;
+
+  /// The minute of the exam the lock came at (1-based), null without both times.
+  int? get lockedMinute {
+    final l = lockedAt, s = startedAt;
+    if (l == null || s == null || l.isBefore(s)) return null;
+    return l.difference(s).inMinutes + 1;
+  }
 
   int get eventCount => counts.values.fold(0, (a, b) => a + b);
 
@@ -201,7 +209,8 @@ class ProctorReport {
   /// The phone as camera / mic and the handoffs; null for an engine without them.
   final ProctorCompanion? companion;
 
-  bool get locked => state == 'locked';
+  /// Locked, or ended by the clock while locked (an older engine): the teacher may let the student go on.
+  bool get locked => state == 'locked' || (state == 'auto_submitted' && (lockReason ?? '').isNotEmpty);
   int get photoCount => rows.where((r) => r.hasEvidence).length;
 
   /// The seconds the phone was out of reach, read from the timeline. A loss that came back is logged by its

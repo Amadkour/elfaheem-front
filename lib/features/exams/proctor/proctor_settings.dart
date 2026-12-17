@@ -19,6 +19,13 @@ const kProctorForceable = ['device_check', 'camera_required', 'mic_required', 'f
 /// Days the evidence photos are kept unless the platform says otherwise (the owner's decision, plan §8).
 const kProctorRetentionDays = 60;
 
+/// The strict hall's numbers (D-2491), the same as the engine's `STRICT`: total seconds away, a look away, no face,
+/// a sustained sound. `max` 1 everywhere: one warning, then the lock.
+const kStrictLeaveSeconds = 20;
+const kStrictLookSeconds = 5.0;
+const kStrictNoFaceSeconds = 6;
+const kStrictSoundSeconds = 3;
+
 double _n(dynamic v, double d) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? d;
 int _i(dynamic v, int d) => _n(v, d.toDouble()).round();
 
@@ -37,19 +44,26 @@ class ProctorOptions {
     this.audio = const ProctorAudio(),
     this.evidence = const ProctorEvidence(),
     this.warnEach = false,
+    this.rulesAck = false,
+    this.pinScreen = false,
   });
 
   static const off = ProctorOptions();
 
   final String preset;
   final bool deviceCheck, cameraRequired, micRequired, fullscreen, warnEach;
+
+  /// The strict hall (D-2490): the rules page before the start, and the pinned phone screen.
+  final bool rulesAck, pinScreen;
   final ProctorLeave leave;
   final ProctorLook look;
   final ProctorAudio audio;
   final ProctorEvidence evidence;
 
   /// The options of a preset (the same values the server expands): standard = device check + leave + full screen,
-  /// strict = standard + camera, microphone, look-away, audio and photos.
+  /// strict = standard + camera, microphone, look-away, audio and photos, and (D-2490) the rules page, the phone pin,
+  /// 20 s of TOTAL time away (full screen included), a look away of 5 s / no face 6 s / a sound of 3 s, one warning,
+  /// then the lock.
   factory ProctorOptions.preset(String name) {
     if (name != 'standard' && name != 'strict') return off;
     final strict = name == 'strict';
@@ -60,9 +74,17 @@ class ProctorOptions {
       warnEach: true,
       cameraRequired: strict,
       micRequired: strict,
-      leave: const ProctorLeave(enabled: true),
-      look: ProctorLook(enabled: strict),
-      audio: ProctorAudio(enabled: strict),
+      rulesAck: strict,
+      pinScreen: strict,
+      leave: strict
+          ? const ProctorLeave(enabled: true, seconds: kStrictLeaveSeconds, cumulative: true, fullscreen: true)
+          : const ProctorLeave(enabled: true),
+      look: strict
+          ? const ProctorLook(enabled: true, seconds: kStrictLookSeconds, max: 1, noFaceSeconds: kStrictNoFaceSeconds)
+          : const ProctorLook(),
+      audio: strict
+          ? const ProctorAudio(enabled: true, sustainSeconds: kStrictSoundSeconds, max: 1, consequence: ProctorConsequence.lock)
+          : const ProctorAudio(),
       evidence: ProctorEvidence(photos: strict),
     );
   }
@@ -81,6 +103,8 @@ class ProctorOptions {
       audio: c.audio,
       evidence: c.evidence,
       warnEach: c.warnEach,
+      rulesAck: c.rulesAck,
+      pinScreen: c.pinScreen,
     );
   }
 
@@ -91,7 +115,13 @@ class ProctorOptions {
         'camera_required': cameraRequired,
         'mic_required': micRequired,
         'fullscreen': fullscreen,
-        'leave': {'enabled': leave.enabled, 'seconds': leave.seconds, 'consequence': _cons(leave.consequence)},
+        'leave': {
+          'enabled': leave.enabled,
+          'seconds': leave.seconds,
+          'consequence': _cons(leave.consequence),
+          'cumulative': leave.cumulative,
+          'fullscreen': leave.fullscreen,
+        },
         'look': {
           'enabled': look.enabled,
           'seconds': look.seconds,
@@ -103,6 +133,8 @@ class ProctorOptions {
         'audio': {'enabled': audio.enabled, 'sustain_seconds': audio.sustainSeconds, 'max': audio.max, 'consequence': _cons(audio.consequence)},
         'evidence': {'photos': evidence.photos, 'max_photos': evidence.maxPhotos},
         'warn_each': warnEach,
+        'rules_ack': rulesAck,
+        'pin_screen': pinScreen,
       };
 
   /// What a PUT sends: just `{preset}` while the options still equal that preset (the server expands it), else the whole
@@ -127,6 +159,8 @@ class ProctorOptions {
     ProctorLook? look,
     ProctorAudio? audio,
     ProctorEvidence? evidence,
+    bool? rulesAck,
+    bool? pinScreen,
   }) =>
       ProctorOptions(
         preset: 'custom',
@@ -139,6 +173,8 @@ class ProctorOptions {
         look: look ?? this.look,
         audio: audio ?? this.audio,
         evidence: evidence ?? this.evidence,
+        rulesAck: rulesAck ?? this.rulesAck,
+        pinScreen: pinScreen ?? this.pinScreen,
       );
 
   /// A rule is on or its sensor is: the sitting is supervised at all.
@@ -156,7 +192,9 @@ class ProctorOptions {
       micRequired: micRequired || forced.contains('mic_required'),
       fullscreen: fullscreen || forced.contains('fullscreen'),
       warnEach: warnEach,
-      leave: ProctorLeave(
+      rulesAck: rulesAck,
+      pinScreen: pinScreen,
+      leave: leave.copyWith(
         enabled: leave.enabled || forced.contains('leave'),
         seconds: leave.seconds.clamp(l.leaveMin, l.leaveMax),
         consequence: cons(leave.consequence),
@@ -187,6 +225,8 @@ class ProctorOptions {
         micRequired: o.micRequired,
         fullscreen: o.fullscreen,
         warnEach: o.warnEach,
+        rulesAck: o.rulesAck,
+        pinScreen: o.pinScreen,
         leave: o.leave,
         look: o.look,
         audio: o.audio,
@@ -326,6 +366,13 @@ class ProctorPolicyPart {
   ProctorPolicyPart fit() => ProctorPolicyPart(defaults: defaults.clamp(limits), limits: limits);
 }
 
+/// The preset a NEW exam proposes over the platform default [platformDefault] (D-2493): the strict hall when the
+/// default is `off` or `standard` (standard while `exam.proctor.strict` is off); `strict` / `custom` stay as they are.
+String newExamProctorPreset(String platformDefault, {bool strictOn = true}) => switch (platformDefault) {
+      'off' || 'standard' => strictOn ? 'strict' : 'standard',
+      _ => platformDefault,
+    };
+
 /// The preset's name and its one plain line.
 String proctorPresetName(String p) => switch (p) {
       'standard' => t('عادي', 'Standard'),
@@ -337,8 +384,8 @@ String proctorPresetName(String p) => switch (p) {
 String proctorPresetLine(String p) => switch (p) {
       'standard' => t('فحص الجهاز، ومهلة للخروج من صفحة الاختبار قبل القفل، وملء الشاشة على الويب',
           'A device check, a time to leave the exam page before it locks, and full screen on the web'),
-      'strict' => t('كل اللي في العادي مع الكاميرا والميكروفون وكشف الالتفات والصوت وصور الأدلة',
-          'Everything in Standard plus camera, microphone, look-away and voice detection, and evidence photos'),
+      'strict' => t('كل اللي في العادي مع الكاميرا والميكروفون وصور الأدلة، وصفحة قواعد يؤكّدها الطالب، وتثبيت شاشة الجوال؛ ينقفل الاختبار بعد 20 ثانية خروج في المجموع، أو بعد تنبيه واحد إذا التفت 5 ثوانٍ أو فيه ضجيج 3 ثوانٍ',
+          'Everything in Standard plus camera, microphone and evidence photos, a rules page the student ticks, and a pinned phone screen; the exam locks after 20 s away in total, or after one warning for a 5 s look away or 3 s of noise'),
       _ => t('بدون مراقبة، والاختبار يشتغل مثل قبل', 'No supervision; the exam works as it always did'),
     };
 

@@ -78,6 +78,11 @@ class ProctorAttemptCard extends StatelessWidget {
           AppSpace.gapXs,
           Text(reason, style: AppType.body(context).copyWith(color: c.textMedium)),
         ],
+        if (item.locked && item.lockedMinute != null) ...[
+          AppSpace.gapXs,
+          Text(appDigits(t('انقفل عند الدقيقة ${item.lockedMinute} من الاختبار، ويكمّل منها أول ما تفتحه', 'Locked at minute ${item.lockedMinute} of the exam; it goes on from there when unlocked')),
+              style: AppType.body(context).copyWith(color: c.danger)),
+        ],
         AppSpace.gapXs,
         Text(
           appDigits('${proctorEventsText(item.eventCount)} • ${proctorPhotosText(item.photos)}'),
@@ -185,7 +190,7 @@ class ProctorReportBody extends StatelessWidget {
           AppSpace.gapMd,
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
             if (report.locked)
-              AppButton.primary(key: const ValueKey('proctor.unlock'), label: t('افتح الاختبار', 'Unlock the exam'), icon: Icons.lock_open_rounded, busy: busy, onPressed: onUnlock == null ? null : () async => onUnlock!()),
+              AppButton.primary(key: const ValueKey('proctor.unlock'), label: t('افتح له الاختبار', 'Unlock the exam for them'), icon: Icons.lock_open_rounded, busy: busy, onPressed: onUnlock == null ? null : () async => onUnlock!()),
             AppButton.ghost(key: const ValueKey('proctor.retry'), label: t('اسمح بمحاولة ثانية', 'Allow another attempt'), icon: Icons.replay_rounded, onPressed: busy || onRetry == null ? null : () async => onRetry!()),
           ]),
         ]),

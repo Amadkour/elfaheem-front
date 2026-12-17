@@ -947,12 +947,13 @@ List<PublishBlocker> publishBlockers(ExamView v) {
 }
 
 /// The lifecycle actions an exam offers now.
-enum ExamAction { publish, unpublish, close, publishResults }
+enum ExamAction { publish, unpublish, close, reopen, publishResults }
 
 List<ExamAction> lifecycleActions(String status, {required bool resultsPublished}) => [
       if (status == 'draft') ExamAction.publish,
       if (status == 'published') ExamAction.unpublish,
       if (status == 'published') ExamAction.close,
+      if (status == 'closed') ExamAction.reopen,
       if ((status == 'published' || status == 'closed') && !resultsPublished) ExamAction.publishResults,
     ];
 
@@ -960,6 +961,7 @@ String examActionLabel(ExamAction a) => switch (a) {
       ExamAction.publish => t('نشر الاختبار', 'Publish the exam'),
       ExamAction.unpublish => t('إلغاء النشر (مسودة)', 'Unpublish (back to draft)'),
       ExamAction.close => t('إغلاق الاختبار', 'Close the exam'),
+      ExamAction.reopen => t('افتح الاختبار من جديد', 'Reopen the exam'),
       ExamAction.publishResults => t('نشر النتائج للطلاب', 'Publish results to students'),
     };
 
@@ -1144,7 +1146,7 @@ String authoringCodeText(String code) => switch (code) {
       'question_archived' => t('السؤال مؤرشف', 'The question is archived'),
       'title_required' => t('عنوان الاختبار مطلوب', 'The exam title is required'),
       'bad_window' => t('نهاية الاختبار يجب أن تكون بعد بدايته', 'The end must be after the start'),
-      'bad_duration' => t('المدة بالدقائق يجب أن تكون موجبة', 'The duration must be positive minutes'),
+      'bad_duration' => t('المدة بالدقائق لازم تكون أكبر من صفر', 'The duration must be positive minutes'),
       'bad_attempts' => t('عدد المحاولات بين 0 (بلا حد) و100', 'Attempts: 0 (unlimited) to 100'),
       'platform_required' => t('اختر منصة واحدة على الأقل (ويب أو جوال)', 'Pick at least one platform (web or mobile)'),
       'bad_results_policy' => t('سياسة نتائج غير معروفة', 'Unknown results policy'),
@@ -1427,6 +1429,7 @@ class ExamAuthoringApi {
         ExamAction.publish => '$base/exams/$id/publish',
         ExamAction.unpublish => '$base/exams/$id/unpublish',
         ExamAction.close => '$base/exams/$id/close',
+        ExamAction.reopen => '$base/exams/$id/reopen',
         ExamAction.publishResults => '$base/exams/$id/results/publish',
       }));
 
@@ -1502,4 +1505,8 @@ class ExamAuthoringApi {
   Future<Uint8List> answerFile(int attemptId, int questionId) => _api.getBytes('$base/attempts/$attemptId/files/$questionId');
   Future<EngineResult> enterMarks(int examId, List<Map<String, dynamic>> rows) => engineCall(() => _api.post('$base/exams/$examId/marks', body: {'rows': rows}));
   Future<EngineResult> courseStudents(int courseId) => engineCall(() => _api.get('/api/v1/courses/$courseId/students'));
+
+  /// The display names of the exam's own people (attempts, invites, marks; a guest by its invited name), by id.
+  Future<EngineResult> peopleNames(int examId, Iterable<int> ids) =>
+      engineCall(() => _api.get('$base/exams/$examId/people/names', queryParams: {'ids': ids.join(',')}));
 }

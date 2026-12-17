@@ -68,10 +68,15 @@ import 'package:flutter_education_app/features/attendance/attendance_store.dart'
 import 'package:flutter_education_app/features/attendance/attendance_teacher_banner.dart';
 import 'package:flutter_education_app/features/guest/guest_live_api.dart' show guestLiveTokenFromRoute, legacyHashRoute;
 import 'package:flutter_education_app/features/exams/guest/exam_invite_page.dart' show ExamInvitePage, ExamLinkOpener, examInviteTokenFromRoute, examLinkIdFromRoute;
+import 'package:flutter_education_app/features/exams/proctor/proctor_link.dart' show ProctorLinkOpener, proctorLinkFromRoute;
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_logic.dart' show certVerifyTokenFromRoute;
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_logic.dart' show isCertVerifyHomeRoute;
 import 'design/export/export_studio_api.dart' show exportLinkTokenFromRoute;
 import 'package:flutter_education_app/features/exports/export_link_open_page.dart' show ExportLinkPending;
+import 'package:flutter_education_app/features/org/govorg/go_activation.dart' show GoActivationLinkPage, GoActivationPending, goActivationCodeFromRoute;
+import 'package:flutter_education_app/features/org/govorg/go_space_pages.dart' show GoQrReportPage, goSpaceLinkFromRoute;
+import 'package:flutter_education_app/features/org/govorg/go_prw_pages.dart' show GoAssetPublicPage;
+import 'package:flutter_education_app/features/org/govorg/go_prw_models.dart' show goAssetLinkFromRoute;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistantHost;
 import 'features/org/org_invitation_prompt.dart' show OrgInvitationPromptHost;
@@ -581,7 +586,7 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
 
   bool _isLink(String r) =>
       guestLiveTokenFromRoute(r) != null || companionCodeFromRoute(r) != null || certVerifyTokenFromRoute(r) != null || isCertVerifyHomeRoute(r) ||
-      exportLinkTokenFromRoute(r) != null ||
+      exportLinkTokenFromRoute(r) != null || goActivationCodeFromRoute(r) != null ||
       DeepLinkService.parse(r) != null || DeepLinkService.parseProfile(r) != null || AppLink.parse(r) != null ||
       const {'link.org_join', 'link.org_invitation', 'link.onboard'}.contains(AppRoutes.match(r)?.id) ||
       ExploreRequest.matches(r) || isInstitutionRoute(r) || JoinRequest.matches(r) ||
@@ -830,6 +835,9 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
     // /exam-invite#<token> — an invited guest's exam (D-2463): no account, outside _Guard, public routes only
     final inviteToken = examInviteTokenFromRoute(settings.name);
     if (inviteToken != null) return _fade(ExamInvitePage(token: inviteToken), settings);
+    // /exams/<id>/attempts/<attempt>/proctor — the teacher's lock e-mail: that attempt's report (D-2494)
+    final proctorLink = proctorLinkFromRoute(settings.name);
+    if (proctorLink != null) return _fade(_Guard(child: ProctorLinkOpener(link: proctorLink)), settings);
     // /exams/<id> — a student's exam invitation link: signed in, the exam opens as from the list
     final examLink = examLinkIdFromRoute(settings.name);
     if (examLink != null) return _fade(_Guard(child: ExamLinkOpener(examId: examLink)), settings);
@@ -856,6 +864,26 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
         return _fade(const LoginScreen(), const RouteSettings(name: '/login'));
       }
       return _fade(_Guard(child: deferredExportLinkOpenPage(exportToken)), settings);
+    }
+    // /gov/activate/<code> — a nominated applicant's activation link (gov-org Q-27; the nomination letter carries it):
+    // sign-in required; signed out, the code waits for the sign-in or the new account, then opens (_Guard)
+    final activationCode = goActivationCodeFromRoute(settings.name);
+    if (activationCode != null) {
+      if (!context.read<MyAuthProvider>().isAuthenticated) {
+        if (activationCode.isNotEmpty) GoActivationPending.set(activationCode);
+        return _fade(const LoginScreen(), const RouteSettings(name: '/login'));
+      }
+      return _fade(_Guard(child: GoActivationLinkPage(code: activationCode)), settings);
+    }
+    // /gov/space/<org>/<token> — a door QR (gov-org B8, FAC-R21): public, signed in or not; only public calls
+    final spaceLink = goSpaceLinkFromRoute(settings.name);
+    if (spaceLink != null) {
+      return _fade(GoQrReportPage(orgId: spaceLink.$1, token: spaceLink.$2), settings);
+    }
+    // /gov/asset/<org>/<token> — an asset identity QR (gov-org B3, PRW-AC13): public; name, tag and the fault button only
+    final assetLink = goAssetLinkFromRoute(settings.name);
+    if (assetLink != null) {
+      return _fade(GoAssetPublicPage(orgId: assetLink.$1, token: assetLink.$2), settings);
     }
     final link = DeepLinkService.parse(settings.name); // /c/12?ref=5
     if (link != null) {
@@ -1330,6 +1358,7 @@ class _GuardState extends State<_Guard> {
       }
       DeepLinkService.instance.consumePending(); // link opened while logged out
       ExportLinkPending.consume(Navigator.of(context)); // an export share link, likewise
+      GoActivationPending.consume(Navigator.of(context)); // a gov-org activation link (Q-27), likewise
       SignInReturn.consume(); // any other page opened by URL while signed out (D-170)
       if (!ViewAsState.active) {
         // a guest's "book this course" (D-1324): the course and its checkout, once, also after a page reload
