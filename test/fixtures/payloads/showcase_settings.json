@@ -1,0 +1,53 @@
+{
+ "_source": {
+  "route": "GET /api/v1/org/orgs/1/showcase/settings",
+  "uid": 5
+ },
+ "payload": {
+  "enabled": true,
+  "allow_student_submit": true,
+  "require_supervisor": false,
+  "public_page": false,
+  "awards": [
+   {
+    "key": "best_of_year",
+    "label_ar": "مشروع العام",
+    "label_en": "Project of the year"
+   },
+   {
+    "key": "first",
+    "label_ar": "المركز الأول",
+    "label_en": "First place"
+   },
+   {
+    "key": "second",
+    "label_ar": "المركز الثاني",
+    "label_en": "Second place"
+   },
+   {
+    "key": "third",
+    "label_ar": "المركز الثالث",
+    "label_en": "Third place"
+   },
+   {
+    "key": "innovation",
+    "label_ar": "الأكثر ابتكارًا",
+    "label_en": "Most innovative"
+   },
+   {
+    "key": "impact",
+    "label_ar": "أثر مجتمعي",
+    "label_en": "Community impact"
+   },
+   {
+    "key": "mention",
+    "label_ar": "تنويه خاص",
+    "label_en": "Special mention"
+   }
+  ],
+  "max_featured": 8,
+  "video_max_mb": 300,
+  "awards_default": true,
+  "can_edit": false
+ }
+}

@@ -11,6 +11,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 
 import '../../admin/admin_common.dart' show t, toast;
 import '../org_page_header.dart' show OrgPushedPage;
@@ -80,7 +81,7 @@ class ScBoardCard extends StatelessWidget {
         AppSpace.gapXs,
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           AppBadgePill(card.statusLabel, color: card.status == 'approved' ? c.success : (card.status == 'changes' ? c.warning : c.primary)),
-          if (card.recommendedToOrg) AppBadgePill(t('مرشّح للكلية', 'Recommended to the faculty'), color: c.accent, icon: Icons.north_east_rounded),
+          if (card.recommendedToOrg) AppBadgePill(t('مرشّح للكلية', 'Recommended to the faculty'), color: c.accent, icon: DirIcons.northEast),
           if (card.featured) AppBadgePill(scFeaturedLabel(), color: c.warning, icon: Icons.star_rounded),
           for (final a in card.awards) AppBadgePill(a.label, color: c.warning, icon: Icons.workspace_premium_rounded),
         ]),
@@ -275,7 +276,7 @@ class _ScMetaSheetState extends State<ScMetaSheet> {
 
 /// The page: the pushed-page header around [ScCurationView].
 class ScCurationPage extends StatelessWidget {
-  const ScCurationPage({super.key, required this.orgId, this.api, this.canSettings = false});
+  const ScCurationPage({super.key, required this.orgId, this.api, this.canSettings = false, this.reload});
 
   final int orgId;
 
@@ -285,19 +286,24 @@ class ScCurationPage extends StatelessWidget {
   /// The faculty admin: the settings in the More menu.
   final bool canSettings;
 
+  /// Fires a board reload from outside (the live event `showcase_updated`, sc_routes.dart).
+  final Listenable? reload;
+
   @override
   Widget build(BuildContext context) => OrgPushedPage(
+        helpPageId: 'org.showcase.curate',
         title: t('تنظيم المعرض', 'Organize the showcase'),
         subtitle: t('راجع المشاريع المقدّمة وميّز أفضلها في الواجهة', 'Review the submitted projects and feature the best on the front'),
-        child: ScCurationView(api: api ?? RemoteScApi(orgId), canSettings: canSettings),
+        child: ScCurationView(api: api ?? RemoteScApi(orgId), canSettings: canSettings, reload: reload),
       );
 }
 
 class ScCurationView extends StatefulWidget {
-  const ScCurationView({super.key, required this.api, this.canSettings = false});
+  const ScCurationView({super.key, required this.api, this.canSettings = false, this.reload});
 
   final ScApi api;
   final bool canSettings;
+  final Listenable? reload;
 
   @override
   State<ScCurationView> createState() => ScCurationViewState();
@@ -318,7 +324,18 @@ class ScCurationViewState extends State<ScCurationView> {
   @override
   void initState() {
     super.initState();
+    widget.reload?.addListener(_reload);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.reload?.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _reload() {
+    if (mounted && !_loading) _load();
   }
 
   Future<void> _load({bool more = false}) async {
@@ -423,7 +440,7 @@ class ScCurationViewState extends State<ScCurationView> {
   Future<void> _recommend(ScCard c) async {
     final note = await showAppSheet<String>(
       context,
-      (_) => ScNoteSheet(title: t('رشّح للكلية', 'Recommend to the faculty'), confirmLabel: t('ترشيح', 'Recommend'), icon: Icons.north_east_rounded, hint: t('لماذا يستحق مشروعكم الواجهة؟', 'Why does it deserve the front?')),
+      (_) => ScNoteSheet(title: t('رشّح للكلية', 'Recommend to the faculty'), confirmLabel: t('ترشيح', 'Recommend'), icon: DirIcons.northEast, hint: t('لماذا يستحق مشروعكم الواجهة؟', 'Why does it deserve the front?')),
     );
     if (note == null) return;
     await _run(() => widget.api.recommend(c.id, note: note), ok: t('رُشّح المشروع للكلية', 'Recommended to the faculty'));
@@ -450,7 +467,7 @@ class ScCurationViewState extends State<ScCurationView> {
 
   Future<void> _archive(ScCard c) async {
     final yes = await appConfirm(context, message: t('أرشفة «${c.title}»؟ يختفي من المعرض ويمكن استعادته.', 'Archive “${c.title}”? It leaves the showcase and can be restored.'), confirmLabel: t('أرشفة', 'Archive'));
-    if (yes) await _run(() => widget.api.archive(c.id), ok: t('أُرشف المشروع', 'Archived'));
+    if (yes) await _run(() => widget.api.archive(c.id, version: c.version), ok: t('أُرشف المشروع', 'Archived'));
   }
 
   Future<void> _settings() async {
@@ -522,11 +539,11 @@ class ScCurationViewState extends State<ScCurationView> {
             ScCardAction('archive', t('أرشفة', 'Archive'), Icons.inventory_2_outlined, () => _archive(c)),
           ],
         'archived' => [
-            ScCardAction('restore', t('استعادة', 'Restore'), Icons.restore_rounded, () => _run(() => widget.api.restore(c.id), ok: t('استُعيد المشروع', 'Restored')), variant: AppButtonVariant.primary),
+            ScCardAction('restore', t('استعادة', 'Restore'), Icons.restore_rounded, () => _run(() => widget.api.restore(c.id, version: c.version), ok: t('استُعيد المشروع', 'Restored')), variant: AppButtonVariant.primary),
           ],
         _ => [
             ScCardAction('feature', t('ميّز في الواجهة', 'Feature on the front'), Icons.star_rounded, () => _feature(c), variant: AppButtonVariant.primary),
-            if (_column == 'published' && !c.recommendedToOrg) ScCardAction('recommend', t('رشّح للكلية', 'Recommend to the faculty'), Icons.north_east_rounded, () => _recommend(c)),
+            if (_column == 'published' && !c.recommendedToOrg) ScCardAction('recommend', t('رشّح للكلية', 'Recommend to the faculty'), DirIcons.northEast, () => _recommend(c)),
             ScCardAction('meta', t('تعديل البيانات', 'Edit data'), Icons.edit_rounded, () => _editMeta(c)),
             ScCardAction('archive', t('أرشفة', 'Archive'), Icons.inventory_2_outlined, () => _archive(c)),
           ],

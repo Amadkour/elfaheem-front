@@ -144,7 +144,7 @@ void main() {
               home: RepaintBoundary(
                 key: const ValueKey('shot'),
                 child: page == 'vitrine'
-                    ? ScVitrinePage(api: api, orgName: _l(('كلية الحاسبات والمعلومات', 'Faculty of Computers')), onAdd: () {})
+                    ? ScVitrinePage(api: api, orgName: _l(('كلية الحاسبات والمعلومات', 'Faculty of Computers')), onAdd: () async {})
                     : ScProjectPage(api: api, projectId: 10, orgId: 1, onEdit: (_) {}),
               ),
             ),

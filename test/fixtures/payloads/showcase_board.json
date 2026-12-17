@@ -1,0 +1,78 @@
+{
+ "_source": {
+  "route": "GET /api/v1/org/orgs/1/showcase/board?column=recommended",
+  "uid": 4
+ },
+ "payload": {
+  "counts": {
+   "review": 0,
+   "changes": 1,
+   "recommended": 1,
+   "published": 2,
+   "archived": 0
+  },
+  "items": [
+   {
+    "id": 3,
+    "title": "تطبيق صحي",
+    "summary": "متابعة المرضى",
+    "cover_thumb_url": "https://files.test/showcase/1/2026/3.thumb.webp",
+    "year": 2026,
+    "year_label": "2026/2027",
+    "program": {
+     "id": 1,
+     "name_ar": "علوم الحاسب",
+     "name_en": "Computer Science"
+    },
+    "level": {
+     "key": "4",
+     "label_ar": "الفرقة الرابعة",
+     "label_en": "Year 4"
+    },
+    "tags": [],
+    "team": {
+     "count": 1,
+     "names": [
+      "s4"
+     ],
+     "line_ar": "طالب واحد",
+     "line_en": "One student"
+    },
+    "awards": [
+     {
+      "key": "best_of_year",
+      "label_ar": "مشروع العام",
+      "label_en": "Project of the year",
+      "scope": "program",
+      "year": 2026
+     }
+    ],
+    "featured": true,
+    "likes_count": 0,
+    "saves_count": 0,
+    "views_count": 0,
+    "liked": false,
+    "saved": false,
+    "approved_at": "2026-12-17T18:35:06.821681",
+    "status": "approved",
+    "stage": null,
+    "status_ar": "منشور",
+    "status_en": "Published",
+    "origin": "self",
+    "version": 3,
+    "updated_at": "2026-12-17T18:35:06.824205",
+    "review": {
+     "submitted_at": "2026-12-17T18:35:06.570255",
+     "supervisor": null,
+     "endorsed": false,
+     "decision_note": null,
+     "recommended_to_org": true,
+     "recommended_at": "2026-12-17T18:35:09.062521",
+     "recommended_note": "ثانية",
+     "has_department": true
+    }
+   }
+  ],
+  "next_cursor": null
+ }
+}

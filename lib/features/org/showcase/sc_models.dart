@@ -63,6 +63,7 @@ class ScMember {
     this.showName = true,
     this.consent = 'pending',
     this.levelLabel,
+    this.hidden = false,
   });
 
   final int userId;
@@ -76,10 +77,13 @@ class ScMember {
   final String consent;
   final String? levelLabel;
 
+  /// The server masked this member for me (`hidden: true`, no user id, the name is «عضو في الفريق»).
+  final bool hidden;
+
   bool get isStudent => kind != 'supervisor';
 
-  /// The name may be drawn: the member allowed it AND the server sent one.
-  bool get nameShown => showName && name.trim().isNotEmpty;
+  /// The name may be drawn: the member allowed it, the server did not mask it, and it sent one.
+  bool get nameShown => showName && !hidden && name.trim().isNotEmpty;
 
   /// What to write for this person: their name, or «عضو في الفريق».
   String get displayName => nameShown ? name.trim() : t('عضو في الفريق', 'A team member');
@@ -87,15 +91,18 @@ class ScMember {
   factory ScMember.fromJson(dynamic json) {
     final j = asMap(json);
     final shown = j['show_name'] is bool ? j['show_name'] as bool : true;
+    final hidden = asBool(j['hidden']);
+    // a hidden name never reaches the model, even when the server sends it to the team (a PATCH re-sends ids only)
     return ScMember(
       userId: asInt(j['user_id'] ?? j['id']),
-      name: shown ? asStr(j['name']) : '',
-      avatar: asStrOrNull(j['avatar']),
+      name: hidden || !shown ? '' : asStr(j['name']),
+      avatar: hidden ? null : asStrOrNull(j['avatar']),
       kind: asStr(j['kind'], 'student'),
       roleLabel: asStr(j['role_label']),
-      showName: shown,
+      showName: shown && !hidden,
       consent: asStr(j['consent'], 'pending'),
       levelLabel: asStrOrNull(j['level_label']),
+      hidden: hidden,
     );
   }
 
@@ -122,6 +129,32 @@ String scTeamLine(List<ScMember> students, {int max = 2}) {
       countText(rest,
           ar1: 'عضو آخر', ar2: 'عضوين آخرين', arFew: '{n} أعضاء آخرين', arMany: '{n} عضوًا آخرين',
           en1: '1 other', en: '{n} others');
+}
+
+/// The masked name the server writes for a hidden member (both languages).
+const scHiddenNames = {'عضو في الفريق', 'Team member'};
+
+/// The card's student team. The server sends `team: {count, names[≤6], line_ar, line_en}` (masked names read
+/// «عضو في الفريق»); the names become members and hidden ones pad the list up to `count`, so [scTeamLine] counts
+/// right. A list of member maps (an older answer, the fake) is read as members.
+List<ScMember> scCardStudents(dynamic team) {
+  if (team is List) {
+    return [for (final m in asMapList(team)) ScMember.fromJson(m)].where((m) => m.isStudent).toList();
+  }
+  final j = asMap(team);
+  if (j.isEmpty) return const [];
+  final names = _strings(j['names']);
+  final out = [
+    for (final n in names)
+      scHiddenNames.contains(n.trim())
+          ? const ScMember(userId: 0, showName: false, hidden: true, consent: 'accepted')
+          : ScMember(userId: 0, name: n, consent: 'accepted'),
+  ];
+  final count = asInt(j['count'], out.length);
+  while (out.length < count) {
+    out.add(const ScMember(userId: 0, showName: false, hidden: true, consent: 'accepted'));
+  }
+  return out;
 }
 
 // ── cards ───────────────────────────────────────────────────────────────────
@@ -207,20 +240,24 @@ class ScCard {
 
   factory ScCard.fromJson(dynamic json) {
     final j = asMap(json);
-    final team = asMapList(j['team'] ?? j['members']);
-    final students = [for (final m in team) ScMember.fromJson(m)].where((m) => m.isStudent).toList();
-    final sup = asMap(j['supervisor']);
+    final review = asMap(j['review']);
+    final students = scCardStudents(j['team'] ?? j['members']);
+    final sup = asMap(j['supervisor'] ?? review['supervisor']);
     final program = asMap(j['program']);
+    final level = j['level'] is Map ? asMap(j['level']) : const <String, dynamic>{};
     final cover = j['cover'];
     return ScCard(
       id: asInt(j['id']),
       title: asStr(j['title']),
       summary: asStr(j['summary']),
-      coverUrl: asStrOrNull(j['cover_url'] ?? j['cover_thumb'] ?? (cover is String ? cover : asMap(cover)['thumb_url'])),
+      coverUrl: asStrOrNull(j['cover_thumb_url'] ??
+          j['cover_url'] ??
+          j['cover_thumb'] ??
+          (cover is String ? cover : asMap(cover)['thumb_url'])),
       programId: _intOrNull(j['program_id'] ?? program['id']),
       programTitle: _bi(j, 'program_title', program),
-      levelKey: asStr(j['level_key']),
-      levelLabel: asStr(j['level_label'] ?? j['level']),
+      levelKey: asStr(level['key'] ?? j['level_key']),
+      levelLabel: level.isNotEmpty ? _bi(level, 'label') : asStr(j['level_label'] ?? (j['level'] is String ? j['level'] : null)),
       year: asInt(j['year']),
       tags: _strings(j['tags']),
       likesCount: asInt(j['likes_count']),
@@ -237,10 +274,10 @@ class ScCard {
       hideNames: asBool(j['hide_names']),
       supervisorName: asStrOrNull(sup['name'] ?? j['supervisor_name']),
       hasSupervisor: sup.isNotEmpty || j['supervisor_id'] != null || asBool(j['has_supervisor']),
-      recommendedToOrg: asBool(j['recommended_to_org']),
-      submittedAt: scDate(j['submitted_at']),
+      recommendedToOrg: asBool(j['recommended_to_org'] ?? review['recommended_to_org']),
+      submittedAt: scDate(j['submitted_at'] ?? review['submitted_at']),
       approvedAt: scDate(j['approved_at']),
-      decisionNote: asStr(j['decision_note']),
+      decisionNote: asStr(j['decision_note'] ?? review['decision_note']),
       version: asInt(j['version'], 1),
       pendingConsents: asInt(j['pending_consents']),
     );
@@ -422,6 +459,10 @@ class ScMe {
     this.canEndorse = false,
     this.canCurate = false,
     this.myConsent = '',
+    this.canSubmit = false,
+    this.canWithdraw = false,
+    this.canDelete = false,
+    this.isTeam = false,
   });
 
   final bool liked;
@@ -432,8 +473,14 @@ class ScMe {
 
   /// `pending` · `accepted` · `declined`, empty when I am not on the team.
   final String myConsent;
+  final bool canSubmit;
+  final bool canWithdraw;
+  final bool canDelete;
 
-  bool get onTeam => myConsent.isNotEmpty;
+  /// The creator, a student on the team or a supervisor (`is_team`).
+  final bool isTeam;
+
+  bool get onTeam => isTeam || myConsent.isNotEmpty;
 
   factory ScMe.fromJson(dynamic json) {
     final j = asMap(json);
@@ -444,6 +491,10 @@ class ScMe {
       canEndorse: asBool(j['can_endorse']),
       canCurate: asBool(j['can_curate']),
       myConsent: asStr(j['my_consent']),
+      canSubmit: asBool(j['can_submit']),
+      canWithdraw: asBool(j['can_withdraw']),
+      canDelete: asBool(j['can_delete']),
+      isTeam: asBool(j['is_team']),
     );
   }
 }
@@ -492,7 +543,9 @@ class ScProject {
   factory ScProject.fromJson(dynamic json) {
     final j = asMap(json);
     final card = ScCard.fromJson(j);
-    final members = [for (final m in asMapList(j['team'] ?? j['members'])) ScMember.fromJson(m)];
+    final members = [
+      for (final m in asMapList(j['team_members'] ?? (j['team'] is List ? j['team'] : null) ?? j['members'])) ScMember.fromJson(m)
+    ];
     final course = asMap(j['course']);
     final sup = j['supervisor'] is Map ? [ScMember.fromJson({...asMap(j['supervisor']), 'kind': 'supervisor'})] : <ScMember>[];
     return ScProject(
@@ -684,15 +737,23 @@ String scSortLabel(String sort) => switch (sort) {
 // ── main page, browse, mine ─────────────────────────────────────────────────
 
 class ScFacet {
-  const ScFacet({this.id, this.key = '', this.title = ''});
+  const ScFacet({this.id, this.key = '', this.title = '', this.count = 0});
 
   final int? id;
   final String key;
   final String title;
 
+  /// Published projects with this value.
+  final int count;
+
+  /// Programs `{id, name_ar, name_en, count}`, levels `{key, label_ar, label_en, count}`.
   factory ScFacet.fromJson(dynamic json) {
     final j = asMap(json);
-    return ScFacet(id: _intOrNull(j['id']), key: asStr(j['key']), title: _bi(j, 'title', {'name': j['name'] ?? j['label'] ?? j['key']}));
+    String title = _bi(j, 'title');
+    if (title.isEmpty) title = _bi(j, 'name');
+    if (title.isEmpty) title = _bi(j, 'label');
+    if (title.isEmpty) title = asStr(j['key']);
+    return ScFacet(id: _intOrNull(j['id']), key: asStr(j['key']), title: title, count: asInt(j['count']));
   }
 }
 
@@ -729,6 +790,7 @@ class ScSettings {
     this.maxFeatured = 8,
     this.videoMaxMb = 300,
     this.awards = const [],
+    this.canEdit = false,
   });
 
   final bool enabled;
@@ -738,6 +800,9 @@ class ScSettings {
   final int maxFeatured;
   final int videoMaxMb;
   final List<ScAward> awards;
+
+  /// `GET S/settings` only: the faculty-wide curator who may save them (not sent back).
+  final bool canEdit;
 
   factory ScSettings.fromJson(dynamic json) {
     final j = asMap(json);
@@ -751,6 +816,7 @@ class ScSettings {
       maxFeatured: asInt(j['max_featured'], 8),
       videoMaxMb: asInt(j['video_max_mb'], 300),
       awards: [for (final a in (j['awards'] is List ? j['awards'] as List : const [])) ScAward.fromJson(a)],
+      canEdit: asBool(j['can_edit']),
     );
   }
 
@@ -782,6 +848,7 @@ class ScSettings {
         maxFeatured: maxFeatured ?? this.maxFeatured,
         videoMaxMb: videoMaxMb ?? this.videoMaxMb,
         awards: awards ?? this.awards,
+        canEdit: canEdit,
       );
 }
 
@@ -852,8 +919,13 @@ class ScHome {
       shelves: [for (final s in asMapList(j['shelves'])) ScShelf.fromJson(s)],
       programs: facets(f['programs']),
       levels: facets(f['levels']),
-      years: [for (final y in (f['years'] is List ? f['years'] as List : const [])) asInt(y)]..removeWhere((y) => y <= 0),
-      tags: _strings(f['tags']),
+      // years `{year, label, count}`, tags `{tag, count}` (plain values are read too)
+      years: [for (final y in (f['years'] is List ? f['years'] as List : const [])) asInt(y is Map ? y['year'] : y)]
+        ..removeWhere((y) => y <= 0),
+      tags: [
+        for (final g in (f['tags'] is List ? f['tags'] as List : const []))
+          if (g != null) g is Map ? asStr(g['tag']) : '$g'
+      ]..removeWhere((g) => g.isEmpty),
       awards: [for (final a in (f['awards'] is List ? f['awards'] as List : const [])) ScAward.fromJson(a)],
       totalProjects: asInt(totals['projects']),
       totalPrograms: asInt(totals['programs']),
@@ -1063,6 +1135,10 @@ class ScHighlight {
     this.awardKey = '',
     this.note = '',
     this.position = 0,
+    this.awardLabelAr,
+    this.awardLabelEn,
+    this.visible = true,
+    this.canEdit = true,
   });
 
   final int id;
@@ -1076,11 +1152,22 @@ class ScHighlight {
   final String awardKey;
   final String note;
   final int position;
+  final String? awardLabelAr;
+  final String? awardLabelEn;
 
-  ScAward? get award => awardKey.isEmpty ? null : ScAward(key: awardKey);
+  /// False while the project is not published (consent withdrawn, archived): kept, shown nowhere.
+  final bool visible;
+
+  /// False for a department curator looking at a faculty (`org`) highlight.
+  final bool canEdit;
+
+  ScAward? get award => awardKey.isEmpty
+      ? null
+      : ScAward(key: awardKey, labelAr: awardLabelAr, labelEn: awardLabelEn, scope: scope, year: year);
 
   factory ScHighlight.fromJson(dynamic json) {
     final j = asMap(json);
+    final award = asMap(j['award']);
     return ScHighlight(
       id: asInt(j['id']),
       card: ScCard.fromJson(j['project'] is Map ? j['project'] : j),
@@ -1091,6 +1178,10 @@ class ScHighlight {
       awardKey: asStr(j['award_key']),
       note: asStr(j['note']),
       position: asInt(j['position']),
+      awardLabelAr: asStrOrNull(award['label_ar']),
+      awardLabelEn: asStrOrNull(award['label_en']),
+      visible: j['visible'] is bool ? j['visible'] as bool : true,
+      canEdit: j['can_edit'] is bool ? j['can_edit'] as bool : true,
     );
   }
 }

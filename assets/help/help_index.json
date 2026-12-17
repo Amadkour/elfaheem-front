@@ -606,6 +606,22 @@
    "org_member"
   ],
   [
+   "org.showcase.curate",
+   "org_admin"
+  ],
+  [
+   "org.showcase.curate",
+   "org_member"
+  ],
+  [
+   "org.showcase.submit",
+   "org_member"
+  ],
+  [
+   "org.showcase",
+   "org_member"
+  ],
+  [
    "org.students.file",
    "org_admin"
   ],

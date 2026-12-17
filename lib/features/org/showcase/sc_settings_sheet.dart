@@ -50,7 +50,7 @@ class _ScSettingsSheetState extends State<ScSettingsSheet> {
         icon: const Icon(Icons.remove_circle_outline_rounded),
       ),
       SizedBox(
-        width: 64,
+        width: AppSpace.xxxl,
         child: Text(unit == null ? '$value' : '$value $unit', textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
       ),
       IconButton(

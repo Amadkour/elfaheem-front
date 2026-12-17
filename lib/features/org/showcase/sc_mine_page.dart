@@ -173,7 +173,7 @@ class ScMineBody extends StatelessWidget {
 }
 
 class ScMinePage extends StatefulWidget {
-  const ScMinePage({super.key, required this.api, this.settings = const ScSettings(), this.userId, this.onOpen});
+  const ScMinePage({super.key, required this.api, this.settings = const ScSettings(), this.userId, this.onOpen, this.reload});
 
   final ScApi api;
   final ScSettings settings;
@@ -181,6 +181,9 @@ class ScMinePage extends StatefulWidget {
 
   /// Opens a published project's page (F2's page; the integration package wires it).
   final void Function(ScCard card)? onOpen;
+
+  /// Fires a reload from outside (the live event `showcase_updated`, sc_routes.dart).
+  final Listenable? reload;
 
   @override
   State<ScMinePage> createState() => _ScMinePageState();
@@ -194,7 +197,14 @@ class _ScMinePageState extends State<ScMinePage> {
   @override
   void initState() {
     super.initState();
+    widget.reload?.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.reload?.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -244,6 +254,7 @@ class _ScMinePageState extends State<ScMinePage> {
   Widget build(BuildContext context) {
     final canSubmit = widget.settings.allowSubmit;
     return OrgPushedPage(
+      helpPageId: 'org.showcase.submit',
       title: t('مشاريعي', 'My projects'),
       subtitle: t('معرض المشاريع', 'Projects showcase'),
       width: AppWidth.content,

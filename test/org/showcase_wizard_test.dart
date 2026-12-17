@@ -120,7 +120,7 @@ void main() {
     var p = await api.create(scDraftForStep(0, const ScWizardInput(title: 'مشروع', summary: 'نبذة', year: 2026))!);
     await api.uploadMedia(p.id, name: 'c.png', bytes: Uint8List(5), cover: true);
     p = await api.update(p.id, ScDraft(team: const [ScMember(userId: 5, name: 'علي', consent: 'accepted')], version: p.card.version));
-    final sent = await api.submit(p.id);
+    final sent = await api.submit(p.id, version: p.card.version);
     expect(sent.card.status, 'submitted');
   });
 }

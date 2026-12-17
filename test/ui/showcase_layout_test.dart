@@ -105,7 +105,7 @@ void main() {
 
   testWidgets('vitrine', (tester) async {
     final api = await _api();
-    await expectNoLayoutErrors(tester, () => ScVitrinePage(api: api, orgName: 'كلية الحاسبات والمعلومات بجامعة المنوفية', onAdd: () {}),
+    await expectNoLayoutErrors(tester, () => ScVitrinePage(api: api, orgName: 'كلية الحاسبات والمعلومات بجامعة المنوفية', onAdd: () async {}),
         scaffold: false);
   });
 
@@ -120,7 +120,7 @@ void main() {
 
   testWidgets('vitrine, empty', (tester) async {
     final api = await _api(empty: true);
-    await expectNoLayoutErrors(tester, () => ScVitrinePage(api: api, orgName: 'FCI', onAdd: () {}), scaffold: false);
+    await expectNoLayoutErrors(tester, () => ScVitrinePage(api: api, orgName: 'FCI', onAdd: () async {}), scaffold: false);
   });
 
   testWidgets('vitrine, loading', (tester) async {

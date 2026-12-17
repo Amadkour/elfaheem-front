@@ -1,0 +1,62 @@
+{
+ "_source": {
+  "route": "GET /api/v1/org/public/1/showcase/mine",
+  "uid": 12
+ },
+ "payload": {
+  "projects": [],
+  "consents": [
+   {
+    "id": 1,
+    "title": "نظام ري ذكي",
+    "summary": "حساسات رطوبة وطاقة شمسية",
+    "cover_thumb_url": null,
+    "year": 2026,
+    "year_label": "2026/2027",
+    "program": {
+     "id": 1,
+     "name_ar": "علوم الحاسب",
+     "name_en": "Computer Science"
+    },
+    "level": {
+     "key": "4",
+     "label_ar": "الفرقة الرابعة",
+     "label_en": "Year 4"
+    },
+    "tags": [
+     "IoT",
+     "زراعة"
+    ],
+    "team": {
+     "count": 2,
+     "names": [
+      "s1",
+      "عضو في الفريق"
+     ],
+     "line_ar": "فريق من طالبين",
+     "line_en": "A team of 2 students"
+    },
+    "awards": [],
+    "featured": false,
+    "likes_count": 0,
+    "saves_count": 0,
+    "views_count": 0,
+    "liked": false,
+    "saved": false,
+    "approved_at": null,
+    "status": "draft",
+    "stage": null,
+    "status_ar": "مسودة",
+    "status_en": "Draft",
+    "origin": "self",
+    "version": 2,
+    "updated_at": "2026-12-17T18:34:16.426072",
+    "role_label": "مطوّر",
+    "show_name": true,
+    "invited_by": "s1"
+   }
+  ],
+  "to_endorse": [],
+  "saved": []
+ }
+}

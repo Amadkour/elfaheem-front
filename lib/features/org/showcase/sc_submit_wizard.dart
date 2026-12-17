@@ -147,6 +147,7 @@ class ScSubmitWizardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OrgPushedPage(
+        helpPageId: 'org.showcase.submit',
         title: nominate ? t('رشّح مشروعًا', 'Nominate a project') : t('أضف مشروعك', 'Add your project'),
         subtitle: t('معرض المشاريع', 'Projects showcase'),
         width: AppWidth.form,
@@ -329,7 +330,7 @@ class _ScSubmitWizardState extends State<ScSubmitWizard> {
       _problem = null;
       _busy = true;
     });
-    final sent = await _run<ScProject>(() => _api.submit(p.id), ok: t('أُرسل المشروع للمراجعة', 'The project was sent for review'));
+    final sent = await _run<ScProject>(() => _api.submit(p.id, version: p.card.version), ok: t('أُرسل المشروع للمراجعة', 'The project was sent for review'));
     if (!mounted) return;
     setState(() => _busy = false);
     if (sent == null) return;

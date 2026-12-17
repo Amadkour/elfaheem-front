@@ -1,0 +1,223 @@
+{
+ "_source": {
+  "route": "GET /api/v1/org/public/1/showcase/projects/1",
+  "uid": 15
+ },
+ "payload": {
+  "id": 1,
+  "title": "نظام ري",
+  "summary": "ملخص",
+  "cover_thumb_url": "https://files.test/fake:showcase/1/2026/d098fb5aa48a4bda98e6bd397a47327c.thumb.webp",
+  "year": 2026,
+  "year_label": "2026/2027",
+  "program": {
+   "id": 1,
+   "name_ar": "علوم الحاسب",
+   "name_en": "Computer Science"
+  },
+  "level": {
+   "key": "4",
+   "label_ar": "الفرقة الرابعة",
+   "label_en": "Year 4"
+  },
+  "tags": [],
+  "team": {
+   "count": 2,
+   "names": [
+    "s1",
+    "عضو في الفريق"
+   ],
+   "line_ar": "فريق من طالبين",
+   "line_en": "A team of 2 students"
+  },
+  "awards": [],
+  "featured": false,
+  "likes_count": 0,
+  "saves_count": 0,
+  "views_count": 0,
+  "liked": false,
+  "saved": false,
+  "approved_at": null,
+  "status": "approved",
+  "stage": null,
+  "status_ar": "منشور",
+  "status_en": "Published",
+  "origin": "self",
+  "version": 1,
+  "updated_at": "2026-12-17T18:35:44.818295",
+  "description": "",
+  "visibility": "org",
+  "hide_names": false,
+  "links": [],
+  "course": null,
+  "supervisor": null,
+  "team_members": [
+   {
+    "user_id": 11,
+    "name": "s1",
+    "avatar": null,
+    "kind": "student",
+    "role_label": null,
+    "hidden": false
+   },
+   {
+    "user_id": null,
+    "name": "عضو في الفريق",
+    "avatar": null,
+    "kind": "student",
+    "role_label": null,
+    "hidden": true
+   }
+  ],
+  "media": [
+   {
+    "id": 1,
+    "kind": "image",
+    "name": "تقرير.jpg",
+    "caption": null,
+    "position": 0,
+    "is_cover": true,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/d098fb5aa48a4bda98e6bd397a47327c.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/d098fb5aa48a4bda98e6bd397a47327c.jpg"
+   },
+   {
+    "id": 2,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 1,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/33cbb870e14e4ef0bee64ce6d0e90c01.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/33cbb870e14e4ef0bee64ce6d0e90c01.png"
+   },
+   {
+    "id": 3,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 2,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/2ac881cbce4641dda612d5856e07de2e.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/2ac881cbce4641dda612d5856e07de2e.png"
+   },
+   {
+    "id": 4,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 3,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/fa0d02fa0ec64af49dd7ae3e44b2b094.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/fa0d02fa0ec64af49dd7ae3e44b2b094.png"
+   },
+   {
+    "id": 5,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 4,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/9a26b52155ca49a38cfe039512a93c59.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/9a26b52155ca49a38cfe039512a93c59.png"
+   },
+   {
+    "id": 6,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 5,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/1100b85b38ef45e59d2a2e04c9320b15.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/1100b85b38ef45e59d2a2e04c9320b15.png"
+   },
+   {
+    "id": 7,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 6,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/6e662d62fa7b4be09c11504613d2dfed.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/6e662d62fa7b4be09c11504613d2dfed.png"
+   },
+   {
+    "id": 8,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 7,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/a76a316be92d4efea47f2b9585679ca1.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/a76a316be92d4efea47f2b9585679ca1.png"
+   },
+   {
+    "id": 9,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 8,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/f24bf6a075854c6baed87be54952a453.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/f24bf6a075854c6baed87be54952a453.png"
+   },
+   {
+    "id": 10,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 9,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/3643341aa2674d48b19b0f32e0d7ed15.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/3643341aa2674d48b19b0f32e0d7ed15.png"
+   },
+   {
+    "id": 11,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 10,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/3106902eacbd43aa878682f669d5808e.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/3106902eacbd43aa878682f669d5808e.png"
+   },
+   {
+    "id": 12,
+    "kind": "image",
+    "name": "a.png",
+    "caption": null,
+    "position": 11,
+    "is_cover": false,
+    "thumb_url": "https://files.test/fake:showcase/1/2026/3d3eb6e518c2424489043c39826d731a.thumb.webp",
+    "url": "https://files.test/fake:showcase/1/2026/3d3eb6e518c2424489043c39826d731a.png"
+   },
+   {
+    "id": 13,
+    "kind": "pdf",
+    "name": "doc.pdf",
+    "caption": null,
+    "position": 12,
+    "is_cover": false,
+    "thumb_url": null,
+    "url": "https://files.test/fake:showcase/1/2026/38105c418e6e4cc0ad0756996758d7c1.pdf"
+   }
+  ],
+  "highlights": [],
+  "evaluation": null,
+  "decision_note": null,
+  "recommended_to_org": false,
+  "related": [],
+  "timeline": null,
+  "me": {
+   "liked": false,
+   "saved": false,
+   "can_edit": false,
+   "can_submit": false,
+   "can_withdraw": false,
+   "can_delete": false,
+   "can_endorse": false,
+   "can_curate": false,
+   "my_consent": null,
+   "is_team": false
+  }
+ }
+}

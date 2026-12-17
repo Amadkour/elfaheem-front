@@ -250,7 +250,7 @@ void main() {
       final api = FakeScApi(canCurate: true);
       final p = await api.create(ScDraft(title: 'ع', summary: 'م', team: [const ScMember(userId: 1, name: 'a', consent: 'pending')]));
       await api.uploadMedia(p.id, name: 'c.png', bytes: Uint8List(3), cover: true);
-      await expectLater(api.submit(p.id), throwsA(isA<ApiException>().having((e) => e.code, 'code', 'consent_pending')));
+      await expectLater(api.submit(p.id, version: p.card.version), throwsA(isA<ApiException>().having((e) => e.code, 'code', 'consent_pending')));
     });
 
     test('the project of the year is unique per scope and year', () async {
@@ -279,6 +279,9 @@ void main() {
         'feature_disabled', 'org_forbidden', 'project_not_found', 'not_editable', 'consent_pending', 'cover_required', 'team_required',
         'own_project', 'already_decided', 'stale_version', 'award_taken', 'media_limit', 'media_type', 'media_too_large', 'link_invalid',
         'supervisor_invalid', 'member_invalid', 'submit_closed',
+        // I1: the rest of SHOWCASE_CONTRACT.md (B1 422s / 403s, B2 storage, B3 curation)
+        'fields_required', 'supervisor_required', 'note_required', 'bad_value', 'not_team', 'not_supervisor', 'not_member',
+        'not_published', 'highlight_not_found', 'storage_unavailable',
       ];
       for (final lang in ['ar', 'en']) {
         AppConfig.lang = lang;

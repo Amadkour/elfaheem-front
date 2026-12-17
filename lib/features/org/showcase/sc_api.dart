@@ -25,8 +25,9 @@ abstract class ScApi {
   Future<List<ScPerson>> people(String q, {String role = 'student'});
   Future<ScProject> create(ScDraft draft);
   Future<ScProject> update(int id, ScDraft draft);
-  Future<ScProject> submit(int id);
-  Future<ScProject> withdraw(int id);
+  /// [version] is the project's CAS version (`stale_version` / `already_decided` when it moved on).
+  Future<ScProject> submit(int id, {required int version});
+  Future<ScProject> withdraw(int id, {required int version});
   Future<void> deleteDraft(int id);
   Future<ScProject> consent(int id, {required bool accept, bool showName = true, bool publicOk = false});
   Future<ScProject> endorse(int id, {required bool endorse, String note = '', ScEvaluation? evaluation, required int version});
@@ -45,8 +46,8 @@ abstract class ScApi {
   // ── staff side ───────────────────────────────────────────────────────────
   Future<ScBoard> board(String column, {int? programId, String? cursor});
   Future<ScProject> decide(int id, {required String decision, String note = '', required int version});
-  Future<ScProject> archive(int id);
-  Future<ScProject> restore(int id);
+  Future<ScProject> archive(int id, {required int version});
+  Future<ScProject> restore(int id, {required int version});
   Future<ScProject> saveMeta(int id, {int? programId, String? levelKey, int? year, List<String>? tags, int? courseId});
   Future<ScProject> recommend(int id, {String note = ''});
   Future<List<ScHighlight>> highlights(ScScope scope);
@@ -115,10 +116,12 @@ class RemoteScApi implements ScApi {
       ScProject.fromJson(await _api.patch('$_m/projects/$id', body: draft.toBody()));
 
   @override
-  Future<ScProject> submit(int id) async => ScProject.fromJson(await _api.post('$_m/projects/$id/submit'));
+  Future<ScProject> submit(int id, {required int version}) async =>
+      ScProject.fromJson(await _api.post('$_m/projects/$id/submit', body: {'version': version}));
 
   @override
-  Future<ScProject> withdraw(int id) async => ScProject.fromJson(await _api.post('$_m/projects/$id/withdraw'));
+  Future<ScProject> withdraw(int id, {required int version}) async =>
+      ScProject.fromJson(await _api.post('$_m/projects/$id/withdraw', body: {'version': version}));
 
   @override
   Future<void> deleteDraft(int id) async {
@@ -148,31 +151,33 @@ class RemoteScApi implements ScApi {
 
   @override
   Future<ScPresign> presignVideo(int projectId, {required String filename, required String contentType, required int size}) async =>
-      ScPresign.fromJson(await _api.post('$_m/projects/$projectId/media/presign',
-          body: {'filename': filename, 'content_type': contentType, 'size': size}));
+      ScPresign.fromJson(await _api.post('$_m/media/presign',
+          body: {'project_id': projectId, 'filename': filename, 'content_type': contentType, 'size': size}));
 
   @override
   Future<ScMedia> confirmVideo(int projectId, {required String objectKey, required String name}) async =>
-      ScMedia.fromJson(await _api.post('$_m/projects/$projectId/media/confirm', body: {'object_key': objectKey, 'name': name}));
+      ScMedia.fromJson(
+          await _api.post('$_m/media/confirm', body: {'project_id': projectId, 'object_key': objectKey, 'name': name}));
 
   @override
   Future<ScMedia> updateMedia(int projectId, int mediaId, {String? caption, bool? isCover}) async =>
-      ScMedia.fromJson(await _api.patch('$_m/projects/$projectId/media/$mediaId',
-          body: {if (caption != null) 'caption': caption, if (isCover != null) 'is_cover': isCover}));
+      ScMedia.fromJson(await _api.patch('$_m/media/$mediaId',
+          body: {'project_id': projectId, if (caption != null) 'caption': caption, if (isCover != null) 'is_cover': isCover}));
 
   @override
   Future<void> reorderMedia(int projectId, List<int> ids) async {
-    await _api.put('$_m/projects/$projectId/media/order', body: {'ids': ids});
+    await _api.put('$_m/media/order', body: {'project_id': projectId, 'ids': ids});
   }
 
   @override
   Future<void> deleteMedia(int projectId, int mediaId) async {
-    await _api.delete('$_m/projects/$projectId/media/$mediaId');
+    await _api.delete('$_m/media/$mediaId', queryParams: {'project_id': '$projectId'});
   }
 
   @override
   Future<String> mediaLink(int projectId, int mediaId, {bool inline = true}) async {
-    final r = asMap(await _api.get('$_m/projects/$projectId/media/$mediaId/link', queryParams: {if (inline) 'inline': '1'}));
+    final r = asMap(await _api.get('$_m/media/$mediaId/link',
+        queryParams: {'project_id': '$projectId', if (inline) 'inline': '1'}));
     return '${r['url'] ?? r['link'] ?? ''}';
   }
 
@@ -187,10 +192,12 @@ class RemoteScApi implements ScApi {
       ScProject.fromJson(await _api.post('$_s/projects/$id/decide', body: {'decision': decision, 'note': note, 'version': version}));
 
   @override
-  Future<ScProject> archive(int id) async => ScProject.fromJson(await _api.post('$_s/projects/$id/archive'));
+  Future<ScProject> archive(int id, {required int version}) async =>
+      ScProject.fromJson(await _api.post('$_s/projects/$id/archive', body: {'version': version}));
 
   @override
-  Future<ScProject> restore(int id) async => ScProject.fromJson(await _api.post('$_s/projects/$id/restore'));
+  Future<ScProject> restore(int id, {required int version}) async =>
+      ScProject.fromJson(await _api.post('$_s/projects/$id/restore', body: {'version': version}));
 
   @override
   Future<ScProject> saveMeta(int id, {int? programId, String? levelKey, int? year, List<String>? tags, int? courseId}) async =>
@@ -213,14 +220,17 @@ class RemoteScApi implements ScApi {
   }
 
   @override
-  Future<ScHighlight> addHighlight(int projectId, ScScope scope, {String? awardKey, String note = '', bool replace = false}) async =>
-      ScHighlight.fromJson(await _api.post('$_s/highlights', body: {
-        'project_id': projectId,
-        ...scope.toBody(),
-        if (awardKey != null && awardKey.isNotEmpty) 'award_key': awardKey,
-        'note': note,
-        if (replace) 'replace': true,
-      }));
+  Future<ScHighlight> addHighlight(int projectId, ScScope scope, {String? awardKey, String note = '', bool replace = false}) async {
+    // → {highlight, replaced_project_id, items}
+    final r = asMap(await _api.post('$_s/highlights', body: {
+      'project_id': projectId,
+      ...scope.toBody(),
+      if (awardKey != null && awardKey.isNotEmpty) 'award_key': awardKey,
+      'note': note,
+      if (replace) 'replace': true,
+    }));
+    return ScHighlight.fromJson(r['highlight'] is Map ? r['highlight'] : r);
+  }
 
   @override
   Future<void> removeHighlight(int id) async {
@@ -440,7 +450,7 @@ class FakeScApi implements ScApi {
   }
 
   @override
-  Future<ScProject> submit(int id) async {
+  Future<ScProject> submit(int id, {required int version}) async {
     log.add('submit:$id');
     final p = _get(id);
     final c = p.card;
@@ -452,7 +462,7 @@ class FakeScApi implements ScApi {
   }
 
   @override
-  Future<ScProject> withdraw(int id) async => _patchCard(id, (x) => x.copyWith(status: 'draft', stage: ''));
+  Future<ScProject> withdraw(int id, {required int version}) async => _patchCard(id, (x) => x.copyWith(status: 'draft', stage: ''));
 
   @override
   Future<void> deleteDraft(int id) async {
@@ -551,10 +561,10 @@ class FakeScApi implements ScApi {
   }
 
   @override
-  Future<ScProject> archive(int id) async => _patchCard(id, (x) => x.copyWith(status: 'archived'));
+  Future<ScProject> archive(int id, {required int version}) async => _patchCard(id, (x) => x.copyWith(status: 'archived'));
 
   @override
-  Future<ScProject> restore(int id) async => _patchCard(id, (x) => x.copyWith(status: 'approved'));
+  Future<ScProject> restore(int id, {required int version}) async => _patchCard(id, (x) => x.copyWith(status: 'approved'));
 
   @override
   Future<ScProject> saveMeta(int id, {int? programId, String? levelKey, int? year, List<String>? tags, int? courseId}) async => _get(id);

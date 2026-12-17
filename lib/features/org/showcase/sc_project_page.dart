@@ -35,7 +35,7 @@ String scEvaluationText(ScEvaluation e) {
 }
 
 /// The member link of a project (opened by the app's deep link handler).
-String scProjectLink(int orgId, int projectId) => 'https://nextbrain.site/sc/$orgId/$projectId';
+String scProjectLink(int orgId, int projectId) => 'https://nextbrain.site/app/sc/$orgId/$projectId';  // the web app lives under /app/ (D-270)
 
 class ScProjectPage extends StatefulWidget {
   const ScProjectPage({

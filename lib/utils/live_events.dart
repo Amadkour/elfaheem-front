@@ -169,6 +169,11 @@ class LiveEvents {
   static const gamesChampions = 'games_champions';
   static const rewards = 'rewards';
 
+  /// Projects showcase (D-2740..): a project changed `{org_id, project_id}` (submitted, endorsed, decided, featured,
+  /// consent …; stream only, server: features/org/showcase/notify.py). The curation board, «مشاريعي» and the main
+  /// page reload on it.
+  static const showcaseUpdated = 'showcase_updated';
+
   static const connectivity = 'connectivity_changed';
 
   /// D-520: a phone is asked to join the person's live room · the request was answered, ended or changed.
@@ -209,6 +214,7 @@ class LiveEvents {
     accountApproval,
     gamesChampions,
     rewards,
+    showcaseUpdated,
   };
 
   /// The VISIBLE notifications of the same features (data["type"]) also nudge

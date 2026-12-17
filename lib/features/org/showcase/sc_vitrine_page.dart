@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
+import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
 import '../../../core/plural.dart';
@@ -35,6 +36,10 @@ class ScVitrinePage extends StatefulWidget {
     this.orgId,
     this.onAdd,
     this.onEdit,
+    this.onMine,
+    this.onCurate,
+    this.reload,
+    this.showBack,
   });
 
   final ScApi api;
@@ -42,9 +47,21 @@ class ScVitrinePage extends StatefulWidget {
   final String? logoUrl;
   final int? orgId;
 
-  /// «أضف مشروعك» (the wizard); null hides it.
-  final VoidCallback? onAdd;
+  /// «أضف مشروعك» (the wizard); null hides it. A [Future] that completes when the wizard closes reloads the page.
+  final Future<void> Function()? onAdd;
   final void Function(ScProject project)? onEdit;
+
+  /// «مشاريعي» (consents, my projects, to endorse, saved) — wired by sc_wiring.dart.
+  final Future<void> Function()? onMine;
+
+  /// «تنظيم المعرض» — shown only while the server says I curate (`me.can_curate`).
+  final Future<void> Function()? onCurate;
+
+  /// Fires a reload from outside (the live event `showcase_updated`).
+  final Listenable? reload;
+
+  /// The back button above the hero; null = when the page was pushed (false inside the org dashboard's section).
+  final bool? showBack;
 
   @override
   State<ScVitrinePage> createState() => _ScVitrinePageState();
@@ -60,7 +77,21 @@ class _ScVitrinePageState extends State<ScVitrinePage> {
   @override
   void initState() {
     super.initState();
+    widget.reload?.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.reload?.removeListener(_load);
+    super.dispose();
+  }
+
+  /// Runs a pushed page and reloads the main page when it closes (a submit, a consent, a curator's decision).
+  Future<void> _thenReload(Future<void> Function()? open) async {
+    if (open == null) return;
+    await open();
+    if (mounted) _load();
   }
 
   Future<void> _load() async {
@@ -110,6 +141,7 @@ class _ScVitrinePageState extends State<ScVitrinePage> {
     final h = _home;
     if (h != null && h.years.isNotEmpty && _year == null) _years = h.years;
     final canAdd = widget.onAdd != null && h != null && h.me.canSubmit && h.settings.allowSubmit;
+    final VoidCallback? add = canAdd ? () => _thenReload(widget.onAdd) : null;
     final Widget body;
     if (h != null) {
       body = ScVitrineView(
@@ -123,7 +155,11 @@ class _ScVitrinePageState extends State<ScVitrinePage> {
         onYear: _setYear,
         onOpen: _open,
         onBrowse: _browse,
-        onAdd: canAdd ? widget.onAdd : null,
+        onAdd: add,
+        onMine: widget.onMine == null ? null : () => _thenReload(widget.onMine),
+        onCurate: widget.onCurate != null && h.me.canCurate ? () => _thenReload(widget.onCurate) : null,
+        mineBadge: h.me.attention,
+        showBack: widget.showBack ?? Navigator.of(context).canPop(),
         onRefresh: _load,
       );
     } else if (_error != null) {
@@ -141,7 +177,7 @@ class _ScVitrinePageState extends State<ScVitrinePage> {
         floatingActionButton: canAdd && phone
             ? FloatingActionButton.extended(
                 key: const ValueKey('sc.add.fab'),
-                onPressed: widget.onAdd,
+                onPressed: add,
                 icon: const Icon(Icons.add_rounded),
                 label: Text(t('أضف مشروعك', 'Add your project')),
               )
@@ -191,6 +227,10 @@ class ScVitrineView extends StatelessWidget {
     this.onOpen,
     this.onBrowse,
     this.onAdd,
+    this.onMine,
+    this.onCurate,
+    this.mineBadge = 0,
+    this.showBack = false,
     this.onRefresh,
   });
 
@@ -207,6 +247,14 @@ class ScVitrineView extends StatelessWidget {
   final ValueChanged<ScCard>? onOpen;
   final void Function(ScFilter filter, {String? title})? onBrowse;
   final VoidCallback? onAdd;
+  final VoidCallback? onMine;
+  final VoidCallback? onCurate;
+
+  /// Consents and endorsements waiting for me (drawn on «مشاريعي»).
+  final int mineBadge;
+
+  /// A back button above the hero (the page was pushed).
+  final bool showBack;
   final Future<void> Function()? onRefresh;
 
   @override
@@ -219,6 +267,12 @@ class ScVitrineView extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xxxl + AppSpace.xl),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              if (showBack) const AppBackButton(),
+              const Spacer(),
+              const HelpInfoButton(pageId: 'org.showcase'),
+            ]),
+            const SizedBox(height: AppSpace.xs),
             _hero(context),
             if (home.isEmpty)
               Padding(
@@ -312,6 +366,27 @@ class ScVitrineView extends StatelessWidget {
             ])
           else
             search,
+          if (onMine != null || onCurate != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              if (onMine != null)
+                AppButton.secondary(
+                  key: const ValueKey('sc.mine'),
+                  label: mineBadge > 0 ? '${t('مشاريعي', 'My projects')} ($mineBadge)' : t('مشاريعي', 'My projects'),
+                  icon: Icons.folder_special_rounded,
+                  size: AppButtonSize.sm,
+                  onPressed: onMine,
+                ),
+              if (onCurate != null)
+                AppButton.secondary(
+                  key: const ValueKey('sc.curate'),
+                  label: t('تنظيم المعرض', 'Organize the showcase'),
+                  icon: Icons.fact_check_rounded,
+                  size: AppButtonSize.sm,
+                  onPressed: onCurate,
+                ),
+            ]),
+          ],
         ]);
       }),
     );

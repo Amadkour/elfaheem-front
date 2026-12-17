@@ -26,6 +26,18 @@ Map<String, String> scCodeTexts() => {
       'supervisor_invalid': t('المشرف المختار غير صالح', 'The chosen supervisor is not valid'),
       'member_invalid': t('أحد أعضاء الفريق غير صالح', 'One of the team members is not valid'),
       'submit_closed': t('باب إضافة المشاريع مغلق حاليًا', 'Submitting projects is closed right now'),
+      'fields_required': t('اكتب عنوان المشروع ونبذته أولًا', 'Write the project title and summary first'),
+      'supervisor_required': t('تشترط المؤسسة مشرفًا للمشروع؛ اختر المشرف أولًا', 'The organization requires a supervisor; choose one first'),
+      'note_required': t('اكتب ملاحظة توضّح المطلوب', 'Write a note that explains what is needed'),
+      'bad_value': t('إحدى القيم غير صالحة؛ راجعها وأعد المحاولة', 'One of the values is not valid; check it and try again'),
+      'not_team': t('هذا الإجراء لفريق المشروع فقط', 'Only the project team can do this'),
+      'not_supervisor': t('هذا الإجراء لمشرف المشروع فقط', 'Only the project supervisor can do this'),
+      'not_member': t('لست عضوًا في هذه المؤسسة', 'You are not a member of this organization'),
+      // B3: curation
+      'not_published': t('المشروع غير منشور بعد؛ اعتمده للنشر أولًا', 'The project is not published yet; approve it first'),
+      'highlight_not_found': t('هذا التمييز لم يعد موجودًا؛ حدّث الصفحة', 'This highlight no longer exists; refresh the page'),
+      // B2: media storage
+      'storage_unavailable': t('تخزين الملفات غير متاح الآن؛ حاول بعد قليل', 'File storage is not available right now; try again shortly'),
     };
 
 /// The default award names (the organization edits them in the settings; the server then sends `label_ar` / `label_en`).
