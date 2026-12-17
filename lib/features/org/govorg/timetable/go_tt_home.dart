@@ -101,7 +101,7 @@ class GoTtLandingCard extends StatelessWidget {
 
 /// The page section: loads the board + preflight, draws the landing card and, for the coordinator only, the wizard / build.
 class GoTtHome extends StatefulWidget {
-  const GoTtHome({super.key, required this.orgId, required this.versionId, required this.loadBoard, required this.loadPreflight, required this.buildApi, this.board, this.termName = '', this.onOpenGrid, this.onOpenFix, this.onFixRest, this.onSubmit, this.onPublish, this.onUndo, this.onParity});
+  const GoTtHome({super.key, required this.orgId, required this.versionId, required this.loadBoard, required this.loadPreflight, required this.buildApi, this.board, this.termName = '', this.onOpenGrid, this.onOpenFix, this.onFixRest, this.onSubmit, this.onPublish, this.onUndo, this.onParity, this.refresh = 0});
 
   final int orgId;
   final int versionId;
@@ -124,6 +124,9 @@ class GoTtHome extends StatefulWidget {
   /// Writes the org setting `tt.week_parity` (the switch shows the server's value, never a local one).
   final Future<void> Function(bool on)? onParity;
 
+  /// Raised by the page after a change that the data check must see again (group sizes): the home reloads.
+  final int refresh;
+
   @override
   State<GoTtHome> createState() => _GoTtHomeState();
 }
@@ -142,6 +145,12 @@ class _GoTtHomeState extends State<GoTtHome> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(GoTtHome old) {
+    super.didUpdateWidget(old);
+    if (old.refresh != widget.refresh) _load();
   }
 
   Future<void> _load() async {

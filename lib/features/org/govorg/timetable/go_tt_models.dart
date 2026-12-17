@@ -41,6 +41,12 @@ class GoTtFinding {
   /// The finding as the server sent it (the body of POST /fixes).
   final Map<String, dynamic> raw;
 
+  /// The course a `split_mismatch` / `open_course` line is about (its `fix.course_id`).
+  int? get courseId {
+    final v = raw['fix'] is Map ? (raw['fix'] as Map)['course_id'] : raw['course_id'];
+    return v is int ? v : int.tryParse('$v');
+  }
+
   bool get hard => severity == 'hard';
   String get text => _pick(textAr, textEn);
 }

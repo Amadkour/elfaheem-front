@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_audience.dart';
 import 'package:flutter_education_app/features/exams/hub/create/exam_audience_step.dart';
 import 'package:flutter_education_app/features/exams/guest/exam_invite_page.dart';
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -82,5 +83,6 @@ void inviteTests() {
     );
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: ExamInviteView(info: info, name: name, code: code, agreed: false, onAgree: (_) {}, onStart: () {}, error: 'رمز الدخول غير صحيح')));
     await expectNoLayoutErrors(tester, () => ExamInviteView(info: const ExamInviteInfo(title: 'x', used: true), name: name, code: code, agreed: true, onAgree: (_) {}, onStart: () {}));
+    await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: ExamInviteView(info: info.withInfoFields(const [ExamInfoField(key: 'email', label: 'البريد الأكاديمي / Academic e-mail', kind: InfoKind.email, required: true), ExamInfoField(key: 'sec', label: 'الشعبة', kind: InfoKind.text)]), name: name, code: code, agreed: false, onAgree: (_) {}, onStart: () {}, showInfoErrors: true, error: 'أكمل البيانات المطلوبة')));
   });
 }

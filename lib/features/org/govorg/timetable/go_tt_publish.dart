@@ -106,12 +106,15 @@ const goTtStages = ['draft', 'department_review', 'committee_review', 'approved'
 /// review step (`submit`, `signoff`, `to_committee`, `approve`) and answers true on success; the page then reloads the
 /// board through [controller]. [onOpenFinding] opens the drawer on a blocker; [onPublished] runs after success.
 class GoTtPublishPage extends StatefulWidget {
-  const GoTtPublishPage({super.key, required this.api, required this.controller, this.onAction, this.onOpenFinding, this.onPublished, this.onCompare, this.onExport});
+  const GoTtPublishPage({super.key, required this.api, required this.controller, this.onAction, this.onOpenFinding, this.onEditGroups, this.onPublished, this.onCompare, this.onExport});
 
   final GoTtPublishApi api;
   final GoTtController controller;
   final Future<bool> Function(String action, Map<String, dynamic> body)? onAction;
   final void Function(GoTtFinding? f)? onOpenFinding;
+
+  /// Opens the group-size editor on a course (the `split_mismatch` blocker's button).
+  final void Function(int? courseId)? onEditGroups;
   final VoidCallback? onPublished;
   final VoidCallback? onCompare;
   final VoidCallback? onExport;
@@ -235,6 +238,7 @@ class _PublishState extends State<GoTtPublishPage> {
                         if (_dean.text.trim().isNotEmpty) 'dean_ref': _dean.text.trim(),
                       }),
               onOpenFinding: widget.onOpenFinding,
+              onEditGroups: widget.onEditGroups,
               onCompare: widget.onCompare,
               onExport: widget.onExport,
             );
@@ -286,6 +290,7 @@ class GoTtPublishBody extends StatelessWidget {
     this.onToCommittee,
     this.onApprove,
     this.onOpenFinding,
+    this.onEditGroups,
     this.onCompare,
     this.onExport,
   });
@@ -305,6 +310,7 @@ class GoTtPublishBody extends StatelessWidget {
   final VoidCallback? onToCommittee;
   final VoidCallback? onApprove;
   final void Function(GoTtFinding? f)? onOpenFinding;
+  final void Function(int? courseId)? onEditGroups;
   final VoidCallback? onCompare;
   final VoidCallback? onExport;
 
@@ -492,7 +498,7 @@ class GoTtPublishBody extends StatelessWidget {
             child: _Blocker(text: _s('gov_tt_pub_unplaced', 'لقاءات بلا موعد: ', 'Unplaced meetings: ') + '${board.unplaced > 0 ? board.unplaced : r!.count}', onOpen: onOpenFinding == null ? null : () => onOpenFinding!(null)),
           ),
         if (r != null && r.reason == 'signoffs_missing') Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: _s('gov_tt_pub_signoffs', 'لم توقّع كل الأقسام المالكة للمقررات بعد.', 'Not every owning department has signed.'))),
-        for (final f in blockers) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: f.text.isEmpty ? f.code : f.text, onOpen: onOpenFinding == null || f.code == 'split_mismatch' ? null : () => onOpenFinding!(f))),
+        for (final f in blockers) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: _Blocker(text: f.text.isEmpty ? f.code : f.text, onOpen: f.code == 'split_mismatch' ? (onEditGroups == null ? null : () => onEditGroups!(f.courseId)) : (onOpenFinding == null ? null : () => onOpenFinding!(f)), openLabel: f.code == 'split_mismatch' ? _s('gov_tt_gs_edit', 'عدّل الأحجام', 'Edit sizes') : null)),
       ]),
     );
   }
@@ -509,9 +515,10 @@ class GoTtPublishBody extends StatelessWidget {
 }
 
 class _Blocker extends StatelessWidget {
-  const _Blocker({required this.text, this.onOpen});
+  const _Blocker({required this.text, this.onOpen, this.openLabel});
 
   final String text;
+  final String? openLabel;
   final VoidCallback? onOpen;
 
   @override
@@ -519,7 +526,7 @@ class _Blocker extends StatelessWidget {
         const Icon(Icons.circle, size: AppIconSize.xs),
         const SizedBox(width: AppSpace.xs),
         Expanded(child: Text(text, style: AppType.body(context))),
-        if (onOpen != null) TextButton(onPressed: onOpen, child: Text(_s('gov_tt_pub_fix_link', 'عالج', 'Fix'))),
+        if (onOpen != null) TextButton(onPressed: onOpen, child: Text(openLabel ?? _s('gov_tt_pub_fix_link', 'عالج', 'Fix'))),
       ]);
 }
 

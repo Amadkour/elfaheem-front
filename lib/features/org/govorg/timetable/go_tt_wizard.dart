@@ -9,18 +9,19 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import '../../../../core/api_client.dart';
-import '../../../admin/admin_common.dart' show t, asBool, asMap, asMapList, asStr;
+import '../../../admin/admin_common.dart' show t, asBool, asInt, asMap, asMapList, asStr;
 import '../../org_providers.dart' show orgBase;
 import 'go_tt_build.dart' show goTtS;
 
 class GoTtPreflightLine {
-  const GoTtPreflightLine({this.code = '', this.blocker = false, this.text = '', this.fixKind = ''});
+  const GoTtPreflightLine({this.code = '', this.blocker = false, this.text = '', this.fixKind = '', this.courseId});
 
   factory GoTtPreflightLine.fromJson(Map<String, dynamic> j) => GoTtPreflightLine(
         code: asStr(j['code']),
         blocker: asStr(j['severity']) == 'blocker',
         text: t(asStr(j['text_ar']), asStr(j['text_en'])),
         fixKind: asStr(asMap(j['fix'])['kind']),
+        courseId: asInt(asMap(j['fix'])['course_id']) == 0 ? null : asInt(asMap(j['fix'])['course_id']),
       );
 
   final String code;
@@ -29,6 +30,9 @@ class GoTtPreflightLine {
 
   /// The server's fix kind (`open_course`, `add_room`, `open_loads`, …): the page maps it to a screen.
   final String fixKind;
+
+  /// The course the line is about (`open_course`): the group-size editor opens on it.
+  final int? courseId;
 }
 
 class GoTtPreflight {

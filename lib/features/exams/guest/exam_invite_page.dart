@@ -19,6 +19,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t;
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
+import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
+import 'package:flutter_education_app/features/exams/exam_info_fields_widgets.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show ExamTakingScreen, openEngineExam;
 
 const _base = '${ExamEngineApi.base}/public/invites';
@@ -62,7 +64,7 @@ class ExamInviteApi {
   Future<EngineResult> open(String token) =>
       engineCall(() => _api.post('$_base/open', body: {'token': token, 'lang': AppConfig.lang == 'en' ? 'en' : 'ar'}, auth: false));
 
-  Future<EngineResult> start(String token, {required String name, String? accessCode, String? textHash, required String deviceId}) =>
+  Future<EngineResult> start(String token, {required String name, String? accessCode, String? textHash, required String deviceId, Map<String, dynamic> info = const {}}) =>
       engineCall(() => _api.post('$_base/start', auth: false, body: {
             'token': token,
             'name': name.trim(),
@@ -71,13 +73,14 @@ class ExamInviteApi {
             'lang': AppConfig.lang == 'en' ? 'en' : 'ar',
             'platform': DeviceIdService.platform == 'web' ? 'web' : 'mobile',
             'device_id': deviceId,
+            ...info,
           }));
 }
 
 /// What the open call said, as the page draws it.
 class ExamInviteInfo {
   const ExamInviteInfo({required this.title, this.description, this.startsAt, this.endsAt, this.minutes, this.questions = 0, this.needsCode = false,
-      this.name, this.emailHint, this.used = false, this.consentTitle, this.consentBody, this.consentHash});
+      this.name, this.emailHint, this.used = false, this.consentTitle, this.consentBody, this.consentHash, this.infoFields = const []});
 
   factory ExamInviteInfo.fromJson(Map<String, dynamic> j) {
     final e = asMap(j['exam']);
@@ -98,6 +101,7 @@ class ExamInviteInfo {
       consentTitle: c?['title']?.toString(),
       consentBody: c?['body']?.toString(),
       consentHash: c?['text_hash']?.toString(),
+      infoFields: examInfoFieldsOf(e['info_fields']),
     );
   }
 
@@ -110,6 +114,14 @@ class ExamInviteInfo {
   final String? name, emailHint;
   final bool used;
   final String? consentTitle, consentBody, consentHash;
+  /// D-2730: the exam's ungraded details, asked before the first question like for a student.
+  final List<ExamInfoField> infoFields;
+
+  /// The same invite with the fields a refusal named (the server's list wins).
+  ExamInviteInfo withInfoFields(List<ExamInfoField> fields) => ExamInviteInfo(
+      title: title, description: description, startsAt: startsAt, endsAt: endsAt, minutes: minutes, questions: questions,
+      needsCode: needsCode, name: name, emailHint: emailHint, used: used, consentTitle: consentTitle, consentBody: consentBody,
+      consentHash: consentHash, infoFields: fields);
 }
 
 class ExamInvitePage extends StatefulWidget {
@@ -127,7 +139,8 @@ class _ExamInvitePageState extends State<ExamInvitePage> {
   final _code = TextEditingController();
   ExamInviteInfo? _info;
   String? _fatal, _error;
-  bool _loading = true, _busy = false, _agreed = false;
+  bool _loading = true, _busy = false, _agreed = false, _infoErrors = false;
+  Map<String, String> _infoValues = const {};
 
   @override
   void initState() {
@@ -169,17 +182,29 @@ class _ExamInvitePageState extends State<ExamInvitePage> {
     final info = _info;
     if (info == null || _busy) return;
     if (_name.text.trim().isEmpty) return setState(() => _error = examInviteCodeText('name_required', ''));
+    if (!infoValuesReady(info.infoFields, _infoValues)) {
+      return setState(() {
+        _infoErrors = true;
+        _error = infoFieldsCodeText('info_required');
+      });
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
     final device = await DeviceIdService.instance.id();
-    final r = await _api.start(widget.token, name: _name.text, accessCode: _code.text, textHash: info.consentHash, deviceId: device);
+    final r = await _api.start(widget.token, name: _name.text, accessCode: _code.text, textHash: info.consentHash, deviceId: device,
+        info: infoStartBody(info.infoFields, _infoValues));
     if (!mounted) return;
     if (!r.ok) {
       setState(() {
         _busy = false;
-        _error = examInviteCodeText(r.code, r.message);
+        if (isInfoRefusal(r.code)) {
+          final fields = infoFieldsOfRefusal(r.detail);
+          if (fields.isNotEmpty) _info = info.withInfoFields(fields);
+          _infoErrors = true;
+        }
+        _error = infoFieldsCodeText(r.code) ?? examInviteCodeText(r.code, r.message);
       });
       return;
     }
@@ -212,6 +237,9 @@ class _ExamInvitePageState extends State<ExamInvitePage> {
                           code: _code,
                           agreed: _agreed,
                           onAgree: (v) => setState(() => _agreed = v),
+                          infoValues: _infoValues,
+                          showInfoErrors: _infoErrors,
+                          onInfo: (v) => setState(() => _infoValues = v),
                           error: _error,
                           busy: _busy,
                           onStart: _start,
@@ -227,8 +255,12 @@ class _ExamInvitePageState extends State<ExamInvitePage> {
 /// The invite's card: the exam, the guest's name, the access code when the exam has one, the consent, Start. Plain
 /// values (pumped by the layout harness).
 class ExamInviteView extends StatelessWidget {
-  const ExamInviteView({super.key, required this.info, required this.name, required this.code, required this.agreed, required this.onAgree, required this.onStart, this.error, this.busy = false});
+  const ExamInviteView({super.key, required this.info, required this.name, required this.code, required this.agreed, required this.onAgree, required this.onStart, this.error, this.busy = false,
+      this.infoValues = const {}, this.onInfo, this.showInfoErrors = false});
   final ExamInviteInfo info;
+  final Map<String, String> infoValues;
+  final ValueChanged<Map<String, String>>? onInfo;
+  final bool showInfoErrors;
   final TextEditingController name, code;
   final bool agreed, busy;
   final ValueChanged<bool> onAgree;
@@ -271,6 +303,16 @@ class ExamInviteView extends StatelessWidget {
         if (info.needsCode) ...[
           const SizedBox(height: AppSpace.sm),
           AppField(controller: code, label: t('رمز الدخول', 'Access code'), ltr: true, icon: Icons.key_outlined),
+        ],
+        if (info.infoFields.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          ExamInfoFieldsForm(
+            key: ValueKey('invite.info.${info.infoFields.length}'),
+            fields: info.infoFields,
+            values: infoValues,
+            onChanged: onInfo ?? (_) {},
+            showErrors: showInfoErrors,
+          ),
         ],
         if (needsConsent) ...[
           const SizedBox(height: AppSpace.sm),
