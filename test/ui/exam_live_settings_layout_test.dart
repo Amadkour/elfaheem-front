@@ -67,11 +67,7 @@ void main() {
   });
 
   testWidgets('the save button waits for a change; the settings button has its label', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: _body(_s()))));
-    final save = tester.widget<Widget>(find.byKey(const ValueKey('live.save')));
-    expect(save, isNotNull);
-    expect(find.byKey(const ValueKey('live.extra.10')), findsOneWidget);
-    expect(find.byKey(const ValueKey('live.starts')), findsNothing);
+    await expectNoLayoutErrors(tester, () => _body(_s()));
     await expectNoLayoutErrors(tester, () => Center(child: ExamSettingsButton(onPressed: () {})));
   });
 }

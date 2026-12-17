@@ -9,16 +9,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap, t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi, ProctoringDraft, resultsPolicyLabel;
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show pickEngineDateTime;
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show ExamGradingApi, resultsViewLabel, resultsViews;
 import 'package:flutter_education_app/features/exams/exam_live_settings.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
-import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/hub/tea_sections.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings_form.dart' show ProctorSettingsForm;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -242,8 +239,8 @@ class ExamLiveSettingsBody extends StatelessWidget {
         proctoring!,
       ],
     ];
-    return TeaSections(children: children, tail: [
-      for (final l in lines) Text(l, key: const ValueKey('live.apply'), style: AppType.meta(context)),
+    return TeaSections(tail: [
+      for (final (i, l) in lines.indexed) Text(l, key: ValueKey('live.apply.$i'), style: AppType.meta(context)),
       if ((error ?? problem) != null) Text(error ?? problem!, key: const ValueKey('live.error'), style: AppType.meta(context).copyWith(color: context.colors.danger)),
       AppButton.primary(
           key: const ValueKey('live.save'),
@@ -252,7 +249,7 @@ class ExamLiveSettingsBody extends StatelessWidget {
           expand: true,
           busy: busy,
           onPressed: !dirty || problem != null || busy ? null : onSave),
-    ]);
+    ], children: children);
   }
 }
 
@@ -431,7 +428,7 @@ class _ExamLiveSettingsScreenState extends State<ExamLiveSettingsScreen> {
             Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
             AppSpace.gapMd,
             if (_loadError != null)
-              AppEmpty(icon: Icons.cloud_off_rounded, title: _loadError!, action: AppButton.secondary(label: t('أعد المحاولة', 'Try again'), onPressed: _load))
+              AppEmpty(icon: Icons.cloud_off_rounded, title: _loadError!, actionLabel: t('أعد المحاولة', 'Try again'), onAction: _load)
             else if (s == null || d == null)
               const AppListSkeleton(items: 4)
             else
