@@ -20,6 +20,7 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_insights.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart';
 import 'package:flutter_education_app/features/exams/exam_quick.dart' show ResultRow;
+import 'package:flutter_education_app/features/exams/exam_rounds.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart';
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show parseSharedInfo;
 
@@ -54,6 +55,9 @@ class ResultEntry {
     this.info = const {},
     this.keySent = false,
     this.keyWaiting = false,
+    this.roundNo = 1,
+    this.periodId = '',
+    this.periodCount = 1,
   });
 
   final String key;
@@ -73,6 +77,14 @@ class ResultEntry {
 
   /// The model answer was sent to this student (`flags.key_sent`) / waits for their marking to finish (`flags.key_waiting`).
   final bool keySent, keyWaiting;
+
+  /// The round «الدفعة» and the period «الفترة» of the attempt behind the line (D-2807); imported totals: 1 and ''.
+  final int roundNo;
+  final String periodId;
+
+  /// In how many DIFFERENT periods of the view this student sat: above 1 the line carries «في فترتين» (D-2808).
+  final int periodCount;
+  bool get repeated => periodCount > 1;
 
   bool get graded => state == ResultState.graded && percent != null;
   bool get open => state == ResultState.open;
@@ -178,7 +190,46 @@ class ResultsBoard {
     this.infoColumns = const [],
     this.keyRelease = const KeyReleaseState(),
     this.endsAt,
+    this.scope = ResultScope.current,
+    this.currentRound = 1,
+    this.roundOpenedAt,
+    this.periods = const [],
+    this.roundLabels = const {},
   });
+
+  /// What the board covers (D-2809): the current round (default) or a selection of periods from the archive.
+  final ResultScope scope;
+
+  /// The exam's round now (`current_round`, 1 for every exam that never started a new one) and when it opened.
+  final int currentRound;
+  final DateTime? roundOpenedAt;
+
+  /// The periods the lines come from (grouped by the server's `period_id`, oldest first), and the rounds' own names.
+  final List<ExamPeriod> periods;
+  final Map<int, String> roundLabels;
+
+  /// More than one round: the page shows «الدفعة الحالية | الأرشيف».
+  bool get multiRound => currentRound > 1;
+
+  /// A selection from the archive: publish and the model answer are per round, in the archive list, not here.
+  bool get archived => !scope.isCurrent;
+
+  /// The rounds the lines come from.
+  Set<int> get roundsShown => {for (final e in stats.entries) if (!e.imported) e.roundNo};
+
+  /// Students who sat in more than one of the periods shown.
+  int get repeatedStudents => {for (final e in stats.entries) if (e.repeated) e.studentId ?? e.key}.length;
+
+  /// «الدفعة ٣» or the teacher's name for it.
+  String roundNameOf(int no) => roundName(no, roundLabels[no] ?? '');
+
+  /// The period in words for the file and the list («الأحد ١٤ ديسمبر · ٩:٠٠ – ١١:٤٠»), '' when unknown.
+  String periodNameOf(String id) {
+    for (final p in periods) {
+      if (p.id == id) return periodLabel(p, withStudents: false);
+    }
+    return '';
+  }
 
   /// Where the model answer stands (`settings.key_release` + the attempts' `key_sent` flags), D-2782.
   final KeyReleaseState keyRelease;
@@ -248,6 +299,10 @@ class ResultsBoard {
     Map<String, dynamic>? analytics,
     Map<int, String> names = const {},
     bool hubServer = true,
+    ResultScope scope = ResultScope.current,
+    String? onlyPeriod,
+    Map<int, String> roundLabels = const {},
+    bool withQuestions = true,
   }) {
     final view = ExamView.fromJson(exam);
     final d = view.exam;
@@ -262,15 +317,33 @@ class ResultsBoard {
           ],
     };
 
-    final rows = attempts == null ? const <ResultRow>[] : ResultRow.fromAttempts(attempts, names);
+    // the attempts' round / period (D-2807); a period chip of the current round narrows the rows on the device
+    final roundOf = <int, int>{}, periodOf = <int, String>{}, startOf = <int, DateTime>{};
+    for (final a in asMapList(attempts?['items'])) {
+      final id = asInt(a['id']);
+      roundOf[id] = asInt(a['round_no'], 1);
+      periodOf[id] = '${a['period_id'] ?? ''}';
+      final s = examParseUtc(a['started_at']);
+      if (s != null) startOf[id] = s;
+    }
+    final allRows = attempts == null ? const <ResultRow>[] : ResultRow.fromAttempts(attempts, names);
+    final rows = onlyPeriod == null ? allRows : [for (final r in allRows) if (periodOf[r.attemptId] == onlyPeriod) r];
     // the attempts' flags (the model answer sent / waiting): ResultRow is the quick-exam row and does not carry them
     final flagsOf = <int, Map<String, dynamic>>{for (final a in asMapList(attempts?['items'])) asInt(a['id']): asMap(a['flags'])};
+    // one line per student by the pick rule (D-2808): the last settled attempt (the Data Lab rule), the best, or every one
     final latest = <Object, ResultRow>{};
+    final seenIn = <int, Set<String>>{};
     for (final r in rows) {
       if (!r.finished) continue;
-      final k = r.studentId ?? 'a${r.attemptId}';
+      final sid = r.studentId;
+      final k = scope.pick == ResultPick.all || sid == null ? 'a${r.attemptId}' : sid;
+      final p = periodOf[r.attemptId] ?? '';
+      if (sid != null && p.isNotEmpty) (seenIn[sid] ??= {}).add(p);
       final cur = latest[k];
-      if (cur == null || r.attemptId > cur.attemptId) latest[k] = r;
+      final mine = r.percentage ?? -1, theirs = cur?.percentage ?? -1;
+      final better = cur == null ||
+          (scope.pick == ResultPick.best ? (mine > theirs || mine == theirs && r.attemptId > cur.attemptId) : r.attemptId > cur.attemptId);
+      if (better) latest[k] = r;
     }
 
     final byKey = <Object, ResultEntry>{};
@@ -295,10 +368,16 @@ class ResultsBoard {
         info: r.info,
         keySent: _flagOn(flagsOf[r.attemptId]?['key_sent']),
         keyWaiting: _flagOn(flagsOf[r.attemptId]?['key_waiting']),
+        roundNo: roundOf[r.attemptId] ?? 1,
+        periodId: periodOf[r.attemptId] ?? '',
+        periodCount: r.studentId == null ? 1 : (seenIn[r.studentId!]?.length ?? 1),
       );
     });
 
-    for (final x in asMapList(degrees?['items'])) {
+    // imported totals have no attempt, so no period: a selection of periods (and a period chip) leaves them out, as the
+    // server's Data Lab does; the current round keeps them as before
+    final imported = scope.byPeriods || onlyPeriod != null ? const <Map<String, dynamic>>[] : asMapList(degrees?['items']);
+    for (final x in imported) {
       final sid = asInt(x['student_id']);
       final cur = byKey[sid];
       if (cur != null && (cur.state == ResultState.graded || heldKeys.contains(sid))) continue; // an attempt still being marked is not replaced
@@ -335,8 +414,10 @@ class ResultsBoard {
       isPaper: view.sections.any((s) => s.section.mode == 'paper') || settings['paper_format'] != null,
       hubServer: hubServer,
       stats: ResultStats(entries, openScanItems: o?.openReviewItems ?? 0, inProgress: rows.where((r) => r.state == 'in_progress').length),
-      hardest: hardestQuestions(view, o, analytics == null ? null : ExamAnalytics.fromJson(analytics)),
-      keyChecks: keyFixCandidates(view, analytics == null ? null : ExamAnalytics.fromJson(analytics)),
+      // the question analysis is per round (D-2809): none over periods of several rounds; a key fix is exam-wide, so
+      // only the current view offers it
+      hardest: withQuestions ? hardestQuestions(view, o, analytics == null ? null : ExamAnalytics.fromJson(analytics)) : const [],
+      keyChecks: scope.isCurrent ? keyFixCandidates(view, analytics == null ? null : ExamAnalytics.fromJson(analytics)) : const [],
       omr: o,
       questionCount: view.questionCount,
       passingPercent: d.passingPercent,
@@ -345,8 +426,34 @@ class ResultsBoard {
       keyRelease: KeyReleaseState.fromSettings(settings['key_release'],
           sentCount: entries.where((e) => e.keySent).length, total: entries.where((e) => !e.imported).length),
       endsAt: examParseUtc(exam['ends_at']),
+      scope: scope,
+      currentRound: asInt(exam['current_round'], 1) < 1 ? 1 : asInt(exam['current_round'], 1),
+      roundOpenedAt: examParseUtc(exam['round_opened_at']),
+      periods: _periodsOf(allRows, periodOf, startOf),
+      roundLabels: roundLabels,
     );
   }
+}
+
+/// The periods of the rows, grouped by the server's `period_id` (never re-cut on the device: a course filter or a
+/// selection holds only part of a period), oldest first, with their span of starts and their students.
+List<ExamPeriod> _periodsOf(List<ResultRow> rows, Map<int, String> periodOf, Map<int, DateTime> startOf) {
+  final from = <String, DateTime>{}, to = <String, DateTime>{};
+  final students = <String, Set<Object>>{}, attempts = <String, int>{};
+  for (final r in rows) {
+    final p = periodOf[r.attemptId] ?? '';
+    if (p.isEmpty) continue;
+    final s = startOf[r.attemptId];
+    if (s != null) {
+      if (from[p] == null || s.isBefore(from[p]!)) from[p] = s;
+      if (to[p] == null || s.isAfter(to[p]!)) to[p] = s;
+    }
+    (students[p] ??= {}).add(r.studentId ?? 'a${r.attemptId}');
+    attempts[p] = (attempts[p] ?? 0) + 1;
+  }
+  return [
+    for (final p in students.keys) ExamPeriod(id: p, from: from[p], to: to[p], attempts: attempts[p] ?? 0, students: students[p]!.length),
+  ]..sort((a, b) => a.roundNo != b.roundNo ? a.roundNo.compareTo(b.roundNo) : a.id.compareTo(b.id));
 }
 
 /// A flag the server writes as a string / number / bool: on unless empty, "0" or false.
@@ -384,6 +491,13 @@ extension _FirstWhere<T> on Iterable<T> {
 }
 
 // ── what publishing will do ─────────────────────────────────────────────────────────────────────────────────────────
+
+/// «٣ فترات».
+String resultPeriodsText(int n) => countText(n, ar1: 'فترة واحدة', ar2: 'فترتان', arFew: '{n} فترات', arMany: '{n} فترة', en1: '1 period', en: '{n} periods');
+
+/// The tag of a student who sat in more than one period: «في فترتين» · «في ٣ فترات».
+String resultInPeriodsText(int n) =>
+    countText(n, ar1: 'في فترة واحدة', ar2: 'في فترتين', arFew: 'في {n} فترات', arMany: 'في {n} فترة', en1: 'In 1 period', en: 'In {n} periods');
 
 String resultStudentsText(int n) => countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
 
@@ -541,6 +655,24 @@ Map<String, dynamic> labBody({String? columnKey, String? newLabel, double? newMa
       'rounding_step': ?roundingStep,
     };
 
+/// The scope part of a Data Lab preview / apply (D-2809): nothing for the current round (the server's default), the
+/// selection of periods with its pick rule for a board opened from the archive.
+Map<String, dynamic> resultLabScopeBody(ResultsBoard b) => b.archived ? b.scope.dataLabBody : const {};
+
+/// Whose marks the Data Lab writes, said on the sheet when the exam has more than one round; null for one round.
+String? resultLabScopeLine(ResultsBoard b) {
+  if (b.archived) {
+    final rule = switch (b.scope.pick) {
+      ResultPick.best => t('أعلى درجة لكل طالب', 'each student\'s best mark'),
+      _ => t('آخر محاولة لكل طالب', 'each student\'s last attempt'),
+    };
+    return t('تُكتب درجات الفترات المحددة من الأرشيف ($rule).', 'The marks of the periods picked in the archive are written ($rule).');
+  }
+  if (!b.multiRound) return null;
+  return t('تُكتب درجات ${b.roundNameOf(b.currentRound)} فقط. لكتابة دفعة سابقة اخترها من الأرشيف.',
+      'Only ${b.roundNameOf(b.currentRound)} is written. To write an earlier round, pick it in the archive.');
+}
+
 /// The column offered first: the one last written, else one named like the exam, else null (a new column is best).
 String? labDefaultColumn(List<LabColumnChoice> columns, {String? lastWritten, String title = ''}) {
   if (columns.any((c) => c.key == lastWritten)) return lastWritten;
@@ -557,6 +689,8 @@ String? labDefaultColumn(List<LabColumnChoice> columns, {String? lastWritten, St
 // ── server errors in plain words ────────────────────────────────────────────────────────────────────────────────────
 
 String resultErrorText(EngineResult r) {
+  final round = roundCodeText(r.code);
+  if (round != null) return round;
   final mapped = switch (r.code) {
     'no_course' => t('هذا الاختبار غير مرتبط بمقرر، فلا يوجد Data Lab يُكتب فيه', 'This exam is not linked to a course, so there is no Data Lab to write to'),
     'anonymous_exam' => t('هذا الاختبار مصحَّح بلا أسماء، فلا يمكن كتابة نتائجه باسم كل طالب', 'This exam is marked anonymously, so its results cannot be written by name'),
@@ -586,18 +720,34 @@ AppTableExport examHubResultsExport(ResultsBoard b) {
   final maxOf = <int, double>{for (final e in s.entries) for (final q in e.questions) q.n: q.max};
   final hasForms = s.entries.any((e) => e.form.isNotEmpty);
   String status(ResultEntry e) => e.open ? 'open' : (e.passed == true ? 'passed' : (e.passed == false ? 'failed' : 'graded'));
+  // D-2809: the current view is the current round only («… — الدفعة ٣»); earlier students leave only from the archive, with
+  // a «الفترة» column when the file holds more than one period and «الدفعة» when more than one round
+  final periodIds = <String>{for (final e in s.entries) if (!e.imported && e.periodId.isNotEmpty) e.periodId};
+  final withPeriod = periodIds.length > 1;
+  final withRound = b.roundsShown.length > 1;
+  final base = b.title.isEmpty ? t('نتائج الاختبار', 'Exam results') : b.title;
+  final suffix = b.archived ? ' — ${t('الأرشيف', 'Archive')}' : (b.multiRound ? ' — ${b.roundNameOf(b.currentRound)}' : '');
+  final roundNames = [for (final r in b.roundsShown.toList()..sort()) b.roundNameOf(r)];
+  final scopeLine = b.archived
+      ? t('من الأرشيف: ${resultPeriodsText(periodIds.length)} · ${roundNames.join('، ')}', 'From the archive: ${resultPeriodsText(periodIds.length)} · ${roundNames.join(', ')}')
+      : (b.multiRound
+          ? roundSpanLine(ExamRound(no: b.currentRound, label: b.roundLabels[b.currentRound] ?? '', openedAt: b.roundOpenedAt, periods: b.periods))
+          : null);
   return AppTableExport(
     id: 'exam.hub.results',
-    title: b.title.isEmpty ? t('نتائج الاختبار', 'Exam results') : b.title,
-    fileName: b.title.isEmpty ? t('نتائج الاختبار', 'Exam results') : b.title,
+    title: '$base$suffix',
+    fileName: '$base$suffix',
     subtitle: b.sourceLabel,
     meta: [
+      ?scopeLine,
       t('الطلاب: ${s.students} · مصحّح: ${s.graded}', 'Students: ${s.students} · graded: ${s.graded}'),
       if (s.average != null) t('المتوسط: ${omrNum(s.average)}%', 'Average: ${omrNum(s.average)}%'),
       if (s.passRate != null) t('نسبة النجاح: ${omrNum(s.passRate)}%', 'Pass rate: ${omrNum(s.passRate)}%'),
     ],
     columns: [
       AppExportColumn('student', b.anonymous ? t('الرمز', 'Code') : t('الطالب', 'Student'), locked: true),
+      if (withRound) AppExportColumn('round', t('الدفعة', 'Round')),
+      if (withPeriod) AppExportColumn('period', t('الفترة', 'Period')),
       if (hasForms) AppExportColumn('form', t('النموذج', 'Form')),
       for (final c in b.infoColumns) AppExportColumn('info.${c.key}', c.label),
       AppExportColumn('score', t('الدرجة', 'Score'), type: AppColType.number, decimals: 2),
@@ -621,6 +771,8 @@ AppTableExport examHubResultsExport(ResultsBoard b) {
       for (final e in s.entries)
         {
           'student': e.name,
+          if (withRound) 'round': e.imported ? '' : b.roundNameOf(e.roundNo),
+          if (withPeriod) 'period': e.imported ? '' : b.periodNameOf(e.periodId),
           if (hasForms) 'form': e.form,
           for (final c in b.infoColumns) 'info.${c.key}': e.info[c.key] ?? '',
           'score': e.score,
@@ -641,18 +793,51 @@ class ResultsHubApi {
   static const base = ExamEngineApi.base;
 
   Future<EngineResult> exam(int id) => engineCall(() => _api.get('$base/exams/$id'));
-  /// [courseId]: only that course's students (a shared exam, SHARED_EXAM_PLAN §3); null = every course.
-  Future<EngineResult> attempts(int id, {int? courseId}) =>
-      engineCall(() => _api.get('$base/exams/$id/attempts', queryParams: courseId == null ? null : {'course_id': courseId}));
-  Future<EngineResult> omrResults(int id) => engineCall(() => _api.get('$base/exams/$id/omr/results', queryParams: {'include': 'questions'}));
+
+  /// The scope's query (D-2809). The page asks `round=current` for its current view: an exam with one round answers
+  /// exactly as without it, and an older engine ignores the parameter. null = no parameter (the whole exam).
+  static Map<String, dynamic> scopeQuery(ResultScope? scope) => scope == null ? const {} : (scope.isCurrent ? const {'round': 'current'} : scope.query);
+
+  /// [courseId]: only that course's students (a shared exam, SHARED_EXAM_PLAN §3); null = every course. [scope]: the
+  /// current round or a selection of periods (rows carry `round_no` and `period_id`).
+  Future<EngineResult> attempts(int id, {int? courseId, ResultScope? scope}) {
+    final q = {'course_id': ?courseId, ...scopeQuery(scope)};
+    return engineCall(() => _api.get('$base/exams/$id/attempts', queryParams: q.isEmpty ? null : q));
+  }
+
+  Future<EngineResult> omrResults(int id, {ResultScope? scope}) =>
+      engineCall(() => _api.get('$base/exams/$id/omr/results', queryParams: {'include': 'questions', ...scopeQuery(scope)}));
   Future<EngineResult> degrees(int id) => engineCall(() => _api.get('$base/exams/$id/degrees'));
-  Future<EngineResult> analytics(int id) => engineCall(() => _api.get('$base/exams/$id/analytics'));
+
+  /// [round]: `current`, `all` or one round number (the question analysis is per round, never per period).
+  Future<EngineResult> analytics(int id, {String? round}) =>
+      engineCall(() => _api.get('$base/exams/$id/analytics', queryParams: round == null ? null : {'round': round}));
   Future<EngineResult> courseStudents(int courseId) => engineCall(() => _api.get('/api/v1/courses/$courseId/students'));
 
-  /// [notifyParents]: also on an exam already published (the server tells only the parents nobody told yet).
-  Future<EngineResult> publish(int id, {bool gradedOnly = false, bool notifyParents = false}) => engineCall(
-      () => _api.post('$base/exams/$id/results/publish', body: {if (gradedOnly) 'graded_only': true, if (notifyParents) 'notify_parents': true}));
-  Future<EngineResult> unpublish(int id) => engineCall(() => _api.post('$base/exams/$id/results/unpublish'));
+  /// [notifyParents]: also on an exam already published (the server tells only the parents nobody told yet). [round]: an
+  /// earlier round from the archive (its own publication); null = the current round.
+  Future<EngineResult> publish(int id, {bool gradedOnly = false, bool notifyParents = false, int? round}) => engineCall(() => _api.post('$base/exams/$id/results/publish',
+      body: {if (gradedOnly) 'graded_only': true, if (notifyParents) 'notify_parents': true, ...ResultScope.roundBody(round)}));
+  Future<EngineResult> unpublish(int id, {int? round}) =>
+      engineCall(() => _api.post('$base/exams/$id/results/unpublish', body: round == null ? null : ResultScope.roundBody(round)));
+
+  /// The model answer to every graded student of an earlier [round] (D-2809). While the current round still sits the exam
+  /// the server answers 409 `round_running` unless [confirmLeak].
+  static Map<String, dynamic> roundKeyBody(int round, {bool explain = true, bool gradedOnly = false, bool confirmLeak = false}) => {
+        'all': true,
+        'explain': explain,
+        if (gradedOnly) 'graded_only': true,
+        ...ResultScope.roundBody(round),
+        if (confirmLeak) 'confirm_leak': true,
+      };
+  Future<EngineResult> sendRoundKey(int id, int round, {bool explain = true, bool gradedOnly = false, bool confirmLeak = false}) => engineCall(
+      () => _api.post('$base/exams/$id/answer-key/send', body: roundKeyBody(round, explain: explain, gradedOnly: gradedOnly, confirmLeak: confirmLeak)));
+  Future<EngineResult> withdrawRoundKey(int id, int round) =>
+      engineCall(() => _api.post('$base/exams/$id/answer-key/withdraw', body: {'all': true, ...ResultScope.roundBody(round)}));
+
+  /// The archive: the rounds with their periods (one call), and a round's new name.
+  Future<EngineResult> rounds(int id) => ExamRoundsApi(_api).rounds(id);
+  Future<EngineResult> renameRound(int id, int no, String label) => ExamRoundsApi(_api).renameRound(id, no, label);
 
   Future<EngineResult> labPreview(int id, Map<String, dynamic> body) => engineCall(() => _api.post('$base/exams/$id/results/data-lab/preview', body: body));
   Future<EngineResult> labApply(int id, Map<String, dynamic> body) => engineCall(() => _api.post('$base/exams/$id/results/data-lab/apply', body: body));

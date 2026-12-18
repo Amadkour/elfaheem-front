@@ -20,6 +20,7 @@ import 'package:flutter_education_app/design/app_motion_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_info_fields.dart' show InfoColumn, infoSummary;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart' show omrLtr, omrNum;
+import 'package:flutter_education_app/features/exams/exam_rounds.dart' show ExamPeriod, periodLabel;
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show KeyFixCandidate;
 import '../tea_sections.dart';
@@ -523,6 +524,7 @@ class _StudentTags extends StatelessWidget {
       if (e.form.isNotEmpty) AppStatusBadge(label: t('النموذج ${e.form}', 'Form ${e.form}'), dense: true),
       if (e.keySent) AppStatusBadge(key: const ValueKey('result.tag.keySent'), label: t('أُرسل النموذج', 'Model answer sent'), icon: Icons.key_rounded, tone: AppTone.success, dense: true),
       if (!e.keySent && e.keyWaiting) AppStatusBadge(key: const ValueKey('result.tag.keyWaiting'), label: t('ينتظر التصحيح', 'Waiting for marking'), icon: Icons.hourglass_empty_rounded, tone: AppTone.warning, dense: true),
+      if (e.repeated) AppStatusBadge(key: const ValueKey('result.tag.repeated'), label: resultInPeriodsText(e.periodCount), icon: Icons.content_copy_rounded, tone: AppTone.info, dense: true),
     ]);
   }
 }
@@ -949,5 +951,75 @@ class ResultToolsCard extends StatelessWidget {
         ]),
       ]),
     );
+  }
+}
+
+// ── rounds «الدفعات» (D-2809) ─────────────────────────────────────────────────────────────────────────────────────────
+
+/// «الدفعة ٣ · بدأت الأحد ١٤ ديسمبر · ٢٨ طالبًا».
+String resultRoundLine({required String name, DateTime? openedAt, required int students}) {
+  final parts = <String>[
+    name,
+    if (openedAt != null) t('بدأت ${AppTime.date(openedAt, pattern: 'EEEE d MMMM')}', 'started ${AppTime.date(openedAt, pattern: 'EEEE d MMMM')}'),
+    resultStudentsText(students),
+  ];
+  return parts.join(' · ');
+}
+
+/// Under the page's header when the exam has more than one round: «الدفعة الحالية | الأرشيف (٢)», the current round's
+/// line, and its period chips (a filter only) when it spans more than one period. An exam with one round never draws it.
+class ResultRoundBar extends StatelessWidget {
+  const ResultRoundBar({
+    super.key,
+    required this.archive,
+    required this.archiveCount,
+    required this.onArchive,
+    this.line = '',
+    this.periods = const [],
+    this.period,
+    this.onPeriod,
+  });
+
+  /// The archive is open (false = the current round).
+  final bool archive;
+
+  /// Earlier rounds (`current_round − 1`).
+  final int archiveCount;
+  final ValueChanged<bool> onArchive;
+
+  /// The current round in one line ([resultRoundLine]).
+  final String line;
+
+  /// The current round's periods; chips only when there are two or more.
+  final List<ExamPeriod> periods;
+  final String? period;
+  final ValueChanged<String?>? onPeriod;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(key: const ValueKey('result.roundBar'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppTabs(
+        key: const ValueKey('result.roundTabs'),
+        expand: true,
+        items: [
+          AppTabItem(t('الدفعة الحالية', 'Current round'), icon: Icons.groups_rounded),
+          AppTabItem(t('الأرشيف', 'Archive'), icon: Icons.inventory_2_outlined, count: archiveCount),
+        ],
+        index: archive ? 1 : 0,
+        onChanged: (i) => onArchive(i == 1),
+      ),
+      if (!archive && line.isNotEmpty) ...[
+        AppSpace.gapXs,
+        Text(line, key: const ValueKey('result.roundLine'), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+      ],
+      if (!archive && periods.length > 1 && onPeriod != null) ...[
+        AppSpace.gapXs,
+        Wrap(key: const ValueKey('result.periodChips'), spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
+          AppChip(label: t('كل الفترات', 'All periods'), selected: period == null, onTap: () => onPeriod!(null)),
+          for (final p in periods)
+            AppChip(key: ValueKey('result.period.${p.id}'), label: periodLabel(p, withStudents: false), count: p.students, selected: period == p.id, onTap: () => onPeriod!(p.id)),
+        ]),
+      ],
+    ]);
   }
 }

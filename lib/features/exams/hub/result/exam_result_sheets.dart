@@ -137,7 +137,7 @@ class _DataLabSheetState extends State<_DataLabSheet> {
   }
 
   Map<String, dynamic>? _body() {
-    if (!_isNew) return labBody(columnKey: _pick);
+    if (!_isNew) return {...labBody(columnKey: _pick), ...resultLabScopeBody(widget.board)};
     final label = _label.text.trim();
     final max = double.tryParse(_max.text.trim().replaceAll(',', '.'));
     if (label.isEmpty) {
@@ -148,7 +148,7 @@ class _DataLabSheetState extends State<_DataLabSheet> {
       setState(() => _error = t('اكتب الدرجة العظمى للعمود', 'Enter the column\'s full mark'));
       return null;
     }
-    return labBody(newLabel: label, newMax: max);
+    return {...labBody(newLabel: label, newMax: max), ...resultLabScopeBody(widget.board)};
   }
 
   Future<void> _previewNow() async {
@@ -195,7 +195,12 @@ class _DataLabSheetState extends State<_DataLabSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = _preview;
+    final scope = resultLabScopeLine(widget.board);
     return AppSheetContent(icon: Icons.table_chart_rounded, title: t('الكتابة في Data Lab', 'Write to the Data Lab'), children: [
+      if (scope != null) ...[
+        TeaBanner(key: const ValueKey('result.lab.scope'), icon: Icons.layers_outlined, text: scope),
+        const SizedBox(height: AppSpace.sm),
+      ],
       if (p == null) ...[
         Text(t('أين تُكتب الدرجات؟', 'Where should the marks go?'), style: AppType.bodyStrong(context)),
         const SizedBox(height: AppSpace.xs),

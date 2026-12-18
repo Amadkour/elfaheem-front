@@ -24,6 +24,7 @@ import 'package:flutter_education_app/features/exams/exam_paper_sheet.dart' show
 import 'package:flutter_education_app/features/exams/exam_quick.dart';
 import 'package:flutter_education_app/features/exams/exam_review.dart' show ExamReviewApi;
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen, loadExamStudentNames;
+import 'package:flutter_education_app/features/exams/exam_rounds.dart' show roundName;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
 import 'package:flutter_education_app/features/exams/paper/paper_exam_entry.dart' show PaperExamEntry;
 import 'package:flutter_education_app/core/api_error_text.dart';
@@ -110,6 +111,21 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
   String? _error;
   bool _busy = false;
 
+  /// Rounds «الدفعات» (D-2809): the exam's current round, each attempt's round, and the chip «كل الدفعات».
+  int _currentRound = 1;
+  Map<int, int> _roundOf = const {};
+  bool _allRounds = false;
+
+  /// The current round's rows (every row while the exam has one round): what the page shows by default and what Export
+  /// writes — earlier rounds leave only from the archive of «النتائج».
+  List<ResultRow>? get _currentRows {
+    final rows = _rows;
+    if (rows == null || _currentRound <= 1) return rows;
+    return [for (final r in rows) if ((_roundOf[r.attemptId] ?? 1) == _currentRound) r];
+  }
+
+  List<ResultRow>? get _shownRows => _allRounds ? _rows : _currentRows;
+
   @override
   void initState() {
     super.initState();
@@ -136,6 +152,8 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
       if (ex.ok) _exam = ExamView.fromJson(ex.map);
       if (ex.ok) _infoFields = examInfoFieldsOf(asMap(ex.map['settings'])['info_fields']);
       if (at.ok) _rows = ResultRow.fromAttempts(at.map, _names);
+      if (ex.ok) _currentRound = asInt(ex.map['current_round'], 1);
+      if (at.ok) _roundOf = {for (final a in asMapList(at.map['items'])) asInt(a['id']): asInt(a['round_no'], 1)};
     });
   }
 
@@ -190,9 +208,10 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
   }
 
   void _exportResults() {
-    final rows = _rows;
+    final rows = _currentRows;
     if (rows == null || rows.isEmpty) return;
-    showAppExportSheet(context, bilingualExport(() => examResultsExport(title: widget.page.examTitle, rows: rows, infoColumns: _infoColumns)));
+    final title = _currentRound > 1 ? '${widget.page.examTitle} — ${roundName(_currentRound)}' : widget.page.examTitle;
+    showAppExportSheet(context, bilingualExport(() => examResultsExport(title: title, rows: rows, infoColumns: _infoColumns)));
   }
 
   void _openGradeLog() => Navigator.of(context).push(MaterialPageRoute(
@@ -223,7 +242,7 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final rows = _rows;
+    final rows = _shownRows;
     final v = _exam;
     final waiting = rows?.where((r) => r.needsReview).length ?? 0;
     final done = rows?.where((r) => r.finished).length ?? 0;
@@ -273,7 +292,11 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
                 if (_offline && _names.isNotEmpty) TeaPill(icon: Icons.edit_note_rounded, label: t('إدخال الدرجات', 'Enter marks'), onTap: _enterMarks),
                 if (canPublishResults) TeaPill(icon: Icons.campaign_rounded, label: t('انشر النتائج للطلاب', 'Publish results to students'), onTap: _busy ? null : _publishResults),
                 TeaPill(icon: Icons.history_rounded, label: t('سجل الدرجات', 'Grade log'), onTap: _openGradeLog),
-                if (rows.isNotEmpty) TeaPill(icon: Icons.file_download_outlined, label: t('تصدير النتائج', 'Export results'), onTap: _exportResults),
+                if (_currentRows?.isNotEmpty == true)
+                  TeaPill(
+                      icon: Icons.file_download_outlined,
+                      label: _currentRound > 1 ? t('تصدير نتائج الدفعة الحالية', 'Export the current round') : t('تصدير النتائج', 'Export results'),
+                      onTap: _exportResults),
                 if (paper != null) TeaPill(icon: Icons.download_rounded, label: t('ملف الامتحان', 'Exam file'), onTap: () => _downloadPaper(paper)),
                 if (paper == null && v != null && v.questionCount > 0)
                   TeaPill(icon: Icons.print_rounded, label: t('ورقة الامتحان للطباعة', 'Printable exam paper'), onTap: () => openExamPaper(context, examId: widget.page.examId)),
@@ -281,6 +304,11 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
             ),
           if (isPublished) PublishedBanner(outcome: _outcome, publishedAt: v.exam.resultsPublishedAt, busy: _busy, onUnpublish: _unpublishResults),
           PaperExamEntry(examId: widget.page.examId, examTitle: widget.page.examTitle, onChanged: _load),
+          if (rows != null && _currentRound > 1)
+            Wrap(key: const ValueKey('exam.results.rounds'), spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
+              AppChip(label: t('${roundName(_currentRound)} (الحالية)', '${roundName(_currentRound)} (current)'), selected: !_allRounds, onTap: () => setState(() => _allRounds = false)),
+              AppChip(key: const ValueKey('exam.results.allRounds'), label: t('كل الدفعات', 'All rounds'), selected: _allRounds, onTap: () => setState(() => _allRounds = true)),
+            ]),
           if (rows != null)
             AppCard(
               title: t('درجات الطلاب', 'Students\' marks'),
