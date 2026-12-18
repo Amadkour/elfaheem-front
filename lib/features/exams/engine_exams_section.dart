@@ -16,7 +16,8 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/sc_exam_widgets.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart' deferred as exam_result;
-import 'package:flutter_education_app/features/exams/exam_taking.dart' show examOpensAt, examOpensText, examStartBlockText;
+import 'package:flutter_education_app/features/exams/exam_pause_parts.dart' show examListPause, examPausedLine;
+import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText, examOpensAt, examOpensText, examStartBlockText;
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_screen.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';
@@ -40,6 +41,7 @@ class EngineExamCard extends StatelessWidget {
     final opensAt = paper || open ? null : examOpensAt(exam, now: now);
     final canStart = engineExamStartable(exam, now: now);
     final block = exam['start_block'] is Map ? '${(exam['start_block'] as Map)['code'] ?? ''}' : '';
+    final pause = examListPause(exam);
     final used = asInt(exam['attempts_used']), allowed = asInt(exam['attempts_allowed']);
     final results = asMapList(exam['results']);
     final last = results.isEmpty ? null : results.last;
@@ -55,8 +57,8 @@ class EngineExamCard extends StatelessWidget {
     var tone = ScFootTone.muted;
     if (open) {
       action = t('متابعة المحاولة', 'Resume attempt');
-      foot = t('لديك محاولة مفتوحة', 'You have an open attempt');
-      tone = ScFootTone.live;
+      foot = pause != null ? examPausedLine(pause) : t('لديك محاولة مفتوحة', 'You have an open attempt');
+      tone = pause != null ? ScFootTone.warn : ScFootTone.live;
     } else if (canStart) {
       action = used == 0 ? t('ابدأ الاختبار', 'Start exam') : t('محاولة جديدة', 'New attempt');
       final ends = _time(exam['ends_at']);
@@ -71,7 +73,11 @@ class EngineExamCard extends StatelessWidget {
               ? paperExamLine
               : opensAt != null
                   ? examOpensText(opensAt)
-                  : block == 'no_attempts_left'
+                  : block == 'exam_paused'
+                      ? examPausedLine(pause)
+                      : block == 'sat_before' || block == 'key_seen'
+                          ? examCodeText(block)
+                          : block == 'no_attempts_left'
                       ? t('لا محاولات متبقية', 'No attempts left')
                       : (status == 'closed' || block == 'exam_ended' ? t('انتهى', 'Closed') : t('غير متاح', 'Unavailable'));
       if (last != null) tone = ScFootTone.warn;

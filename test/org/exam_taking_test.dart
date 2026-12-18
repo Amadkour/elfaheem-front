@@ -5,6 +5,7 @@ import 'package:flutter_education_app/features/exams/engine_exams_section.dart' 
 import 'package:flutter_education_app/features/exams/exam_consent_screen.dart' show ConsentBody;
 import 'package:flutter_education_app/features/exams/exam_integrity.dart' show IntegrityDedupe;
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart' show ExamResultBody;
+import 'package:flutter_education_app/features/exams/exam_pause_parts.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart'
     show ExamNavBar, ExamProgressBar, ExamQuestionCard, ExamQuestionGrid, ExamTimerChip;
@@ -37,6 +38,7 @@ Map<String, dynamic> _paperJson() => {
 
 void main() {
   setUp(() => AppConfig.lang = 'ar');
+  examPauseTests();
 
   test('server clock counts down from the server\'s remaining seconds, never from the device clock', () {
     final t0 = DateTime(2026, 1, 1, 12, 0, 0);
@@ -265,5 +267,40 @@ void main() {
     await expectNoLayoutErrors(tester, () => EngineExamCard(exam: paper(), onOpen: null));
     await expectNoLayoutErrors(tester, () => EngineExamCard(exam: paper(results: [{'visible': false}]), onOpen: () {}));
     AppConfig.lang = 'en';
+  });
+}
+
+// ── the teacher's pause (E2 / F4): pure parts ──
+void examPauseTests() {
+  test('paused payload: parse, frozen time, a hidden paper, a running attempt', () {
+    final a = {
+      'remaining_seconds': null, 'deadline_at': null,
+      'paused': {'at': '2026-12-18T10:00:00', 'note': ' Fire drill ', 'seconds_left': 1500},
+      'paper': {'sections': [], 'hidden': true},
+    };
+    final p = attemptPaused(a)!;
+    expect((p.note, p.secondsLeft), ('Fire drill', 1500));
+    expect(examPaperVisible(a), isFalse);
+    expect(examShownLeft(running: 900, paused: true, frozen: p.secondsLeft), 1500, reason: 'the timer shows the frozen time');
+    expect(examShownLeft(running: 900, paused: false, frozen: 1500), 900);
+    expect(examShownLeft(running: null, paused: true, frozen: null), isNull, reason: 'untimed stays untimed');
+    expect(examHoldSaves(paused: true), isTrue);
+    expect(attemptPaused({'paused': null}), isNull);
+    expect(examPaperVisible({'paper': _paperJson()}), isTrue);
+  });
+
+  test('list: a paused exam blocks a new start with the paused text; an open attempt keeps its resume', () {
+    AppConfig.lang = 'en';
+    final blocked = {
+      'id': 1, 'can_start': false, 'paused': {'at': '2026-12-18T10:00:00', 'note': 'Break'},
+      'start_block': {'code': 'exam_paused', 'message': 'x', 'note': 'Break'},
+    };
+    expect(examListPause(blocked)!.note, 'Break');
+    expect(examStartBlockText(blocked), examCodeText('exam_paused'));
+    expect(examPausedLine(examListPause(blocked)), 'Paused by the teacher — Break');
+    expect(examStartBlockText({'start_block': {'code': 'sat_before'}}), examCodeText('sat_before'));
+    final resumable = {'id': 1, 'can_start': false, 'open_attempt_id': 5, 'paused': {'at': '2026-12-18T10:00:00', 'note': ''}, 'start_block': null};
+    expect(examListPause(resumable), isNotNull);
+    expect(examStartBlockText(resumable), isNull);
   });
 }
