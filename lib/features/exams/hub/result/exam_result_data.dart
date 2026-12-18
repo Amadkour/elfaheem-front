@@ -350,11 +350,15 @@ class ResultsBoard {
       if (better) latest[k] = r;
     }
 
+    final highStakes = exam['high_stakes'] != false; // absent on an older server: hold, as before
     final byKey = <Object, ResultEntry>{};
     final heldKeys = <Object>{};
     latest.forEach((k, r) {
       final s = omrBy[r.attemptId];
-      final held = r.needsReview || (s?.openReview ?? 0) > 0;
+      // held as the server holds it (results_visibility.held_attempt_ids): an open mark (no score yet), an open scan item,
+      // or — on a high-stakes exam only — a proctoring flag nobody cleared; a class exam's flag does not hide the mark
+      final flagHeld = highStakes && !_flagOn(flagsOf[r.attemptId]?['integrity_cleared']);
+      final held = r.needsReview && (r.score == null || flagHeld) || (s?.openReview ?? 0) > 0;
       if (held) heldKeys.add(k);
       final pct = r.percentage ?? _pct(r.score, r.maxScore);
       byKey[k] = ResultEntry(

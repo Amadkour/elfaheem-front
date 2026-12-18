@@ -119,6 +119,24 @@ void main() {
       expect(e(11).score, 18);
     });
 
+    test('a proctoring flag holds a scored attempt only on a high-stakes exam (results_visibility.held_attempt_ids)', () {
+      ResultsBoard flagged(bool highStakes, {bool cleared = false}) => ResultsBoard.fromSources(
+            exam: {..._exam(), 'high_stakes': highStakes},
+            attempts: {
+              'items': [
+                {..._attempt(1, 11, 'submitted', score: 15, review: true, flags: {'integrity_review': true, if (cleared) 'integrity_cleared': true}), 'platform': 'web'},
+                _attempt(2, 12, 'submitted', review: true), // an open answer: no score, held everywhere
+              ]
+            },
+            names: const {11: 'Sara', 12: 'Omar'},
+          );
+      ResultEntry e(ResultsBoard b, int a) => b.stats.entries.firstWhere((x) => x.attemptId == a);
+      expect(e(flagged(false), 1).graded, isTrue);
+      expect(e(flagged(false), 2).open, isTrue);
+      expect(e(flagged(true), 1).open, isTrue);
+      expect(e(flagged(true, cleared: true), 1).graded, isTrue);
+    });
+
     test('helper and the student header follow the same rule', () {
       expect(attemptMarked('submitted', 10), isTrue);
       expect(attemptMarked('auto_submitted', 0), isTrue);
