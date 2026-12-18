@@ -9,6 +9,12 @@ import 'package:flutter_education_app/core/api_client.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap, t;
 
+/// Is an attempt marked (back D-2820)? `graded`, or `submitted` / `auto_submitted` with its score: an attempt of only
+/// objective questions is marked the moment it is submitted and keeps that state, and the server clears the score while
+/// anything of it is open. A paper attempt still needs `graded` (its marks come from the scan review).
+bool attemptMarked(String state, num? score, {String? platform}) =>
+    score != null && (state == 'graded' || platform != 'paper' && (state == 'submitted' || state == 'auto_submitted'));
+
 class EngineResult {
   EngineResult.ok(this.map) : ok = true, status = 200, code = null, message = '', detail = const {};
   EngineResult.fail(this.status, this.code, this.message, [this.detail = const {}]) : ok = false, map = const {};

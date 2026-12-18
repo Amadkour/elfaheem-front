@@ -86,6 +86,10 @@ class _ExamGetResultPage extends StatefulWidget {
   State<_ExamGetResultPage> createState() => _ExamGetResultScreenState();
 }
 
+/// May the teacher send / preview the model answer for this one student from the answers sheet? A marked line
+/// (graded, or an all-objective attempt with its score, D-2820) and the switch on.
+bool attemptKeyOffered(ResultEntry e) => e.graded && !AppConfig.disableList.contains('exam.answer_key_send');
+
 class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   late final ResultsHubApi _api = widget.page.api ?? ResultsHubApi();
   final _authoring = ExamAuthoringApi();
@@ -557,7 +561,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   }
 
   void _openAttempt(ResultEntry e) {
-    showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: e.attemptId!, title: e.name, api: _authoring, examId: widget.page.examId, examTitle: widget.page.title, keySent: _board?.keyRelease.all == true || e.keySent, keyWaiting: e.keyWaiting, canSendKey: e.graded && !AppConfig.disableList.contains('exam.answer_key_send'))).then((_) {
+    showAppSheet<void>(context, mode: AppSheetMode.side, (_) => AttemptAnswersSheet(attemptId: e.attemptId!, title: e.name, api: _authoring, examId: widget.page.examId, examTitle: widget.page.title, keySent: _board?.keyRelease.all == true || e.keySent, keyWaiting: e.keyWaiting, canSendKey: attemptKeyOffered(e))).then((_) {
       if (mounted) _load(silent: true);
     });
   }

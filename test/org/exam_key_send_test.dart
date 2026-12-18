@@ -8,6 +8,8 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/exam_answer_key.dart';
 import 'package:flutter_education_app/features/exams/exam_answer_key_send_sheet.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
+import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show attemptMarked;
+import 'package:flutter_education_app/features/exams/exam_result_screen.dart' show resultStateText;
 import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_screen.dart';
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,6 +70,83 @@ void main() {
       expect(_board().examOver, isTrue);
       expect(_board(status: 'published', endsAt: '2999-01-01T00:00:00').examOver, isFalse);
       expect(_board(status: 'published', endsAt: '2020-01-01T00:00:00').examOver, isTrue);
+    });
+  });
+
+  group('an all-objective exam marked on submit (D-2820)', () {
+    // the owner's exam 22: every attempt stays `submitted` / `auto_submitted` with its score
+    ResultsBoard mcq({List<Map<String, dynamic>> extra = const [], Map<String, dynamic>? degrees}) => ResultsBoard.fromSources(
+          exam: _exam(),
+          attempts: {
+            'items': [
+              {..._attempt(1, 11, 'submitted', score: 18), 'platform': 'online'},
+              {..._attempt(2, 12, 'auto_submitted', score: 8), 'platform': 'online'},
+              _attempt(3, 13, 'submitted'), // still being marked: no score yet
+              ...extra,
+            ]
+          },
+          degrees: degrees,
+          names: const {11: 'Sara', 12: 'Omar', 13: 'Laila', 14: 'Hana'},
+        );
+
+    test('submitted rows with a score are graded: statistics, key recipients and the per-student key', () {
+      final b = mcq();
+      ResultEntry e(int a) => b.stats.entries.firstWhere((x) => x.attemptId == a);
+      expect(e(1).graded, isTrue);
+      expect(e(2).graded, isTrue);
+      expect(e(3).open, isTrue);
+      expect(b.stats.graded, 2);
+      expect(b.stats.average, 65);
+      expect(b.stats.highest, 90);
+      expect(b.stats.lowest, 40);
+      expect(b.keyRecipients, 2);
+      expect(attemptKeyOffered(e(1)), isTrue);
+      expect(attemptKeyOffered(e(3)), isFalse);
+    });
+
+    test('a paper attempt still needs `graded`; a marked attempt is not replaced by an imported total', () {
+      final b = mcq(
+        extra: [{..._attempt(4, 14, 'submitted', score: 12), 'platform': 'paper'}],
+        degrees: {
+          'items': [
+            {'student_id': 11, 'score': 5, 'max_score': 20},
+          ]
+        },
+      );
+      ResultEntry e(int sid) => b.stats.entries.firstWhere((x) => x.studentId == sid);
+      expect(e(14).open, isTrue);
+      expect(e(11).imported, isFalse);
+      expect(e(11).score, 18);
+    });
+
+    test('a proctoring flag holds a scored attempt only on a high-stakes exam (results_visibility.held_attempt_ids)', () {
+      ResultsBoard flagged(bool highStakes, {bool cleared = false}) => ResultsBoard.fromSources(
+            exam: {..._exam(), 'high_stakes': highStakes},
+            attempts: {
+              'items': [
+                {..._attempt(1, 11, 'submitted', score: 15, review: true, flags: {'integrity_review': true, if (cleared) 'integrity_cleared': true}), 'platform': 'web'},
+                _attempt(2, 12, 'submitted', review: true), // an open answer: no score, held everywhere
+              ]
+            },
+            names: const {11: 'Sara', 12: 'Omar'},
+          );
+      ResultEntry e(ResultsBoard b, int a) => b.stats.entries.firstWhere((x) => x.attemptId == a);
+      expect(e(flagged(false), 1).graded, isTrue);
+      expect(e(flagged(false), 2).open, isTrue);
+      expect(e(flagged(true), 1).open, isTrue);
+      expect(e(flagged(true, cleared: true), 1).graded, isTrue);
+    });
+
+    test('helper and the student header follow the same rule', () {
+      expect(attemptMarked('submitted', 10), isTrue);
+      expect(attemptMarked('auto_submitted', 0), isTrue);
+      expect(attemptMarked('submitted', null), isFalse);
+      expect(attemptMarked('submitted', 10, platform: 'paper'), isFalse);
+      expect(attemptMarked('graded', 10, platform: 'paper'), isTrue);
+      expect(attemptMarked('in_progress', 10), isFalse);
+      expect(resultStateText('submitted', score: 10), 'Graded');
+      expect(resultStateText('submitted'), 'Submitted');
+      expect(resultStateText('submitted', score: 10, needsReview: true), 'Submitted · waiting for marking');
     });
   });
 
