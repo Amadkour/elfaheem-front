@@ -21,7 +21,10 @@ import 'package:flutter_education_app/features/data_lab/data_lab_api.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList, t;
-import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show ExamAnswerKeyApi;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show ExamAnswerKeyApi, KeySendOutcome, keyCodeText;
+import 'package:flutter_education_app/features/exams/exam_rounds.dart';
+import 'package:flutter_education_app/features/exams/hub/result/result_archive.dart';
 import 'package:flutter_education_app/features/exams/exam_answer_key_send_sheet.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAction, ExamAuthoringApi;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
@@ -52,12 +55,22 @@ Future<void> openExamGetResult(BuildContext context, {required int examId, requi
   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamGetResultScreen(examId: examId, title: title, courseId: courseId)));
 }
 
+/// The stop / open control in the page's header (D-2800): F2 builds `ExamRunControlButton(exam:, onChanged:)` in
+/// exam_run_control.dart and F5 sets this slot, e.g.
+///   `ExamGetResultScreen.runControl = (context, exam, onChanged) => ExamRunControlButton(exam: …, onChanged: onChanged);`
+/// [exam] is the engine's exam dict the page last read; call [onChanged] after a stop / open so the page reloads (a new
+/// round moves the earlier students to the archive).
+typedef ResultRunControlBuilder = Widget Function(BuildContext context, Map<String, dynamic> exam, VoidCallback onChanged);
+
 class ExamGetResultScreen extends StatelessWidget {
   const ExamGetResultScreen({super.key, required this.examId, required this.title, this.courseId, this.api});
   final int examId;
   final String title;
   final int? courseId;
   final ResultsHubApi? api;
+
+  /// See [ResultRunControlBuilder]; null draws nothing.
+  static ResultRunControlBuilder? runControl;
 
   @override
   Widget build(BuildContext context) => T2Scope(child: _ExamGetResultPage(this));
@@ -89,6 +102,26 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   int? _courseFilter;
   final _namesOf = <int>{};
 
+  // ── rounds «الدفعات» (D-2809) ──
+  /// What the current view was built from (a period chip rebuilds it on the device, no call).
+  _BoardSources? _src;
+
+  /// The current round's period chip (null = every period of the round).
+  String? _period;
+
+  /// «الأرشيف» is open; its rounds (one GET, on first open); the ticked periods (remembered per exam).
+  bool _archive = false;
+  RoundsInfo? _rounds;
+  String? _roundsError;
+  PeriodSelection _selection = const PeriodSelection();
+
+  /// The board of the ticked periods («عرض المحدد»), what it was built from, and the line rule for a student in two.
+  bool _viewing = false;
+  ResultsBoard? _selBoard;
+  _BoardSources? _selSrc;
+  ResultPick _pick = ResultPick.last;
+  int? _roundBusy;
+
   @override
   void initState() {
     super.initState();
@@ -103,7 +136,15 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
 
   Future<void> _load({bool silent = false}) async {
     final id = widget.page.examId;
-    final results = await Future.wait<EngineResult>([_api.exam(id), _api.attempts(id, courseId: _courseFilter), _api.omrResults(id), _api.degrees(id), _api.analytics(id)]);
+    // the current round only (D-2809): `round=current` is the whole exam while it has one round, and an older engine ignores it
+    const scope = ResultScope.current;
+    final results = await Future.wait<EngineResult>([
+      _api.exam(id),
+      _api.attempts(id, courseId: _courseFilter, scope: scope),
+      _api.omrResults(id, scope: scope),
+      _api.degrees(id),
+      _api.analytics(id, round: 'current'),
+    ]);
     if (!mounted) return;
     final ex = results[0];
     if (!ex.ok) {
@@ -130,15 +171,30 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
       if (!mounted) return;
       _names = names;
     }
-    final board = ResultsBoard.fromSources(
+    final src = _BoardSources(
       exam: ex.map,
       attempts: attempts.ok ? attempts.map : null,
       omr: omr.ok ? omr.map : null,
       degrees: degrees.ok ? degrees.map : null,
       analytics: analytics.ok ? analytics.map : null,
-      names: _names,
       hubServer: !degrees.unavailable,
     );
+    final roundChanged = _src != null && asInt(_src!.exam['current_round'], 1) != asInt(ex.map['current_round'], 1);
+    _src = src;
+    if (roundChanged) {
+      // a new round started (or was undone) since the page opened: the archive and its selection are read again
+      _rounds = null;
+      _period = null;
+      _viewing = false;
+      _selBoard = null;
+      if (_archive) _loadRounds();
+    }
+    var board = src.board(names: _names, period: _period);
+    if (_period != null && !board.periods.any((p) => p.id == _period)) {
+      _period = null;
+      board = src.board(names: _names);
+    }
+    if (!board.multiRound) _archive = false;
     if (_columns.isEmpty && labAccessOf(hubServer: board.hubServer, disabled: AppConfig.disableList, courseId: board.courseId, anonymous: board.anonymous) == LabAccess.ready) {
       await _loadColumns(board.courseId!);
     }
@@ -178,6 +234,236 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
     if (id == _courseFilter) return;
     setState(() => _courseFilter = id);
     _load(silent: true);
+  }
+
+  // ── the current round's period chips and the archive (D-2807 – D-2809) ──────────────────────────────────────────────
+
+  /// Pull to refresh: the page, and the archive when it is open (a board of ticked periods is read again too).
+  Future<void> _refresh() async {
+    await _load();
+    if (!mounted || !_archive) return;
+    _selBoard = null;
+    await _loadRounds();
+    if (mounted && _viewing) await _showSelected();
+  }
+
+  void _filterPeriod(String? id) {
+    final s = _src;
+    if (s == null || id == _period) return;
+    setState(() {
+      _period = id;
+      _board = s.board(names: _names, period: id);
+    });
+  }
+
+  String get _selKey => 'exam.result.periods.${widget.page.examId}';
+
+  void _openArchive(bool on) {
+    if (on == _archive) return;
+    setState(() => _archive = on);
+    if (on && _rounds == null) _loadRounds();
+  }
+
+  /// One GET fills the archive; the last selection of this exam comes back, less the periods the server no longer lists.
+  Future<void> _loadRounds() async {
+    setState(() => _roundsError = null);
+    final r = await _api.rounds(widget.page.examId);
+    if (!mounted) return;
+    if (!r.ok) {
+      setState(() => _roundsError = resultErrorText(r));
+      return;
+    }
+    final info = RoundsInfo.fromJson(r.map);
+    final ids = [for (final round in info.archived) for (final p in round.periods) p.id];
+    var sel = _selection;
+    if (sel.isEmpty) {
+      try {
+        sel = PeriodSelection.decode((await SharedPreferences.getInstance()).getString(_selKey));
+      } catch (_) {/* nothing remembered */}
+    }
+    if (!mounted) return;
+    setState(() {
+      _rounds = info;
+      _selection = sel.prune(ids);
+    });
+  }
+
+  void _select(PeriodSelection next) {
+    setState(() {
+      _selection = next;
+      _selBoard = null;
+      _selSrc = null;
+    });
+    SharedPreferences.getInstance().then((p) => p.setString(_selKey, next.encode()), onError: (_) {});
+  }
+
+  /// The ticked periods' results: the board calls over `periods=` (no imported totals: they have no period), the question
+  /// analysis only when the periods are of one round.
+  Future<ResultsBoard?> _loadSelection() async {
+    final cached = _selBoard;
+    if (cached != null) return cached;
+    final id = widget.page.examId;
+    final scope = _selection.scope(pick: _pick);
+    final one = _selection.rounds.length == 1 ? _selection.rounds.first : null;
+    final results = await Future.wait<EngineResult>([
+      if (_src == null) _api.exam(id) else Future.value(EngineResult.ok(_src!.exam)),
+      _api.attempts(id, scope: scope),
+      _api.omrResults(id, scope: scope),
+      if (one != null) _api.analytics(id, round: '$one'),
+    ]);
+    if (!mounted) return null;
+    final ex = results[0], attempts = results[1];
+    if (!ex.ok || !attempts.ok) {
+      showAppNotice(resultErrorText(ex.ok ? attempts : ex), error: true);
+      return null;
+    }
+    if (ex.map['anonymous_grading'] != true) {
+      final names = {..._names};
+      await loadExamStudentNames(id, {for (final x in asMapList(attempts.map['items'])) if (x['student_id'] != null) asInt(x['student_id'])}, names, audience: false, roster: false);
+      if (!mounted) return null;
+      _names = names;
+    }
+    final src = _BoardSources(
+      exam: ex.map,
+      attempts: attempts.map,
+      omr: results[2].ok ? results[2].map : null,
+      analytics: one != null && results[3].ok ? results[3].map : null,
+      hubServer: _src?.hubServer ?? true,
+      scope: scope,
+      roundLabels: {for (final r in _rounds?.rounds ?? const <ExamRound>[]) if (r.label.isNotEmpty) r.no: r.label},
+      questions: one != null,
+    );
+    _selSrc = src;
+    return _selBoard = src.board(names: _names);
+  }
+
+  Future<void> _showSelected() async {
+    setState(() => _viewing = true);
+    final b = await _loadSelection();
+    if (!mounted) return;
+    setState(() {
+      if (b == null) _viewing = false;
+    });
+  }
+
+  Future<void> _exportSelected() async {
+    final b = await _loadSelection();
+    if (b == null || !mounted) return;
+    setState(() {});
+    showAppExportSheet(context, bilingualExport(() => examHubResultsExport(b)));
+  }
+
+  /// «آخر محاولة · أعلى درجة · كل المحاولات»: the lines are drawn again on the device, no call.
+  void _setPick(ResultPick p) {
+    final s = _selSrc;
+    if (p == _pick) return;
+    setState(() {
+      _pick = p;
+      if (s != null) {
+        _selSrc = s.withPick(p);
+        _selBoard = _selSrc!.board(names: _names);
+      }
+    });
+  }
+
+  /// A round's ⋯: publish / unpublish its results, send / withdraw its model answer (D-2809), rename it.
+  Future<void> _roundAction(ExamRound r, RoundAction a) async {
+    if (_roundBusy != null) return;
+    final id = widget.page.examId;
+    switch (a) {
+      case RoundAction.rename:
+        final name = await showRenameRoundSheet(context, r);
+        if (name == null || !mounted) return;
+        await _roundCall(r, () => _api.renameRound(id, r.no, name), t('حُفظ اسم الدفعة', 'Round name saved'));
+      case RoundAction.publish:
+        await _publishRound(r);
+      case RoundAction.unpublish:
+        final ok = await appConfirm(context,
+            danger: true,
+            message: t('تختفي نتائج ${r.name} عن طلابها وأولياء أمورهم فورًا إلى أن تنشرها مرة أخرى. متابعة؟',
+                'The students of ${r.name} and their parents stop seeing these results at once, until you publish them again. Continue?'),
+            confirmLabel: t('إلغاء النشر', 'Unpublish'));
+        if (!ok || !mounted) return;
+        await _roundCall(r, () => _api.unpublish(id, round: r.no), t('أُلغي نشر نتائج ${r.name}', '${r.name}: results unpublished'));
+      case RoundAction.sendKey:
+        await _sendRoundKey(r);
+      case RoundAction.withdrawKey:
+        final ok = await appConfirm(context,
+            danger: true,
+            message: t('يختفي نموذج الإجابة عن طلاب ${r.name} فورًا. الإشعارات التي وصلتهم لا تُسترد. متابعة؟',
+                'The students of ${r.name} stop seeing the model answer at once. Notices already delivered are not recalled. Continue?'),
+            confirmLabel: t('سحب', 'Withdraw'));
+        if (!ok || !mounted) return;
+        await _roundCall(r, () => _api.withdrawRoundKey(id, r.no), t('سُحب نموذج الإجابة', 'The model answer was withdrawn'));
+    }
+  }
+
+  /// One call for a round with its busy mark, its notice, and the archive read again.
+  /// [own]: the caller reads the failure itself (the 409s of publish and the model answer).
+  Future<EngineResult?> _roundCall(ExamRound r, Future<EngineResult> Function() call, String done, {bool notice = true, bool own = false}) async {
+    setState(() => _roundBusy = r.no);
+    final res = await call();
+    if (!mounted) return null;
+    setState(() => _roundBusy = null);
+    if (!res.ok) {
+      if (!own) showAppNotice(resultErrorText(res), error: true);
+      return res;
+    }
+    if (notice) showAppNotice(done);
+    await _loadRounds();
+    return res;
+  }
+
+  Future<void> _publishRound(ExamRound r, {bool gradedOnly = false}) async {
+    final res = await _roundCall(r, () => _api.publish(widget.page.examId, round: r.no, gradedOnly: gradedOnly), '', notice: false, own: true);
+    if (res == null || !mounted) return;
+    final pending = ReviewPending.from(res);
+    if (pending != null) {
+      final pick = await showAppSheet<PublishChoice>(context, (_) => PublishBlockedSheet(pending: pending));
+      if (!mounted || pick == null) return;
+      if (pick == PublishChoice.publishReviewed) return _publishRound(r, gradedOnly: true);
+      return pending.openItems > 0 ? _openScans() : _openAnswers();
+    }
+    if (!res.ok) {
+      showAppNotice(resultErrorText(res), error: true);
+      return;
+    }
+    showAppNotice(t('نُشرت نتائج ${r.name}', '${r.name}: results published'));
+  }
+
+  /// The confirm sheet, then the send; while the current round still sits the exam the server asks first (409
+  /// `round_running`): «الدفعة الحالية ما زالت تؤدي الاختبار، وقد يصلها النموذج».
+  Future<void> _sendRoundKey(ExamRound r, {bool? explainAgain, bool gradedOnly = false, bool confirmLeak = false}) async {
+    var explain = explainAgain ?? true;
+    if (explainAgain == null) {
+      final pick = await showAppSheet<KeySendChoice>(context, (_) => KeySendSheet(title: r.name, count: r.students, onPreview: examPreviewOpener == null ? null : _previewKey));
+      if (pick == null || !mounted) return;
+      explain = pick.explain;
+    }
+    final res = await _roundCall(r, () => _api.sendRoundKey(widget.page.examId, r.no, explain: explain, gradedOnly: gradedOnly, confirmLeak: confirmLeak), '', notice: false, own: true);
+    if (res == null || !mounted) return;
+    if (res.ok) {
+      final o = KeySendOutcome.fromJson(res.map);
+      showAppNotice(o.text, error: o.mailFailed);
+      return;
+    }
+    if (res.code == 'round_running' && !confirmLeak) {
+      final ok = await appConfirm(context,
+          danger: true,
+          message: t('الدفعة الحالية ما زالت تؤدي الاختبار، وقد يصلها النموذج. إرساله لطلاب ${r.name} الآن؟',
+              'The current round is still sitting the exam, and the model answer may reach it. Send it to ${r.name} now?'),
+          confirmLabel: t('إرسال رغم ذلك', 'Send anyway'));
+      if (!ok || !mounted) return;
+      return _sendRoundKey(r, explainAgain: explain, gradedOnly: gradedOnly, confirmLeak: true);
+    }
+    final pending = !gradedOnly ? ReviewPending.from(res) : null;
+    if (pending != null) {
+      final pick = await showAppSheet<PublishChoice>(context, (_) => PublishBlockedSheet(pending: pending));
+      if (!mounted || pick == null) return;
+      if (pick == PublishChoice.publishReviewed) return _sendRoundKey(r, explainAgain: explain, gradedOnly: true, confirmLeak: confirmLeak);
+      return pending.openItems > 0 ? _openScans() : _openAnswers();
+    }
+    showAppNotice(keyCodeText(res), error: true);
   }
 
   Future<void> _loadAppeals() async {
@@ -254,7 +540,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   }
 
   Future<void> _openDataLab() async {
-    final b = _board;
+    final b = _shown;
     if (b == null) return;
     final wrote = await showResultDataLabSheet(context, board: b, columns: _columns, api: _api);
     if (wrote && mounted) {
@@ -354,13 +640,13 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   }
 
   void _export() {
-    final b = _board;
+    final b = _shown;
     if (b != null) showAppExportSheet(context, bilingualExport(() => examHubResultsExport(b)));
   }
 
   /// Export's Design step, before any file is written: the shared export page, or the older flow when `export.layout_v3` is off.
   Future<void> _openStudio() async {
-    final b = _board;
+    final b = _shown;
     if (b == null) return;
     final export = bilingualExport(() => examHubResultsExport(b));
     export.brandColor ??= (AppAreaScope.of(context).ink.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
@@ -416,15 +702,98 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
     return const AppListSkeleton(key: ValueKey('result.waiting'), items: 5, withAvatar: false);
   }
 
+  /// The board on screen: the current round's, or the ticked periods' once «عرض المحدد» opened them from the archive.
+  ResultsBoard? get _shown => _archive ? (_viewing ? _selBoard : null) : _board;
+
+  /// A board opened from the archive: read-only for publish and the model answer (those are per round, in the list).
+  ResultBoardCallbacks _archiveCallbacks(ResultsBoard b) => ResultBoardCallbacks(
+        onDataLab: _openDataLab,
+        onExport: _export,
+        onStudio: AppConfig.disableList.contains(kResultsStudioKey) ? null : _openStudio,
+        onOpenAttempt: _openAttempt,
+        onAllQuestions: b.omr == null || b.omr!.questions.isEmpty || b.hardest.isEmpty ? null : () => _showAllQuestionsOf(b),
+        onGradeLog: () => _push(ExamGradeLogScreen(examId: widget.page.examId, examTitle: widget.page.title)),
+      );
+
+  void _showAllQuestionsOf(ResultsBoard b) {
+    final o = b.omr;
+    if (o == null) return;
+    showAppSheet<void>(context, (_) => AppSheetContent(tone: AppTone.info, icon: Icons.insights_rounded, title: t('إحصاءات الأسئلة', 'Question statistics'), children: [OmrQuestionStatsView(questions: o.questions, wide: false)]));
+  }
+
+  /// The stop / open control of F2 (the slot [ExamGetResultScreen.runControl]); nothing until it is wired.
+  Widget? _runControl() {
+    final build = ExamGetResultScreen.runControl, exam = _src?.exam;
+    if (build == null || exam == null) return null;
+    return build(context, exam, () => _load(silent: true));
+  }
+
+  /// «الدفعة الحالية | الأرشيف»: only for an exam with more than one round (the exam dict says so, no extra call).
+  Widget? _roundBar(ResultsBoard? b) {
+    // `exam.rounds` off: no bar and no archive; the page still shows the current round only
+    if (b == null || !b.multiRound || AppConfig.disableList.contains(kExamRoundsFeatureKey)) return null;
+    final students = b.stats.students;
+    return ResultRoundBar(
+      archive: _archive,
+      archiveCount: b.currentRound - 1,
+      onArchive: _openArchive,
+      line: resultRoundLine(name: b.roundNameOf(b.currentRound), openedAt: b.roundOpenedAt, students: students),
+      periods: b.periods,
+      period: _period,
+      onPeriod: _filterPeriod,
+    );
+  }
+
+  Widget _archiveBody(bool wide) {
+    final info = _rounds;
+    if (_viewing) {
+      final sb = _selBoard;
+      if (sb == null) return const AppListSkeleton(key: ValueKey('result.archive.waiting'), items: 5, withAvatar: false);
+      final rounds = [for (final r in sb.roundsShown.toList()..sort()) sb.roundNameOf(r)];
+      final line = '${resultPeriodsText(_selection.ids.length)} · ${resultStudentsText(sb.stats.students)}${rounds.isEmpty ? '' : ' · ${rounds.join(t('، ', ', '))}'}';
+      return Column(key: const ValueKey('result.archive.board'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ArchiveBoardHead(
+          line: line,
+          repeated: sb.repeatedStudents,
+          pick: _pick,
+          onPick: _setPick,
+          onBack: () => setState(() => _viewing = false),
+          questionsNote: _selection.rounds.length > 1,
+        ),
+        SizedBox(height: teaGap(context)),
+        if (sb.stats.empty)
+          AppEmpty(icon: Icons.inbox_outlined, title: t('لا نتائج في الفترات المحددة', 'No results in the ticked periods'))
+        else
+          ResultBoardView(board: sb, wide: wide, callbacks: _archiveCallbacks(sb), columnLabel: _columnLabel(sb)),
+      ]);
+    }
+    if (_roundsError != null) return AppErrorState(key: const ValueKey('result.archive.error'), message: _roundsError, onRetry: _loadRounds);
+    if (info == null) return const AppListSkeleton(key: ValueKey('result.archive.waiting'), items: 4, withAvatar: false);
+    return ResultArchiveView(
+      info: info,
+      selection: _selection,
+      onToggle: (id) => _select(_selection.toggle(id)),
+      onToggleRound: (r, on) => _select(_selection.withRound(r.periods, on)),
+      onShow: _selection.isEmpty ? null : _showSelected,
+      onExport: _selection.isEmpty ? null : _exportSelected,
+      onRoundAction: _roundAction,
+      keyOn: !AppConfig.disableList.contains('exam.answer_key_send'),
+      busyRound: _roundBusy,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = _board;
+    final shown = _shown;
+    final control = _runControl();
     return T2Scope(
       child: BasePage(
       key: const ValueKey('exam.hub.result'),
       appBar: AppHeader(
         title: t('النتائج', 'Results'),
         actions: [
+          ?control,
           ExamSettingsButton(onPressed: () async {
             if (await openExamLiveSettings(context, examId: widget.page.examId, title: widget.page.title)) _load();
           }),
@@ -438,34 +807,83 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
             // a labelled ghost, not an eye icon nobody read as the report (D-2495)
             TextButton.icon(
                 key: const ValueKey('result.proctorReport'),
-                onPressed: () => openProctorReport(context, examId: widget.page.examId, examTitle: widget.page.title),
+                onPressed: () => openProctorReport(context, examId: widget.page.examId, examTitle: widget.page.title, currentRound: b?.currentRound),
                 icon: const Icon(Icons.shield_outlined),
                 label: Text(t('تقرير المراقبة', 'Proctoring report'), maxLines: 1, overflow: TextOverflow.ellipsis)),
-          AppRefreshAction(onRefresh: () => _load()),
+          AppRefreshAction(onRefresh: _refresh),
         ],
       ),
       child: LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth >= Breakpoints.desktop;
-        final cb = b == null ? null : _callbacks(b);
+        final cb = shown == null ? null : (shown.archived ? _archiveCallbacks(shown) : _callbacks(shown));
+        final bar = _roundBar(b);
+        final Widget body = _archive
+            ? _archiveBody(wide)
+            : (b == null
+                ? _waiting()
+                : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: cb!, students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error, appeals: _appeals, courses: _courses, courseFilter: _courseFilter, onCourseFilter: _filterCourse, keyBusy: _keyBusy, keyMailFailed: _keyMailFailed));
         return AppRefresh(
-          onRefresh: () => _load(),
+          onRefresh: _refresh,
           child: ResultPage(
             title: widget.page.title,
-            board: b,
+            board: shown,
             onExport: cb?.onExport,
             onGradeLog: cb?.onGradeLog,
-            content: AnimatedSwitcher(
-              duration: AppMotion.of(context).base,
-              child: b == null
-                  ? _waiting()
-                  : ResultBoardView(key: const ValueKey('result.board'), board: b, wide: wide, callbacks: cb!, students: _students, parents: _parents, busy: _busy, columnLabel: _columnLabel(b), error: _error, appeals: _appeals, courses: _courses, courseFilter: _courseFilter, onCourseFilter: _filterCourse, keyBusy: _keyBusy, keyMailFailed: _keyMailFailed),
-            ),
+            content: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (bar != null) ...[bar, SizedBox(height: teaGap(context))],
+              AnimatedSwitcher(
+                duration: AppMotion.of(context).base,
+                child: KeyedSubtree(key: ValueKey(_archive ? (_viewing ? 'sel' : 'arc') : 'cur'), child: body),
+              ),
+            ]),
           ),
         );
       }),
       ),
     );
   }
+}
+
+/// What one board was built from: the five sources of the page, the scope and its pick rule. Kept so a period chip or a
+/// new pick draws the board again on the device.
+class _BoardSources {
+  const _BoardSources({
+    required this.exam,
+    this.attempts,
+    this.omr,
+    this.degrees,
+    this.analytics,
+    this.hubServer = true,
+    this.scope = ResultScope.current,
+    this.roundLabels = const {},
+    this.questions = true,
+  });
+
+  final Map<String, dynamic> exam;
+  final Map<String, dynamic>? attempts, omr, degrees, analytics;
+  final bool hubServer;
+  final ResultScope scope;
+  final Map<int, String> roundLabels;
+
+  /// The question analysis is shown (off for periods of more than one round).
+  final bool questions;
+
+  _BoardSources withPick(ResultPick p) => _BoardSources(
+      exam: exam, attempts: attempts, omr: omr, degrees: degrees, analytics: analytics, hubServer: hubServer, scope: scope.withPick(p), roundLabels: roundLabels, questions: questions);
+
+  ResultsBoard board({required Map<int, String> names, String? period}) => ResultsBoard.fromSources(
+        exam: exam,
+        attempts: attempts,
+        omr: omr,
+        degrees: degrees,
+        analytics: analytics,
+        names: names,
+        hubServer: hubServer,
+        scope: scope,
+        onlyPeriod: period,
+        roundLabels: roundLabels,
+        withQuestions: questions,
+      );
 }
 
 class ResultBoardCallbacks {
@@ -559,7 +977,7 @@ class ResultBoardView extends StatelessWidget {
     final gap = SizedBox(height: teaGap(context));
     // Tea2Exams results: the bars and the questions in the main column; publish, what is still open and the tools in
     // the rail; the students under the results
-    final sent = b.published || b.parentsTold || columnLabel != null;
+    final sent = !b.archived && (b.published || b.parentsTold || columnLabel != null);
     final results = <Widget>[
       ?banner,
       if (courses.length > 1 && examSharedCoursesOn() && onCourseFilter != null) ...[
@@ -592,13 +1010,16 @@ class ResultBoardView extends StatelessWidget {
     ];
     final open = s.partial || b.keyChecks.isNotEmpty || appeals > 0;
     final actions = <Widget>[
-      ResultPublishPanel(board: b, students: b.published || students, parents: parents, onParents: cb.onParents, onPublish: cb.onPublish, busy: busy),
-      if (open) ...[
+      // a board from the archive is read-only for publish and the model answer: those are per round, in the archive list
+      if (!b.archived) ...[
+        ResultPublishPanel(board: b, students: b.published || students, parents: parents, onParents: cb.onParents, onPublish: cb.onPublish, busy: busy),
         gap,
-        ResultStillOpenCard(students: s.openStudents, scanItems: s.openScanItems, appeals: appeals, keyChecks: b.keyChecks, onScans: cb.onScans, onAnswers: cb.onAnswers, onAppeals: cb.onAppeals, onFixKey: cb.onFixKey),
       ],
-      if (_showKey) ...[
+      if (open) ...[
+        ResultStillOpenCard(students: s.openStudents, scanItems: s.openScanItems, appeals: appeals, keyChecks: b.keyChecks, onScans: cb.onScans, onAnswers: cb.onAnswers, onAppeals: cb.onAppeals, onFixKey: cb.onFixKey),
         gap,
+      ],
+      if (_showKey && !b.archived) ...[
         KeyStatusCard(
             state: b.keyRelease,
             examOver: b.examOver,
@@ -611,10 +1032,10 @@ class ResultBoardView extends StatelessWidget {
             onPreview: cb.onPreviewKey,
             onCloseNow: cb.onCloseNow,
             onResend: cb.onResendKey),
+        gap,
       ],
-      gap,
       ResultToolsCard(lab: _lab, column: columnLabel, onDataLab: cb.onDataLab, onImport: cb.onImport, onAttempts: cb.onAttempts, onStudio: cb.onStudio,
-          onUnpublish: b.published && b.publishable && !b.onlyImported && cb.onStudents != null && !busy ? () => cb.onStudents!(false) : null, enabled: !s.empty),
+          onUnpublish: !b.archived && b.published && b.publishable && !b.onlyImported && cb.onStudents != null && !busy ? () => cb.onStudents!(false) : null, enabled: !s.empty),
     ];
     final list = ResultStudentsCard(entries: s.entries, anonymous: b.anonymous, wide: wide, onOpen: cb.onOpenAttempt, infoColumns: b.infoColumns);
     if (wide) {
