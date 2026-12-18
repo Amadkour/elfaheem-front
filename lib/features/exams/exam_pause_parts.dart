@@ -36,6 +36,11 @@ String examPausedLine([PauseState? p]) {
 /// A save the screen holds back (the queue stays, flushed after the resume): while the attempt is paused.
 bool examHoldSaves({required bool paused}) => paused;
 
+/// The submit waits for unsaved answers (the screen flushes first): except from the pause overlay once the server
+/// refuses them with 423 `exam_paused` (its 15 s grace is over, they can never be saved before the hand-in).
+bool examSubmitBlockedByQueue({required bool queueEmpty, required bool paused, String? lastSaveCode}) =>
+    !queueEmpty && !(paused && lastSaveCode == 'exam_paused');
+
 class ExamPausedOverlay extends StatelessWidget {
   const ExamPausedOverlay({super.key, this.note = '', this.secondsLeft, this.onSubmit});
 

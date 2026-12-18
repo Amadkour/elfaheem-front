@@ -191,6 +191,7 @@ class ResultsBoard {
     this.keyRelease = const KeyReleaseState(),
     this.endsAt,
     this.scope = ResultScope.current,
+    this.onlyPeriod,
     this.currentRound = 1,
     this.roundOpenedAt,
     this.periods = const [],
@@ -199,6 +200,9 @@ class ResultsBoard {
 
   /// What the board covers (D-2809): the current round (default) or a selection of periods from the archive.
   final ResultScope scope;
+
+  /// The current board's period chip (one period of the current round), null when every period shows.
+  final String? onlyPeriod;
 
   /// The exam's round now (`current_round`, 1 for every exam that never started a new one) and when it opened.
   final int currentRound;
@@ -375,7 +379,7 @@ class ResultsBoard {
     });
 
     // imported totals have no attempt, so no period: a selection of periods (and a period chip) leaves them out, as the
-    // server's Data Lab does; the current round keeps them as before
+    // server's Data Lab does; the current board asks `round=current`, so the server sends the current round's only
     final imported = scope.byPeriods || onlyPeriod != null ? const <Map<String, dynamic>>[] : asMapList(degrees?['items']);
     for (final x in imported) {
       final sid = asInt(x['student_id']);
@@ -427,6 +431,7 @@ class ResultsBoard {
           sentCount: entries.where((e) => e.keySent).length, total: entries.where((e) => !e.imported).length),
       endsAt: examParseUtc(exam['ends_at']),
       scope: scope,
+      onlyPeriod: onlyPeriod,
       currentRound: asInt(exam['current_round'], 1) < 1 ? 1 : asInt(exam['current_round'], 1),
       roundOpenedAt: examParseUtc(exam['round_opened_at']),
       periods: _periodsOf(allRows, periodOf, startOf),
@@ -657,7 +662,12 @@ Map<String, dynamic> labBody({String? columnKey, String? newLabel, double? newMa
 
 /// The scope part of a Data Lab preview / apply (D-2809): nothing for the current round (the server's default), the
 /// selection of periods with its pick rule for a board opened from the archive.
-Map<String, dynamic> resultLabScopeBody(ResultsBoard b) => b.archived ? b.scope.dataLabBody : const {};
+Map<String, dynamic> resultLabScopeBody(ResultsBoard b) {
+  if (b.archived) return b.scope.dataLabBody;
+  final p = b.onlyPeriod;
+  // the current board with a period chip writes that period only, as the board shows it (imported totals left out)
+  return p == null ? const {} : ResultScope.periodIds([p], pick: b.scope.pick).dataLabBody;
+}
 
 /// Whose marks the Data Lab writes, said on the sheet when the exam has more than one round; null for one round.
 String? resultLabScopeLine(ResultsBoard b) {
@@ -667,6 +677,13 @@ String? resultLabScopeLine(ResultsBoard b) {
       _ => t('آخر محاولة لكل طالب', 'each student\'s last attempt'),
     };
     return t('تُكتب درجات الفترات المحددة من الأرشيف ($rule).', 'The marks of the periods picked in the archive are written ($rule).');
+  }
+  final p = b.onlyPeriod;
+  if (p != null) {
+    final name = b.periodNameOf(p);
+    return name.isEmpty
+        ? t('تُكتب درجات الفترة المختارة فقط.', 'Only the chosen period is written.')
+        : t('تُكتب درجات الفترة المختارة فقط ($name).', 'Only the chosen period is written ($name).');
   }
   if (!b.multiRound) return null;
   return t('تُكتب درجات ${b.roundNameOf(b.currentRound)} فقط. لكتابة دفعة سابقة اخترها من الأرشيف.',
@@ -807,7 +824,12 @@ class ResultsHubApi {
 
   Future<EngineResult> omrResults(int id, {ResultScope? scope}) =>
       engineCall(() => _api.get('$base/exams/$id/omr/results', queryParams: {'include': 'questions', ...scopeQuery(scope)}));
-  Future<EngineResult> degrees(int id) => engineCall(() => _api.get('$base/exams/$id/degrees'));
+  /// Imported totals, placed by the server in the round they were written in ([scope] `round=current` for the current
+  /// board); a period selection leaves them out on the device, so only the round travels.
+  Future<EngineResult> degrees(int id, {ResultScope? scope}) {
+    final q = scope == null || scope.byPeriods ? const <String, dynamic>{} : scopeQuery(scope);
+    return engineCall(() => _api.get('$base/exams/$id/degrees', queryParams: q.isEmpty ? null : q));
+  }
 
   /// [round]: `current`, `all` or one round number (the question analysis is per round, never per period).
   Future<EngineResult> analytics(int id, {String? round}) =>

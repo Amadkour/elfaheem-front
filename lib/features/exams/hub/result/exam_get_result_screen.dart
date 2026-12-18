@@ -143,7 +143,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
       _api.exam(id),
       _api.attempts(id, courseId: _courseFilter, scope: scope),
       _api.omrResults(id, scope: scope),
-      _api.degrees(id),
+      _api.degrees(id, scope: scope),
       _api.analytics(id, round: 'current'),
     ]);
     if (!mounted) return;

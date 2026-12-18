@@ -169,6 +169,19 @@ void main() {
       expect(resultLabScopeLine(ResultsBoard.fromSources(exam: _exam(), attempts: {'items': []})), isNull);
     });
 
+    test('the current board with a period chip sends that period to the Data Lab (review nit)', () {
+      final b = ResultsBoard.fromSources(exam: _exam(round: 2), attempts: {
+        'items': [_attempt(3, 11, 18, round: 2, period: _p3, started: '2026-12-16T09:10:00')],
+      }, onlyPeriod: _p3, names: _names);
+      expect(resultLabScopeBody(b), {
+        'scope': {
+          'periods': [_p3],
+          'pick': 'last',
+        },
+      });
+      expect(resultLabScopeLine(b), contains('chosen period'));
+    });
+
     test('a period chip narrows the current round on the device and keeps every period for the chips', () {
       final b = ResultsBoard.fromSources(exam: _exam(), attempts: {
         'items': [_attempt(1, 11, 12, period: _p1), _attempt(2, 12, 8, period: _p2, started: '2026-12-15T09:05:00')],
@@ -195,6 +208,7 @@ void main() {
   });
 
   group('the switch', () {
+    final degreeQueries = <Map<String, dynamic>>[];
     Future<void> pumpScreen(WidgetTester tester, Map<String, dynamic> exam) async {
       TestWidgetsFlutterBinding.ensureInitialized();
       SharedPreferences.setMockInitialValues({});
@@ -203,6 +217,10 @@ void main() {
         'GET /api/v1/exam/exams/9': (_) => exam,
         'GET /api/v1/exam/exams/9/attempts': (_) => {'items': [_attempt(3, 11, 18, round: asRound(exam), period: _p3)]},
         'GET /api/v1/courses/7/students': (_) => {'items': [{'id': 11, 'name': 'Sara'}]},
+        'GET /api/v1/exam/exams/9/degrees': (o) {
+          degreeQueries.add({...o.queryParameters});
+          return {'items': []};
+        },
         'GET /api/v1/exam/exams/9/rounds': (_) => {
               'current': 2,
               'rounds': [
@@ -240,7 +258,9 @@ void main() {
     });
 
     testWidgets('an exam in its second round shows the switch, and the archive lists the earlier periods', (tester) async {
+      degreeQueries.clear();
       await pumpScreen(tester, _exam(round: 2));
+      expect(degreeQueries.first, {'round': 'current'}, reason: 'imported totals of the current round only (review S3)');
       expect(find.byKey(const ValueKey('result.roundBar')), findsOneWidget);
       expect(find.byKey(const ValueKey('result.roundLine')), findsOneWidget);
       await tester.tap(find.text('Archive'));

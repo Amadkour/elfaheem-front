@@ -285,6 +285,10 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   PauseState? _pause;
   EventOrPoll? _pauseWatch;
   bool get _paused => _pause != null;
+
+  /// The code of the last refused save (null after a good one): a submit from the pause overlay goes on past a queue the
+  /// server refuses with 423 `exam_paused`.
+  String? _lastSaveCode;
   int _index = 0;
   bool _locked = false;
   String? _lockReason;
@@ -1031,6 +1035,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     closeExamSheets(context);
     unawaited(_pin.stop());                          // the pin is released: the student may leave the app meanwhile
     _startPauseWatch();
+    // once, now: the answers typed just before the pause go inside the 15 s the server still takes them (review S5);
+    // the autosave then holds the queue until the resume
+    unawaited(_flush());
   }
 
   void _startPauseWatch() {
@@ -1097,6 +1104,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       if (mounted) return _flush(retried: true);
       return;
     }
+    _lastSaveCode = r.ok ? null : r.code;
     if (r.ok) {
       _queue.ack(batch, [...(r.map['saved'] as List? ?? const []), ...(r.map['ignored'] as List? ?? const [])]);
       for (final rej in asMapList(r.map['rejected'])) {
@@ -1248,8 +1256,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       await _flush();
     }
     if (!mounted) return;
-    if (!_queue.isEmpty && !_finished) {
-      // never finalise with answers still unsaved: the student is told and the queue keeps retrying
+    if (examSubmitBlockedByQueue(queueEmpty: _queue.isEmpty || _finished, paused: _paused, lastSaveCode: _lastSaveCode)) {
+      // never finalise with answers still unsaved: the student is told and the queue keeps retrying (a paused exam whose
+      // grace is over refuses them for good: the hand-in from the overlay goes on)
       setState(() => _submitting = false);
       appToast(t('لم تُحفظ كل إجاباتك بعد — تحقق من الاتصال ثم أعد التسليم', 'Not all your answers are saved yet — check the connection and submit again'), error: true);
       return;
