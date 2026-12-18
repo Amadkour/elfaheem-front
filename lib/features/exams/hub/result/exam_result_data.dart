@@ -682,7 +682,7 @@ String? resultLabScopeLine(ResultsBoard b) {
   if (p != null) {
     final name = b.periodNameOf(p);
     return name.isEmpty
-        ? t('تُكتب درجات الفترة المختارة فقط.', 'Only the chosen period is written.')
+        ? t('تنكتب درجات الفترة المختارة بس.', 'Only the chosen period is written.')
         : t('تُكتب درجات الفترة المختارة فقط ($name).', 'Only the chosen period is written ($name).');
   }
   if (!b.multiRound) return null;

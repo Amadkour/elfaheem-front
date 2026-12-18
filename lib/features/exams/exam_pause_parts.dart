@@ -29,7 +29,7 @@ PauseState? examListPause(Map<String, dynamic> exam) => PauseState.maybe(exam['p
 /// The calm line on a paused exam's card: the state and the teacher's note.
 String examPausedLine([PauseState? p]) {
   final note = (p?.note ?? '').trim();
-  final base = t('أوقفه المعلم مؤقتًا', 'Paused by the teacher');
+  final base = t('المعلم وقّفه مؤقت', 'Paused by the teacher');
   return note.isEmpty ? base : '$base — $note';
 }
 
@@ -73,7 +73,7 @@ class ExamPausedOverlay extends StatelessWidget {
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Center(child: AppIconBox(icon: Icons.pause_circle_rounded, tone: k.warn, size: AppTouch.min * 1.5)),
                   AppSpace.gapMd,
-                  Text(t('أوقف المعلم الاختبار مؤقتًا', 'The teacher paused the exam'), style: AppType.headline(context), textAlign: TextAlign.center),
+                  Text(t('المعلم وقّف الاختبار مؤقت', 'The teacher paused the exam'), style: AppType.headline(context), textAlign: TextAlign.center),
                   if (note.trim().isNotEmpty) ...[
                     AppSpace.gapSm,
                     Container(
@@ -85,8 +85,8 @@ class ExamPausedOverlay extends StatelessWidget {
                   AppSpace.gapSm,
                   Text(
                     left == null
-                        ? t('لا وقت محدد لهذا الاختبار. سيعود تلقائيًا حين يستأنفه المعلم.', 'This exam has no time limit. It returns by itself when the teacher resumes it.')
-                        : t('وقتك محفوظ ولا يجري الآن. سيعود الاختبار تلقائيًا حين يستأنفه المعلم.', 'Your time is kept and is not running. The exam returns by itself when the teacher resumes it.'),
+                        ? t('هذا الاختبار ما له وقت محدد. بيرجع تلقائي أول ما يكمّله المعلم.', 'This exam has no time limit. It returns by itself when the teacher resumes it.')
+                        : t('وقتك محفوظ وواقف الحين. الاختبار بيرجع تلقائي أول ما يكمّله المعلم.', 'Your time is kept and is not running. The exam returns by itself when the teacher resumes it.'),
                     style: AppType.body(context).copyWith(color: c.textMedium, height: 1.6),
                     textAlign: TextAlign.center,
                   ),
@@ -106,7 +106,7 @@ class ExamPausedOverlay extends StatelessWidget {
                     AppButton.secondary(key: const ValueKey('exam.paused.submit'), label: t('تسليم الاختبار الآن', 'Hand in now'), onPressed: onSubmit),
                   ],
                   AppSpace.gapSm,
-                  Text(t('إجاباتك المحفوظة باقية، ويمكنك التسليم إن أردت.', 'Your saved answers stay, and you can still hand in.'),
+                  Text(t('إجاباتك المحفوظة موجودة، وتقدر تسلّم لو تبي.', 'Your saved answers stay, and you can still hand in.'),
                       style: AppType.meta(context).copyWith(color: c.textMedium), textAlign: TextAlign.center),
                 ]),
               ),

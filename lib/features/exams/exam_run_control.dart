@@ -292,7 +292,7 @@ Future<bool> runExamStop(BuildContext context, ExamRunInfo e, {ExamRoundsApi? ap
     final offline = off == true || (off is num && off > 0);
     final head = n > 0
         ? t('أُوقف الاختبار مؤقتًا، وتوقف وقت ${_students(n)}', 'The exam is paused; the time of ${_students(n)} stands still')
-        : t('أُوقف الاختبار مؤقتًا، فلا يبدأه أحد حتى تستأنفه', 'The exam is paused: nobody can start it until you resume');
+        : t('الاختبار وقف مؤقت، وما أحد يبدأه لين تكمّله', 'The exam is paused: nobody can start it until you resume');
     showAppNotice(offline
         ? '$head${t('. لا يصل الإيقاف إلى من يؤدّونه دون إنترنت', '. The pause does not reach those sitting it offline')}'
         : head);
@@ -300,7 +300,7 @@ Future<bool> runExamStop(BuildContext context, ExamRunInfo e, {ExamRoundsApi? ap
     final submitted = asInt(asMap(r.map['close'])['submitted']);
     showAppNotice(submitted > 0
         ? t('أُوقف الاختبار، وسُلِّمت إجابات ${_students(submitted)}', 'The exam is stopped; the answers of ${_students(submitted)} were handed in')
-        : t('أُوقف الاختبار، فلا يبدأه أحد بعد الآن', 'The exam is stopped: nobody can start it now'));
+        : t('الاختبار وقف، وما أحد يقدر يبدأه بعد الحين', 'The exam is stopped: nobody can start it now'));
   }
   onChanged?.call();
   return true;
@@ -358,7 +358,7 @@ Future<void> _undoRound(ExamRoundsApi api, int id, VoidCallback? onChanged) asyn
     showAppNotice(examRunErrorText(r), error: true);
     return;
   }
-  showAppNotice(t('تراجعت عن العزل: عادت النتائج كلها معًا', 'Undone: all the results are together again'));
+  showAppNotice(t('تراجعت عن العزل: النتائج كلها رجعت مع بعض', 'Undone: all the results are together again'));
   onChanged?.call();
 }
 
@@ -392,7 +392,7 @@ Future<bool> runExamResume(BuildContext context, ExamRunInfo e, {ExamRoundsApi? 
   final n = ResumeResult.fromJson(r.map).resumed;
   showAppNotice(n > 0
       ? t('استُؤنف الاختبار، ويكمل ${_students(n)} من حيث توقفوا', 'The exam is resumed; ${_students(n)} go on from where they stopped')
-      : t('استُؤنف الاختبار', 'The exam is resumed'));
+      : t('الاختبار رجع يشتغل', 'The exam is resumed'));
   onChanged?.call();
   return true;
 }
@@ -461,13 +461,13 @@ class _ExamStopSheetState extends State<ExamStopSheet> {
         ExamRadioLine(
           key: const ValueKey('stop.keep'),
           selected: !_submit,
-          title: t('يكمل من يؤدّونه الآن وقتهم', 'Those answering now finish their time'),
+          title: t('اللي يختبرون الحين يكمّلون وقتهم', 'Those answering now finish their time'),
           onTap: () => setState(() => _submit = false),
         ),
         ExamRadioLine(
           key: const ValueKey('stop.submit'),
           selected: _submit,
-          title: t('تُسلَّم إجاباتهم الآن', 'Hand in their answers now'),
+          title: t('إجاباتهم تتسلّم الحين', 'Hand in their answers now'),
           onTap: () => setState(() => _submit = true),
         ),
       ]);
@@ -532,7 +532,7 @@ class _ExamStopSheetState extends State<ExamStopSheet> {
             key: const ValueKey('stop.pause'),
             icon: Icons.pause_circle_outline_rounded,
             title: t('إيقاف مؤقت', 'Pause'),
-            body: t('يتوقف وقت من يؤدّونه الآن وتُحفظ إجاباتهم، ولا يبدأه أحد جديد. تستأنفه متى شئت فيكمل كلٌّ من حيث توقف.',
+            body: t('وقت اللي يختبرون الحين يوقف وإجاباتهم تنحفظ، وما أحد جديد يبدأه. تكمّله متى ما تبي وكل واحد يكمّل من حيث وقف.',
                 'The time of those answering now stops and their answers are kept; nobody new can start. Resume it whenever you like and everyone goes on from where they stopped.'),
             selected: _pick == _Stop.pause,
             onTap: () => setState(() => _pick = _Stop.pause),
@@ -543,7 +543,7 @@ class _ExamStopSheetState extends State<ExamStopSheet> {
             key: const ValueKey('stop.finish'),
             icon: Icons.stop_circle_outlined,
             title: t('إنهاء الاختبار', 'End the exam'),
-            body: t('لا يبدأه أحد بعد الآن.', 'Nobody can start it after this.'),
+            body: t('ما أحد يبدأه بعد الحين.', 'Nobody can start it after this.'),
             selected: _pick == _Stop.finish,
             onTap: () => setState(() => _pick = _Stop.finish),
           ),
@@ -555,7 +555,7 @@ class _ExamStopSheetState extends State<ExamStopSheet> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               Text(t('إنهاء الاختبار', 'End the exam'), style: AppType.section(context)),
               const SizedBox(height: AppSpace.xxs),
-              Text(t('لا يبدأه أحد بعد الآن.', 'Nobody can start it after this.'), style: AppType.body(context)),
+              Text(t('ما أحد يبدأه بعد الحين.', 'Nobody can start it after this.'), style: AppType.body(context)),
               if (n != null && n > 0) ...[
                 AppSpace.gapSm,
                 Text(
@@ -582,7 +582,7 @@ class _ExamStopSheetState extends State<ExamStopSheet> {
 String pausedSinceText(DateTime? at, {DateTime? now}) {
   if (at == null) return '';
   final d = (now ?? DateTime.now().toUtc()).difference(at);
-  if (d.inMinutes < 1) return t('منذ لحظات', 'just now');
+  if (d.inMinutes < 1) return t('من شوي', 'just now');
   if (d.inMinutes < 60) {
     return countText(d.inMinutes,
         ar1: 'منذ دقيقة', ar2: 'منذ دقيقتين', arFew: 'منذ {n} دقائق', arMany: 'منذ {n} دقيقة', en1: '1 minute ago', en: '{n} minutes ago');
@@ -756,7 +756,7 @@ class _ExamReopenSheetState extends State<ExamReopenSheet> {
       ),
       children: [
         if (p.roundsOn) ...[
-          Text(t('هل تعزل الطلاب السابقين؟', 'Set the earlier students apart?'), style: AppType.section(context)),
+          Text(t('تبي تعزل الطلاب السابقين؟', 'Set the earlier students apart?'), style: AppType.section(context)),
           const SizedBox(height: AppSpace.xxs),
           Text(p.studentsLine, style: AppType.meta(context)),
           AppSpace.gapMd,
@@ -764,8 +764,8 @@ class _ExamReopenSheetState extends State<ExamReopenSheet> {
         ExamChoiceCard(
           key: const ValueKey('reopen.continue'),
           icon: Icons.play_circle_outline_rounded,
-          title: p.roundsOn ? t('لا، أكمِل معهم', 'No, carry on with them') : t('إعادة فتح الاختبار', 'Reopen the exam'),
-          body: t('يكمل من لم ينهِ من حيث توقف، وتبقى النتائج كلها معًا.', 'Whoever had not finished goes on from where they stopped, and all the results stay together.'),
+          title: p.roundsOn ? t('لا، كمّل معهم', 'No, carry on with them') : t('إعادة فتح الاختبار', 'Reopen the exam'),
+          body: t('اللي ما خلّص يكمّل من حيث وقف، والنتائج كلها تبقى مع بعض.', 'Whoever had not finished goes on from where they stopped, and all the results stay together.'),
           selected: _mode == _Mode.continued,
           disabledReason: continueReason,
           badge: p.roundsOn && p.suggest == 'continue' ? _suggested(context) : null,
@@ -776,7 +776,7 @@ class _ExamReopenSheetState extends State<ExamReopenSheet> {
           ExamChoiceCard(
             key: const ValueKey('reopen.new'),
             icon: Icons.group_add_outlined,
-            title: t('نعم، اعزلهم وابدأ دفعة جديدة', 'Yes, set them apart and start a new round'),
+            title: t('إيه، اعزلهم وابدأ دفعة جديدة', 'Yes, set them apart and start a new round'),
             body: t('تبدأ النتائج من جديد، وتنتقل نتائج ${_students(p.students)} إلى الأرشيف. تجدها في «الأرشيف» متى شئت.',
                 'The results start afresh and the results of ${_students(p.students)} move to the archive. Find them under "Archive" at any time.'),
             selected: _mode == _Mode.newRound,
@@ -787,7 +787,7 @@ class _ExamReopenSheetState extends State<ExamReopenSheet> {
         if (_mode == _Mode.newRound) ..._newRoundOptions(context, nextName),
         if (p.needsEnd) ...[
           AppSpace.gapMd,
-          Text(t('انتهى موعد الاختبار، فحدّد موعد انتهاء جديد', 'The exam window is over: set a new end time'), style: AppType.label(context)),
+          Text(t('موعد الاختبار خلص، حدّد موعد انتهاء جديد', 'The exam window is over: set a new end time'), style: AppType.label(context)),
           const SizedBox(height: AppSpace.xxs),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -830,14 +830,14 @@ class _ExamReopenSheetState extends State<ExamReopenSheet> {
       ExamRadioLine(
         key: const ValueKey('reopen.retake.no'),
         selected: !_retake,
-        title: t('لا يعيده', 'Cannot sit it again'),
+        title: t('ما يعيده', 'Cannot sit it again'),
         onTap: () => setState(() => _retake = false),
       ),
       ExamRadioLine(
         key: const ValueKey('reopen.retake.yes'),
         selected: _retake,
-        title: t('يُسمح له بإعادته في هذه الدفعة', 'May sit it again in this round'),
-        note: t('لا يشمل الضيوف المدعوّين', 'Not for invited guests'),
+        title: t('مسموح له يعيده في هذي الدفعة', 'May sit it again in this round'),
+        note: t('ما يشمل الضيوف المدعوّين', 'Not for invited guests'),
         onTap: () => setState(() => _retake = true),
       ),
       if (extra) ...[
@@ -871,7 +871,7 @@ class _ExamReopenSheetState extends State<ExamReopenSheet> {
             ExamRadioLine(
               key: const ValueKey('reopen.unfinished.submit'),
               selected: _submitUnfinished,
-              title: t('تُسلَّم إجاباتهم الآن', 'Hand in their answers now'),
+              title: t('إجاباتهم تتسلّم الحين', 'Hand in their answers now'),
               onTap: () => setState(() => _submitUnfinished = true),
             ),
           ],
@@ -882,7 +882,7 @@ class _ExamReopenSheetState extends State<ExamReopenSheet> {
               variant: AppCardVariant.tint,
               tone: c.kit.warn,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                Text(t('قد تكون الإجابات وصلت إلى طلاب الدفعة الجديدة', 'The answers may have reached the new round\'s students'),
+                Text(t('يمكن الإجابات وصلت لطلاب الدفعة الجديدة', 'The answers may have reached the new round\'s students'),
                     style: AppType.body(context).copyWith(color: c.kit.warn.ink)),
                 AppSwitchTile(
                   key: const ValueKey('reopen.shuffle'),

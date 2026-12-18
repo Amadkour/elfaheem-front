@@ -333,12 +333,12 @@ class ReopenPreview {
 
   /// The server's `suggest_reason` code in words (the «مقترح» badge's second line).
   String get suggestReasonText => switch (suggestReason) {
-        'no_attempts' => t('لم يبدأ أحد الاختبار بعد', 'Nobody has started the exam yet'),
-        'key_released' => t('أُرسل نموذج الإجابة لهذه الدفعة', 'The answer key was sent for this round'),
+        'no_attempts' => t('للحين ما أحد بدأ الاختبار', 'Nobody has started the exam yet'),
+        'key_released' => t('انرسل نموذج الإجابة لهذي الدفعة', 'The answer key was sent for this round'),
         'results_published' => t('نُشرت نتائج هذه الدفعة', 'This round''s results were published'),
         'window_ended' => t('انتهت مدة الاختبار', 'The exam window has ended'),
-        'idle' => t('مضى وقت طويل على آخر طالب', 'A long time has passed since the last student'),
-        'recent' => t('بدأ آخر طالب قبل وقت قصير', 'The last student started a short while ago'),
+        'idle' => t('له وقت طويل من آخر طالب', 'A long time has passed since the last student'),
+        'recent' => t('آخر طالب بدأ قبل شوي', 'The last student started a short while ago'),
         _ => '',
       };
 
@@ -354,7 +354,7 @@ class ReopenPreview {
         arMany: 'أدّى الاختبار {n} طالبًا حتى الآن',
         en1: '1 student has sat the exam so far',
         en: '{n} students have sat the exam so far',
-        ar0: 'لم يؤدِّ الاختبار أحد بعد',
+        ar0: 'للحين ما أحد أدّى الاختبار',
         en0: 'Nobody has sat the exam yet',
       );
 
@@ -766,20 +766,20 @@ String roundSpanLine(ExamRound r) {
 String? roundCodeText(String? code) => switch (code) {
       'sat_before' => t('أدّيت هذا الاختبار في دفعة سابقة', 'You sat this exam in an earlier round'),
       'key_seen' => t('اطّلعت على نموذج الإجابة في دفعة سابقة', 'You saw the answer key in an earlier round'),
-      'exam_paused' => t('أوقف المعلم الاختبار مؤقتًا — يعود تلقائيًا عند استئنافه', 'The teacher paused the exam — it returns automatically when resumed'),
-      'exam_not_paused' => t('الاختبار غير متوقف مؤقتًا', 'The exam is not paused'),
-      'exam_not_running' => t('الاختبار ليس قيد الأداء الآن', 'The exam is not running now'),
-      'key_released' => t('أُرسل نموذج الإجابة لهذه الدفعة. ابدأ دفعة جديدة أو اسحب النموذج.', 'The answer key was sent for this round. Start a new round or withdraw the key.'),
-      'ends_at_required' => t('انتهت مدة الاختبار — حدّد وقت الانتهاء الجديد', 'The exam window is over — set the new end time'),
-      'round_conflict' => t('بدأت دفعة جديدة للتو — حدّث الصفحة', 'A new round was just started — refresh the page'),
-      'round_has_attempts' => t('بدأ طلاب أداء هذه الدفعة، فلا يمكن التراجع عن عزل من سبقهم', 'Students already started this round, so the isolation cannot be undone'),
-      'round_not_found' => t('هذه الدفعة غير موجودة', 'This round was not found'),
-      'round_running' => t('الدفعة ما زالت مفتوحة للطلاب', 'The round is still open to students'),
-      'stale_version' || 'version_conflict' => t('تغيّر الاختبار منذ فتحت الصفحة — حدّثها وحاول مجددًا', 'The exam changed since you opened the page — refresh and try again'),
-      'no_round' => t('لا توجد دفعة جديدة للتراجع عنها', 'There is no new round to undo'),
-      'exam_published' => t('الاختبار مفتوح للطلاب الآن — أوقفه أولًا', 'The exam is open to students — stop it first'),
-      'bad_mode' || 'bad_unfinished' || 'bad_round' => t('الخيار المرسل غير صالح — حدّث التطبيق وحاول مجددًا', 'That option is not valid — update the app and try again'),
-      'bad_ends_at' => t('وقت الانتهاء يجب أن يكون في المستقبل', 'The end time must be in the future'),
+      'exam_paused' => t('المعلم وقّف الاختبار مؤقت — يرجع تلقائي أول ما يكمّله', 'The teacher paused the exam — it returns automatically when resumed'),
+      'exam_not_paused' => t('الاختبار مو واقف مؤقت', 'The exam is not paused'),
+      'exam_not_running' => t('الاختبار مو شغّال الحين', 'The exam is not running now'),
+      'key_released' => t('نموذج الإجابة انرسل لهذي الدفعة. ابدأ دفعة جديدة أو اسحب النموذج.', 'The answer key was sent for this round. Start a new round or withdraw the key.'),
+      'ends_at_required' => t('مدة الاختبار خلصت — حدّد وقت الانتهاء الجديد', 'The exam window is over — set the new end time'),
+      'round_conflict' => t('بدأت دفعة جديدة الحين — حدّث الصفحة', 'A new round was just started — refresh the page'),
+      'round_has_attempts' => t('فيه طلاب بدأوا هذي الدفعة، فما تقدر تتراجع عن عزل اللي قبلهم', 'Students already started this round, so the isolation cannot be undone'),
+      'round_not_found' => t('هذي الدفعة مو موجودة', 'This round was not found'),
+      'round_running' => t('الدفعة للحين مفتوحة للطلاب', 'The round is still open to students'),
+      'stale_version' || 'version_conflict' => t('الاختبار تغيّر من فتحت الصفحة — حدّثها وجرّب مرة ثانية', 'The exam changed since you opened the page — refresh and try again'),
+      'no_round' => t('ما فيه دفعة جديدة تتراجع عنها', 'There is no new round to undo'),
+      'exam_published' => t('الاختبار مفتوح للطلاب الحين — وقّفه أول', 'The exam is open to students — stop it first'),
+      'bad_mode' || 'bad_unfinished' || 'bad_round' => t('الخيار اللي انرسل مو صالح — حدّث التطبيق وجرّب مرة ثانية', 'That option is not valid — update the app and try again'),
+      'bad_ends_at' => t('وقت الانتهاء لازم يكون في المستقبل', 'The end time must be in the future'),
       _ => null,
     };
 

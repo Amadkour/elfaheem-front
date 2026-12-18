@@ -31,8 +31,8 @@ List<RoundAction> roundActionsOf(ExamRound r, {bool keyOn = true}) => [
 
 String roundActionLabel(RoundAction a) => switch (a) {
       RoundAction.publish => t('نشر نتائج هذه الدفعة', 'Publish this round\'s results'),
-      RoundAction.unpublish => t('إلغاء نشر نتائج هذه الدفعة', 'Unpublish this round\'s results'),
-      RoundAction.sendKey => t('إرسال نموذج الإجابة لهذه الدفعة', 'Send the model answer to this round'),
+      RoundAction.unpublish => t('ألغِ نشر نتائج هذي الدفعة', 'Unpublish this round\'s results'),
+      RoundAction.sendKey => t('أرسل نموذج الإجابة لهذي الدفعة', 'Send the model answer to this round'),
       RoundAction.withdrawKey => t('سحب نموذج الإجابة من هذه الدفعة', 'Withdraw the model answer from this round'),
       RoundAction.rename => t('إعادة التسمية', 'Rename'),
     };
@@ -93,13 +93,13 @@ class ResultArchiveView extends StatelessWidget {
       return AppEmpty(
         key: const ValueKey('result.archive.empty'),
         icon: Icons.inventory_2_outlined,
-        title: t('لا شيء في الأرشيف بعد', 'Nothing in the archive yet'),
-        message: t('تنتقل إلى هنا نتائج كل دفعة عند بدء دفعة جديدة.', 'Every round\'s results move here when a new round starts.'),
+        title: t('للحين ما فيه شي في الأرشيف', 'Nothing in the archive yet'),
+        message: t('نتائج كل دفعة تنتقل هنا أول ما تبدأ دفعة جديدة.', 'Every round\'s results move here when a new round starts.'),
       );
     }
     final totals = selection.totals(periods);
     return Column(key: const ValueKey('result.archive'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(t('كل مجموعة بدأت الاختبار خلال ٢٤ ساعة فترةٌ واحدة. اختر فترة أو أكثر لعرضها معًا أو تصديرها.',
+      Text(t('كل مجموعة بدأت الاختبار خلال ٢٤ ساعة تنحسب فترة وحدة. اختر فترة أو أكثر تعرضها مع بعض أو تصدّرها.',
               'Every group that started within 24 hours is one period. Pick one or more to view or export them together.'),
           style: AppType.meta(context)),
       if (info.repeatCount > 0) ...[
@@ -187,13 +187,13 @@ class ArchiveRoundSection extends StatelessWidget {
           AppStatusBadge(label: resultPeriodsText(r.periods.length), icon: Icons.event_note_rounded, dense: true),
           AppStatusBadge(
               key: ValueKey('result.archive.published.${r.no}'),
-              label: r.published ? t('النتائج منشورة', 'Results published') : t('النتائج غير منشورة', 'Results not published'),
+              label: r.published ? t('النتائج منشورة', 'Results published') : t('النتائج مو منشورة', 'Results not published'),
               tone: r.published ? AppTone.success : AppTone.neutral,
               dot: true,
               dense: true),
           if (r.keySent)
             AppStatusBadge(
-                label: r.keyAll ? t('أُرسل النموذج للجميع', 'Model answer sent to all') : t('أُرسل النموذج إلى ${appNumber(r.keyCount)}', 'Model answer sent to ${r.keyCount}'),
+                label: r.keyAll ? t('انرسل النموذج للكل', 'Model answer sent to all') : t('أُرسل النموذج إلى ${appNumber(r.keyCount)}', 'Model answer sent to ${r.keyCount}'),
                 icon: Icons.key_rounded,
                 tone: AppTone.success,
                 dense: true),
@@ -324,7 +324,7 @@ class ArchiveSelectionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final none = totals.count == 0;
     final line = none
-        ? t('لم تحدد فترة بعد', 'No period ticked yet')
+        ? t('للحين ما حددت فترة', 'No period ticked yet')
         : '${resultPeriodsText(totals.count)} · ${periodStudentsText(totals.students)}${totals.count > 1 ? t(' · دمج', ' · merged') : ''}';
     return AppCard(
       key: const ValueKey('result.archive.bar'),
@@ -364,10 +364,10 @@ class ArchiveBoardHead extends StatelessWidget {
         AppSpace.gapXs,
         AppButton.ghost(key: const ValueKey('result.archive.back'), label: t('الأرشيف', 'Archive'), icon: Icons.arrow_back_rounded, size: AppButtonSize.sm, onPressed: onBack),
       ]),
-      Text(t('للعرض والتصدير وData Lab فقط: النشر ونموذج الإجابة لكل دفعة من قائمة الأرشيف.', 'For viewing, export and the Data Lab only: publish and the model answer are per round, in the archive list.'),
+      Text(t('للعرض والتصدير وData Lab بس: النشر ونموذج الإجابة لكل دفعة من قائمة الأرشيف.', 'For viewing, export and the Data Lab only: publish and the model answer are per round, in the archive list.'),
           style: AppType.meta(context)),
       if (questionsNote)
-        Text(t('تحليل الأسئلة متاح لكل دفعة على حدة.', 'Question analysis is available for one round at a time.'), key: const ValueKey('result.archive.questionsNote'), style: AppType.meta(context)),
+        Text(t('تحليل الأسئلة متاح لكل دفعة لحالها.', 'Question analysis is available for one round at a time.'), key: const ValueKey('result.archive.questionsNote'), style: AppType.meta(context)),
       if (repeated > 0) ...[
         AppSpace.gapSm,
         TeaBanner(key: const ValueKey('result.archive.repeated'), icon: Icons.content_copy_rounded, color: context.colors.warning, text: repeatedStudentsText(repeated)),

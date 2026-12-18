@@ -403,7 +403,7 @@ class _ExamLiveSettingsScreenState extends State<ExamLiveSettingsScreen> {
       if (!r.ok) {
         setState(() {
           _busy = false;
-          _error = r.code == 'exam_paused' ? t('استأنف الاختبار أولًا، ثم غيّر المواعيد', 'Resume the exam first, then change the times') : liveSettingsError(r);
+          _error = r.code == 'exam_paused' ? t('كمّل الاختبار أول، وبعدين غيّر المواعيد', 'Resume the exam first, then change the times') : liveSettingsError(r);
         });
         return;
       }

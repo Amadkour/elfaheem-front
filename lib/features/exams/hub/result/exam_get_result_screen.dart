@@ -395,7 +395,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
                 'The students of ${r.name} stop seeing the model answer at once. Notices already delivered are not recalled. Continue?'),
             confirmLabel: t('سحب', 'Withdraw'));
         if (!ok || !mounted) return;
-        await _roundCall(r, () => _api.withdrawRoundKey(id, r.no), t('سُحب نموذج الإجابة', 'The model answer was withdrawn'));
+        await _roundCall(r, () => _api.withdrawRoundKey(id, r.no), t('انسحب نموذج الإجابة', 'The model answer was withdrawn'));
     }
   }
 
@@ -453,7 +453,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
           danger: true,
           message: t('الدفعة الحالية ما زالت تؤدي الاختبار، وقد يصلها النموذج. إرساله لطلاب ${r.name} الآن؟',
               'The current round is still sitting the exam, and the model answer may reach it. Send it to ${r.name} now?'),
-          confirmLabel: t('إرسال رغم ذلك', 'Send anyway'));
+          confirmLabel: t('أرسل على كل حال', 'Send anyway'));
       if (!ok || !mounted) return;
       return _sendRoundKey(r, explainAgain: explain, gradedOnly: gradedOnly, confirmLeak: true);
     }
@@ -764,7 +764,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
         ),
         SizedBox(height: teaGap(context)),
         if (sb.stats.empty)
-          AppEmpty(icon: Icons.inbox_outlined, title: t('لا نتائج في الفترات المحددة', 'No results in the ticked periods'))
+          AppEmpty(icon: Icons.inbox_outlined, title: t('ما فيه نتائج في الفترات المحددة', 'No results in the ticked periods'))
         else
           ResultBoardView(board: sb, wide: wide, callbacks: _archiveCallbacks(sb), columnLabel: _columnLabel(sb)),
       ]);
