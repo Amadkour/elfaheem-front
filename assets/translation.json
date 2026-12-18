@@ -31383,6 +31383,8 @@
   "hv2_show_all": {"en": "Show all", "ar": "عرض الكل"},
   "shelf_layout_horizontal": {"en": "Lay the books flat", "ar": "وضع الكتب بالعرض"},
   "shelf_layout_vertical": {"en": "Stand the books upright", "ar": "وضع الكتب بالطول"},
+  "pa_shelf_title": {"en": "My children's library", "ar": "مكتبة أبنائي"},
+  "pa_shelf_empty": {"en": "No courses on this shelf yet.", "ar": "لا دورات على هذا الرف بعد."},
   "hv2_kind_course": {"en": "Course", "ar": "دورة"},
   "hv2_kind_book": {"en": "Book", "ar": "كتاب"},
   "hv2_suggested": {"en": "Suggested", "ar": "مقترح للإضافة"},

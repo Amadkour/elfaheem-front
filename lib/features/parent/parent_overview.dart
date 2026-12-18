@@ -5,6 +5,7 @@
 //   children[]   per linked child: the /parent/children row, today's dated events (calendar rows), attendance of
 //                the last 30 days (0–100 | null), the 3 newest marks, the unread alerts, the nearest exam, the
 //                number of active courses
+//                + `books` / `books_total`, the child's active courses for the home's bookcase (parent_home_shelf.dart)
 //                + `pulse`, "how is my child doing" (parent_pulse.dart, D-305; null on an older server / switched off)
 //   alerts_total the unread alerts over every child · requests / link_config (= the Link tab's two calls)
 // [ParentOverviewData.fromJson] is pure (test/org/parent_overview_test.dart); [ParentOverviewProvider] loads it.
@@ -129,6 +130,40 @@ class ParentNextExam {
       );
 }
 
+/// One of the child's active courses on the home's bookcase (`children[].books[]`).
+class ParentShelfCourse {
+  const ParentShelfCourse({required this.courseId, this.nameAr = '', this.nameEn = '', this.imageUrl, this.progress = 0, this.teacherName});
+
+  final int courseId;
+  final String nameAr, nameEn;
+  final String? imageUrl;
+
+  /// 0–100.
+  final double progress;
+  final String? teacherName;
+
+  String get title {
+    final ar = AppConfig.lang == 'ar';
+    final first = ar ? nameAr : nameEn, other = ar ? nameEn : nameAr;
+    return first.trim().isNotEmpty ? first : other;
+  }
+
+  static ParentShelfCourse? tryParse(Map<String, dynamic> j) {
+    final id = _int(j['course_id']);
+    if (id == null) return null;
+    final img = _str(j['image_url']).trim();
+    final teacher = _str(j['teacher_name']).trim();
+    return ParentShelfCourse(
+      courseId: id,
+      nameAr: _str(j['name_ar']),
+      nameEn: _str(j['name_en']),
+      imageUrl: img.isEmpty ? null : img,
+      progress: (_double(j['progress']) ?? 0).clamp(0, 100).toDouble(),
+      teacherName: teacher.isEmpty ? null : teacher,
+    );
+  }
+}
+
 class ParentChildOverview {
   const ParentChildOverview({
     required this.id,
@@ -143,6 +178,8 @@ class ParentChildOverview {
     this.openAlerts = 0,
     this.nextExam,
     this.courses = 0,
+    this.books = const [],
+    this.booksTotal = 0,
     this.pulse,
   });
 
@@ -161,6 +198,10 @@ class ParentChildOverview {
   final int openAlerts;
   final ParentNextExam? nextExam;
   final int courses;
+
+  /// The child's active courses for the home's bookcase (at most 12, newest first) and how many there are in all.
+  final List<ParentShelfCourse> books;
+  final int booksTotal;
 
   /// "How is my child doing" (D-305); null on an older server or with `parent.insights` off.
   final ParentPulse? pulse;
@@ -181,6 +222,8 @@ class ParentChildOverview {
       openAlerts: _int(j['open_alerts']) ?? 0,
       nextExam: j['next_exam'] is Map ? ParentNextExam.fromJson(Map<String, dynamic>.from(j['next_exam'] as Map)) : null,
       courses: _int(j['courses']) ?? 0,
+      books: [for (final b in _maps(j['books'])) ?ParentShelfCourse.tryParse(b)],
+      booksTotal: _int(j['books_total']) ?? 0,
       pulse: ParentPulse.tryParse(j['pulse']),
     );
   }

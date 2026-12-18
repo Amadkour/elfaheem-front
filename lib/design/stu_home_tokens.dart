@@ -157,6 +157,11 @@ abstract final class StuHome {
   /// title horizontal. A shelf holds as many covers as fit at [grandCoverMin] and stretches them to fill it, never
   /// past [grandCoverMax]; the height is the width over [grandCoverAspect]. A status rides a band across the head
   /// ([grandTagBand]), the kind a band across the foot ([grandTypeBand]).
+  /// The parent home's bookcase (StudentLabelledCase): a brass name plaque hangs under the board above each child's
+  /// shelf, its words [plaqueText] high (scaled with the reader's text size), [plaquePad] around them, the avatar
+  /// [plaqueAvatar] wide; the plaque takes at most [plaqueShare] of the shelf's width.
+  static const plaqueText = 12.5, plaquePad = 4.0, plaqueAvatar = 18.0, plaqueShare = .7, plaqueRadius = 6.0;
+
   static const grandCoverMin = 168.0, grandCoverMinPhone = 112.0;
   static const grandCoverMax = 208.0, grandCoverMaxPhone = 168.0;
   static const grandCoverAspect = .72;

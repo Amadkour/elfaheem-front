@@ -47,9 +47,13 @@ import 'parent_widgets.dart';
 typedef PaChildExtra = Widget? Function(BuildContext context, Map<String, dynamic> child);
 
 class ParentChildPage extends StatefulWidget {
-  const ParentChildPage({super.key, required this.childId});
+  const ParentChildPage({super.key, required this.childId, this.openCourseId});
 
   final int childId;
+
+  /// A course to open on top once the child's profile is read (a book on the home's bookcase,
+  /// parent_home_shelf.dart); a course the profile does not list leaves the child's page open.
+  final int? openCourseId;
 
   /// The child's sign-in code block (pa_child_code.dart sets it; null = none).
   static PaChildExtra? codeBlock;
@@ -66,6 +70,9 @@ class _ParentChildPageState extends State<ParentChildPage> {
 
   /// This week's figures and the courses' latest events; null until read (or when it cannot be read).
   PaActivity? _activity;
+
+  /// [ParentChildPage.openCourseId] was handled (opened, or not on the profile).
+  bool _courseHandled = false;
 
   Future<void> _loadActivity() async {
     final a = await PaActivity.load(widget.childId);
@@ -224,6 +231,16 @@ class _ParentChildPageState extends State<ParentChildPage> {
             withdrawn: pr?.withdrawn ?? const [],
           ),
         );
+    final want = widget.openCourseId;
+    if (want != null && !_courseHandled && loaded) {
+      _courseHandled = true;
+      final b = pr?.courses.where((x) => x.courseId == want).firstOrNull;
+      if (b != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) openCourse(b);
+        });
+      }
+    }
     final courses = pr == null || pr.courses.isEmpty
         ? (loaded ? null : const AppListSkeleton(items: 2, padding: EdgeInsets.zero))
         : AppCard(

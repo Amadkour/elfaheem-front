@@ -109,7 +109,7 @@ void main() {
     expect(find.byType(ParentPulseHero), findsOneWidget);
     expect(find.byType(ParentSubjectsCard), findsOneWidget);
     expect(find.byType(ParentChildOverviewCard), findsNothing);
-    await tester.tap(find.text('Sara'));
+    await tester.tap(find.descendant(of: find.byType(ParentChildSwitcher), matching: find.text('Sara')));
     // switching children crossfades the pulse in place: the old child's picture leaves once the fade has ended
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
@@ -162,7 +162,8 @@ void main() {
       tester,
       () => body(data: ParentOverviewData.fromJson({'children': [], 'alerts_total': 0, 'requests': [{'status': 'pending'}]})),
     );
-    await expectNoLayoutErrors(tester, () => body(data: ParentOverviewData.fromJson(const {})));
+    await expectNoLayoutErrors(tester, () => body(data: ParentOverviewData.fromJson(const {})),
+        act: (tester) async => expect(find.byKey(const ValueKey('pa.shelf')), findsNothing)); // no child: no bookcase
   });
 
   testWidgets('loading: skeleton; error: retry', (tester) async {
