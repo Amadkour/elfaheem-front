@@ -437,6 +437,16 @@ void main() {
         expect(c.attendancePct30d, r['attendance_pct_30d']);
         expect(c.openAlerts, r['open_alerts']);
         expect(c.courses, r['courses']);
+        // the home's bookcase (parent-shelf)
+        expect(c.booksTotal, r['books_total']);
+        final books = ms(r['books']);
+        expect(c.books.length, books.length);
+        for (var k = 0; k < books.length; k++) {
+          hasKeys(books[k], const ['course_id', 'name_ar', 'name_en', 'image_url', 'progress', 'teacher_name'], 'parent books');
+          expect(c.books[k].courseId, books[k]['course_id']);
+          expect(c.books[k].nameAr, books[k]['name_ar']);
+          expect(c.books[k].progress, (books[k]['progress'] as num).toDouble());
+        }
         final sess = ms(r['today_sessions'])..sort((a, b) => utc(a['starts_at'])!.compareTo(utc(b['starts_at'])!));
         expect(c.todaySessions.length, sess.length);
         for (var k = 0; k < sess.length; k++) {

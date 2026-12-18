@@ -5,6 +5,8 @@
 //                      top shelf, else split, "+N" when full; each row closed by a bookend), by the design's
 //                      rhythm, each opening the book; "Store" at the head.
 //                      The head switches upright spines / lying face-out covers (ShelfLayout, shelf_layout.dart).
+//   StudentLabelledCase  a bookcase of named shelves, a plaque on each (the parent home: one shelf per child),
+//                      labelled_shelves.dart
 //   studentTodoRows()  /me/home attention items → rows (plain values, tested)
 //
 // Plain values in, callbacks out: no provider and no request here (the home stays ONE call).
@@ -18,6 +20,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/display/app_fonts.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_contrast.dart' show passesContrast;
 import 'package:flutter_education_app/design/app_dashed.dart';
 import 'package:flutter_education_app/design/app_display.dart' show syncMotionLoop;
@@ -29,6 +32,8 @@ import 'package:flutter_education_app/features/courses/course_list_card.dart' sh
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
 import 'shelf_layout.dart';
+
+part 'labelled_shelves.dart';
 
 /// One row of "Needs your attention" (plain values).
 class StudentTodo {
@@ -703,16 +708,18 @@ const Color _bookContact = Color(0x4028190A);
 
 /// The bookcase's measures: the frame, the shelves, the legs, the bookends and the books on them (logical px).
 class _CaseGeom {
-  _CaseGeom({required this.phone, bool large = false})
+  /// [label]: room for a name plaque at the top of every row ([StudentLabelledCase]); the books keep their height.
+  _CaseGeom({required this.phone, bool large = false, double label = 0})
       : side = phone ? 11 : 16,
         top = phone ? 11 : 16,
         plank = phone ? 9 : 13,
         leg = phone ? 16 : 24,
         ground = phone ? 6 : 8,
-        rowH = large
-            ? (phone ? StuHome.shelfHLargePhone : StuHome.shelfHLarge)
-            : (phone ? StuHome.caseRowPhone : StuHome.caseRowWide),
-        headroom = (phone ? StuHome.caseHeadroomPhone : StuHome.caseHeadroomWide) + (large ? StuHome.stickerHeadroom : 0),
+        rowH = label +
+            (large
+                ? (phone ? StuHome.shelfHLargePhone : StuHome.shelfHLarge)
+                : (phone ? StuHome.caseRowPhone : StuHome.caseRowWide)),
+        headroom = label + (phone ? StuHome.caseHeadroomPhone : StuHome.caseHeadroomWide) + (large ? StuHome.stickerHeadroom : 0),
         base = phone ? StuHome.caseBasePhone : StuHome.caseBaseWide,
         innerPad = phone ? 8 : 12,
         endW = phone ? 9 : 13,
@@ -722,14 +729,14 @@ class _CaseGeom {
 
   /// The grand cabinet's measures: [spine] is the cover's width (see [studentGrandFit]), the row is the cover's
   /// height over the headroom.
-  _CaseGeom.grand({required this.phone, required double cover})
+  _CaseGeom.grand({required this.phone, required double cover, double label = 0})
       : side = phone ? StuHome.grandSidePhone : StuHome.grandSide,
         top = phone ? StuHome.grandSidePhone : StuHome.grandSide,
         plank = phone ? StuHome.grandPlankPhone : StuHome.grandPlank,
         leg = phone ? 16 : 24,
         ground = phone ? 6 : 8,
-        headroom = (phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom) + StuHome.stickerHeadroom,
-        rowH = cover / StuHome.grandCoverAspect + (phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom) + StuHome.stickerHeadroom,
+        headroom = label + (phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom) + StuHome.stickerHeadroom,
+        rowH = label + cover / StuHome.grandCoverAspect + (phone ? StuHome.grandHeadroomPhone : StuHome.grandHeadroom) + StuHome.stickerHeadroom,
         base = phone ? StuHome.caseBasePhone : StuHome.caseBaseWide,
         innerPad = grandInnerPad(phone),
         endW = phone ? 9 : 13,

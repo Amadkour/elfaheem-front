@@ -10,6 +10,8 @@
 //               today and a live one now, then one card per child: who · courses · attendance · open alerts ·
 //               today's classes (a live tag on the running one) · newest marks · next exam; the card opens the
 //               child's report
+//   bookcase    both views end with «مكتبة أبنائي» (parent_home_shelf.dart): one shelf per child (the picked child's
+//               first), its active courses as books; a book opens the child's course page
 //   empty       no child linked yet: how linking works in three steps → the link page (and "add your child" when
 //               the parent may create the child's account, `parent.create_child`)
 // Data: ParentOverviewProvider (GET /api/v1/parent/overview — ONE call; the home budget in test/perf counts it).
@@ -33,6 +35,7 @@ import '../../config/app_config.dart';
 import '../../config/theme/theme_config_provider.dart';
 import '../auth/auth_provider.dart';
 import 'pa_kit.dart';
+import 'parent_home_shelf.dart';
 import 'parent_message_teacher.dart';
 import 'parent_overview.dart';
 import 'parent_pulse.dart';
@@ -157,10 +160,18 @@ class ParentOverviewBody extends StatefulWidget {
     this.onMessageTeacher,
     this.onAddChild,
     this.onBook,
+    this.onOpenCourse,
+    this.onOpenLibrary,
   });
 
   /// "Book a new subject for <child>"; null = not offered.
   final ValueChanged<int>? onBook;
+
+  /// A book on the bookcase; null = the child's course page ([parentOpenCourse]).
+  final void Function(ParentChildOverview child, int courseId)? onOpenCourse;
+
+  /// The bookcase's knob; null = the whole bookcase behind the cabinet doors ([parentOpenLibrary]).
+  final ValueChanged<List<ParentChildOverview>>? onOpenLibrary;
 
   final ParentOverviewData? data;
   final ParentHomeGreeting? greeting;
@@ -231,6 +242,18 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
       case PulseActionKind.openAlerts:
         widget.onOpenAlerts(ch.id);
     }
+  }
+
+  /// The bookcase, [first]'s shelf on top.
+  Widget _shelf(ParentOverviewData d, [ParentChildOverview? first]) {
+    final kids = first == null ? d.children : [first, for (final c in d.children) if (c.id != first.id) c];
+    final open = widget.onOpenLibrary;
+    final course = widget.onOpenCourse;
+    return ParentHomeShelf(
+      children: kids,
+      onOpenCourse: (c, id) => course != null ? course(c, id) : parentOpenCourse(context, c, id),
+      onAll: () => open != null ? open(kids) : parentOpenLibrary(context, kids),
+    );
   }
 
   String? get _greetingLine {
@@ -397,6 +420,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
     return frame(hero, [
       PaColumns(start: [insights, week], end: [six, ?road, ?marks, ?promo], startFlex: 2, endFlex: 1),
       ?subjects,
+      if (d != null) _shelf(d, ch),
       shortcuts,
     ]);
   }
@@ -452,6 +476,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
           ],
         ),
       ),
+      _shelf(d, only),
       ParentShortcuts(
         alerts: d.alertsTotal,
         requests: d.pendingRequests,
