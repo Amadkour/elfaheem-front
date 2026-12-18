@@ -1,5 +1,8 @@
 // Exams redesign P0: the workspace's stage, steps, tabs and actions (ws_state.dart) for every stage, online and
 // paper, plus the board payload (ws_api.dart) and the tab contract's fake context (ws_tab.dart).
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_api.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
@@ -230,7 +233,7 @@ void main() {
     final board = ExamBoard.fromJson({
       'exam_id': 7,
       'round': 1,
-      'rows': [
+      'items': [
         {'student_id': 1, 'name': 'ليلى', 'state': 'not_started', 'ready': null},
         {'student_id': 2, 'name': 'سارة', 'state': 'locked', 'attempt_id': 11, 'answered': 7, 'total': 20, 'flags_count': 2, 'lock_reason': 'left'},
         {'student_id': 3, 'name': 'يوسف', 'state': 'sitting', 'attempt_id': 12, 'answered': 16, 'total': 20, 'ready': true},
@@ -260,6 +263,28 @@ void main() {
     test('remind body', () {
       expect(remindBody(RemindWho.notReady), {'who': 'not_ready'});
       expect(remindBody(RemindWho.notStarted, studentIds: [1, 2]), {'who': 'not_started', 'student_ids': [1, 2]});
+    });
+
+    test("P1's recorded board payload parses and matches the server's counts", () {
+      final j = jsonDecode(File('test/fixtures/payloads/exam_board.json').readAsStringSync()) as Map<String, dynamic>;
+      final b = ExamBoard.fromJson(j['payload'] as Map<String, dynamic>);
+      expect(b.rows, isNotEmpty);
+      final c = b.counts;
+      expect(c.all, b.serverCounts['total']);
+      expect(c.sitting, b.serverCounts['sitting']);
+      expect(c.locked, b.serverCounts['locked']);
+      expect(c.notStarted, b.serverCounts['not_started']);
+      expect(c.graded, b.serverCounts['graded']);
+      expect(c.notChecked, b.serverCounts['unchecked']);
+      expect(c.sitting + c.paused + c.handedIn + c.notStarted + c.locked, c.all);
+      expect(b.ordered.first.state, BoardState.locked);
+      expect(b.totalQuestions, greaterThan(0));
+    });
+
+    test("P1's recorded student exams list parses", () {
+      final j = jsonDecode(File('test/fixtures/payloads/student_exams_all.json').readAsStringSync()) as Map<String, dynamic>;
+      expect(StudentExamsAll.fromJson(j['payload'] as Map<String, dynamic>).items, isNotEmpty);
+      expect(RemindOutcome.fromJson({'who': 'not_ready', 'sent': 3, 'capped': true}).capped, isTrue);
     });
   });
 

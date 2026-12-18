@@ -1,20 +1,21 @@
-// The exam workspace's new engine calls (exams redesign P0 — the client side of P1's endpoints, the agreed payloads
-// of IMPLEMENTATION_PLAN.md P1). Pure models + the calls, through `engineCall` → `EngineResult` like every engine call.
-// Until P1 is deployed, P4 / P8 build on FakeApi with these shapes; the contract test lists the three paths in
-// `knownMissing` until P1 regenerates `test/contract/api_paths.json` (then P9 deletes those entries).
+// The exam workspace's new engine calls (exams redesign P0 — the client side of P1's endpoints). Pure models + the
+// calls, through `engineCall` → `EngineResult` like every engine call. The shapes follow P1's REAL payloads, recorded
+// in test/fixtures/payloads/exam_board.json and student_exams_all.json (back `exam_engine/services/exam_board.py`).
 //
 //   GET  /api/v1/exam/exams/{id}/board?round=current
-//        {exam_id, round, rows: [{student_id, name, state: not_started|sitting|paused|submitted|locked|graded,
-//         attempt_id, answered, total, last_seen_at, flags_count, lock_reason, extra_minutes, ready: bool|null,
-//         key_sent_at}], counts: {...}}                                    → ExamBoard (counts computed from rows when
-//                                                                           the server sends none)
+//        {exam_id, round, current_round, status, server_time, anonymous, device_check_required, total_questions,
+//         counts: {not_started, sitting, paused, submitted, locked, graded, total, ready, not_ready, unchecked},
+//         items: [{key, student_id, name, guest, source, state: not_started|sitting|paused|submitted|locked|graded,
+//                  attempt_state, attempt_id, attempt_no, attempts, answered, total, started_at, submitted_at,
+//                  deadline_at, last_seen_at, flags_count, lock_reason, extra_minutes, score, max_score,
+//                  ready: bool|null, ready_missing: [..], checked_at, key_sent_at}]}            → ExamBoard
 //        live: `job_updated {kind: exam_board, exam_id}` (≤ 1 per 3 s per exam), through EventOrPoll
-//   POST /api/v1/exam/exams/{id}/remind {who: not_ready|not_started, student_ids?}   → RemindOutcome
-//        429 / 409 `remind_too_soon` (1 per 10 min per exam), at most 500 students
-//   GET  /api/v1/exam/student/exams/all                                   → StudentExamsAll (items: the SAME shape as
-//        `/student/exams`, capped at 200, ordered open now → upcoming → recent)
+//   POST /api/v1/exam/exams/{id}/remind {who: not_ready|not_started, student_ids?}  → {who, sent, capped}
+//        409 `exam_not_open` (a sent exam that has not ended only), 422 `bad_who` / `bad_student_ids` (≤ 500)
+//   GET  /api/v1/exam/student/exams/all → {items: [...]}: the SAME item shape as `/student/exams`, capped at 200,
+//        ordered open now → upcoming → recent                                           → StudentExamsAll
 //
-// Tests: test/org/exam_ws_state_test.dart (board parse, counts add up).
+// Tests: test/org/exam_ws_state_test.dart (the fixture parses, counts add up).
 library;
 
 import 'package:flutter_education_app/core/api_client.dart';
@@ -35,52 +36,94 @@ BoardState boardStateOf(String s) => switch (s) {
       _ => BoardState.notStarted,
     };
 
-/// One student on the board (the roster includes who never started).
+double? _num(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+
+/// One student on the board (the roster includes who never started, and invited guests).
 class BoardRow {
   const BoardRow({
     required this.studentId,
+    this.key = '',
     this.name = '',
+    this.guest = false,
+    this.source = '',
     this.state = BoardState.notStarted,
+    this.attemptState,
     this.attemptId,
+    this.attemptNo = 0,
+    this.attempts = 0,
     this.answered = 0,
     this.total = 0,
+    this.startedAt,
+    this.submittedAt,
+    this.deadlineAt,
     this.lastSeenAt,
     this.flagsCount = 0,
     this.lockReason,
     this.extraMinutes = 0,
+    this.score,
+    this.maxScore,
     this.ready,
+    this.readyMissing = const [],
+    this.checkedAt,
     this.keySentAt,
   });
 
   factory BoardRow.fromJson(Map<String, dynamic> j) => BoardRow(
         studentId: asInt(j['student_id']),
+        key: '${j['key'] ?? ''}',
         name: '${j['name'] ?? ''}'.trim(),
+        guest: j['guest'] == true,
+        source: '${j['source'] ?? ''}',
         state: boardStateOf('${j['state'] ?? ''}'),
+        attemptState: j['attempt_state']?.toString(),
         attemptId: j['attempt_id'] == null ? null : asInt(j['attempt_id']),
+        attemptNo: asInt(j['attempt_no']),
+        attempts: asInt(j['attempts']),
         answered: asInt(j['answered']),
         total: asInt(j['total']),
+        startedAt: parseEngineUtc(j['started_at']),
+        submittedAt: parseEngineUtc(j['submitted_at']),
+        deadlineAt: parseEngineUtc(j['deadline_at']),
         lastSeenAt: parseEngineUtc(j['last_seen_at']),
         flagsCount: asInt(j['flags_count']),
         lockReason: j['lock_reason'] == null || '${j['lock_reason']}'.isEmpty ? null : '${j['lock_reason']}',
         extraMinutes: asInt(j['extra_minutes']),
+        score: _num(j['score']),
+        maxScore: _num(j['max_score']),
         ready: j['ready'] is bool ? j['ready'] as bool : null,
+        readyMissing: [for (final x in (j['ready_missing'] is List ? j['ready_missing'] as List : const [])) '$x'],
+        checkedAt: parseEngineUtc(j['checked_at']),
         keySentAt: parseEngineUtc(j['key_sent_at']),
       );
 
   final int studentId;
 
+  /// The row's stable key (a student, an attempt or an invite).
+  final String key;
+
   /// Empty under anonymous grading (the server hides names).
   final String name;
+  final bool guest;
+
+  /// Where the student comes from: course · audience · invite.
+  final String source;
   final BoardState state;
+
+  /// The engine's own attempt state (in_progress, submitted, …); null before a start.
+  final String? attemptState;
   final int? attemptId;
+  final int attemptNo, attempts;
   final int answered, total;
-  final DateTime? lastSeenAt;
+  final DateTime? startedAt, submittedAt, deadlineAt, lastSeenAt;
   final int flagsCount;
   final String? lockReason;
   final int extraMinutes;
+  final double? score, maxScore;
 
-  /// The device check: passed / failed / never done (null).
+  /// The device check: passed / failed / never done (null); what was missing on a failed one.
   final bool? ready;
+  final List<String> readyMissing;
+  final DateTime? checkedAt;
   final DateTime? keySentAt;
 
   /// Answered out of total, 0 – 1.
@@ -88,7 +131,8 @@ class BoardRow {
   bool get handedIn => state == BoardState.submitted || state == BoardState.graded;
 }
 
-/// The board's counts. The four live counts (sitting, handed in, not started, locked) add up to [all] with paused.
+/// The board's counts, from the rows so the filter chips always add up: sitting + paused + handed in + not started +
+/// locked = [all], and ready + not ready + not checked = [all].
 class BoardCounts {
   const BoardCounts({
     this.all = 0,
@@ -104,7 +148,6 @@ class BoardCounts {
     this.flagged = 0,
   });
 
-  /// From [rows] (the source of truth for the filter chips: they always add up).
   factory BoardCounts.of(List<BoardRow> rows) {
     int n(bool Function(BoardRow r) test) => rows.where(test).length;
     return BoardCounts(
@@ -130,26 +173,57 @@ class BoardCounts {
 }
 
 class ExamBoard {
-  const ExamBoard({this.examId = 0, this.round = 1, this.rows = const [], this.counts = const BoardCounts(), this.serverCounts = const {}});
+  const ExamBoard({
+    this.examId = 0,
+    this.round = 1,
+    this.currentRound = 1,
+    this.status = '',
+    this.serverTime,
+    this.anonymous = false,
+    this.deviceCheckRequired = false,
+    this.totalQuestions = 0,
+    this.rows = const [],
+    this.counts = const BoardCounts(),
+    this.serverCounts = const {},
+  });
 
   factory ExamBoard.fromJson(Map<String, dynamic> j) {
-    final rows = [for (final r in asMapList(j['rows'])) BoardRow.fromJson(r)];
+    final rows = [for (final r in asMapList(j['items'] ?? j['rows'])) BoardRow.fromJson(r)];
     return ExamBoard(
       examId: asInt(j['exam_id']),
       round: asInt(j['round'], 1),
+      currentRound: asInt(j['current_round'] ?? j['round'], 1),
+      status: '${j['status'] ?? ''}',
+      serverTime: parseEngineUtc(j['server_time']),
+      anonymous: j['anonymous'] == true,
+      deviceCheckRequired: j['device_check_required'] == true,
+      totalQuestions: asInt(j['total_questions']),
       rows: rows,
       counts: BoardCounts.of(rows),
       serverCounts: {for (final e in asMap(j['counts']).entries) e.key: asInt(e.value)},
     );
   }
 
-  final int examId, round;
+  final int examId, round, currentRound;
+
+  /// The exam's status (draft · published · closed · archived).
+  final String status;
+
+  /// The server's clock when it answered (`ServerClock` offsets).
+  final DateTime? serverTime;
+
+  /// Anonymous grading: names are empty.
+  final bool anonymous;
+
+  /// The exam asks for the device check (T04's readiness counts apply).
+  final bool deviceCheckRequired;
+  final int totalQuestions;
   final List<BoardRow> rows;
 
   /// Computed from [rows], so the chips always add up.
   final BoardCounts counts;
 
-  /// The server's own `counts` as sent (e.g. invited guests the rows do not show); may be empty.
+  /// The server's own `counts` as sent (`total`, `unchecked`, …).
   final Map<String, int> serverCounts;
 
   /// The live board's order: locked first (they wait for a decision), then sitting, paused, handed in, not started;
@@ -178,14 +252,12 @@ Map<String, dynamic> remindBody(RemindWho who, {List<int>? studentIds}) => {
       if (studentIds != null && studentIds.isNotEmpty) 'student_ids': studentIds.take(500).toList(),
     };
 
+/// `{who, sent, capped}`; [capped] = more than 500 matched, the first 500 were reminded.
 class RemindOutcome {
-  const RemindOutcome({this.sent = 0, this.nextAt});
-  factory RemindOutcome.fromJson(Map<String, dynamic> j) =>
-      RemindOutcome(sent: asInt(j['sent'] ?? j['count']), nextAt: parseEngineUtc(j['next_at']));
+  const RemindOutcome({this.sent = 0, this.capped = false});
+  factory RemindOutcome.fromJson(Map<String, dynamic> j) => RemindOutcome(sent: asInt(j['sent']), capped: j['capped'] == true);
   final int sent;
-
-  /// When the next reminder is allowed (1 per 10 min per exam), when the server says.
-  final DateTime? nextAt;
+  final bool capped;
 }
 
 /// `GET /student/exams/all`: every exam the student may sit, across courses (items as `/student/exams`).
