@@ -15,6 +15,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
+import 'package:flutter_education_app/features/exams/exam_rounds.dart' show PauseState;
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show parseSharedInfo;
 
 /// The page's kill switch.
@@ -103,7 +104,9 @@ class AllExam {
         grading = raw['grading'] is Map ? ExamGrading.fromJson(asMap(raw['grading'])) : null,
         courseIds = parseSharedInfo(raw).courseIds,
         shared = parseSharedInfo(raw).shared,
-        canManage = raw['can_manage'] != false;
+        canManage = raw['can_manage'] != false,
+        paused = PauseState.maybe(raw['paused']),
+        currentRound = asInt(raw['current_round'], 1);
 
   final Map<String, dynamic> raw;
   final int id;
@@ -126,6 +129,12 @@ class AllExam {
   /// [canManage] false = the person manages only a linked course, not every one (a read-only row).
   final List<int> courseIds;
   final bool shared, canManage;
+
+  /// Stopped for a while by the teacher (Phase B, `exam.pause`); null = running, and on an older server.
+  final PauseState? paused;
+
+  /// The round students sit now (1 until «بدء دفعة جديدة»; 1 on an older server). Above 1 the results page has its bar.
+  final int currentRound;
 
   /// How many courses in all.
   int get courseCount => courseIds.isNotEmpty ? courseIds.length : (courseId == null ? 0 : 1);
