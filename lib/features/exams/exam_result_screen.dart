@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter_education_app/features/help/help_info_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show QuestionReveal, optionIdsOf;
-import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show ExamEngineApi;
+import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show ExamEngineApi, attemptMarked;
 import 'package:flutter_education_app/features/exams/exam_media.dart' show QuestionMediaApi;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show PaperQuestion, PaperSection, examParseUtc;
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show ExamQuestionCard;
@@ -37,11 +37,13 @@ import 'package:flutter_education_app/features/courses/entry_exam/entry_exam.dar
 import 'package:flutter_education_app/features/courses/entry_exam/entry_exam_card.dart';
 import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
 
-/// The attempt's state in the result header: graded once marked (a paper exam's attempt is "submitted" by the scan),
-/// else submitted — automatically when the time ran out.
-String resultStateText(String state, {bool needsReview = false}) => switch (state) {
+/// The attempt's state in the result header: graded once marked (a paper exam's attempt is "submitted" by the scan; an
+/// all-objective attempt is marked on submit and keeps `submitted` with its [score], D-2820), else submitted —
+/// automatically when the time ran out.
+String resultStateText(String state, {bool needsReview = false, num? score, String? platform}) => switch (state) {
       'graded' => t('تم التصحيح', 'Graded'),
       _ when needsReview => t('تم التسليم · ينتظر التصحيح', 'Submitted · waiting for marking'),
+      _ when attemptMarked(state, score, platform: platform) => t('تم التصحيح', 'Graded'),
       'auto_submitted' => t('سُلّمت تلقائياً عند انتهاء الوقت', 'Submitted automatically when time ran out'),
       _ => t('تم التسليم', 'Submitted'),
     };
@@ -104,6 +106,7 @@ class ExamResultBody extends StatelessWidget {
     final questions = asMapList(result['questions']);
     final answers = [for (final a in asMapList(result['answers'])) ResultAnswer.fromJson(a)];
     final score = result['score'] == null ? null : examDigits(fmtScore(result['score']));
+    final rawScore = result['score'] is num ? result['score'] as num : null, platform = result['platform']?.toString();
     final max = examDigits(fmtScore(result['max_score'] ?? ''));
     final name = firstName == null ? '' : t(' يا $firstName', ', $firstName');
     final word = t('مبروك', 'Well done');
@@ -124,11 +127,11 @@ class ExamResultBody extends StatelessWidget {
     final (title, sub) = !visible
         ? (t('وصلت إجاباتك إلى المعلم', 'Your answers reached the teacher'), t('سنُعلمك فور صدور النتيجة', "We'll tell you as soon as the result is out"))
         : passed == true
-            ? (t('$word$name، نجحت', '$word$name, you passed'), score == null ? resultStateText(state, needsReview: needsReview) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
+            ? (t('$word$name، نجحت', '$word$name, you passed'), score == null ? resultStateText(state, needsReview: needsReview, score: rawScore, platform: platform) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
             : passed == false
                 ? (outOfTries ? t('انتهت محاولاتك في هذا الاختبار', 'You used all your attempts') : (near ? t('اقتربت$name$leftText', 'Almost there$name$leftText') : t('لا بأس$name$leftText', 'Not yet$name$leftText')),
-                    score == null ? resultStateText(state, needsReview: needsReview) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
-                : (resultStateText(state, needsReview: needsReview), score == null ? null : t('$score من $max', '$score of $max'));
+                    score == null ? resultStateText(state, needsReview: needsReview, score: rawScore, platform: platform) : [t('$score من $max', '$score of $max'), ?tries].join(t('، ', ', ')))
+                : (resultStateText(state, needsReview: needsReview, score: rawScore, platform: platform), score == null ? null : t('$score من $max', '$score of $max'));
     final hero = AppHero(
       kicker: examTitle,
       kickerPill: true,
@@ -139,7 +142,7 @@ class ExamResultBody extends StatelessWidget {
     final cards = <Widget>[
       if (warning != null) AppBanner(icon: Icons.warning_amber_rounded, color: context.colors.warning, text: warning!),
       if (!visible)
-        _PendingBlock(examTitle: examTitle, stateText: resultStateText(state, needsReview: needsReview), needsReview: needsReview, onDone: onDone)
+        _PendingBlock(examTitle: examTitle, stateText: resultStateText(state, needsReview: needsReview, score: rawScore, platform: platform), needsReview: needsReview, onDone: onDone)
       else
         ExamScoreCard(
           percentage: percentage,
@@ -147,7 +150,7 @@ class ExamResultBody extends StatelessWidget {
           maxScore: max,
           passed: passed,
           needsReview: needsReview,
-          stateText: resultStateText(state, needsReview: needsReview),
+          stateText: resultStateText(state, needsReview: needsReview, score: rawScore, platform: platform),
           memoryKey: 'exam.result.${result['attempt_id'] ?? examTitle}',
           onDone: onDone,
           onReview: answers.any((a) => examVerdictOf(score: a.score, max: a.max, voided: a.isVoided) == ExamVerdict.wrong) ? onReview : null,

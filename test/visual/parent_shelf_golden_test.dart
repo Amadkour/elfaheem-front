@@ -15,7 +15,6 @@ import 'package:flutter_education_app/features/parent/parent_home_shelf.dart';
 import 'package:flutter_education_app/features/parent/parent_overview.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'golden_sizes.dart';
 import 'home_screens_golden_test.dart' show pubspecFonts;
 
 String _sdkFonts() {
