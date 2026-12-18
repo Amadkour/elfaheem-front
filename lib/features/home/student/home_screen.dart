@@ -859,13 +859,19 @@ class _Sections extends StatelessWidget {
             key: const ValueKey('home.library'),
             books: shelfBooks,
             courses: shelfCourses,
-            // the whole cabinet: both groups on as many shelves as they take, behind two doors that swing open
-            onAll: () => Navigator.of(context).push(libraryCabinetRoute(
-                builder: (_) => LibraryCabinetPage(
-                      courses: shelfCourses,
-                      books: shelfBooks,
-                      onAddCourse: openSuggested,
-                    ))),
+            // the knob opens My courses behind the cabinet's two doors; with that tab off, the whole cabinet (both
+            // groups on as many shelves as they take) behind the same doors
+            onAll: _studentTabOn('my_courses')
+                ? () {
+                    playCabinetDoors(context);
+                    body.onTab('my_courses');
+                  }
+                : () => Navigator.of(context).push(libraryCabinetRoute(
+                    builder: (_) => LibraryCabinetPage(
+                          courses: shelfCourses,
+                          books: shelfBooks,
+                          onAddCourse: openSuggested,
+                        ))),
             onAdd: openSuggested,
             onGame: _studentTabOn('games') ? () => AppNavigator.openModule('games') : null,
             onStore: _studentTabOn('store')

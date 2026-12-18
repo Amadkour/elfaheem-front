@@ -4,7 +4,8 @@
 //                          shelf holds my courses and study subjects (the students at each spine's foot, a "Draft"
 //                          ribbon on an unpublished one, "+" → the course form), the bottom shelf my store books (the
 //                          sales at the foot, a ribbon while one is not published); the knob opens My courses
-//                          (the library itself, D-2470), or TeacherLibraryPage when that tab is switched off
+//                          (the library itself, D-2470) behind the cabinet's two doors, or TeacherLibraryPage when
+//                          that tab is switched off; the head switches upright / lying books (ShelfLayout)
 //   teacherShelfCourses()  the shelf's courses as spines (plain values, tested)
 //   teacherShelfBooks()    the shelf's books as spines (plain values, tested)
 //   TeacherNeedsPanel      the hero's "Needs you" glass panel: the to-do top 3, else the pending counts, else "all
@@ -23,7 +24,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/home/student/home_hero_panels.dart';
 import 'package:flutter_education_app/features/home/student/home_sections.dart' show StudentShelfBook, StudentShelfCard, StudentShelfTone;
-import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart' show libraryCabinetRoute;
+import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart' show libraryCabinetRoute, playCabinetDoors;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_library_page.dart';
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_models.dart' show TodoItem, TodoList;
@@ -138,7 +139,13 @@ class TeacherShelfSection extends StatelessWidget {
       addHint: 'th_c1_add_hint'.tr,
       emptyLine: 'th_c1_empty'.tr,
       legend: ['th_c1_legend_courses'.tr, if (shelf.storeEnabled) 'th_c1_legend_books'.tr],
-      onAll: onAllCourses ?? () => Navigator.of(context).push(libraryCabinetRoute(
+      // the knob opens My courses behind the cabinet's two doors (the doors of the cabinet page it replaced)
+      onAll: onAllCourses != null
+          ? () {
+              playCabinetDoors(context);
+              onAllCourses!();
+            }
+          : () => Navigator.of(context).push(libraryCabinetRoute(
         builder: (_) => TeacherLibraryPage(
           courses: courses,
           books: books,

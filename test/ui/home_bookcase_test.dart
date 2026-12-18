@@ -7,12 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/home/student/home_sections.dart';
+import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart' show playCabinetDoors;
+import 'package:flutter_education_app/features/home/student/shelf_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'layout_harness.dart';
 
-StudentShelfCard _case({int courses = 30, int books = 30, VoidCallback? onAll, VoidCallback? onAdd, VoidCallback? onGame, ValueChanged<int>? onOpen}) =>
+StudentShelfCard _case({int courses = 30, int books = 30, VoidCallback? onAll, VoidCallback? onAdd, VoidCallback? onGame, ValueChanged<int>? onOpen, bool? horizontal}) =>
     StudentShelfCard(
+      horizontal: horizontal,
       courses: [
         for (var i = 0; i < courses; i++)
           StudentShelfBook(title: i.isEven ? 'أساسيات الخط العربي والزخرفة $i' : 'جبر $i', percent: (i * 13) % 101, course: true, onOpen: () => onOpen?.call(i)),
@@ -209,5 +213,74 @@ void _grandMain() {
     await tester.pumpAndSettle();
     expect(tester.widget<AnimatedRotation>(lean.first).turns, 0);
     await g.removePointer();
+  });
+
+  group('the layout switch (upright / lying books)', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      ShelfLayout.instance.resetForTest();
+    });
+
+    for (final (courses, books) in [(30, 30), (2, 1), (0, 3)]) {
+      testWidgets('lying books, $courses + $books: never overflow, with the slots and "Show all"', (tester) async {
+        await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: _case(courses: courses, books: books, horizontal: true)));
+      });
+    }
+
+    testWidgets('the large (teacher) case lies flat too', (tester) async {
+      await expectNoLayoutErrors(
+          tester,
+          () => SingleChildScrollView(
+              child: StudentShelfCard(large: true, horizontal: true, courses: _teacher(30, 0), books: _teacher(0, 30), onAll: () {}, onAdd: () {}, onStore: () {})));
+    });
+
+    testWidgets('the head switches the layout and keeps it for the person', (tester) async {
+      await tester.pumpWidget(layoutHost(SingleChildScrollView(child: _case(courses: 3, books: 3))));
+      await tester.pump();
+      final toggle = find.byKey(const ValueKey('home.library.layout'));
+      expect(toggle, findsOneWidget);
+      expect(find.byTooltip('وضع الكتب بالعرض'), findsOneWidget);
+      final upright = tester.getSize(find.byType(StudentShelfCard)).height;
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(ShelfLayout.instance.value, isTrue);
+      expect(find.byTooltip('وضع الكتب بالطول'), findsOneWidget);
+      // face-out covers stand taller than the spines
+      expect(tester.getSize(find.byType(StudentShelfCard)).height, greaterThan(upright));
+      expect((await SharedPreferences.getInstance()).getString(ShelfLayout.keyFor(null)), ShelfLayout.horizontal);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(ShelfLayout.instance.value, isFalse);
+    });
+
+    testWidgets('an empty case has no switch', (tester) async {
+      await tester.pumpWidget(layoutHost(SingleChildScrollView(child: _case(courses: 0, books: 0))));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('home.library.layout')), findsNothing);
+    });
+
+    testWidgets('the cabinet doors play over the window once and leave; none under Reduce motion', (tester) async {
+      late BuildContext ctx;
+      await tester.pumpWidget(layoutHost(Builder(builder: (c) {
+        ctx = c;
+        return const SizedBox.expand();
+      })));
+      playCabinetDoors(ctx);
+      await tester.pump();
+      expect(find.byType(Transform), findsWidgets);
+      final during = tester.widgetList(find.byType(IgnorePointer)).length;
+      await tester.pumpAndSettle();
+      expect(tester.widgetList(find.byType(IgnorePointer)).length, lessThan(during));
+      await tester.pumpWidget(layoutHost(MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Builder(builder: (c) {
+            ctx = c;
+            return const SizedBox.expand();
+          }))));
+      final before = tester.widgetList(find.byType(IgnorePointer)).length;
+      playCabinetDoors(ctx);
+      await tester.pump();
+      expect(tester.widgetList(find.byType(IgnorePointer)).length, before);
+    });
   });
 }

@@ -4,6 +4,7 @@
 //   StudentShelfCard   "My library": the books I own as spines in a two-shelf bookcase (studentShelfPlan: 1-3 on the
 //                      top shelf, else split, "+N" when full; each row closed by a bookend), by the design's
 //                      rhythm, each opening the book; "Store" at the head.
+//                      The head switches upright spines / lying face-out covers (ShelfLayout, shelf_layout.dart).
 //   studentTodoRows()  /me/home attention items → rows (plain values, tested)
 //
 // Plain values in, callbacks out: no provider and no request here (the home stays ONE call).
@@ -26,6 +27,8 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon, courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
+
+import 'shelf_layout.dart';
 
 /// One row of "Needs your attention" (plain values).
 class StudentTodo {
@@ -256,7 +259,16 @@ class StudentShelfCard extends StatefulWidget {
     this.legend,
     this.emptyLine,
     this.large = false,
+    this.horizontal,
+    this.layoutToggle = true,
   });
+
+  /// The books lie face-out (the covers to the reader, as on My courses) instead of standing as spines; null =
+  /// the person's choice ([ShelfLayout.instance], switched from the head).
+  final bool? horizontal;
+
+  /// The head's switch between upright and lying books.
+  final bool layoutToggle;
 
   /// The teacher's bookcase (teacher round 2, A3): wider, taller spines with bigger titles, and about one book in
   /// five leaning on its neighbour (it straightens under a pointer).
@@ -297,10 +309,17 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
     AppFonts.ensureSpine().then((_) {
       if (mounted) setState(() {});
     });
+    ShelfLayout.instance.addListener(_relayout);
+    if (widget.horizontal == null) ShelfLayout.instance.ensureLoaded();
+  }
+
+  void _relayout() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    ShelfLayout.instance.removeListener(_relayout);
     _wave.dispose();
     super.dispose();
   }
@@ -315,22 +334,48 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
     final wood = context.colors.kit.wood;
     final books = widget.books, courses = widget.courses;
     final empty = books.isEmpty && courses.isEmpty;
+    final lying = widget.horizontal ?? ShelfLayout.instance.value;
+    final toggle = widget.layoutToggle && !empty
+        ? AppIconButton(
+            key: const ValueKey('home.library.layout'),
+            icon: lying ? Icons.view_week_rounded : Icons.view_module_rounded,
+            tooltip: (lying ? 'shelf_layout_vertical' : 'shelf_layout_horizontal').tr,
+            onPressed: () => ShelfLayout.instance.set(!lying),
+          )
+        : null;
+    final link = widget.onStore == null ? null : _Link(label: widget.storeLabel ?? 'sa_home_store'.tr, onTap: widget.onStore!);
     return _headCard(
       context,
-      link: widget.onStore != null,
+      link: link != null || toggle != null,
       head: _Head(
         title: 'sd_h_library'.tr,
-        trailing: widget.onStore == null
+        trailing: link == null && toggle == null
             ? null
-            : Align(alignment: AlignmentDirectional.centerEnd, child: _Link(label: widget.storeLabel ?? 'sa_home_store'.tr, onTap: widget.onStore!)),
+            : Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  ?toggle,
+                  if (link != null) Flexible(child: link),
+                ]),
+              ),
       ),
       body: [
         LayoutBuilder(builder: (context, box) {
           final phone = box.maxWidth < StudentContinueGrid.min;
-          // the wave is the phone's; it rests under Reduce motion, behind another page and after the first tap
-          syncMotionLoop(context, _wave, rest: 0, granted: phone && !_stopped && !empty);
-          final large = widget.large;
-          final g = _CaseGeom(phone: phone, large: large);
+          // the wave is the phone's upright spines'; it rests under Reduce motion, behind another page and after the first tap
+          syncMotionLoop(context, _wave, rest: 0, granted: phone && !_stopped && !empty && !lying);
+          final large = widget.large && !lying;
+          // lying books: the slots at a shelf's end keep a spine's width, the covers share the rest at one size
+          final slotW = phone ? StuHome.spineWPhone : StuHome.spineW;
+          final slots = (widget.onAdd != null || widget.onStore != null ? 1 : 0) + (widget.onGame != null ? 1 : 0);
+          final ({int fit, double width})? cover = lying
+              ? studentGrandFit(
+                  box.maxWidth - 2 * _CaseGeom.grandSide(phone) - 2 * _CaseGeom.grandInnerPad(phone) - slots * (slotW + _CaseGeom.grandGap(phone)),
+                  min: phone ? StuHome.grandCoverMinPhone : StuHome.grandCoverMin,
+                  max: phone ? StuHome.grandCoverMaxPhone : StuHome.grandCoverMax,
+                  gap: _CaseGeom.grandGap(phone))
+              : null;
+          final g = cover != null ? _CaseGeom.grand(phone: phone, cover: cover.width) : _CaseGeom(phone: phone, large: large);
           final inner = box.maxWidth - 2 * g.side - 2 * g.innerPad;
           // a leaning book needs room for its head: every book keeps it, so the fit never depends on which ones lean
           final room = large ? (phone ? StuHome.leanRoomPhone : StuHome.leanRoom) : 0.0;
@@ -345,16 +390,29 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
             final add = r == 0 && widget.onAdd != null;
             final game = widget.onGame != null;
             final browse = !add && list.isEmpty && r == 1 && widget.onStore != null;
-            final fit = studentShelfFit(inner - room * ((add || browse ? 1 : 0) + (game ? 1 : 0)),
-                spine: g.spine + room, gap: g.gap, slots: (add || browse ? 1 : 0) + (game ? 1 : 0));
+            final fit = cover?.fit ??
+                studentShelfFit(inner - room * ((add || browse ? 1 : 0) + (game ? 1 : 0)),
+                    spine: g.spine + room, gap: g.gap, slots: (add || browse ? 1 : 0) + (game ? 1 : 0));
             final n = list.length < fit ? list.length : fit;
             double lean(int i) => large && studentShelfLeans(i, n, seed: r * 31) ? studentShelfLeanSide(i, seed: r * 31) * StuHome.leanTurn : 0;
+            final slotWidth = lying ? slotW : g.spine;
+            double slotH(int k) => lying ? g.rowH - g.headroom : spineH(k);
             return SizedBox(
               height: g.rowH + g.plank,
               child: Padding(
                 padding: EdgeInsetsDirectional.only(bottom: g.plank, start: g.innerPad - g.gap, end: g.innerPad),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   for (var i = 0; i < n; i++)
+                    if (lying)
+                      _Cover(
+                        book: list[i],
+                        gap: g.gap,
+                        width: g.spine,
+                        height: g.rowH - g.headroom,
+                        small: phone,
+                        lean: studentShelfLeans(i, n, seed: r * 31) ? studentShelfLeanSide(i, seed: r * 31) * StuHome.grandLeanTurn : 0,
+                      )
+                    else
                     _Spine(
                       book: list[i],
                       gap: g.gap,
@@ -371,15 +429,15 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
                   if (add)
                     _AddSlot(
                         gap: g.gap,
-                        width: g.spine,
-                        height: spineH(7),
+                        width: slotWidth,
+                        height: slotH(7),
                         onTap: widget.onAdd!,
                         label: widget.addLabel ?? 'hv2_add_course'.tr,
                         hint: widget.addHint ?? 'hv2_add_course_hint'.tr)
                   else if (n == 0 && r == 1 && widget.onStore != null)
-                    _AddSlot(gap: g.gap, width: g.spine, height: spineH(4), onTap: widget.onStore!, hint: 'sa_home_shelf_browse'.tr),
+                    _AddSlot(gap: g.gap, width: slotWidth, height: slotH(4), onTap: widget.onStore!, hint: 'sa_home_shelf_browse'.tr),
                   const Spacer(),
-                  if (game) _GameSlot(width: g.spine, onTap: widget.onGame!),
+                  if (game) _GameSlot(width: slotWidth, onTap: widget.onGame!),
                 ]),
               ),
             );

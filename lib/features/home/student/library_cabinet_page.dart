@@ -2,8 +2,9 @@
 // courses then my books in ONE case of as many shelves as they take, never fewer than two (StudentShelfWall). It draws what the home already
 // holds (no request); "All my books" leads to the store's own library page for the ones the home did not carry.
 //
-// It opens like a cabinet: two wooden doors close over the page and swing open (libraryCabinetRoute). Under Reduce
-// motion the page just appears.
+// It opens like a cabinet: two wooden doors close over the page and swing open (libraryCabinetRoute). The knob that
+// opens a tab instead (My courses) plays the same doors over the tab (playCabinetDoors). Under Reduce motion the page
+// just appears.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'home_sections.dart';
+import 'shelf_layout.dart';
 
 /// The route of [LibraryCabinetPage]: two doors in the case's wood swing open over it.
 Route<void> libraryCabinetRoute({required WidgetBuilder builder}) => PageRouteBuilder<void>(
@@ -29,6 +31,51 @@ Route<void> libraryCabinetRoute({required WidgetBuilder builder}) => PageRouteBu
         return _CabinetDoors(animation: animation, child: child);
       },
     );
+
+/// The cabinet's two doors over the whole window, closed at once and swinging open, for a knob that switches to a
+/// tab (My courses) rather than pushing [LibraryCabinetPage]: call it right before the switch. Nothing under Reduce
+/// motion; the doors never take a tap and leave the overlay when they are open.
+void playCabinetDoors(BuildContext context) {
+  if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(builder: (_) => _DoorsOnce(onDone: () {
+        if (entry.mounted) entry.remove();
+      }));
+  overlay.insert(entry);
+}
+
+class _DoorsOnce extends StatefulWidget {
+  const _DoorsOnce({required this.onDone});
+  final VoidCallback onDone;
+
+  @override
+  State<_DoorsOnce> createState() => _DoorsOnceState();
+}
+
+class _DoorsOnceState extends State<_DoorsOnce> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: StuHome.cabinetOpen);
+
+  @override
+  void initState() {
+    super.initState();
+    _c.forward().whenCompleteOrCancel(() {
+      if (mounted) widget.onDone();
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: _CabinetDoors(animation: _c, child: const SizedBox.expand()),
+      );
+}
 
 class _CabinetDoors extends StatelessWidget {
   const _CabinetDoors({required this.animation, required this.child});
@@ -137,7 +184,10 @@ class LibraryCabinetView extends StatelessWidget {
           ]),
           const SizedBox(height: AppSpace.xs),
           // ONE case: the courses first, then the books; the band on each spine says which it is
-          StudentShelfWall(books: [...courses, ...books]),
+          ValueListenableBuilder<bool>(
+            valueListenable: ShelfLayout.instance,
+            builder: (context, lying, _) => StudentShelfWall(grand: lying, books: [...courses, ...books]),
+          ),
           const SizedBox(height: AppSpace.lg),
         ]),
       ),

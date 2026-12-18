@@ -1148,7 +1148,7 @@ class ExamHubBody extends StatelessWidget {
             group: _revealGroup,
             cap: 6,
             child: tile(shown[i],
-                selected: shown[i].id == selected?.id,
+                selected: wide && shown[i].id == selected?.id,
                 open: wide ? (onSelect == null ? null : () => onSelect!(shown[i])) : (onOpen == null ? null : () => onOpen!(shown[i]))),
           ),
         ],
@@ -1160,7 +1160,9 @@ class ExamHubBody extends StatelessWidget {
       TeaSplit(side: _detailSide, from: wide ? 0 : double.infinity, main: [
         list
       ], aside: [
-        if (selected != null)
+        // stacked (a phone, or a window narrower than hubSplitFrom): the detail is not repeated under the list; a tap on
+        // a row opens it as its own page, so the same exam never shows twice
+        if (wide && selected != null)
           HubExamDetail(
             exam: selected,
             course: d.courseName(selected),
