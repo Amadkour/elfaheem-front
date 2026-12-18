@@ -430,6 +430,9 @@ String hubNextLabel(AllExam e, {DateTime? now}) {
   };
 }
 
+/// The model answer cannot go out before any answer is graded: the send action then asks for grading first.
+bool hubKeyNeedsGrading(AllExam e) => e.grading?.hasDegrees != true;
+
 /// Everything else [e] offers, for its ⋯ menu (the detail panel lists them as quiet links). Nothing the older tabs
 /// offered is lost.
 List<HubAction> hubMenuActions(AllExam e, {DateTime? now}) {
@@ -446,7 +449,7 @@ List<HubAction> hubMenuActions(AllExam e, {DateTime? now}) {
       if (!e.draft) HubAction.results,
       if (finished) HubAction.correct,
       if (graded) HubAction.getResult,
-      if (finished && graded && e.type == AllExamType.online) HubAction.sendKey,
+      if (finished && e.type == AllExamType.online && (e.grading?.submitted ?? 0) > 0) HubAction.sendKey,
       if (finished && !graded) HubAction.addDegrees,
       if (finished && hubCanImport(e)) HubAction.importDegrees,
       if (!e.draft && e.courseId != null && !_off(kHubRevisionKey)) HubAction.revision,

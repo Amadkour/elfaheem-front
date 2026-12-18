@@ -24,7 +24,7 @@ import 'package:flutter_education_app/features/exams/hub/hub_degrees_import_shee
 import 'package:flutter_education_app/features/exams/hub/exam_hub_screen.dart' show hubReopen, openHubExamSettings;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
-import 'package:flutter_education_app/features/exams/hub/hub_widgets.dart' show HubNoDegreesBody, HubNotEndedBody;
+import 'package:flutter_education_app/features/exams/hub/hub_widgets.dart' show HubNoDegreesBody, HubNotEndedBody, hubSendKeyGate;
 import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_screen.dart' show openExamGetResult;
 import 'package:flutter_education_app/features/exams/hub/revision/exam_revision_flow.dart' show openExamRevision;
 
@@ -105,6 +105,7 @@ Future<void> runHubStep(BuildContext context, AllExam e, HubAction a, {String co
     case HubAction.preview:
       await flow(() => openExamPreview(context, examId: e.id, title: e.displayTitle));
     case HubAction.sendKey:
+      if (!await hubSendKeyGate(context, e, onCorrect: () => runHubStep(context, e, HubAction.correct, course: course, onDone: onDone))) return;
       await flow(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
     case HubAction.stop:
       await runExamStop(context, ExamRunInfo.fromAllExam(e), onChanged: onDone);

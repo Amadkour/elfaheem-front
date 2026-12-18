@@ -207,6 +207,14 @@ void main() {
       expect(hubNextStep(_e(9)), HubAction.results, reason: 'no flags: the results screen');
       expect(hubStatusText(x(8), now: _now), startsWith('Archived'));
     });
+    test('the model answer is offered for a finished online exam with submissions, graded or not', () {
+      expect(hubMenuActions(_e(1, g: _g(submitted: 3)), now: _now), contains(HubAction.sendKey));
+      expect(hubKeyNeedsGrading(_e(1, g: _g(submitted: 3))), isTrue);
+      expect(hubMenuActions(_e(1, g: _g(submitted: 3, degrees: true)), now: _now), contains(HubAction.sendKey));
+      expect(hubKeyNeedsGrading(_e(1, g: _g(submitted: 3, degrees: true))), isFalse);
+      expect(hubMenuActions(_e(1, g: _g(submitted: 0)), now: _now), isNot(contains(HubAction.sendKey)));
+      expect(hubMenuActions(_e(1, settings: _paper, g: _g(submitted: 3)), now: _now), isNot(contains(HubAction.sendKey)));
+    });
     test('the ⋯ menu carries the run controls: stop while running, open once closed', () {
       expect(hubMenuActions(_e(1, status: 'published', settings: _paper, g: _g(ended: false, papers: 2, state: 'in_progress')), now: _now), contains(HubAction.stop));
       expect(hubMenuActions(_e(1, status: 'closed', settings: {'paper_file': {'name': 'a.pdf'}}), now: _now), contains(HubAction.reopen));
