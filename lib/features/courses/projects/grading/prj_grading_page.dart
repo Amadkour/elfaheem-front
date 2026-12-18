@@ -314,7 +314,7 @@ class _PrjGradingPageState extends State<PrjGradingPage> {
     final n = _queue?.counts.graded ?? 0;
     if (n == 0) return;
     final ok = await appConfirm(context,
-        message: t('بتنتشر درجات ${_teams(n)} مصحّحة ويشوفها الطلاب الحين. تكمّل؟', 'The grades of ${_teams(n)} are published and the students see them now. Go on?'),
+        message: t('تُنشر درجات ${_teams(n)} مصحّحة ويراها الطلاب الآن. متابعة؟', 'The grades of ${_teams(n)} are published and the students see them now. Go on?'),
         confirmLabel: t('انشر', 'Publish'));
     if (!ok || !mounted) return;
     setState(() => _publishing = true);

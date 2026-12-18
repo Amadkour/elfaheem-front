@@ -252,7 +252,7 @@ class _PrjTeamReviewState extends State<PrjTeamReview> {
     final n = r.team.members.length;
     final ok = await appConfirm(context,
         message: d.dirty
-            ? t('الدرجة بتنحفظ وبعدين تنتشر، ويشوفها ${_students(n)} الحين. تكمّل؟', 'The grade is saved and published: ${_students(n)} see it now. Go on?')
+            ? t('تُحفظ الدرجة ثم تُنشر، فيراها ${_students(n)} الآن. متابعة؟', 'The grade is saved and published: ${_students(n)} see it now. Go on?')
             : t('الدرجة بتنتشر ويشوفها ${_students(n)} الحين. تكمّل؟', 'The grade is published: ${_students(n)} see it now. Go on?'),
         confirmLabel: t('انشر', 'Publish'));
     if (!ok || !mounted) return;

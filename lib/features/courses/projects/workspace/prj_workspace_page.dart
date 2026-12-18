@@ -65,7 +65,7 @@ abstract final class PrjWorkspaceLayout {
 (String, AppTone) prjSaveLabel(PrjSaveState s, {DateTime? savedAt, DateTime? now}) => switch (s) {
       PrjSaveState.saving => (t('يُحفظ…', 'Saving…'), AppTone.info),
       PrjSaveState.dirty => (t('تغييرات للحين ما انحفظت', 'Unsaved changes'), AppTone.neutral),
-      PrjSaveState.offline => (t('مو متصل — محفوظ على الجهاز', 'Offline — kept on this device'), AppTone.warning),
+      PrjSaveState.offline => (t('غير متصل — محفوظ على الجهاز', 'Offline — kept on this device'), AppTone.warning),
       PrjSaveState.conflict => (t('تعارض مع زميل — اختر نسخة', 'Conflict with a teammate — choose a copy'), AppTone.danger),
       PrjSaveState.error => (t('تعذّر الحفظ', 'Could not save'), AppTone.danger),
       PrjSaveState.saved => savedAt == null || (now ?? DateTime.now()).difference(savedAt).inSeconds < 60

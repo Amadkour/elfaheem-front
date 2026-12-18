@@ -138,7 +138,7 @@ class _Head extends StatelessWidget {
     final chip = switch (view.phase) {
       PrjRunPhase.done when r != null => prjRunStatusChip(r.status),
       PrjRunPhase.running => (t('يعمل…', 'Running…'), AppTone.info),
-      PrjRunPhase.unavailable => (t('مو متاح الحين', 'Not available now'), AppTone.neutral),
+      PrjRunPhase.unavailable => (t('غير متاح الآن', 'Not available now'), AppTone.neutral),
       PrjRunPhase.wait => (t('انتظر قليلًا', 'Wait a moment'), AppTone.warning),
       PrjRunPhase.failed => (t('ما قدرنا نشغّله', 'Could not run'), AppTone.danger),
       _ => null,
@@ -209,7 +209,7 @@ class _Console extends StatelessWidget {
       case PrjRunPhase.unavailable:
         body = _Note(
           icon: Icons.cloud_off_rounded,
-          title: t('مو متاح الحين', 'Not available now'),
+          title: t('غير متاح الآن', 'Not available now'),
           line: view.switchedOff
               ? t('تشغيل الكود واقف في هذي المنصة الحين. شغلك محفوظ، وتقدر تسلّمه.', 'Running code is switched off here for now. Your work is saved and you can still submit it.')
               : t('خادم التشغيل مو متاح الحين. شغلك محفوظ — جرّب تشغّله بعدين.', 'The runner is not available right now. Your work is saved — try running later.'),
