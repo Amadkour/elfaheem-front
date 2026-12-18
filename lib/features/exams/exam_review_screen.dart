@@ -829,7 +829,9 @@ class ReviewPageView extends StatelessWidget {
       kicker: t('مراجعة الدرجات', 'Review grades'),
       title: examTitle,
       subtitle: t('اقترح المصحّح الذكي درجة لكل إجابة. بدأنا بالأقل ثقة لتراجعها أولًا.', 'The grader suggested a mark for every answer. The least sure come first, so you check them first.'),
-      stats: q == null
+      // an empty queue (an exam of only objective questions is marked on submit, D-2820) shows no row of zeros: in
+      // Arabic digits «٠» reads as a dot, and the empty state below already says it
+      stats: q == null || (total == 0 && open.isEmpty)
           ? const []
           : [
               (value: appNumber(total), label: t('إجابة', 'Answers')),
@@ -844,7 +846,13 @@ class ReviewPageView extends StatelessWidget {
     final main = <Widget>[
       if (error != null) TeaBanner(icon: Icons.error_outline_rounded, text: error!, color: c.danger),
       if (q == null && error == null) const AppListSkeleton(items: 3),
-      if (q != null && q.items.isEmpty) AppEmpty(icon: Icons.task_alt_rounded, title: t('لا توجد إجابات تنتظر التصحيح', 'Nothing waits for marking')),
+      if (q != null && q.items.isEmpty) AppEmpty(
+            icon: Icons.task_alt_rounded,
+            title: t('لا توجد إجابات تنتظر التصحيح', 'Nothing waits for marking'),
+            message: total == 0
+                ? t('أسئلة الاختيار تُصحَّح تلقائيًا عند التسليم، وتظهر هنا الإجابات المقالية فقط.',
+                    'Choice questions are marked automatically on submit; only written answers come here.')
+                : null),
       ...cards,
       // which answers: under the list, so the first one to check is the first thing on the page
       if (q != null)

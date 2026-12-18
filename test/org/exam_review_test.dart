@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/exam_review.dart';
-import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ReviewAnswerCard, MarkEditor;
+import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ReviewAnswerCard, MarkEditor, ReviewPageView;
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart' show TeaStats;
+import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/exams/exam_scan_review.dart' show OcrWordsView;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,5 +73,20 @@ void main() {
         'lines': [{'words': [{'text': 'evaporation', 'confidence': 0.9, 'low': false}, {'text': 'thn', 'confidence': 0.4, 'low': true}]}]});
     expect(reg.words.where((w) => w.low).length, 1);
     await expectNoLayoutErrors(tester, () => OcrWordsView(region: reg));
+  });
+
+  testWidgets('an empty queue (all-objective exam, D-2820): no row of zero tiles, says why', (tester) async {
+    final empty = ReviewQueue.fromJson({'items': const [], 'total': 0, 'counts': const {}, 'policy': const {}});
+    Widget page(ReviewQueue q) => T2Scope(child: ReviewPageView(examTitle: 'second midterm', queue: q, names: const {}, appeals: const [], state: 'open', cards: const []));
+    await expectNoLayoutErrors(tester, () => page(empty));
+    AppConfig.lang = 'ar';                                   // the harness ends on English
+    await tester.pumpWidget(layoutHost(page(empty), scale: 1));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(TeaStats), findsNothing);
+    expect(find.textContaining('عند التسليم'), findsOneWidget);
+    final one = ReviewQueue.fromJson({'items': [_item()], 'total': 1, 'counts': const {'proposed': 1}, 'policy': const {}});
+    await tester.pumpWidget(layoutHost(page(one), scale: 1));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(TeaStats), findsOneWidget);
   });
 }
