@@ -212,8 +212,19 @@ class _ExamInvitePageState extends State<ExamInvitePage> {
     ExamGuestPass.token = guest.isEmpty ? null : guest;
     setState(() => _busy = false);
     await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ExamTakingScreen(examTitle: info.title, startReply: r.map, deviceId: device, examId: asInt(asMap(r.map['attempt'])['exam_id']))));
+        builder: (_) => ExamTakingScreen(examTitle: info.title, startReply: r.map, deviceId: device, examId: asInt(asMap(r.map['attempt'])['exam_id']),
+            renewGuest: () => _renewGuest(info, device))));
     if (mounted) setState(() => _info = ExamInviteInfo.fromJson({'exam': {'title': info.title}, 'invite': {'used': true}}));
+  }
+
+  /// After a pause the guest token is gone: the same start call gives a fresh token and session from the new deadline.
+  Future<Map<String, dynamic>?> _renewGuest(ExamInviteInfo info, String device) async {
+    final r = await _api.start(widget.token, name: _name.text, accessCode: _code.text, textHash: info.consentHash, deviceId: device,
+        info: infoStartBody(info.infoFields, _infoValues));
+    if (!r.ok) return null;
+    final guest = '${r.map['guest_token'] ?? ''}';
+    if (guest.isNotEmpty) ExamGuestPass.token = guest;
+    return r.map;
   }
 
   @override
