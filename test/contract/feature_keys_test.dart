@@ -16,6 +16,8 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const notInCatalog = <String, String>{
+  // exams redesign: P1 adds it to feature_catalog.py and regenerates feature_keys.json; P9 then deletes this entry
+  'exam.workspace': 'exams redesign kill switch, catalogued by package P1 (workspace/ws_strings.dart)',
 };
 
 final _patterns = [

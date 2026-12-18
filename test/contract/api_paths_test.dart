@@ -24,6 +24,11 @@ const knownMissing = <String, String>{
   'GET /api/v1/my-enrollments': 'legacy fallback route (student_analytics_api.dart fetchMyEnrollments)',
   // companion E5 (../back/docs/companion/CONTRACT.md): the engine route ships in wave 3 (K14); the client is ready
   'POST /api/v1/exam/attempts/{}/handoff': 'companion handoff, engine route K14 not built yet (exam_companion.dart)',
+  // exams redesign P0 (workspace/ws_api.dart): the client of P1's new engine routes; once P1's regenerated
+  // api_paths.json is merged, P9 deletes these three entries (the test then fails on them as stale)
+  'GET /api/v1/exam/exams/{}/board': 'exams redesign P1 route, not in the snapshot yet (workspace/ws_api.dart)',
+  'POST /api/v1/exam/exams/{}/remind': 'exams redesign P1 route, not in the snapshot yet (workspace/ws_api.dart)',
+  'GET /api/v1/exam/student/exams/all': 'exams redesign P1 route, not in the snapshot yet (workspace/ws_api.dart)',
 };
 
 void main() {
