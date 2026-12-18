@@ -1,6 +1,5 @@
 // ExamPausedOverlay (E2 / F4): no overflow at 320 and 1400 wide, Arabic and English, text at 130 %, timed and untimed,
 // with and without a note, with a long note.
-import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/exams/exam_pause_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 

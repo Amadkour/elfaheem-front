@@ -307,7 +307,7 @@ class _ExamHubScreenState extends State<_ExamHubPage> {
     if (k == HubAttentionKind.locked && exams.length == 1) {
       // the locked students' list straight away: each opens its report with «فتح الاختبار له» (D-2495)
       final e = exams.single;
-      _flow(() => openProctorReport(context, examId: e.id, examTitle: e.displayTitle));
+      _flow(() => openProctorReport(context, examId: e.id, examTitle: e.displayTitle, currentRound: e.currentRound));
       return;
     }
     if (exams.length == 1) {

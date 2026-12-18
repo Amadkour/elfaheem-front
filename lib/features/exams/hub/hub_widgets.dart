@@ -660,7 +660,7 @@ class HubExamDetail extends StatelessWidget {
           AppSpace.gapSm,
           HubProctorReportButton(
               locked: e.lockedAttempts,
-              onPressed: onProctorReport ?? () => openProctorReport(context, examId: e.id, examTitle: e.displayTitle)),
+              onPressed: onProctorReport ?? () => openProctorReport(context, examId: e.id, examTitle: e.displayTitle, currentRound: e.currentRound)),
         ],
       ]),
     );

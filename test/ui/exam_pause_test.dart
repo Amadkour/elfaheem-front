@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
-import 'package:flutter_education_app/features/exams/exam_pause_parts.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
 import 'package:flutter_test/flutter_test.dart';

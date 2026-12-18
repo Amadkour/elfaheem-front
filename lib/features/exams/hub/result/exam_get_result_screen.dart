@@ -49,6 +49,7 @@ import 'package:flutter_education_app/features/exams/shared/exam_shared.dart';
 import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show ResultCourseFilter;
 import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import '../../exam_run_control.dart';
 import '../tea_sections.dart';
 
 Future<void> openExamGetResult(BuildContext context, {required int examId, required String title, int? courseId}) async {
@@ -724,8 +725,9 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   /// The stop / open control of F2 (the slot [ExamGetResultScreen.runControl]); nothing until it is wired.
   Widget? _runControl() {
     final build = ExamGetResultScreen.runControl, exam = _src?.exam;
-    if (build == null || exam == null) return null;
-    return build(context, exam, () => _load(silent: true));
+    if (exam == null) return null;
+    if (build != null) return build(context, exam, () => _load(silent: true));
+    return ExamRunControlButton(exam: ExamRunInfo.fromJson(exam), onChanged: () => _load(silent: true));
   }
 
   /// «الدفعة الحالية | الأرشيف»: only for an exam with more than one round (the exam dict says so, no extra call).

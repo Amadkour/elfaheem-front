@@ -6636,3 +6636,9 @@ The server's decisions are `../back/docs/DECISIONS.md` D-2760 – D-2779; the fu
 
 - Help pages `org.showcase` (main page), `org.showcase.submit` (wizard, «مشاريعي»), `org.showcase.curate` (board; org_member + org_admin) in `data/help_seed.json`; migration `0253_showcase_help` brings them to a database seeded before (the 0234 pattern). Features guide: `org_showcase_browse`, `org_showcase_submit` (+ `org.showcase.video`), `org_showcase_curate`.
 - `scCodeTexts()` is the LAST map of `orgErrorText`, so a code other modules share (`already_decided`, `stale_version`, `bad_value` …) keeps its existing wording; the showcase's own screens still read `scCodeTexts()` first (`scFail`). Added the contract's remaining codes: `fields_required`, `supervisor_required`, `note_required`, `bad_value`, `not_team`, `not_supervisor`, `not_member`, `not_published`, `highlight_not_found`, `storage_unavailable`.
+
+## D-2813 (2026-12-18) — Front of exam rounds, stop / open and pause · accepted
+
+- One stop / open button (`ExamRunControlButton`) over close / reopen; reopening asks «هل تعزل الطلاب السابقين؟» (two cards, none pre-selected) and a new round moves the earlier students to the archive. Get Result shows the current round; the archive picks rounds / 24 h periods and can merge several; export is the current round only unless the archive selection is exported.
+- Pause (`exam.pause`) freezes the student's clock and covers the paper; rounds are behind `exam.rounds` (off: no bar, no archive).
+- Integration: the F3 slot `ExamGetResultScreen.runControl` keeps its hook but defaults to F2's button; `openProctorReport` callers pass `currentRound`. Contract snapshots and feature keys regenerated from the back worktree.
