@@ -1176,3 +1176,14 @@ class ExamHubBody extends StatelessWidget {
     return T2HeroScroll(hero: hero, children: children);
   }
 }
+
+/// «إرسال نموذج الإجابة» before anything is graded: explains and offers the grading flow ([onCorrect]); returns true
+/// when the send flow may open (some answers are already graded).
+Future<bool> hubSendKeyGate(BuildContext context, AllExam e, {required Future<void> Function() onCorrect}) async {
+  if (!hubKeyNeedsGrading(e)) return true;
+  final go = await appConfirm(context,
+      message: t('ما تقدر ترسل النموذج قبل ما تصحّح الإجابات. صحّح الإجابات أول، وبعدين أرسله.', 'The model answer cannot be sent before the answers are graded. Grade the answers first, then send it.'),
+      confirmLabel: t('صحّح الإجابات', 'Grade the answers'));
+  if (go && context.mounted) await onCorrect();
+  return false;
+}
