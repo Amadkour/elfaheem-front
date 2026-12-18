@@ -131,6 +131,7 @@ Future<void> runHubStep(
     case HubAction.preview:
       await run(() => openExamPreview(context, examId: e.id, title: e.displayTitle));
     case HubAction.sendKey:
+      if (!await hubSendKeyGate(context, e, onCorrect: () => runHubStep(context, e, HubAction.correct, course: course, onDone: onDone, flow: flow, onBusy: onBusy))) return;
       await run(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
     case HubAction.stop:
       await runExamStop(context, ExamRunInfo.fromAllExam(e), onChanged: onDone, onBusy: onBusy);
