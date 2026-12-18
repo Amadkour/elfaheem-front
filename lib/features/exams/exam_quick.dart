@@ -16,6 +16,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
+import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show attemptMarked;
 import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
 import 'package:flutter_education_app/features/exams/exam_open_key.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
@@ -519,7 +520,7 @@ Map<String, dynamic>? paperFileOf(Map<String, dynamic> exam) {
 /// Engine exam rows for a results list: `GET /exams/{id}/attempts` items with the roster's names.
 class ResultRow {
   ResultRow({required this.attemptId, required this.studentId, required this.name, required this.state, this.percentage, this.score,
-      this.maxScore, this.passed, required this.needsReview, this.info = const {}});
+      this.maxScore, this.passed, required this.needsReview, this.info = const {}, this.platform});
   final int attemptId;
   final int? studentId;
   final String name;
@@ -531,7 +532,13 @@ class ResultRow {
   /// The information fields the student filled in before starting (back D-2730), `{key: value}`.
   final Map<String, String> info;
 
+  /// `online` / `paper` / … (null on an older server).
+  final String? platform;
+
   bool get finished => const {'submitted', 'auto_submitted', 'graded'}.contains(state);
+
+  /// Marked: graded, or an all-objective attempt with its score (D-2820, [attemptMarked]).
+  bool get marked => attemptMarked(state, score, platform: platform);
 
   static List<ResultRow> fromAttempts(Map<String, dynamic> body, Map<int, String> names) {
     final out = <ResultRow>[];
@@ -551,6 +558,7 @@ class ResultRow {
         passed: a['passed'] is bool ? a['passed'] as bool : null,
         needsReview: a['needs_review'] == true,
         info: infoValuesOf(a['info']),
+        platform: a['platform']?.toString(),
       ));
     }
     // waiting for the teacher first, then by name

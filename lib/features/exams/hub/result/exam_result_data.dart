@@ -362,7 +362,7 @@ class ResultsBoard {
         attemptId: r.attemptId,
         studentId: r.studentId,
         name: (s?.name ?? '').trim().isNotEmpty || (s?.studentCode ?? '').isNotEmpty ? s!.who : r.name,
-        state: r.state == 'graded' && !held && r.score != null ? ResultState.graded : ResultState.open,
+        state: r.marked && !held ? ResultState.graded : ResultState.open, // D-2820: an all-objective attempt is marked on submit
         score: r.score,
         maxScore: r.maxScore,
         percent: pct,
