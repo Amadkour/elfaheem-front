@@ -207,6 +207,10 @@ void main() {
       expect(hubNextStep(_e(9)), HubAction.results, reason: 'no flags: the results screen');
       expect(hubStatusText(x(8), now: _now), startsWith('Archived'));
     });
+    test('the ⋯ menu carries the run controls: stop while running, open once closed', () {
+      expect(hubMenuActions(_e(1, status: 'published', settings: _paper, g: _g(ended: false, papers: 2, state: 'in_progress')), now: _now), contains(HubAction.stop));
+      expect(hubMenuActions(_e(1, status: 'closed', settings: {'paper_file': {'name': 'a.pdf'}}), now: _now), contains(HubAction.reopen));
+    });
     test('the menu never repeats the next step, and keeps what the older tabs offered', () {
       for (final e in _data().exams) {
         expect(hubMenuActions(e, now: _now), isNot(contains(hubNextStep(e, now: _now))), reason: 'exam ${e.id}');
