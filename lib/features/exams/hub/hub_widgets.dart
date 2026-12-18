@@ -20,9 +20,10 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show allExamTypeIcon;
+import 'package:flutter_education_app/features/exams/exam_run_control.dart' show ExamRunControlView, ExamRunState, PausedExamBanner;
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter_education_app/features/exams/shared/exam_courses_drawer.dart';
@@ -53,6 +54,8 @@ IconData hubActionIcon(HubAction a) => switch (a) {
       HubAction.revision => Icons.compare_arrows_rounded,
       HubAction.duplicate => Icons.content_copy_rounded,
       HubAction.settings => Icons.tune_rounded,
+      HubAction.stop => Icons.stop_circle_outlined,
+      HubAction.resume => Icons.play_arrow_rounded,
       HubAction.reopen => Icons.lock_open_rounded,
       HubAction.preview => Icons.visibility_outlined,
       HubAction.sendKey => Icons.mark_email_read_outlined,
@@ -562,6 +565,7 @@ class HubExamDetail extends StatelessWidget {
     final current = hubCurrentStep(e, now: now);
     final more = hubMenuActions(e, now: now);
     final stage = hubStageOf(e, now: now);
+    final run = hubRunState(e, now: now);
     final where = hubWhereText(e, course: course, org: org);
     final came = e.type == AllExamType.online ? (g?.submitted ?? e.attempts) : (g?.papers ?? e.attempts);
     final duration = e.durationMinutes ?? 0;
@@ -593,11 +597,30 @@ class HubExamDetail extends StatelessWidget {
             for (var i = 0; i < figures.length; i++) ...[if (i > 0) AppSpace.gapXs, Expanded(child: figures[i])],
           ]),
         ),
-        if (hubCanSettings(e) || e.questionCount > 0) ...[
+        if (run == ExamRunState.paused) ...[
+          AppSpace.gapSm,
+          PausedExamBanner(
+            at: e.paused?.at,
+            waiting: asInt(asMap(e.raw['paused'])['waiting']),
+            note: e.paused?.note ?? '',
+            busy: busy,
+            now: now,
+            onResume: () => onAction(HubAction.resume),
+            onFinish: () => onAction(HubAction.stop),
+          ),
+        ],
+        if (hubCanSettings(e) || e.questionCount > 0 || run != ExamRunState.hidden) ...[
           AppSpace.gapSm,
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+              // the one stop / open control (D-2800): its label follows the exam's state (paused: the banner above)
+              if (run != ExamRunState.hidden && run != ExamRunState.paused)
+                ExamRunControlView(
+                    state: run,
+                    paperOnly: e.type != AllExamType.online,
+                    busy: busy,
+                    onPressed: () => onAction(run == ExamRunState.stopped ? HubAction.reopen : HubAction.stop)),
               if (e.questionCount > 0)
                 AppButton.ghost(
                     key: const ValueKey('exam.hub.detail.preview'),

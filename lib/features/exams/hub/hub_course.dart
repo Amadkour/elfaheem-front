@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart'
 import 'package:flutter_education_app/features/exams/exam_preview_screen.dart' show openExamPreview;
 import 'package:flutter_education_app/features/exams/exam_paper_sheet.dart' show openExamPaper;
 import 'package:flutter_education_app/features/exams/exam_results_screen.dart';
+import 'package:flutter_education_app/features/exams/exam_run_control.dart' show ExamRunInfo, runExamResume, runExamStop;
 import 'package:flutter_education_app/features/exams/hub/correct/exam_correct_flow.dart' show openExamCorrection;
 import 'package:flutter_education_app/features/exams/hub/deliver/exam_deliver_screen.dart' show openExamDeliver;
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run_screen.dart' show openEssayRunScreen;
@@ -105,6 +106,10 @@ Future<void> runHubStep(BuildContext context, AllExam e, HubAction a, {String co
       await flow(() => openExamPreview(context, examId: e.id, title: e.displayTitle));
     case HubAction.sendKey:
       await flow(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
+    case HubAction.stop:
+      await runExamStop(context, ExamRunInfo.fromAllExam(e), onChanged: onDone);
+    case HubAction.resume:
+      await runExamResume(context, ExamRunInfo.fromAllExam(e), onChanged: onDone);
     case HubAction.reopen:
       await hubReopen(context, e, onDone: onDone);
     case HubAction.duplicate:

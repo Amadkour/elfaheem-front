@@ -11,10 +11,11 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAction, examActionLabel;
+import 'package:flutter_education_app/features/exams/exam_run_control.dart' show ExamRunInfo, ExamRunState, examRunState;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart' show hubCanDuplicate;
 
 /// Everything a person can do to an exam from the hub.
-enum HubAction { edit, deliver, results, publish, paper, correct, getResult, addDegrees, importDegrees, revision, duplicate, settings, reopen, preview, sendKey }
+enum HubAction { edit, deliver, results, publish, paper, correct, getResult, addDegrees, importDegrees, revision, duplicate, settings, stop, resume, reopen, preview, sendKey }
 
 /// Kill switches the hub respects on its own buttons (the servers refuse them too).
 const kHubImportKey = 'exam.results.import';
@@ -343,6 +344,7 @@ String hubStatusText(AllExam e, {DateTime? now}) {
       final q = _questions(e.questionCount);
       return paperLike ? t('مسودة: $q، لم تُجهَّز للطباعة بعد', 'Draft: $q, not ready to print yet') : t('مسودة: $q، لم تُرسل للطلاب بعد', 'Draft: $q, not sent to students yet');
     case HubStage.running:
+      if (e.paused != null) return '${t('متوقف مؤقتًا', 'Paused')}$_comma${_answered(g?.submitted ?? e.attempts)}';
       if (hubScheduled(e, now: now)) return t('مجدول: يفتح ${hubShortWhen(e.startsAt!, now: now)}', 'Scheduled: opens ${hubShortWhen(e.startsAt!, now: now)}');
       final open = e.endsAt != null
           ? t('مفتوح حتى ${hubShortWhen(e.endsAt!, now: now)}', 'Open until ${hubShortWhen(e.endsAt!, now: now)}')
@@ -449,14 +451,23 @@ List<HubAction> hubMenuActions(AllExam e, {DateTime? now}) {
       if (finished && hubCanImport(e)) HubAction.importDegrees,
       if (!e.draft && e.courseId != null && !_off(kHubRevisionKey)) HubAction.revision,
       if (hubCanDuplicate(e)) HubAction.duplicate,
-      if (hubCanReopen(e)) HubAction.reopen,
+      if (hubRunState(e, now: now) == ExamRunState.paused) HubAction.resume,
+      if (hubCanStop(e, now: now)) HubAction.stop,
+      if (hubCanReopen(e, now: now)) HubAction.reopen,
     ])
       if (a != next) a,
   ];
 }
 
-/// «إعادة فتح الاختبار»: a closed exam the person manages (`POST /exams/{id}/reopen`, the editor's ExamAction.reopen).
-bool hubCanReopen(AllExam e) => e.canManage && e.status == 'closed';
+/// The face of the one stop / open control (D-2800, `exam_run_control.dart`) for [e].
+ExamRunState hubRunState(AllExam e, {DateTime? now}) => examRunState(ExamRunInfo.fromAllExam(e), now: now);
+
+/// «إيقاف الاختبار» (Phase B also «استئناف الاختبار»): a running exam the person manages.
+bool hubCanStop(AllExam e, {DateTime? now}) => const {ExamRunState.running, ExamRunState.paused}.contains(hubRunState(e, now: now));
+
+/// «فتح الاختبار»: a closed exam the person manages, or an online one whose window is over (the reopen question of
+/// `exam_run_control.dart`, then `POST /exams/{id}/reopen`).
+bool hubCanReopen(AllExam e, {DateTime? now}) => hubRunState(e, now: now) == ExamRunState.stopped;
 
 /// «إعدادات الاختبار» (D-2480): every exam the person manages, until it is archived.
 bool hubCanSettings(AllExam e) => e.canManage && e.status != 'archived';
@@ -482,6 +493,8 @@ String hubActionLabel(HubAction a) => switch (a) {
       HubAction.importDegrees => t('استيراد الدرجات من Excel', 'Import grades from Excel'),
       HubAction.revision => t('مراجعة الدرجات', 'Grade review'),
       HubAction.duplicate => t('نسخ الاختبار', 'Duplicate'),
+      HubAction.stop => t('إيقاف الاختبار', 'Stop the exam'),
+      HubAction.resume => t('استئناف الاختبار', 'Resume the exam'),
       HubAction.reopen => examActionLabel(ExamAction.reopen),
       HubAction.settings => t('إعدادات الاختبار', 'Exam settings'),
       HubAction.preview => t('معاينة الاختبار', 'Preview the exam'),
@@ -498,7 +511,7 @@ enum HubStepState { done, current, upcoming }
 /// Which step an action belongs to.
 HubStep hubStepOfAction(HubAction a) => switch (a) {
       HubAction.edit || HubAction.duplicate || HubAction.preview => HubStep.questions,
-      HubAction.publish || HubAction.deliver || HubAction.paper || HubAction.settings || HubAction.reopen => HubStep.send,
+      HubAction.publish || HubAction.deliver || HubAction.paper || HubAction.settings || HubAction.stop || HubAction.resume || HubAction.reopen => HubStep.send,
       HubAction.correct || HubAction.addDegrees || HubAction.importDegrees || HubAction.revision => HubStep.grade,
       HubAction.results || HubAction.getResult || HubAction.sendKey => HubStep.results,
     };
