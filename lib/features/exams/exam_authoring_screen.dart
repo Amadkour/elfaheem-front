@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asD
 import 'package:flutter_education_app/features/admin/admin_money_p8.dart' show p8SaveBytes;
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
+import 'package:flutter_education_app/features/exams/exam_run_control.dart' show ExamRunInfo, examPaperOnly, runExamOpen, runExamStop;
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings_form.dart';
 import 'package:flutter_education_app/features/exams/exam_forms_import.dart';
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' show ResultsViewField;
@@ -2184,6 +2185,23 @@ class _ExamEditorScreenState extends State<_ExamEditorPage> {
 
   // ── lifecycle ──
   Future<void> _action(ExamAction a) async {
+    // close / reopen open the one stop / open flow (D-2800): the stop sheet, the question «هل تعزل الطلاب السابقين؟»
+    if (a == ExamAction.close || a == ExamAction.reopen) {
+      final ex = _view!.exam;
+      final info = ExamRunInfo(
+          id: ex.id!, title: ex.title, status: ex.status, endsAt: ex.endsAt, paperOnly: examPaperOnly(ex.settings), paused: ex.settings['pause'] is Map);
+      setState(() => _publishError = null);
+      void busy(bool on) {
+        if (mounted) setState(() => _busyAction = on ? a : null);
+      }
+
+      if (a == ExamAction.close) {
+        await runExamStop(context, info, onBusy: busy, onChanged: () => _load(side: false));
+      } else {
+        await runExamOpen(context, info, onBusy: busy, onChanged: () => _load(side: false));
+      }
+      return;
+    }
     final msg = examActionConfirmText(a);
     final ok = await appConfirm(context, message: msg, confirmLabel: examActionLabel(a), danger: a == ExamAction.close);
     if (!ok || !mounted) return;

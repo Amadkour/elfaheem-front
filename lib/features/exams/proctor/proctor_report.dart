@@ -61,9 +61,13 @@ class ProctorAttemptItem {
     this.photos = 0,
     this.startedAt,
     this.companion,
+    this.roundNo = 1,
   });
 
   final int attemptId, studentId, attemptNo, riskScore, photos;
+
+  /// The round «الدفعة» the attempt was sat in (D-2809; 1 from an engine without rounds).
+  final int roundNo;
   final String state;
   final Map<String, int> counts;
   final String? lockReason;
@@ -101,6 +105,7 @@ class ProctorAttemptItem {
       photos: asInt(j['photos']),
       startedAt: _utc(j['started_at']),
       companion: ProctorCompanion.fromJson(j),
+      roundNo: asInt(j['round_no']) < 1 ? 1 : asInt(j['round_no']),
     );
   }
 }
@@ -122,6 +127,17 @@ List<ProctorAttemptItem> filterProctorAttempts(List<ProctorAttemptItem> items, P
       ProctorFilter.locked => [for (final i in items) if (i.locked) i],
       ProctorFilter.flagged => [for (final i in items) if (i.flagged) i],
     };
+
+/// The rounds the rows come from, oldest first.
+List<int> proctorRoundsOf(List<ProctorAttemptItem> items) => {for (final i in items) i.roundNo}.toList()..sort();
+
+/// The round the report starts on (D-2809): the exam's current round when known, else the newest the rows hold.
+int proctorCurrentRound(List<ProctorAttemptItem> items, int? current) =>
+    current ?? (items.isEmpty ? 1 : items.map((i) => i.roundNo).reduce((a, b) => a > b ? a : b));
+
+/// [round] null = every round.
+List<ProctorAttemptItem> filterProctorRound(List<ProctorAttemptItem> items, int? round) =>
+    round == null ? items : [for (final i in items) if (i.roundNo == round) i];
 
 /// Photos are kept 60 days after the event, and while the attempt's integrity review is open until it is decided (at most 180).
 const int proctorEvidenceRetentionDays = 60;

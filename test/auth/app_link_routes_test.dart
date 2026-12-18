@@ -78,4 +78,22 @@ void main() {
       expect(needsSignInFirst('/exams/7/result'), isTrue);
     });
   });
+
+  group('older mailed exam links', () {
+    test('exam and proctor links are start routes, signed-out ones come back after sign-in', () {
+      bool noLink(String _) => false;
+      for (final r in ['/exams/7', '/app/exams/7', '/exams/7/attempts/9/proctor', '/app/exams/7/attempts/9/proctor?student=3']) {
+        expect(examMailLinkFromRoute(r), isTrue, reason: r);
+        expect(resolveWebEntry(r, signedIn: true, home: '/dashboard', isLink: noLink), (route: r, overHome: true), reason: r);
+        expect(resolveWebEntry(r, signedIn: false, home: '/dashboard', isLink: noLink), isNull, reason: r);
+        expect(needsSignInFirst(r), isTrue, reason: r);
+      }
+    });
+
+    test('refuses anything else', () {
+      for (final r in ['/exams', '/exams/x', '/exams/0', '/exams/7/result', '/exams/7/attempts/9', '/exams/7/attempts/0/proctor']) {
+        expect(examMailLinkFromRoute(r), isFalse, reason: r);
+      }
+    });
+  });
 }

@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/exams/exam_grading.dart' show Exa
 import 'package:flutter_education_app/features/exams/exam_info_fields_widgets.dart' show ExamInfoFieldsEditor;
 import 'package:flutter_education_app/features/exams/exam_live_settings.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
+import 'package:flutter_education_app/features/exams/exam_run_control.dart' show ExamRunControlButton, ExamRunInfo, ExamRunState, examRunState;
 import 'package:flutter_education_app/features/exams/hub/tea_sections.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings_form.dart' show ProctorSettingsForm;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -299,6 +300,9 @@ class ExamLiveSettingsScreen extends StatefulWidget {
 class _ExamLiveSettingsScreenState extends State<ExamLiveSettingsScreen> {
   late final ExamLiveSettingsApi _api = widget.api ?? ExamLiveSettingsApi();
   LiveSettings? _s;
+
+  /// The view as loaded: the stop / open control reads its `status`, `ends_at`, `paused`, `sitting`.
+  Map<String, dynamic> _raw = const {};
   LiveSettingsDraft? _d;
   ProctoringDraft? _proctor;
   String _proctorBase = '';
@@ -319,6 +323,7 @@ class _ExamLiveSettingsScreenState extends State<ExamLiveSettingsScreen> {
       return;
     }
     final s = LiveSettings.fromJson(r.map);
+    _raw = r.map;
     setState(() {
       _s = s;
       _d = LiveSettingsDraft.from(s);
@@ -335,6 +340,8 @@ class _ExamLiveSettingsScreenState extends State<ExamLiveSettingsScreen> {
       _proctorBase = jsonEncode(draft.toBody());
     });
   }
+
+  ExamRunInfo _runInfo(LiveSettings s) => ExamRunInfo.fromJson({..._raw, 'id': widget.examId, 'title': widget.title, 'status': s.status});
 
   bool get _proctorChanged => _proctor != null && jsonEncode(_proctor!.toBody()) != _proctorBase;
 
@@ -396,7 +403,7 @@ class _ExamLiveSettingsScreenState extends State<ExamLiveSettingsScreen> {
       if (!r.ok) {
         setState(() {
           _busy = false;
-          _error = liveSettingsError(r);
+          _error = r.code == 'exam_paused' ? t('استأنف الاختبار أولًا، ثم غيّر المواعيد', 'Resume the exam first, then change the times') : liveSettingsError(r);
         });
         return;
       }
@@ -435,6 +442,22 @@ class _ExamLiveSettingsScreenState extends State<ExamLiveSettingsScreen> {
           width: AppWidth.form,
           builder: (side) => ListView(padding: EdgeInsets.fromLTRB(side, AppSpace.md, side, AppSpace.xl), children: [
             Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+            // the one stop / open control on top (D-2800); a paused exam shows its banner with resume
+            if (s != null && widget.api == null && examRunState(_runInfo(s)) != ExamRunState.hidden) ...[
+              AppSpace.gapSm,
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ExamRunControlButton(
+                  key: ValueKey('exam.live_settings.run.${s.status}.${_raw['paused'] is Map}'),
+                  exam: _runInfo(s),
+                  banner: true,
+                  onChanged: () {
+                    _saved = true;
+                    _load();
+                  },
+                ),
+              ),
+            ],
             AppSpace.gapMd,
             if (_loadError != null)
               AppEmpty(icon: Icons.cloud_off_rounded, title: _loadError!, actionLabel: t('أعد المحاولة', 'Try again'), onAction: _load)

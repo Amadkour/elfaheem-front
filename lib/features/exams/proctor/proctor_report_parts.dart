@@ -11,6 +11,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/exams/exam_rounds.dart' show roundName;
 import 'package:flutter_education_app/features/exams/hub/tea_sections.dart' show TeaBadge;
 import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart' show ProctorConsequence;
 import 'package:flutter_education_app/features/exams/proctor/proctor_report.dart';
@@ -47,8 +48,9 @@ class ProctorFilterBar extends StatelessWidget {
 
 /// One attempt in the list.
 class ProctorAttemptCard extends StatelessWidget {
-  const ProctorAttemptCard({super.key, required this.item, required this.name, required this.onTap});
+  const ProctorAttemptCard({super.key, required this.item, required this.name, required this.onTap, this.showRound = false});
   final ProctorAttemptItem item;
+  final bool showRound;
   final String name;
   final VoidCallback onTap;
 
@@ -72,6 +74,7 @@ class ProctorAttemptCard extends StatelessWidget {
           if (item.needsReview) TeaBadge(t('للمراجعة', 'To review'), color: c.warning, icon: Icons.flag_rounded),
           TeaBadge(appDigits(t('مؤشر الخطورة ${item.riskScore}', 'Risk ${item.riskScore}')), color: item.riskScore > 0 ? c.warning : c.textMedium),
           if (item.attemptNo > 1) TeaBadge(appDigits(t('المحاولة ${item.attemptNo}', 'Attempt ${item.attemptNo}')), color: c.textMedium),
+          if (showRound) TeaBadge(roundName(item.roundNo), key: ValueKey('proctor.round.${item.attemptId}'), color: c.textMedium, icon: Icons.groups_rounded),
           if (co != null && co.used) TeaBadge(proctorCompanionBadgeText(co), color: c.textMedium, icon: Icons.phone_android_rounded),
         ]),
         if (reason != null) ...[
@@ -95,7 +98,10 @@ class ProctorAttemptCard extends StatelessWidget {
 
 /// The list page's body: filters, then cards riskiest first (or an empty state).
 class ProctorAttemptsBody extends StatelessWidget {
-  const ProctorAttemptsBody({super.key, required this.items, required this.names, required this.filter, required this.onFilter, required this.onOpen});
+  const ProctorAttemptsBody({super.key, required this.items, required this.names, required this.filter, required this.onFilter, required this.onOpen, this.showRound = false});
+
+  /// The exam has more than one round: every row says its round.
+  final bool showRound;
   final List<ProctorAttemptItem> items;
   final Map<int, String> names;
   final ProctorFilter filter;
@@ -114,7 +120,7 @@ class ProctorAttemptsBody extends StatelessWidget {
           title: items.isEmpty ? t('ما فيه محاولات مراقَبة للحين', 'No supervised attempts yet') : t('ما فيه شي في هالتصنيف', 'Nothing in this filter'),
         )
       else
-        for (final i in shown) ProctorAttemptCard(key: ValueKey('proctor.attempt.${i.attemptId}'), item: i, name: proctorStudentName(names, i.studentId), onTap: () => onOpen(i)),
+        for (final i in shown) ProctorAttemptCard(key: ValueKey('proctor.attempt.${i.attemptId}'), item: i, name: proctorStudentName(names, i.studentId), showRound: showRound, onTap: () => onOpen(i)),
     ]);
   }
 }

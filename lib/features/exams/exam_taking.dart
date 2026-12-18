@@ -8,6 +8,7 @@ import 'package:flutter_education_app/core/app_time.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
+import 'package:flutter_education_app/features/exams/exam_rounds.dart' show PauseState, roundCodeText;
 
 /// The authoritative timer: the server tells `remaining_seconds` at `server_time`; we count down from that instant
 /// with the device clock's DELTA, never its absolute value, so a wrong device clock cannot help or hurt.
@@ -313,8 +314,13 @@ String examCodeText(String code) => switch (code) {
       'org_inactive' => t('المؤسسة غير مفعّلة حالياً', 'This organization is deactivated'),
       // D-301: the Super Admin switched the automatic tool off (exam.auto_correct / exam.auto_create)
       'feature_disabled' => t('هذه الميزة متوقفة حالياً من إدارة المنصة', 'This feature is switched off by the platform right now'),
+      // rounds and pause (D-2800 ..): the codes the start / save routes add
+      'sat_before' || 'key_seen' || 'exam_paused' => roundCodeText(code)!,
       _ => code,
     };
+
+/// The attempt's `paused: {at, note, seconds_left}` (Phase B); null = running (and on an older server).
+PauseState? attemptPaused(Map<String, dynamic> attempt) => PauseState.maybe(attempt['paused']);
 
 /// A server instant ("2026-11-05T09:00:00", naive UTC, or with `Z` / an offset) → UTC; null when missing or bad.
 DateTime? examParseUtc(Object? v) {

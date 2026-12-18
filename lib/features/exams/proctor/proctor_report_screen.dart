@@ -16,14 +16,16 @@ import 'package:flutter_education_app/features/exams/proctor/proctor_report_part
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 
 /// Opens the report list of an exam.
-Future<void> openProctorReport(BuildContext context, {required int examId, required String examTitle}) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProctorAttemptsScreen(examId: examId, examTitle: examTitle)));
+/// [currentRound]: the exam's round now (D-2809), so the list starts on it; null = the newest round the rows hold.
+Future<void> openProctorReport(BuildContext context, {required int examId, required String examTitle, int? currentRound}) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProctorAttemptsScreen(examId: examId, examTitle: examTitle, currentRound: currentRound)));
 
 class ProctorAttemptsScreen extends StatefulWidget {
-  const ProctorAttemptsScreen({super.key, required this.examId, required this.examTitle, this.api});
+  const ProctorAttemptsScreen({super.key, required this.examId, required this.examTitle, this.api, this.currentRound});
   final int examId;
   final String examTitle;
   final ProctorApi? api;
+  final int? currentRound;
 
   @override
   State<ProctorAttemptsScreen> createState() => _ProctorAttemptsScreenState();
@@ -35,6 +37,9 @@ class _ProctorAttemptsScreenState extends State<ProctorAttemptsScreen> {
   List<ProctorAttemptItem>? _items;
   String? _error;
   ProctorFilter _filter = ProctorFilter.all;
+
+  /// An exam with more than one round starts on the current one; «كل الدفعات» shows every row.
+  bool _allRounds = false;
 
   @override
   void initState() {
@@ -79,8 +84,28 @@ class _ProctorAttemptsScreenState extends State<ProctorAttemptsScreen> {
           if (_error != null) TeaBanner(icon: Icons.error_outline_rounded, text: _error!),
           if (items == null && _error == null)
             const AppListSkeleton(items: 4, padding: EdgeInsets.zero)
-          else if (items != null)
-            ProctorAttemptsBody(items: items, names: _names, filter: _filter, onFilter: (f) => setState(() => _filter = f), onOpen: _open),
+          else if (items != null) ...[
+            if (proctorRoundsOf(items).length > 1) ...[
+              AppTabs(
+                key: const ValueKey('proctor.rounds'),
+                expand: true,
+                items: [
+                  AppTabItem(t('الدفعة الحالية', 'Current round')),
+                  AppTabItem(t('كل الدفعات', 'All rounds')),
+                ],
+                index: _allRounds ? 1 : 0,
+                onChanged: (i) => setState(() => _allRounds = i == 1),
+              ),
+              AppSpace.gapMd,
+            ],
+            ProctorAttemptsBody(
+                items: _allRounds ? items : filterProctorRound(items, proctorCurrentRound(items, widget.currentRound)),
+                names: _names,
+                filter: _filter,
+                onFilter: (f) => setState(() => _filter = f),
+                onOpen: _open,
+                showRound: proctorRoundsOf(items).length > 1),
+          ],
         ],
       ),
     );

@@ -38,6 +38,8 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' 
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_media.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart';
+import 'package:flutter_education_app/features/exams/exam_pause_parts.dart';
+import 'package:flutter_education_app/features/exams/exam_rounds.dart' show PauseState;
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/proctor/capture_info_sheet.dart';
 import 'package:flutter_education_app/features/exams/proctor/companion/companion_camera.dart';
@@ -234,7 +236,7 @@ void closeExamSheets(BuildContext context) {
 
 class ExamTakingScreen extends StatefulWidget {
   const ExamTakingScreen({super.key, required this.examTitle, required this.startReply, required this.deviceId, this.examId, this.hasPaperFile = false, this.paperFile,
-      this.calibration, this.startPhoto, this.companion, this.cameraViaCompanion = false, this.micViaCompanion = false});
+      this.calibration, this.startPhoto, this.companion, this.cameraViaCompanion = false, this.micViaCompanion = false, this.renewGuest});
   final String examTitle;
 
   /// Choice B: the phone's still-open link from the device check (an `ExamCompanionSession`); the sitting builds its
@@ -242,6 +244,10 @@ class ExamTakingScreen extends StatefulWidget {
   final CompanionFeed? companion;
   final bool cameraViaCompanion;
   final bool micViaCompanion;
+
+  /// An invited guest's page: calls `/public/invites/start` again (a fresh guest token and session after a pause ended
+  /// the old one); returns the new start reply, or null when it failed. Null outside the guest page.
+  final Future<Map<String, dynamic>?> Function()? renewGuest;
 
   /// From the device check (C4): the neutral pose for the looking-away rule, and the start photo (JPEG, in memory)
   /// uploaded once the attempt exists when the frozen options take photos.
@@ -273,6 +279,16 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   late final ExamIntegrity _integrity;
   Timer? _ticker;
   Timer? _saver;
+
+  /// The teacher paused the exam (E2 / F4): null while it runs. The clock is frozen at `seconds_left`, the paper is
+  /// covered, the autosave queue waits, and a 30 s watch looks for the resume (an event brings it at once).
+  PauseState? _pause;
+  EventOrPoll? _pauseWatch;
+  bool get _paused => _pause != null;
+
+  /// The code of the last refused save (null after a good one): a submit from the pause overlay goes on past a queue the
+  /// server refuses with 423 `exam_paused`.
+  String? _lastSaveCode;
   int _index = 0;
   bool _locked = false;
   String? _lockReason;
@@ -358,6 +374,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _clock = ServerClock.fromAttempt(attempt, DateTime.now(), elapsed: ServerClock.monotonic())!;
     final from = DateTime.tryParse('${attempt['started_at'] ?? ''}'), to = DateTime.tryParse('${attempt['deadline_at'] ?? ''}');
     if (from != null && to != null && to.isAfter(from)) _totalSeconds = to.difference(from).inSeconds;
+    _pause = attemptPaused(attempt);
     _locked = attempt['locked'] == true || '${attempt['state']}' == 'locked';
     _lockReason = attempt['lock_reason'] as String?;
     _proctor = ProctorConfig.fromAttempt(attempt);
@@ -381,7 +398,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       if (_events.hasUrgent || (_proctor.active && urgent)) _flushEvents();
     }, hall: _proctor.active)..start();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
-    _saver = Timer.periodic(const Duration(seconds: 4), (_) => _flush());
+    _saver = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!examHoldSaves(paused: _paused)) _flush();
+    });
     _settingsWatch = EventOrPoll(
         kind: kExamSettingsEventKind, id: '$_attemptId', every: const Duration(minutes: 1), fallbackEvery: const Duration(minutes: 5),
         poll: () => _resyncClock(force: true))
@@ -403,7 +422,8 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _startPhotoSent = widget.startReply['resumed'] == true;
     if (_proctor.usesCamera && !_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _startFaceWatch());
     if (_proctor.audio.enabled && !_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _startSoundWatch());
-    if (_proctor.pinScreen && !_locked) unawaited(_pin.start());
+    if (_proctor.pinScreen && !_locked && !_paused) unawaited(_pin.start());
+    if (_paused) _startPauseWatch();
     _restorePending();
     _protectScreen(true);
     LiveFocus.enterExam(this); // no must-acknowledge card over a live exam (D-977)
@@ -422,6 +442,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _settingsWatch?.dispose();
+    _pauseWatch?.dispose();
     _ticker?.cancel();
     _saver?.cancel();
     _pulser?.cancel();
@@ -448,7 +469,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       final n = _queue.restore(p.getString(_storeKey), _paper);
       if (n > 0 && mounted) {
         setState(() => _restored++);
-        _flush();
+        if (!_paused) _flush();
       }
     } catch (_) {}                                          // no device storage: the server copy stands
   }
@@ -473,6 +494,10 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   // ── timer ──
   void _tick() {
     if (!mounted || _finished) return;
+    if (_paused) {
+      setState(() {});                                // frozen: no time-up, no leave count
+      return;
+    }
     final left = _clock.remaining();
     setState(() {});
     final away = _leave;
@@ -491,7 +516,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   /// An integrity signal as the hall sees it: a leave starts the overlay at once (the server's `lock_in` replaces
   /// its guess as soon as the reply comes), a return hides it, a full-screen exit asks for full screen again.
   void _onIntegrity(String kind) {
-    if (!_proctor.active || _finished || !mounted) return;
+    if (!_proctor.active || _finished || !mounted || _paused) return;
     if (proctorLeaveKindsOf(_proctor).contains(kind)) {
       _focused = false;
       if (_proctor.leave.enabled && !_locked && _leave == null) {
@@ -876,7 +901,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   /// One photo when the exam is locked, when the hall takes photos (the student's consent names the camera; the
   /// server refuses it otherwise). Best effort: a camera that does not open just means no photo.
   Future<void> _takeLockPhoto() async {
-    if (_lockPhotoTaken || !_proctor.evidence.photos) return;
+    if (_lockPhotoTaken || !_proctor.evidence.photos || _paused) return;
     _lockPhotoTaken = true;
     ProctorCamera? cam;
     try {
@@ -963,12 +988,17 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     _resyncing = true;
     try {
       final r = await _api.attempt(_attemptId);
-      if (!mounted || _finished || !r.ok) return;
+      if (!mounted || _finished) return;
+      if (!r.ok) {
+        if (r.status == 401 && await _renewGuest()) await _resyncClock(force: true);
+        return;
+      }
       if (r.map['result'] != null) {
         _finished = true;
         _showResult(asMap(r.map['result']));
         return;
       }
+      if (_applyPause(r.map)) return;                 // still (or newly) paused: the frozen state, nothing else to read
       if (r.map['remaining_seconds'] == null && !(force && _clock.timed)) return;
       final to = DateTime.tryParse('${r.map['deadline_at'] ?? ''}');
       final from = DateTime.tryParse('${r.map['started_at'] ?? ''}');
@@ -981,6 +1011,73 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
     } finally {
       _resyncing = false;
     }
+  }
+
+  // ── the teacher's pause (E2 / F4) ──
+
+  /// Reads the pause off an attempt reply and moves the screen into / out of it. True while the attempt is paused.
+  bool _applyPause(Map<String, dynamic> attempt) {
+    final p = attemptPaused(attempt);
+    final was = _pause;
+    if (p != null) {
+      setState(() => _pause = p);
+      if (was == null) _enterPause();
+      return true;
+    }
+    if (was != null) _leavePause(attempt);
+    return false;
+  }
+
+  void _enterPause() {
+    _leave = null;                                   // leaving the page during a pause is never counted or warned
+    _lockChecking = false;
+    _cancelReturnNotice();
+    closeExamSheets(context);
+    unawaited(_pin.stop());                          // the pin is released: the student may leave the app meanwhile
+    _startPauseWatch();
+    // once, now: the answers typed just before the pause go inside the 15 s the server still takes them (review S5);
+    // the autosave then holds the queue until the resume
+    unawaited(_flush());
+  }
+
+  void _startPauseWatch() {
+    _pauseWatch?.dispose();
+    // the event (status paused / resumed) brings the re-read at once; a reopen or close that ends a pause sends none, so
+    // the poll stays at 30 s whether or not the stream is up
+    _pauseWatch = EventOrPoll(
+        kind: kExamSettingsEventKind, id: '$_attemptId', every: const Duration(seconds: 30), fallbackEvery: const Duration(seconds: 30),
+        poll: () => _resyncClock(force: true))
+      ..start();
+  }
+
+  /// The resume: the paper comes back (it was hidden), the held answers are put on it and sent, the pin is asked again.
+  void _leavePause(Map<String, dynamic> attempt) {
+    _pauseWatch?.dispose();
+    _pauseWatch = null;
+    final queued = _queue.toJson();
+    setState(() {
+      _pause = null;
+      if (examPaperVisible(attempt)) {
+        _paper = Paper.fromJson(asMap(attempt['paper']));
+        _queue.restore(queued, _paper);
+        _restored++;
+        if (_index >= _paper.all.length) _index = 0;
+      }
+    });
+    if (_proctor.pinScreen && !_locked) unawaited(_pin.start());
+    _restorePending();
+    unawaited(_flush());
+  }
+
+  /// A guest's token ended with the pause: start again for a fresh token and session. True when it worked.
+  Future<bool> _renewGuest() async {
+    final renew = widget.renewGuest;
+    if (renew == null || !ExamGuestPass.active) return false;
+    final r = await renew();
+    if (r == null || !mounted) return false;
+    final session = '${r['exam_session'] ?? ''}';
+    if (session.isNotEmpty) _session = session;
+    return true;
   }
 
   Future<void> _timeUp() async {
@@ -1007,6 +1104,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       if (mounted) return _flush(retried: true);
       return;
     }
+    _lastSaveCode = r.ok ? null : r.code;
     if (r.ok) {
       _queue.ack(batch, [...(r.map['saved'] as List? ?? const []), ...(r.map['ignored'] as List? ?? const [])]);
       for (final rej in asMapList(r.map['rejected'])) {
@@ -1066,7 +1164,11 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       case 'exam_session_invalid':
         await _renewSession();
       case 'deadline_passed':
+        if (_paused) return;
         await _timeUp();
+      case 'exam_paused':
+        // the 15 s the server still takes saves after a pause are over: the queue stays and goes after the resume
+        unawaited(_resyncClock(force: true));
       case 'attempt_locked':
         _lockedByServer('${r.detail['reason'] ?? ''}');
       case 'attempt_rejected' || 'attempt_submitted' || 'attempt_auto_submitted' || 'attempt_void':
@@ -1084,6 +1186,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       case 'device_mismatch':
         appToast(examCodeText('device_mismatch'), error: true);
       default:
+        if (r.status == 401 && await _renewGuest()) return;   // a guest's token ended with a pause: the next flush retries
         if (r.status == 0) return;                   // offline: the queue keeps the answers, next flush retries
         appToast(r.message, error: true);
     }
@@ -1153,8 +1256,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
       await _flush();
     }
     if (!mounted) return;
-    if (!_queue.isEmpty && !_finished) {
-      // never finalise with answers still unsaved: the student is told and the queue keeps retrying
+    if (examSubmitBlockedByQueue(queueEmpty: _queue.isEmpty || _finished, paused: _paused, lastSaveCode: _lastSaveCode)) {
+      // never finalise with answers still unsaved: the student is told and the queue keeps retrying (a paused exam whose
+      // grace is over refuses them for good: the hand-in from the overlay goes on)
       setState(() => _submitting = false);
       appToast(t('لم تُحفظ كل إجاباتك بعد — تحقق من الاتصال ثم أعد التسليم', 'Not all your answers are saved yet — check the connection and submit again'), error: true);
       return;
@@ -1205,7 +1309,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
   Widget build(BuildContext context) {
     final all = _paper.all;
     final q = all.isEmpty ? null : all[_index.clamp(0, all.length - 1)];
-    final left = _clock.remaining();
+    final left = examShownLeft(running: _clock.remaining(), paused: _paused, frozen: _pause?.secondsLeft);
     // the exam hall: the lock screen over the paper, the counted warning and the full-screen ask above it, the leave
     // overlay over everything
     final lockScreen = _hallLock || (_lockChecking && !_locked);
@@ -1313,7 +1417,7 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
                       ? t('كل الإجابات محفوظة', 'All answers saved')
                       : t('جارٍ حفظ ${_queue.length} إجابة', 'Saving ${_queue.length} answers')),
             ),
-            ExamTimerChip(remainingSeconds: left, timed: _clock.timed, totalSeconds: _totalSeconds),
+            ExamTimerChip(remainingSeconds: left, timed: _paused ? _pause?.secondsLeft != null : _clock.timed, totalSeconds: _totalSeconds),
           ],
         ),
         child: lockScreen
@@ -1400,7 +1504,9 @@ class _ExamTakingScreenState extends State<ExamTakingScreen> with WidgetsBinding
                 ]);
               }),
       ),
-        if (away != null && !_locked && !_lockChecking)
+        if (_paused && !_locked)
+          Positioned.fill(child: ExamPausedOverlay(note: _pause!.note, secondsLeft: _pause!.secondsLeft, onSubmit: _submitting ? null : _submit)),
+        if (away != null && !_locked && !_lockChecking && !_paused)
           Positioned.fill(
             child: LeaveWarningOverlay(
               seconds: away.remaining(),

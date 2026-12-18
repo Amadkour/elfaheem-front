@@ -35,6 +35,7 @@ import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart'
 import 'package:flutter_education_app/features/exams/exam_preview_screen.dart' show openExamPreview;
 import 'package:flutter_education_app/features/exams/exam_paper_sheet.dart' show openExamPaper;
 import 'package:flutter_education_app/features/exams/exam_results_screen.dart';
+import 'package:flutter_education_app/features/exams/exam_run_control.dart' show ExamRunInfo, runExamOpen, runExamResume, runExamStop;
 import 'package:flutter_education_app/features/exams/hub/correct/exam_correct_flow.dart' show openExamCorrection;
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run_screen.dart' show openEssayRunScreen;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_wizard.dart' show openExamCreateWizard;
@@ -131,6 +132,10 @@ Future<void> runHubStep(
       await run(() => openExamPreview(context, examId: e.id, title: e.displayTitle));
     case HubAction.sendKey:
       await run(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
+    case HubAction.stop:
+      await runExamStop(context, ExamRunInfo.fromAllExam(e), onChanged: onDone, onBusy: onBusy);
+    case HubAction.resume:
+      await runExamResume(context, ExamRunInfo.fromAllExam(e), onChanged: onDone, onBusy: onBusy);
     case HubAction.reopen:
       await hubReopen(context, e, onDone: onDone, onBusy: onBusy);
     case HubAction.duplicate:
@@ -161,22 +166,10 @@ Future<void> openHubExamSettings(BuildContext context, AllExam e, {String course
   await openExamLiveSettings(context, examId: e.id, title: e.displayTitle, onStudents: students, onCourses: coursesOn);
 }
 
-/// «إعادة فتح الاختبار» from the ⋯ menu: the editor's question, then `POST /exams/{id}/reopen`.
-Future<void> hubReopen(BuildContext context, AllExam e, {VoidCallback? onDone, ValueChanged<bool>? onBusy}) async {
-  const a = ExamAction.reopen;
-  final ok = await appConfirm(context, message: examActionConfirmText(a), confirmLabel: examActionLabel(a));
-  if (!ok || !context.mounted) return;
-  onBusy?.call(true);
-  final r = await ExamAuthoringApi().lifecycle(e.id, a);
-  onBusy?.call(false);
-  if (!context.mounted) return;
-  if (!r.ok) {
-    showAppNotice(authoringError(r), error: true);
-    return;
-  }
-  showAppNotice(t('أُعيد فتح «${e.displayTitle}»', '"${e.displayTitle}" is open again'));
-  onDone?.call();
-}
+/// «فتح الاختبار» from the detail panel or the ⋯ menu: the question «هل تعزل الطلاب السابقين؟» (D-2804, paper exams:
+/// today's confirm), then `POST /exams/{id}/reopen`.
+Future<void> hubReopen(BuildContext context, AllExam e, {VoidCallback? onDone, ValueChanged<bool>? onBusy}) =>
+    runExamOpen(context, ExamRunInfo.fromAllExam(e), onChanged: onDone, onBusy: onBusy);
 
 Future<void> _hubPublish(BuildContext context, AllExam e, {VoidCallback? onDone, ValueChanged<bool>? onBusy}) async {
   if (e.questionCount == 0) {
@@ -314,7 +307,7 @@ class _ExamHubScreenState extends State<_ExamHubPage> {
     if (k == HubAttentionKind.locked && exams.length == 1) {
       // the locked students' list straight away: each opens its report with «فتح الاختبار له» (D-2495)
       final e = exams.single;
-      _flow(() => openProctorReport(context, examId: e.id, examTitle: e.displayTitle));
+      _flow(() => openProctorReport(context, examId: e.id, examTitle: e.displayTitle, currentRound: e.currentRound));
       return;
     }
     if (exams.length == 1) {
