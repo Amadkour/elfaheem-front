@@ -736,6 +736,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     final s = _step;
     if (!_ready(s)) {
       setState(() => _tried = true);
+      if (s == CreateStep.questions) _showProblem();
       return;
     }
     // the steps after the questions follow the layout
@@ -1079,6 +1080,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         } else {
           _setSource(QuickSource.questions);
         }
+        _reveal(_typesKey, alignment: 0.6);
       case CreateQuestionWay.file:
         _setSource(QuickSource.file);
       case CreateQuestionWay.forms:
@@ -1588,7 +1590,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         ..._questionRows(perQ),
         if (q.questions.isEmpty && _plan.held.isEmpty)
           AppEmpty(icon: Icons.post_add_rounded, title: t('أضف أول سؤال', 'Add the first question'), message: t('اكتب سؤالًا، أو أضف أسئلة من مصدر آخر', 'Write one, or add questions from another source')),
-        Text(t('أضف سؤالًا من نوع', 'Add a question of type'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
+        Text(key: _typesKey, t('أضف سؤالًا من نوع', 'Add a question of type'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w600)),
         const SizedBox(height: AppSpace.xs),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final ty in bubble ? [...kBubbleQuestionTypes, if (_plan.answerSheetOn) ...kWrittenQuestionTypes] : quickQuestionTypes)
@@ -1601,7 +1603,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       ],
       if (_tried && rawErrors.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
-        TeaBanner(icon: Icons.error_outline_rounded, color: c.danger, text: rawErrors.map(quickCodeText).join('\n')),
+        TeaBanner(key: _problemKey, icon: Icons.error_outline_rounded, color: c.danger, text: rawErrors.map(quickCodeText).join('\n')),
       ],
       if (_tried && rawErrors.isEmpty && perQ.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
@@ -1613,13 +1615,34 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   /// The written questions open for editing; the others are closed rows. A new one opens, one with a problem stays open.
   final Set<QuickQuestion> _editing = Set.identity();
 
-  void _addQuestion(String type) => setState(() {
-        final x = QuickQuestion.ofType(type);
-        _plan.exam.questions.add(x);
-        _editing
-          ..clear()
-          ..add(x);
+  final GlobalKey _typesKey = GlobalKey();
+  final GlobalKey _problemKey = GlobalKey();
+
+  void _addQuestion(String type) {
+    final x = QuickQuestion.ofType(type);
+    setState(() {
+      _plan.exam.questions.add(x);
+      _editing
+        ..clear()
+        ..add(x);
+    });
+    _reveal(GlobalObjectKey(x));
+  }
+
+  /// Brings part of the questions step into sight after the next frame: on a phone it is usually below the fold.
+  void _reveal(GlobalKey key, {double alignment = 0.1}) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final at = key.currentContext;
+        if (!mounted || at == null) return;
+        Scrollable.ensureVisible(at, alignment: alignment, duration: AppMotion.of(context).base, curve: AppMotion.curve);
       });
+
+  /// «Next» with something missing goes to the first question that needs work, or to the message.
+  void _showProblem() {
+    final (rawErrors, perQ) = questionStepErrors(_plan);
+    final marked = [for (final e in perQ.entries) if (e.value.isNotEmpty) e.key]..sort();
+    final questions = _plan.exam.questions;
+    _reveal(rawErrors.isEmpty && marked.isNotEmpty && marked.first < questions.length ? GlobalObjectKey(questions[marked.first]) : _problemKey);
+  }
 
   /// The one list (D-717): written questions as rows that open to their editor, held ones (imports) as compact cards, each with where it
   /// came from and up / down; numbered in the exam's order.
@@ -1654,6 +1677,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       final open = _editing.contains(x);
       final remove = _reviewing(x) ? () => _reject(x) : () => setState(() => q.questions.remove(x));
       out.add(Padding(
+        key: GlobalObjectKey(x),
         padding: const EdgeInsets.only(bottom: AppSpace.sm),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (_reviewing(x))

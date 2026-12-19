@@ -27,6 +27,7 @@ import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap;
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show KeyReleaseState;
+import 'package:flutter_education_app/features/exams/exam_authoring.dart' show parseEngineUtc;
 import 'package:flutter_education_app/features/exams/exam_rounds.dart' show kExamRoundsFeatureKey;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart' show hubCanDuplicate;
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
@@ -243,7 +244,12 @@ String? _stepLine(ExamWsFacts f, ExamStage stage, int i, WsStepState s, DateTime
     case 2:
       if (f.paper) return e.startsAt == null ? null : hubShortWhen(e.startsAt!, now: now);
       if (stage == ExamStage.paused) return xw('xw_line_paused');
-      if (done) return e.endsAt == null ? xw('xw_line_ended') : xwFill('xw_line_ended_at', {'when': hubShortWhen(e.endsAt!, now: now)});
+      if (done) {
+        // ended by hand before its time: the moment it was ended, not the planned close (a reopen clears the stamp)
+        final byHand = parseEngineUtc(asMap(e.raw['settings'])['closed_at']);
+        final end = byHand != null && (e.endsAt == null || byHand.isBefore(e.endsAt!)) ? byHand : e.endsAt;
+        return end == null ? xw('xw_line_ended') : xwFill('xw_line_ended_at', {'when': hubShortWhen(end, now: now)});
+      }
       final start = e.startsAt;
       if (start == null || f.round > 1) return null; // a new round keeps the first one's start: «since 3 days» would be wrong
       final mins = (now ?? DateTime.now().toUtc()).difference(start).inMinutes;

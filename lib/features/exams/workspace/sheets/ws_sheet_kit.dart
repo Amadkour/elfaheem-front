@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/exams/hub/tea_kit.dart' show TeaTag;
 
 /// P6's sheets as the design draws them (T09, T11): a centred dialog on a wide window, a bottom sheet on a phone.
 Future<T?> showWsSheet<T>(BuildContext context, WidgetBuilder builder) =>
@@ -62,7 +63,7 @@ class WsRadioCard extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       Text(title, style: AppType.bodyStrong(context).copyWith(color: enabled ? null : c.textMedium)),
-                      if (badge != null) AppStatusBadge(label: badge!, tone: AppTone.gold, dense: true),
+                      if (badge != null) TeaTag(badge!, tone: c.kit.warmTone),
                     ]),
                     if ((line ?? '').isNotEmpty) ...[
                       const SizedBox(height: AppSpace.xxs),

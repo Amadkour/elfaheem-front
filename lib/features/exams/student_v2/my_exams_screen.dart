@@ -225,7 +225,7 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
             onRefresh: _load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: wide ? const EdgeInsets.symmetric(vertical: AppSpace.lg) : const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl),
+              padding: wide ? EdgeInsets.symmetric(horizontal: AppSpace.gutter(MediaQuery.sizeOf(context).width), vertical: AppSpace.lg) : const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl),
               children: [_body(context)],
             ),
           ),

@@ -190,7 +190,7 @@ class ExamCreateShell extends StatelessWidget {
     ]);
     final primary = KeyedSubtree(
       key: const ValueKey('create.primary'),
-      child: AppButton.primary(label: primaryLabel, icon: primaryIcon, trailingIcon: primaryIcon == null ? Icons.chevron_right_rounded : null, busy: busy, onPressed: onPrimary),
+      child: AppButton.primary(label: primaryLabel, icon: primaryIcon, trailingIcon: primaryIcon == null ? Icons.chevron_right_rounded : null, expand: phone, busy: busy, onPressed: onPrimary),
     );
     // on the first step Back is the bar's Close
     final back = index == 0 ? null : AppButton.secondary(key: const ValueKey('create.back'), label: backLabel, icon: Icons.chevron_left_rounded, onPressed: onBack);

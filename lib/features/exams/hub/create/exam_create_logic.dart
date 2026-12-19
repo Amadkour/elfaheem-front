@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show sharedCoursesCount;
 
@@ -21,6 +22,7 @@ import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExam
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show fmtPoints;
 import 'package:flutter_education_app/features/exams/exam_info_fields.dart' show ExamInfoField, examInfoFieldsJson;
 import 'package:flutter_education_app/features/exams/exam_quick.dart';
+import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show proctorPresetName;
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ObjectiveQuestion, OmrTemplateItem;
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart' show omrMinutesText;
 import 'package:flutter_education_app/features/exams/hub/create/answer_format.dart';
@@ -656,7 +658,13 @@ String? _questionsValue(ExamCreatePlan p) {
 
 String? _publishValue(ExamCreatePlan p) {
   if (p.publish == null) return null;
-  if (p.isElectronic) return t('إلكتروني', 'Online');
+  if (p.isElectronic) {
+    final from = p.exam.startsAt;
+    // a supervised exam asks students for a rules page and a camera: say so before it is sent
+    final hall = p.proctorPreset;
+    return '${from == null ? t('يفتح أول ما تنشر', 'Opens when you publish') : AppTime.dateTime(from)} · ${omrMinutesText(p.exam.durationMinutes)}'
+        '${hall == null || hall == 'off' ? '' : ' · ${t('مراقبة', 'Supervision')}: ${proctorPresetName(hall)}'}';
+  }
   if (p.paperPlan == PaperPlan.personal) return t('ورقي · ورقة لكل طالب', 'Paper · one for each student');
   return '${t('ورقي', 'Paper')} · ${versionsCountText(p.effectiveVersions)}';
 }

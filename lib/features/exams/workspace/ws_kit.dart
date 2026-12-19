@@ -129,6 +129,8 @@ class ExamStepper extends StatelessWidget {
     if (steps.isEmpty) return const SizedBox.shrink();
     final nodes = [for (final s in steps) AppRoadmapNode(title: s.label, state: _roadmapState(s.state), caption: s.line)];
     final done = steps.where((s) => s.state == WsStepState.done).length;
+    // a phone's fifth of the width breaks a date over three lines: there the card below says it (and a screen reader)
+    final lines = MediaQuery.sizeOf(context).width >= kWsPhoneBelow;
     return Semantics(
       container: true,
       label: xwFill('xw_stepper_label', {'done': '$done', 'all': '${steps.length}'}),
@@ -145,6 +147,7 @@ class ExamStepper extends StatelessWidget {
                 child: _StepCell(
                   step: steps[i],
                   number: i + 1,
+                  showLine: lines,
                   lineIn: i == 0 ? null : steps[i - 1].state == WsStepState.done,
                   lineOut: i == steps.length - 1 ? null : steps[i].state == WsStepState.done,
                 ),
@@ -157,9 +160,10 @@ class ExamStepper extends StatelessWidget {
 }
 
 class _StepCell extends StatelessWidget {
-  const _StepCell({required this.step, required this.number, this.lineIn, this.lineOut});
+  const _StepCell({required this.step, required this.number, required this.showLine, this.lineIn, this.lineOut});
   final WsStep step;
   final int number;
+  final bool showLine;
 
   /// The half-lines either side of the dot: walked (petrol) / ahead (hairline); null = none (the ends).
   final bool? lineIn, lineOut;
@@ -220,7 +224,7 @@ class _StepCell extends StatelessWidget {
                 color: current ? appInkOn(context, kit.hot, c.background) : (step.state == WsStepState.todo ? c.textLight : c.textDark),
               )),
         ),
-        if ((step.line ?? '').isNotEmpty)
+        if (showLine && (step.line ?? '').isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.hair),
             child: Text(step.line!,

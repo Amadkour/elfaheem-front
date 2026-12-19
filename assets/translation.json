@@ -35542,6 +35542,7 @@
   "xw_p6_parents_done": {"en": "The parents will be told", "ar": "الإشعار بيوصل لأولياء الأمور"},
   "xw_p6_key_publishes_line": {"en": "Sending the model answer to everyone also publishes the results.", "ar": "إرسال نموذج الإجابة للجميع ينشر النتائج معه."},
   "xw_p6_publish_line": {"en": "Each student sees their mark as soon as you publish.", "ar": "كل طالب يشوف درجته أول ما تنشر."},
+  "xw_p6_publish_key_line": {"en": "They see the correct answers too: this exam's results setting shows them.", "ar": "ويشوف الإجابات الصحيحة بعد، لأن إعداد النتائج في هذا الاختبار يعرضها."},
   "xw_p6_unpublish": {"en": "Unpublish", "ar": "إلغاء النشر"},
   "xw_p6_unpublish_ask": {"en": "Students and parents stop seeing these results at once, until you publish them again. Continue?", "ar": "النتائج تختفي عن الطلاب وأولياء الأمور على طول لين تنشرها مرة ثانية. تكمل؟"},
   "xw_p6_unpublish_round_ask": {"en": "The students of {round} and their parents stop seeing these results at once, until you publish them again. Continue?", "ar": "نتائج {round} تختفي عن طلابها وأولياء أمورهم على طول لين تنشرها مرة ثانية. تكمل؟"},
