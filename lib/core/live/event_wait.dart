@@ -84,6 +84,7 @@ class EventOrPoll {
     String? id,
     bool Function(LiveEvent e)? match,
     this.onEvent,
+    this.pollOnReconnect = false,
     LiveEvents? bus,
     LiveStreamHandle? stream,
   })  : _poll = poll,
@@ -98,6 +99,10 @@ class EventOrPoll {
 
   /// Called with the matching event before the poll it triggers.
   final void Function(LiveEvent e)? onEvent;
+
+  /// Polls at once when a dropped stream is back: for events the server does not replay (the exam board's).
+  final bool pollOnReconnect;
+  bool _dropped = false;
 
   final _Matcher _matcher;
   final LiveEvents _bus;
@@ -165,7 +170,14 @@ class EventOrPoll {
   }
 
   void _onConnectedChanged() {
-    if (!_running || _polling) return;
+    if (!_running) return;
+    final back = connected && _dropped;
+    _dropped = !connected;
+    if (back && pollOnReconnect) {
+      _run();
+      return;
+    }
+    if (_polling) return;
     if (connected) {
       _book(); // the slow cadence from now: the stream delivers
       return;

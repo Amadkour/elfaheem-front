@@ -64,7 +64,8 @@ bool examMailLinkFromRoute(String? route) {
 /// URLs that name a tab of the person's home (N10): the app starts on the home and switches to that tab
 /// (`/profile` is the account tab, not the edit-account form, which is `/edit-account`). Every home also has
 /// `<home>/<tab>` ([AppRoutes.splitTab]).
-const kWebTabPages = {'/profile': 'profile'};
+/// `/exams`: the teacher's or the student's exams tab.
+const kWebTabPages = {'/profile': 'profile', '/exams': 'exams'};
 
 /// The sign-in pages, which a signed-out person may open by URL.
 const kWebAuthRoutes = {'/login', '/register', '/forgot-password'};

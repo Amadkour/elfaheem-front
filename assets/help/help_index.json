@@ -266,6 +266,18 @@
    "student"
   ],
   [
+   "exam.workspace",
+   "org_member"
+  ],
+  [
+   "exam.workspace",
+   "super_admin"
+  ],
+  [
+   "exam.workspace",
+   "teacher"
+  ],
+  [
    "exams.grade_cam_review",
    "org_member"
   ],
@@ -430,6 +442,10 @@
    "student"
   ],
   [
+   "home.student/exams",
+   "student"
+  ],
+  [
    "home.student/my_courses",
    "student"
   ],
@@ -447,6 +463,10 @@
   ],
   [
    "home.teacher/analysis",
+   "teacher"
+  ],
+  [
+   "home.teacher/exams",
    "teacher"
   ],
   [

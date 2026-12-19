@@ -11,6 +11,8 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show loadExamStudentNames;
 import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart';
+import 'package:flutter_education_app/features/exams/workspace/proctor/ws_proctor_page.dart' show WsProctorPage, showProctorAttempt;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 
 /// What a proctoring link names.
 class ProctorLink {
@@ -57,9 +59,11 @@ class _ProctorLinkOpenerState extends State<ProctorLinkOpener> {
     final sid = l.studentId;
     if (sid != null) await loadExamStudentNames(l.examId, {sid}, names);
     if (!mounted) return;
+    final name = names[sid] ?? t('الطالب', 'The student');
+    if (examWorkspaceOn()) return showProctorAttempt(context, attemptId: l.attemptId, name: name);
     await Navigator.of(context).push(MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/exam-proctoring-report'),
-        builder: (_) => ProctorReportScreen(attemptId: l.attemptId, studentName: names[sid] ?? t('الطالب', 'The student'))));
+        builder: (_) => ProctorReportScreen(attemptId: l.attemptId, studentName: name)));
   }
 
   @override
@@ -76,6 +80,7 @@ class _ProctorLinkOpenerState extends State<ProctorLinkOpener> {
         ),
       );
     }
+    if (examWorkspaceOn()) return WsProctorPage(examId: widget.link.examId);
     return ProctorAttemptsScreen(examId: widget.link.examId, examTitle: t('تقرير المراقبة', 'Proctoring report'));
   }
 }

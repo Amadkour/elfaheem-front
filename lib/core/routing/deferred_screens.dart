@@ -57,6 +57,11 @@ import 'package:flutter_education_app/features/exams/legacy/teacher/teacher_exam
 import 'package:flutter_education_app/features/exams/paper/bubble/bubble_run_screen.dart' deferred as bubble_home;
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' deferred as exam_all;
 import 'package:flutter_education_app/features/exams/hub/exam_hub_screen.dart' deferred as exam_hub_screen;
+import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam;
+import 'package:flutter_education_app/features/exams/workspace/frame/ws_page.dart' deferred as exam_workspace;
+import 'package:flutter_education_app/features/exams/workspace/list/exams_list_screen.dart' deferred as exams_list;
+import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show WsTab;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/features/certificates/certificate_requests_screen.dart' deferred as cert_requests;
 import 'package:flutter_education_app/features/certificates/designer/certificate_designs_screen.dart' deferred as cert_designs;
 import 'package:flutter_education_app/features/courses/teacher/course_form_screen.dart' deferred as course_form;
@@ -212,7 +217,7 @@ void prefetchRoleParts(String? role) {
     ('chat', chat_page.loadLibrary),
     if (role == 'teacher') ...[
       ('sessions', sessions.loadLibrary),
-      ('exam_hub_screen', exam_hub_screen.loadLibrary),
+      ('exams_list', exams_list.loadLibrary),
       ('teacher_todo', teacher_todo.loadLibrary),
       ('course_form', course_form.loadLibrary),
     ],
@@ -515,14 +520,20 @@ Widget deferredCourseForm({TeacherCourse? course, String programKind = 'course'}
     load: course_form.loadLibrary,
     builder: (_) => course_form.CourseFormScreen(course: course, programKind: programKind));
 
+/// A course's exams: the exams list on that course (exams redesign). [classic] = the older page, where the exams made
+/// before the Exam Engine, the live quiz and the Excel exams live (the list links to it); also while `exam.workspace` is
+/// off, and for a create sheet that opens at once.
 Widget deferredTeacherExamHub({
   required int courseId,
   required String courseTitle,
   int? initialSessionId,
   bool openCreateOnStart = false,
   int? orgId,
+  bool classic = false,
 }) =>
-    DeferredPage(
+    examWorkspaceOn() && !classic && !openCreateOnStart && initialSessionId == null
+        ? deferredExamsList(courseId: courseId, courseTitle: courseTitle, courseOrgId: orgId)
+        : DeferredPage(
         id: 'exam_hub',
         load: exam_hub.loadLibrary,
         builder: (_) => exam_hub.TeacherExamHubScreen(
@@ -533,16 +544,28 @@ Widget deferredBubbleHome({int? courseId, required String courseTitle, int? orgI
     id: 'bubble_home', load: bubble_home.loadLibrary, builder: (_) => bubble_home.BubbleHomeScreen(courseId: courseId, courseTitle: courseTitle, orgId: orgId));
 
 /// "All exams" (D-300): every exam the person manages, across courses and organizations.
-Widget deferredAllExams() => DeferredPage(id: 'exam_all', load: exam_all.loadLibrary, builder: (_) => exam_all.AllExamsScreen());
+Widget deferredAllExams() => examWorkspaceOn() ? deferredExamsList() : DeferredPage(id: 'exam_all', load: exam_all.loadLibrary, builder: (_) => exam_all.AllExamsScreen());
 
 /// The Exam Hub (D-350). [orgId]: opened from an organization's dashboard, it shows that organization's exams only.
-Widget deferredExamHub({int? orgId, String? orgName, int initialTab = 0}) => DeferredPage(
+Widget deferredExamHub({int? orgId, String? orgName, int initialTab = 0}) => examWorkspaceOn() ? deferredExamsList(orgId: orgId, orgName: orgName) : DeferredPage(
     id: 'exam_hub_screen',
     load: exam_hub_screen.loadLibrary,
     builder: (_) => exam_hub_screen.ExamHubScreen(orgId: orgId, orgName: orgName, initialTab: initialTab));
 
+/// The exams list of the redesign: the teacher's tab ([asTab]), an organization's exams ([orgId]) or a course's.
+Widget deferredExamsList({int? orgId, String? orgName, int? courseId, String? courseTitle, int? courseOrgId, bool asTab = false}) => DeferredPage(
+    id: 'exams_list',
+    load: exams_list.loadLibrary,
+    builder: (_) => exams_list.ExamsListScreen(orgId: orgId, orgName: orgName, courseId: courseId, courseTitle: courseTitle, courseOrgId: courseOrgId, asTab: asTab));
+
+/// One exam's page (`openExamWorkspace` in ws_open.dart is the way in).
+Widget deferredExamWorkspace({required int examId, AllExam? row, String? course, WsTab? tab, int? round}) => DeferredPage(
+    id: 'exam_workspace',
+    load: exam_workspace.loadLibrary,
+    builder: (_) => exam_workspace.ExamWorkspacePage(examId: examId, row: row, course: course, tab: tab, round: round));
+
 /// Where "All exams" leads: the hub, or the older page while the hub's kill switch is on.
-Widget deferredExamsHome() => AppConfig.disableList.contains('exam.hub') ? deferredAllExams() : deferredExamHub();
+Widget deferredExamsHome() => !examWorkspaceOn() && AppConfig.disableList.contains('exam.hub') ? deferredAllExams() : deferredExamHub();
 
 Widget deferredDataLab({required int courseId, required String courseTitle}) =>
     DeferredPage(id: 'data_lab', load: data_lab.loadLibrary, builder: (_) => data_lab.DataLabScreen(courseId: courseId, courseTitle: courseTitle));

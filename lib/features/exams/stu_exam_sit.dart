@@ -1,7 +1,7 @@
 // stu_exam_sit.dart: the student's sitting page pieces (Stu2Exams?screen=take), plain values only.
 //
-//   ExamSitBar        the petrol band: close, the exam's name, "1 of 20", what else the page needs, the timer
-//   ExamDeck          the question's sheet on top of two tilted sheets of paper
+//   ExamSitBar        the bar: close, the exam's name, "Your answer is saved", what else the page needs, the timer
+//   ExamProctorPill   "Proctored · what do we record?" on that bar
 //   ExamRichText      a teacher's text with its powers raised (2^x) and its figures in the person's digits
 //   ExamBlankLine     a fill-the-blank prompt with the boxes inside the sentence (and the word bank when there is one)
 //   ExamTrueFalse     the two large tiles of a true / false question
@@ -17,16 +17,24 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase, AppJelly;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/stu_exam_parts.dart' show ExamDashedEdge;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show xw;
 
 /// A question's figures in the person's digits: a text with Latin letters ("Unit 4", "H2O") stays as it was written.
 String examDigits(String s) => RegExp(r'[A-Za-z]').hasMatch(s) ? s : appDigits(s.replaceAllMapped(RegExp(r'(\d)\.(\d)'), (m) => AppDigits.arabicIndic ? '${m[1]}٫${m[2]}' : m[0]!));
 
-/// `.ex-tkh`: the sitting's own band, one piece with the status bar and a straight edge.
+/// The sitting's bar (S02): a calm white bar with the exam's name and "Your answer is saved", and at its end what the
+/// page needs (the proctoring pill, the timer).
 class ExamSitBar extends StatelessWidget implements PreferredSizeWidget {
-  const ExamSitBar({super.key, required this.title, this.subtitle, this.actions = const [], this.onClose});
+  const ExamSitBar({super.key, required this.title, this.subtitle, this.saved, this.statusLabel, this.actions = const [], this.onClose});
 
   final String title;
   final String? subtitle;
+
+  /// [subtitle] is the saved state: true draws its check, false the cloud on its way; null = a plain line.
+  final bool? saved;
+
+  /// What a screen reader hears for [subtitle].
+  final String? statusLabel;
   final List<Widget> actions;
   final VoidCallback? onClose;
 
@@ -40,33 +48,40 @@ class ExamSitBar extends StatelessWidget implements PreferredSizeWidget {
     final c = context.colors;
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     final wide = MediaQuery.sizeOf(context).width >= AppWidth.content.max;
-    return AppHeroSurface(
-      shapes: false,
+    return DecoratedBox(
+      decoration: BoxDecoration(color: c.cardBg, border: Border(bottom: BorderSide(color: c.divider, width: AppBorder.hairline))),
       child: SafeArea(
         bottom: false,
         child: SizedBox(
           height: height * (1 + (scale - 1) * .7),
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: wide ? AppSpace.lg : AppSpace.sm),
+            padding: EdgeInsets.symmetric(horizontal: wide ? AppSpace.lg : AppSpace.xs),
             child: Row(children: [
-              AppIconButton(
-                  onHero: true, icon: Icons.close_rounded, tooltip: t('خروج', 'Leave'), onPressed: onClose ?? () => Navigator.maybePop(context)),
-              const SizedBox(width: AppSpace.sm),
+              AppIconButton(icon: Icons.close_rounded, tooltip: t('خروج', 'Leave'), onPressed: onClose ?? () => Navigator.maybePop(context)),
+              const SizedBox(width: AppSpace.xs),
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppType.bodyStrong(context).copyWith(
-                          fontFamilyFallback: AppFonts.fallback, color: c.onHero, fontWeight: FontWeight.w700, height: 1.35)),
+                      style: AppType.bodyStrong(context).copyWith(fontFamilyFallback: AppFonts.fallback, fontWeight: FontWeight.w700, height: 1.35)),
                   if (subtitle != null)
-                    Text(subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .8), fontWeight: FontWeight.w600, height: 1.35)),
+                    Semantics(
+                      label: statusLabel ?? subtitle,
+                      excludeSemantics: true,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Flexible(
+                          child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(height: 1.35)),
+                        ),
+                        if (saved != null) ...[
+                          const SizedBox(width: AppSpace.xxs),
+                          Icon(saved! ? Icons.check_rounded : Icons.cloud_upload_outlined, size: AppIconSize.xs, color: c.textMedium),
+                        ],
+                      ]),
+                    ),
                 ]),
               ),
-              ...actions,
+              for (final a in actions) ...[const SizedBox(width: AppSpace.xxs), a],
             ]),
           ),
         ),
@@ -75,43 +90,48 @@ class ExamSitBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// `.ex-deck`: the question as the top card of a deck (two tilted sheets show under it).
-class ExamDeck extends StatelessWidget {
-  const ExamDeck({super.key, required this.child});
-
-  final Widget child;
-
-  static const double _tiltA = -.028, _tiltB = .014;
+/// «مراقَب · ماذا نسجّل؟» on the bar: a glyph on a phone, the words from a tablet up; a tap says what is recorded.
+/// [lost]: something stopped, on the danger tint with its own words.
+class ExamProctorPill extends StatelessWidget {
+  const ExamProctorPill({super.key, required this.lost, required this.semantics, required this.onTap});
+  final bool lost;
+  final String semantics;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final set = AppAreaScope.of(context);
-    Widget sheet(double tilt, double mix, double side, double lift) => PositionedDirectional(
-          top: AppSpace.md,
-          bottom: lift,
-          start: side,
-          end: side,
-          child: Transform.rotate(
-            angle: tilt,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Color.lerp(c.cardBg, set.tint, mix),
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                border: Border.all(color: set.tint, width: AppBorder.strong),
-              ),
+    final tone = lost ? c.kit.live : c.kit.primaryTone;
+    final ink = appInkOn(context, tone.ink, tone.tint);
+    final words = MediaQuery.sizeOf(context).width >= AppWidth.content.max;
+    return Semantics(
+      button: true,
+      label: semantics,
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('exam.proctor.pill'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTouch.min, minWidth: AppTouch.min),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+              decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(lost ? Icons.gpp_maybe_outlined : Icons.verified_user_outlined, size: AppIconSize.sm, color: ink),
+                if (words) ...[
+                  const SizedBox(width: AppSpace.xxs),
+                  Text(xw(lost ? 'xw_p8_pill_lost' : 'xw_p8_pill_proctor'),
+                      maxLines: 1, style: AppType.label(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
+                ],
+              ]),
             ),
           ),
-        );
-    return LayoutBuilder(builder: (context, box) {
-      // the tilt follows the width, so a wide sheet's corner does not swing out of its place
-      final k = (360 / box.maxWidth).clamp(.35, 1.0);
-      return Stack(children: [
-        sheet(_tiltA * k, .6, AppSpace.md, 0),
-        sheet(_tiltB * k, .25, AppSpace.xs, AppSpace.xxs + 2),
-        Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: child),
-      ]);
-    });
+        ),
+      ),
+    );
   }
 }
 

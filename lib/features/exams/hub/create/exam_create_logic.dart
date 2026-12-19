@@ -600,31 +600,39 @@ String createStepLabel(CreateStep s) => switch (s) {
 const kCreateModes = <AnswerFormat>[AnswerFormat.online, AnswerFormat.onPaper];
 
 /// Kept for the callers of D-661: every format the teacher can pick (the bubble sheet only while OMR is on).
-List<AnswerFormat> answerFormatsFor({required bool omrOn}) => [for (final f in AnswerFormat.values) if (omrOn || f != AnswerFormat.bubble) f];
+List<AnswerFormat> answerFormatsFor({required bool omrOn}) => [
+      AnswerFormat.online,
+      if (omrOn) AnswerFormat.bubble,
+      AnswerFormat.onPaper,
+      AnswerFormat.table,
+    ];
 
 /// The mode an answer format belongs to: online, or on paper.
 AnswerFormat createModeOf(AnswerFormat f) => f == AnswerFormat.online ? AnswerFormat.online : AnswerFormat.onPaper;
 
 String answerFormatLabel(AnswerFormat f) => switch (f) {
-      AnswerFormat.online => t('إلكتروني', 'Online'),
-      AnswerFormat.onPaper => t('ورقي', 'On paper'),
-      AnswerFormat.table => t('جدول إجابة', 'Answer table'),
+      AnswerFormat.online => t('على المنصة', 'In the app'),
+      AnswerFormat.onPaper => t('على ورقة الأسئلة نفسها', 'On the question paper'),
+      AnswerFormat.table => t('كرّاسة أو جدول إجابة', 'Booklet or answer table'),
       AnswerFormat.bubble => t('ورقة تظليل', 'Bubble sheet'),
     };
 
 /// One line under each choice: what it means for the students and for the marking.
 String answerFormatHint(AnswerFormat f) => switch (f) {
-      AnswerFormat.online => t('يحلّونه في التطبيق ويُصحَّح تلقائيًا', 'Students answer in the app; marking is automatic'),
-      AnswerFormat.onPaper => t('تطبعه، وتُصحَّح أوراق التظليل بالكاميرا', 'You print it; bubble sheets are marked with the camera'),
-      AnswerFormat.table => t('ورقة أسئلة وجدول إجابة منفصل، والمقالي في كراسة الإجابة', 'A question paper and a separate answer table; essays go in the booklet'),
-      AnswerFormat.bubble => t('يظلل الطالب إجابته وتُصحَّح بالمسح', 'Students shade their answers, marked by scanning'),
+      AnswerFormat.online => t('الطالب يختبر من جواله أو كمبيوتره، والاختيار من متعدد يتصحّح أول ما يسلّم. يدعم المراقبة والاختبار بدون نت.',
+          'Students take it on their phone or computer; multiple choice is marked on submit. Supports proctoring and offline sitting.'),
+      AnswerFormat.onPaper => t('ورقة وحدة يكتب الطالب إجاباته فيها، وتصحّحها بالكاميرا أو تدخّل الدرجات.',
+          'One paper the student writes on; you mark it with the camera or type the marks.'),
+      AnswerFormat.table => t('ورقة أسئلة وكرّاسة منفصلة، تكفي حتى الأسئلة المقالية.', 'A question paper and a separate booklet, with room for essays too.'),
+      AnswerFormat.bubble => t('تطبع الأسئلة وورقة التظليل، وبعدها تصوّر الأوراق أو تمسحها وتتصحّح على مفتاح الإجابة.',
+          'You print the questions and the bubble sheet, then photograph or scan the papers; they are marked on the key.'),
     };
 
 /// One line for the summary rail / the chips; null = nothing chosen yet.
 String? createStepValue(CreateStep s, ExamCreatePlan p) => switch (s) {
       CreateStep.where => p.extraCourseIds.isEmpty ? p.place?.name : sharedCoursesCount(p.courseIds.length),
       CreateStep.visibility => p.visibility == ExamVisibility.some ? sharedCoursesCount(p.shownCourseIds.length) : visibilityLabel(p.visibility),
-      CreateStep.answer => p.answer == null ? null : answerFormatLabel(createModeOf(p.answer!)),
+      CreateStep.answer => p.answer == null ? null : answerFormatLabel(p.answer!),
       CreateStep.questions => _questionsValue(p),
       CreateStep.layout => p.layout == null ? null : paperLayoutShort(p.layout!),
       CreateStep.template => p.template?.title,
@@ -724,6 +732,23 @@ OmrTemplateItem? recommendedTemplate(List<OmrTemplateItem> all, int questions) {
   if (fit.isNotEmpty) return fit.first;
   return (List.of(list)..sort((a, b) => b.questions.compareTo(a.questions))).first;
 }
+
+/// The sheet a plan should hold while the teacher has not picked one by hand: today's while it has room, else the
+/// recommendation for the questions written so far.
+OmrTemplateItem? refitTemplate(ExamCreatePlan p, List<OmrTemplateItem> all) {
+  final now = p.template;
+  final n = p.bubbleQuestionCount;
+  return now != null && (now.questions <= 0 || now.questions >= n) ? now : recommendedTemplate(all, n);
+}
+
+/// A sheet with room for every question when the plan's own is too small; null when there is none.
+OmrTemplateItem? largerTemplate(ExamCreatePlan p, List<OmrTemplateItem> all) {
+  final x = recommendedTemplate(all, p.bubbleQuestionCount);
+  return bubbleCheckOf(p).over > 0 && x != null && x.questions >= p.bubbleQuestionCount ? x : null;
+}
+
+/// The remembered way as it can be offered now: without the bubble sheets it is a paper exam.
+AnswerFormat? rememberedAnswer(AnswerFormat? last, {required bool omrOn}) => last == AnswerFormat.bubble && !omrOn ? AnswerFormat.onPaper : last;
 
 /// The teacher's own sheet types waiting for the platform's approval (`omr.require_approval`).
 List<OmrTemplateItem> pendingTemplates(List<OmrTemplateItem> all) => [for (final x in all) if (x.status == 'pending_approval') x];

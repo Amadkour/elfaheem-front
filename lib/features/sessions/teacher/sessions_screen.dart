@@ -86,6 +86,7 @@ import 'package:flutter_education_app/features/sessions/teacher/components/teach
 import 'package:flutter_education_app/features/sessions/teacher/students/course_student_screen.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam, kAllExamsFeatureKey;
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart' show openExamInWorkspace;
 import 'package:flutter_education_app/features/exams/hub/hub_course.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 
@@ -272,7 +273,10 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
               action: hubNextLabel(e),
               urgent: hubCourseUrgent(e),
               onAction: () => runHubStep(context, e, hubNextStep(e), course: title, onDone: _loadExams),
-              onOpen: () => _openExams(title),
+              onOpen: () async {
+                if (!await openExamInWorkspace(context, e, course: title)) return _openExams(title);
+                if (mounted) unawaited(_loadExams());
+              },
               sharedCount: e.shared ? e.courseCount : 0,
               managedFrom: e.canManage ? null : '${e.raw['course_title'] ?? e.raw['course_name'] ?? ''}'.trim(),
               onShared: e.shared

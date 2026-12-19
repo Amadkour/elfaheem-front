@@ -22,6 +22,9 @@ import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace;
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, t;
 import 'package:flutter_education_app/features/rag/rag_learning.dart' show LearningApi, kRagLearningFeatureKey;
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart' show openExamWorkspace;
+import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show WsTab;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show ExamEditorScreen, SessionLockPicker, pickEngineDateTime;
 import 'package:flutter_education_app/features/exams/exam_forms_import.dart' show GoogleFormsImportSheet, createExamForForm, kGoogleFormsImportFeatureKey;
@@ -129,11 +132,15 @@ Future<bool> showSlotExamSheet(BuildContext context, {required String courseName
           courseId: courseId, orgId: orgId, kind: quickKindOf(kind), scheduleSlotId: slotId, title: '${quickKindTitle(quickKindOf(kind))} — $courseName',
           startsAt: startsAt, endsAt: endsAt, course: courseName);
       return id != null;
+    case 'results' when examWorkspaceOn():
+      await openExamWorkspace(context, examId: asInt(exam!['id']), course: courseName, tab: WsTab.results);
     case 'results':
       await Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => ExamResultsScreen(examId: asInt(exam!['id']), examTitle: '${exam['title'] ?? ''}', courseId: courseId)));
     case 'paper':
       await openExamPaper(context, examId: asInt(exam!['id']), course: courseName);
+    case 'edit' when examWorkspaceOn():
+      await openExamWorkspace(context, examId: asInt(exam!['id']), course: courseName, tab: WsTab.questions);
     case 'edit':
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: asInt(exam!['id']), courseId: courseId, orgId: orgId)));
     case 'time':

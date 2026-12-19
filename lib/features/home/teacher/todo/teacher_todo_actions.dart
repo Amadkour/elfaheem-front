@@ -18,6 +18,9 @@ import 'package:flutter_education_app/features/payments/enrollment_request/teach
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAppealsScreen;
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review_page.dart' show OmrReviewPage;
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart' show examWorkspaceRoute;
+import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show WsTab;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/features/home/teacher/add_class_materials_page.dart' show openAddClassMaterials;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart' show TeacherCourseScreenProvider;
@@ -61,6 +64,10 @@ Future<bool> openTodoAction(BuildContext context, TodoItem item) async {
       return true;
     case 'calendar':
       await AppNavigator.openModule('calendar', targetId: n('meeting_id'));
+      return true;
+    // the exam's page on its grading tab (answers, appeals and scanned sheets wait there together)
+    case 'exam_review' || 'exam_appeals' || 'omr_review' when examId != null && examWorkspaceOn():
+      await nav.push(examWorkspaceRoute(examId: examId, tab: WsTab.grading));
       return true;
     case 'exam_review' when examId != null:
       await nav.push(MaterialPageRoute(

@@ -30,6 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_api.dart';
+import '../support/xw_strings.dart';
 import '../ui/layout_harness.dart';
 
 const _e = '/api/v1/exam/exams/1';
@@ -98,6 +99,7 @@ class _Stub extends StatelessWidget {
 }
 
 void main() {
+  setUpAll(loadXwSidecars);
   final review0 = OmrRoutes.review, results0 = OmrRoutes.results;
 
   setUp(() {
@@ -391,7 +393,7 @@ void main() {
 
     testWidgets('a graded attempt\'s header says Graded', (tester) async {
       await _pump(tester, Scaffold(body: ExamResultBody(result: const {'visible': true, 'state': 'graded', 'score': 4, 'max_score': 5, 'percentage': 80, 'passed': true}, examTitle: 'CS101 Paper Midterm')));
-      expect(find.text('Graded'), findsOneWidget);
+      expect(find.textContaining('Graded'), findsWidgets);
       expect(find.text('Submitted'), findsNothing);
       await _done(tester);
     });

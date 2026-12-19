@@ -16,7 +16,13 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredExamWorkspace;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t;
+import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
+import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
+import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show WsTab;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
+import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/courses/student/security/device_id_service.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_info_fields.dart';
@@ -372,7 +378,8 @@ class GuestExamDonePage extends StatelessWidget {
       );
 }
 
-/// `/exams/<id>`: the invitation's link for a signed-in student (D-2463). The exam is looked up the way the student's
+/// `/exams/<id>`: the exam's page for who manages it (exams redesign; `?tab=` names its tab), else the invitation's link
+/// for a signed-in student (D-2463). The exam is looked up the way the student's
 /// list has it, then opened as from the list; a link to an exam the student may not take says so.
 int? examLinkIdFromRoute(String? name) {
   if (name == null || name.isEmpty) return null;
@@ -383,8 +390,13 @@ int? examLinkIdFromRoute(String? name) {
 }
 
 class ExamLinkOpener extends StatefulWidget {
-  const ExamLinkOpener({super.key, required this.examId});
+  const ExamLinkOpener({super.key, required this.examId, this.tab, this.round, this.staff});
   final int examId;
+  final WsTab? tab;
+  final int? round;
+
+  /// The account is not a student's: ask for the exam as its manager first (null = by its role; tests say).
+  final bool? staff;
 
   @override
   State<ExamLinkOpener> createState() => _ExamLinkOpenerState();
@@ -399,12 +411,31 @@ class _ExamLinkOpenerState extends State<ExamLinkOpener> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _go());
   }
 
+  /// It is mine to manage: this address is the exam's own page.
+  bool _manage = false;
+
+  /// True = the person manages (or grades) the exam and its page is shown here.
+  Future<bool> _asManager() async {
+    if (!examWorkspaceOn()) return false;
+    final r = await ExamAuthoringApi().exam(widget.examId);
+    if (!mounted || !r.ok) return false;
+    setState(() => _manage = true);
+    return true;
+  }
+
   Future<void> _go() async {
+    final role = widget.staff == null ? context.read<MyAuthProvider>().currentUser?.role : null;
+    final staff = widget.staff ?? (role != null && role != 'student' && role != 'parent');
+    if (staff && await _asManager()) return;
+    if (!mounted) return;
     final r = await ExamEngineApi().studentExams(examId: widget.examId);
     if (!mounted) return;
     final items = r.ok ? [for (final m in (r.map['items'] as List? ?? const [])) if (m is Map) asMap(m)] : const <Map<String, dynamic>>[];
     final item = items.where((m) => asInt(m['id']) == widget.examId).firstOrNull;
     if (item == null) {
+      // a student account may teach in an organization
+      if (!staff && await _asManager()) return;
+      if (!mounted) return;
       setState(() => _error = r.ok ? t('هذا الاختبار مو متاح لك', 'This exam is not open to you') : r.message);
       return;
     }
@@ -413,7 +444,9 @@ class _ExamLinkOpenerState extends State<ExamLinkOpener> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => _manage
+      ? deferredExamWorkspace(examId: widget.examId, tab: widget.tab, round: widget.round)
+      : Scaffold(
         backgroundColor: context.colors.background,
         body: SafeArea(
           child: Center(

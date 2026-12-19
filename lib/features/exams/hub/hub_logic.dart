@@ -53,7 +53,7 @@ HubCorrection? hubCorrectionOf(AllExam e) {
 bool hubNeedsCorrection(AllExam e) {
   if (hubCorrectionOf(e) != HubCorrection.notCorrected) return false;
   final g = e.grading!;
-  return !(e.type == AllExamType.online && g.submitted == 0 && g.papers == 0);
+  return !(!e.onPaper && g.submitted == 0 && g.papers == 0);
 }
 
 /// Has degrees and students cannot see them yet. An exam whose results show right after submitting has nothing to publish.
@@ -196,7 +196,7 @@ bool hubInFocus(AllExam e, HubAttentionKind k) => switch (k) {
 /// The exam's page shows «تقرير المراقبة» (D-2495): an online exam with an exam hall, or one with a locked student,
 /// once it left the draft state; never while `exam.proctor.report` is switched off.
 bool hubShowsProctorReport(AllExam e) =>
-    !e.draft && e.type == AllExamType.online && (e.proctored || e.lockedAttempts > 0) && !_off('exam.proctor.report');
+    !e.draft && !e.onPaper && (e.proctored || e.lockedAttempts > 0) && !_off('exam.proctor.report');
 
 /// "Needs you now": most urgent first, only what is not zero. The grading cards need a server that sends `grading`;
 /// drafts are known from the status alone, the locked students from `attempts.by_state` (D-2495). The locked card
@@ -337,7 +337,7 @@ String hubTypeLabel(AllExamType k) => switch (k) {
 /// Drafts carry no date (a draft's start is a placeholder until it is sent).
 String hubStatusText(AllExam e, {DateTime? now}) {
   final g = e.grading;
-  final paperLike = e.type != AllExamType.online;
+  final paperLike = e.onPaper;
   switch (hubStageOf(e, now: now)) {
     case HubStage.drafts:
       if (e.questionCount == 0) return t('مسودة: لا أسئلة بعد', 'Draft: no questions yet');
@@ -396,7 +396,7 @@ HubMood hubMoodOf(AllExam e, {DateTime? now}) {
 
 /// The ONE thing to do with [e] now: the row's button and the detail panel's primary.
 HubAction hubNextStep(AllExam e, {DateTime? now}) {
-  final paperLike = e.type != AllExamType.online;
+  final paperLike = e.onPaper;
   switch (hubStageOf(e, now: now)) {
     case HubStage.drafts:
       return e.questionCount == 0 ? HubAction.edit : HubAction.publish;
@@ -421,7 +421,7 @@ String hubNextLabel(AllExam e, {DateTime? now}) {
   final a = hubNextStep(e, now: now);
   return switch (a) {
     HubAction.edit => e.draft ? t('أكمل التعديل', 'Continue editing') : t('راجع الأسئلة', 'Check questions'),
-    HubAction.publish => e.type == AllExamType.online ? t('أرسل للطلاب', 'Send to students') : t('انشره للطباعة', 'Publish to print'),
+    HubAction.publish => !e.onPaper ? t('أرسل للطلاب', 'Send to students') : t('انشره للطباعة', 'Publish to print'),
     HubAction.deliver => t('اطبع', 'Print'),
     HubAction.results => hubStageOf(e, now: now) == HubStage.running ? t('تابع الإجابات', 'Follow answers') : t('اعرض النتائج', 'See results'),
     HubAction.correct => hubCorrectionOf(e) == HubCorrection.inProgress ? t('أكمل التصحيح', 'Continue grading') : t('صحّح', 'Grade'),
@@ -443,13 +443,13 @@ List<HubAction> hubMenuActions(AllExam e, {DateTime? now}) {
     for (final a in [
       HubAction.edit,
       if (e.draft && e.questionCount > 0) HubAction.publish,
-      if (e.published && e.type != AllExamType.online) HubAction.deliver,
+      if (e.published && e.onPaper) HubAction.deliver,
       if (e.questionCount > 0) HubAction.preview,
       if (e.type != AllExamType.file) HubAction.paper,
       if (!e.draft) HubAction.results,
       if (finished) HubAction.correct,
       if (graded) HubAction.getResult,
-      if (finished && e.type == AllExamType.online && (e.grading?.submitted ?? 0) > 0) HubAction.sendKey,
+      if (finished && !e.onPaper && (e.grading?.submitted ?? 0) > 0) HubAction.sendKey,
       if (finished && !graded) HubAction.addDegrees,
       if (finished && hubCanImport(e)) HubAction.importDegrees,
       if (!e.draft && e.courseId != null && !_off(kHubRevisionKey)) HubAction.revision,
@@ -523,7 +523,7 @@ HubStep hubStepOfAction(HubAction a) => switch (a) {
 /// open: the grading waits for its end).
 HubStep hubCurrentStep(AllExam e, {DateTime? now}) {
   final next = hubNextStep(e, now: now);
-  if (hubStageOf(e, now: now) == HubStage.running && e.type == AllExamType.online && next != HubAction.correct) {
+  if (hubStageOf(e, now: now) == HubStage.running && !e.onPaper && next != HubAction.correct) {
     return hubScheduled(e, now: now) ? HubStep.send : HubStep.grade;
   }
   return hubStepOfAction(next);
@@ -542,7 +542,7 @@ HubStepState hubStepState(AllExam e, HubStep s, {DateTime? now}) {
 
 String hubStepTitle(HubStep s, AllExam e) => switch (s) {
       HubStep.questions => t('الأسئلة', 'Questions'),
-      HubStep.send => e.type == AllExamType.online ? t('الإرسال للطلاب', 'Send to students') : t('الطباعة والتسليم', 'Print and hand out'),
+      HubStep.send => !e.onPaper ? t('الإرسال للطلاب', 'Send to students') : t('الطباعة والتسليم', 'Print and hand out'),
       HubStep.grade => t('التصحيح', 'Grading'),
       HubStep.results => t('النتائج', 'Results'),
     };
@@ -556,7 +556,7 @@ String? hubStepNote(AllExam e, HubStep s, {DateTime? now}) {
     case HubStep.questions:
       return e.questionCount == 0 ? t('لا أسئلة بعد', 'No questions yet') : _questions(e.questionCount);
     case HubStep.send:
-      if (e.draft) return e.type == AllExamType.online ? t('لم يُرسل بعد', 'Not sent yet') : t('لم يُنشر بعد', 'Not published yet');
+      if (e.draft) return !e.onPaper ? t('لم يُرسل بعد', 'Not sent yet') : t('لم يُنشر بعد', 'Not published yet');
       if (running) return hubStatusText(e, now: now);
       if (e.endsAt != null) return t('انتهى ${hubShortWhen(e.endsAt!, now: now)}', 'Ended ${hubShortWhen(e.endsAt!, now: now)}');
       return null;
@@ -571,7 +571,7 @@ String? hubStepNote(AllExam e, HubStep s, {DateTime? now}) {
       if (running && hubCorrectionOf(e) != HubCorrection.inProgress) return t('بعد انتهاء الاختبار', 'After the exam ends');
       final left = g.answersOpen + g.reviewOpen;
       if (left > 0) return _answersLeft(left);
-      if (e.type != AllExamType.online) return g.papers == 0 ? t('لم تُرفع الأوراق بعد', 'Papers not scanned yet') : _papersLeft(g.papers);
+      if (e.onPaper) return g.papers == 0 ? t('لم تُرفع الأوراق بعد', 'Papers not scanned yet') : _papersLeft(g.papers);
       if (g.submitted == 0) return t('لم يُجب أحد', 'Nobody answered');
       return g.hasDegrees ? null : _answersLeft(g.submitted);
     case HubStep.results:

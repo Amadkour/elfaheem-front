@@ -288,6 +288,9 @@ String examCodeText(String code) => switch (code) {
       'not_eligible' => t('هذا الاختبار مو متاح لك', 'This exam is not open to you'),
       'platform_not_allowed' => t('هذا الاختبار غير متاح على هذه المنصة', 'This exam is not available on this platform'),
       'paper_exam' => t('هذا اختبار ورقي يُؤدّى في الفصل، ولا يُبدأ من التطبيق', 'This is a paper exam, sat in class — it is not started in the app'),
+      // a refused reminder (`POST …/remind`)
+      'no_device_check' => t('هذا الاختبار ما يطلب فحص الأجهزة، فما فيه أحد تذكّره', 'This exam asks for no device check, so there is nobody to remind about it'),
+      'exam_anonymous' => t('أسماء الطلاب مخفية في هذا الاختبار، عشان كذا ما تقدر تذكّر طالب بعينه', 'Student names are hidden in this exam, so one student cannot be reminded'),
       'not_a_student' => t('هذا الاختبار ليس لك', 'This exam is not for you'),
       'exam_not_open' => t('الاختبار غير متاح الآن', 'The exam is not open now'),
       'exam_not_started' => t('ما بدأ الاختبار للحين', 'The exam has not started yet'),

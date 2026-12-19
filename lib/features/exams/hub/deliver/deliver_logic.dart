@@ -484,6 +484,11 @@ class ExamDeliverApi {
   final ApiClient _api;
   static const _b = '/api/v1/exam';
 
+  /// The papers were prepared for printing (or e-mailed): `settings.paper_printed` (D-2846). Best effort: a failure only
+  /// leaves the exam's page on «اطبع الأوراق».
+  Future<EngineResult> printed(int examId, {int? copies}) =>
+      engineCall(() => _api.post('$_b/exams/$examId/printed', body: {if (copies != null && copies > 0) 'copies': copies}));
+
   Future<EngineResult> createCustom(int examId, String labelAr, String labelEn) =>
       engineCall(() => _api.post('$_b/exams/$examId/identifiers/custom', body: {'label_ar': labelAr, 'label_en': labelEn}));
 

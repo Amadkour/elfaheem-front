@@ -25,7 +25,6 @@ import 'package:flutter_education_app/features/exams/exam_taking.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show ExamNavBar, ExamProgressBar, ExamQuestionCard, ExamQuestionSwap, ExamTimerChip;
 import 'package:flutter_education_app/features/exams/stu_exam_sit.dart' show ExamSitBar;
-import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_core.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_relay.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';
@@ -475,7 +474,6 @@ class _OfflineExamTakingScreenState extends State<OfflineExamTakingScreen> {
         key: const ValueKey('exam.offline'),
         appBar: ExamSitBar(
           title: widget.package.title,
-          subtitle: q == null ? null : appDigits(t('${_index + 1} من ${all.length}', '${_index + 1} of ${all.length}')),
           actions: [ExamTimerChip(remainingSeconds: _left, timed: widget.package.durationMinutes != null || widget.package.endsAt != null)],
         ),
         child: q == null

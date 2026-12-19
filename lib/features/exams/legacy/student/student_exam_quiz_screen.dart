@@ -5,12 +5,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_keyboard.dart' show EnterSubmits;
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show PaperQuestion, PaperSection;
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart'
@@ -154,7 +152,6 @@ class _StudentExamQuizScreenState extends State<StudentExamQuizScreen> {
       child: BasePage(
         appBar: ExamSitBar(
           title: s.exam.name,
-          subtitle: appDigits(t('${index + 1} من $total', '${index + 1} of $total')),
           actions: [
             // only this pill rebuilds every second
             ValueListenableBuilder<int>(
@@ -169,6 +166,8 @@ class _StudentExamQuizScreenState extends State<StudentExamQuizScreen> {
           final answered = {for (var i = 0; i < total; i++) ids[i]: s.answers.containsKey(i)};
           final flagged = {if (prov.reviewFlagsEnabled) for (final id in ids) if (prov.isReviewFlagged(id)) id};
           void jump(int i) => _move(prov, i);
+          void openGrid() => showExamQuestionGrid(context,
+              answered: answered, questionIds: ids, current: index, onJump: jump, flagged: flagged, onSubmit: open ? () => _submit(context, prov) : null);
           final question = Expanded(
             // Enter in the answer box goes to the next question, never to "Hand in"
             child: EnterSubmits(
@@ -201,9 +200,7 @@ class _StudentExamQuizScreenState extends State<StudentExamQuizScreen> {
             pendingSaves: 0,
             answeredFlags: [for (final id in ids) answered[id] == true],
             savedFlags: [for (final id in ids) flagged.contains(id)],
-            showHead: false,
-            line: wide,
-            onOpenGrid: wide ? null : () => showExamQuestionGrid(context, answered: answered, questionIds: ids, current: index, onJump: jump, flagged: flagged),
+            onOpenGrid: wide ? null : openGrid,
             width: width,
           );
           final nav = ExamNavBar(
@@ -217,9 +214,10 @@ class _StudentExamQuizScreenState extends State<StudentExamQuizScreen> {
             answered: answered,
             questionIds: ids,
             onSubmit: open ? () => _submit(context, prov) : null,
-            showGrid: false,
+            showGrid: !wide,
+            onGrid: openGrid,
             flagged: flagged,
-            width: width,
+            width: wide ? AppWidth.full : width,
           );
           if (!wide) return Column(children: [progress, question, nav]);
           return Column(children: [

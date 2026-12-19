@@ -33,7 +33,7 @@ List<SharedCourse> sharedCandidatesFor(AllExam exam, Map<int, String> names, Map
 /// Whether the hub row offers «الدورات»: the switch is on, an online non-entry exam of a course, managed by this person,
 /// with another course to add or links to take off.
 bool examCoursesMenuOn(AllExam e, int candidates) =>
-    examSharedCoursesOn() && e.courseId != null && e.type == AllExamType.online && !e.isEntry && e.canManage && e.status != 'archived' && (candidates >= 2 || e.shared);
+    examSharedCoursesOn() && e.courseId != null && !e.onPaper && !e.isEntry && e.canManage && e.status != 'archived' && (candidates >= 2 || e.shared);
 
 /// Opens the drawer; [onSaved] after a successful save (the hub reads its list again).
 Future<void> openExamCoursesDrawer(

@@ -13,12 +13,15 @@ import 'package:flutter_education_app/features/exams/hub/tea_sections.dart' show
 import 'package:flutter_education_app/features/exams/proctor/proctor_api.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_report.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_report_parts.dart';
+import 'package:flutter_education_app/features/exams/workspace/proctor/ws_proctor_page.dart' show openWsProctorReport;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 
 /// Opens the report list of an exam.
 /// [currentRound]: the exam's round now (D-2809), so the list starts on it; null = the newest round the rows hold.
-Future<void> openProctorReport(BuildContext context, {required int examId, required String examTitle, int? currentRound}) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProctorAttemptsScreen(examId: examId, examTitle: examTitle, currentRound: currentRound)));
+Future<void> openProctorReport(BuildContext context, {required int examId, required String examTitle, int? currentRound}) => examWorkspaceOn()
+    ? openWsProctorReport(context, examId: examId, examTitle: examTitle)
+    : Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProctorAttemptsScreen(examId: examId, examTitle: examTitle, currentRound: currentRound)));
 
 class ProctorAttemptsScreen extends StatefulWidget {
   const ProctorAttemptsScreen({super.key, required this.examId, required this.examTitle, this.api, this.currentRound});

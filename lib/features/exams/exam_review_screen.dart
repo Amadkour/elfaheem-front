@@ -7,6 +7,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show parseSharedInfo;
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart' show openExamWorkspace;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
+import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam;
 import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -1070,7 +1073,9 @@ class _EngineReviewSectionState extends State<EngineReviewSection> with PageRetu
         // screen cut the list after two and a half rows, with empty space under it)
         for (final e in _items)
           InkWell(
-            onTap: e['status'] == 'draft'
+            onTap: examWorkspaceOn() && e['can_manage'] != false
+                ? () => openExamWorkspace(context, examId: asInt(e['id']), row: AllExam(e)).then((_) => _load())
+                : e['status'] == 'draft'
                 ? () => _edit(asInt(e['id']))
                 : () => _open(ExamResultsScreen(examId: asInt(e['id']), examTitle: '${e['title'] ?? ''}', courseId: widget.courseId)),
             child: Container(
