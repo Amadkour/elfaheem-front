@@ -19,7 +19,7 @@
      "web"
     ],
     "starts_at": null,
-    "ends_at": "2026-12-22T07:11:45",
+    "ends_at": "2026-12-22T08:55:15",
     "duration_minutes": 30,
     "max_attempts": 1,
     "session_id": null,
@@ -37,9 +37,9 @@
     "high_stakes": false,
     "anonymous_grading": false,
     "version": 4,
-    "published_at": "2026-12-19T07:11:55.606695",
+    "published_at": "2026-12-19T08:55:34.542467",
     "results_published_at": null,
-    "created_at": "2026-12-19T07:11:55.503170",
+    "created_at": "2026-12-19T08:55:34.175552",
     "current_round": 1,
     "round_opened_at": null,
     "paused": null,
@@ -92,7 +92,7 @@
      "web"
     ],
     "starts_at": null,
-    "ends_at": "2026-12-22T07:11:45",
+    "ends_at": "2026-12-22T08:55:15",
     "duration_minutes": 30,
     "max_attempts": 1,
     "session_id": null,
@@ -110,9 +110,9 @@
     "high_stakes": false,
     "anonymous_grading": false,
     "version": 4,
-    "published_at": "2026-12-19T07:11:49.061760",
+    "published_at": "2026-12-19T08:55:29.340621",
     "results_published_at": null,
-    "created_at": "2026-12-19T07:11:48.980935",
+    "created_at": "2026-12-19T08:55:28.769410",
     "current_round": 1,
     "round_opened_at": null,
     "paused": null,
@@ -165,7 +165,7 @@
      "web"
     ],
     "starts_at": null,
-    "ends_at": "2026-12-22T07:11:45",
+    "ends_at": "2026-12-22T08:55:15",
     "duration_minutes": 30,
     "max_attempts": 1,
     "session_id": null,
@@ -183,9 +183,9 @@
     "high_stakes": true,
     "anonymous_grading": false,
     "version": 4,
-    "published_at": "2026-12-19T07:11:48.899929",
+    "published_at": "2026-12-19T08:55:28.203737",
     "results_published_at": null,
-    "created_at": "2026-12-19T07:11:48.844155",
+    "created_at": "2026-12-19T08:55:27.932275",
     "current_round": 1,
     "round_opened_at": null,
     "paused": null,
@@ -237,8 +237,8 @@
     "allowed_platforms": [
      "web"
     ],
-    "starts_at": "2026-12-19T06:11:57.030723",
-    "ends_at": "2026-12-22T07:11:45",
+    "starts_at": "2026-12-19T07:55:40.625092",
+    "ends_at": "2026-12-22T08:55:15",
     "duration_minutes": 30,
     "max_attempts": 1,
     "session_id": null,
@@ -258,7 +258,7 @@
     "version": 3,
     "published_at": null,
     "results_published_at": null,
-    "created_at": "2026-12-19T07:11:57.255876",
+    "created_at": "2026-12-19T08:55:42.325595",
     "current_round": 1,
     "round_opened_at": null,
     "paused": null,
@@ -314,8 +314,8 @@
     "allowed_platforms": [
      "web"
     ],
-    "starts_at": "2026-12-20T07:11:56",
-    "ends_at": "2026-12-22T07:11:45",
+    "starts_at": "2026-12-20T08:55:39",
+    "ends_at": "2026-12-22T08:55:15",
     "duration_minutes": 30,
     "max_attempts": 1,
     "session_id": null,
@@ -333,9 +333,9 @@
     "high_stakes": false,
     "anonymous_grading": false,
     "version": 4,
-    "published_at": "2026-12-19T07:11:56.949725",
+    "published_at": "2026-12-19T08:55:39.671641",
     "results_published_at": null,
-    "created_at": "2026-12-19T07:11:56.886562",
+    "created_at": "2026-12-19T08:55:39.157240",
     "current_round": 1,
     "round_opened_at": null,
     "paused": null,
@@ -350,9 +350,9 @@
      "code": "exam_not_started",
      "message": "لم يبدأ الاختبار بعد",
      "message_en": "The exam has not started yet.",
-     "opens_at": "2026-12-20T07:11:56"
+     "opens_at": "2026-12-20T08:55:39"
     },
-    "opens_at": "2026-12-20T07:11:56",
+    "opens_at": "2026-12-20T08:55:39",
     "paper_only": false,
     "results": [],
     "proctoring_brief": {
@@ -392,8 +392,8 @@
     "allowed_platforms": [
      "web"
     ],
-    "starts_at": "2026-12-20T07:11:57.030723",
-    "ends_at": "2026-12-22T07:11:45",
+    "starts_at": "2026-12-20T08:55:40.625092",
+    "ends_at": "2026-12-22T08:55:15",
     "duration_minutes": 30,
     "max_attempts": 1,
     "session_id": null,
@@ -413,7 +413,7 @@
     "version": 3,
     "published_at": null,
     "results_published_at": null,
-    "created_at": "2026-12-19T07:11:57.194851",
+    "created_at": "2026-12-19T08:55:41.517807",
     "current_round": 1,
     "round_opened_at": null,
     "paused": null,
@@ -469,8 +469,8 @@
     "allowed_platforms": [
      "web"
     ],
-    "starts_at": "2026-12-20T07:11:57.030723",
-    "ends_at": "2026-12-22T07:11:45",
+    "starts_at": "2026-12-20T08:55:40.625092",
+    "ends_at": "2026-12-22T08:55:15",
     "duration_minutes": 30,
     "max_attempts": 1,
     "session_id": null,
@@ -490,7 +490,7 @@
     "version": 3,
     "published_at": null,
     "results_published_at": null,
-    "created_at": "2026-12-19T07:11:57.035723",
+    "created_at": "2026-12-19T08:55:40.727164",
     "current_round": 1,
     "round_opened_at": null,
     "paused": null,
@@ -551,7 +551,7 @@
      "web"
     ],
     "starts_at": null,
-    "ends_at": "2026-12-22T07:11:45",
+    "ends_at": "2026-12-22T08:55:15",
     "duration_minutes": 30,
     "max_attempts": 1,
     "session_id": null,
@@ -571,7 +571,7 @@
     "version": 3,
     "published_at": null,
     "results_published_at": null,
-    "created_at": "2026-12-19T07:11:57.329657",
+    "created_at": "2026-12-19T08:55:43.299814",
     "current_round": 1,
     "round_opened_at": null,
     "paused": null,
@@ -632,7 +632,7 @@
      "web"
     ],
     "starts_at": null,
-    "ends_at": "2026-12-22T07:11:45",
+    "ends_at": "2026-12-22T08:55:15",
     "duration_minutes": 30,
     "max_attempts": 1,
     "session_id": null,
@@ -650,9 +650,9 @@
     "high_stakes": false,
     "anonymous_grading": false,
     "version": 4,
-    "published_at": "2026-12-19T07:11:45.524704",
+    "published_at": "2026-12-19T08:55:16.171539",
     "results_published_at": null,
-    "created_at": "2026-12-19T07:11:45.429187",
+    "created_at": "2026-12-19T08:55:15.638648",
     "current_round": 1,
     "round_opened_at": null,
     "paused": null,
@@ -680,7 +680,7 @@
       "course_id": 100,
       "role": "regular",
       "certificate_id": null,
-      "submitted_at": "2026-12-19T07:11:47.857672"
+      "submitted_at": "2026-12-19T08:55:18.999235"
      }
     ],
     "proctoring_brief": {
@@ -708,7 +708,7 @@
     "rooms": []
    }
   ],
-  "server_time": "2026-12-19T07:11:57.426686",
+  "server_time": "2026-12-19T08:55:44.068813",
   "capped": false
  }
 }
