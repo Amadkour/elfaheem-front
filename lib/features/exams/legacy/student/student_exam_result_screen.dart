@@ -92,6 +92,7 @@ class _StudentExamResultScreenState extends State<StudentExamResultScreen> {
         canRetry: s.canRetry,
         onRetry: s.canRetry ? _retry : null,
         onDone: widget.onExit,
+        doneLabel: t('العودة إلى الدورة', 'Back to the course'),
         // the questions got wrong wait on the review page while the platform keeps them (read flags)
         onReview: _examProv.flagSettings.allowRead
             ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentFlagsScreen(initialTab: 1)))

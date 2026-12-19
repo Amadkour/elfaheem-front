@@ -651,7 +651,15 @@ class AnswerPair extends StatefulWidget {
     this.toneWord,
     this.initialView = AnswerPairView.both,
     this.phoneToggle = true,
+    this.answerOnly = false,
+    this.textBuilder,
   });
+
+  /// No model box at all (S03 before the teacher sends the model answer).
+  final bool answerOnly;
+
+  /// Draws a box's text (the student's page writes powers as powers); null = plain text.
+  final Widget Function(String text, TextStyle style)? textBuilder;
 
   /// The student's answer as text (choice answers with their option letter, «(ج) ٨»); '' = unanswered.
   final String answer;
@@ -682,6 +690,7 @@ class _AnswerPairState extends State<AnswerPair> {
     return LayoutBuilder(builder: (context, box) {
       final phone = box.maxWidth < kWsPhoneBelow;
       final answer = _Box.answer(widget);
+      if (widget.answerOnly) return answer;
       final model = _Box.model(widget);
       if (!phone) {
         return IntrinsicHeight(
@@ -774,8 +783,11 @@ class _Box extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: AppSpace.xxs),
-        Text(empty ? xw(isModel ? 'xw_pair_no_model' : 'xw_pair_no_answer') : body,
-            style: AppType.body(context).copyWith(color: empty ? c.textMedium : c.textDark)),
+        if (!empty && w.textBuilder != null)
+          w.textBuilder!(body, AppType.body(context).copyWith(color: c.textDark))
+        else
+          Text(empty ? xw(isModel ? 'xw_pair_no_model' : 'xw_pair_no_answer') : body,
+              style: AppType.body(context).copyWith(color: empty ? c.textMedium : c.textDark)),
       ]),
     );
   }
