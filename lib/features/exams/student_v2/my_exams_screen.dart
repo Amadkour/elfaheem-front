@@ -3,7 +3,7 @@
 // Data: `GET /api/v1/exam/student/exams/all`, and for a member of an organization its exam timetable
 // `GET /api/v1/org/public/me/exams` (rooms; exams without an online one): at most two requests. Course and teacher
 // names come from the enrollments the home already loaded, never a request of their own. No connection: the exams kept
-// on this phone. Sittings waiting to be sent are listed first.
+// on this phone, above the list when one is already loaded. Sittings waiting to be sent are listed first.
 library;
 
 import 'dart:async' show unawaited;
@@ -64,7 +64,7 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
 
   // the clock of "closes in 22 minutes" moves each minute; the list is asked again every five, and on an exam notice
   late final EventOrPoll _watch = EventOrPoll(
-    names: const {LiveEvents.examNotice},
+    names: const {LiveEvents.examNotice, LiveEvents.connectivity},
     every: const Duration(minutes: 1),
     fallbackEvery: const Duration(minutes: 1),
     onEvent: (_) => _loadedAt = null,
@@ -185,7 +185,7 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
       return AppErrorState(message: f.unavailable ? xw('xw_p8_unavailable') : engineFailText(f), onRetry: _load);
     }
     final name = SplashState.firstName(context.read<MyAuthProvider>().currentUser?.name ?? '');
-    return StuExamsView(
+    final list = StuExamsView(
       exams: exams,
       now: AppTime.now(),
       courses: stuCourseNames([...context.watch<HomeProvider>().myCourses, ...context.watch<MyCoursesProvider>().allCourses]),
@@ -200,6 +200,15 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
       onDownload: offlineExamsSupported ? _download : null,
       onWaiting: _openWaiting,
     );
+    if (_failed?.status != 0 || !offlineExamsSupported) return list;
+    // the connection went after the list was read: what is kept on the phone comes first
+    return Column(key: const ValueKey('stu.exams.offline'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppBanner(icon: Icons.wifi_off_rounded, text: xw('xw_fix_offline_now')),
+      AppSpace.gapMd,
+      const OfflineExamsList(shrinkWrap: true),
+      AppSpace.gapLg,
+      list,
+    ]);
   }
 
   @override

@@ -87,6 +87,18 @@ class ResultsFailure implements Exception {
   final bool unavailable;
 }
 
+/// What the open results tabs show, so the header's «تصدير» writes the same round, course and period. A tab registers
+/// itself while it is mounted; [of] waits for a table still loading and throws [ResultsFailure] when it could not be read.
+class ResultsOnScreen {
+  static final _tabs = <(int, Future<ResultsBoard?> Function())>[];
+
+  static void add(int examId, Future<ResultsBoard?> Function() shown) => _tabs.add((examId, shown));
+  static void remove(Future<ResultsBoard?> Function() shown) => _tabs.removeWhere((x) => x.$2 == shown);
+
+  /// The table on screen; null = none (another tab is open, or the archive's list of rounds).
+  static Future<ResultsBoard?> of(int examId) async => _tabs.where((x) => x.$1 == examId).lastOrNull?.$2();
+}
+
 /// The calls of the tab, with what they remember between two reads (names, the Data Lab's columns, course titles).
 class ResultsLoader {
   ResultsLoader(this.examId, {ResultsHubApi? api, ExamWsApi? ws})

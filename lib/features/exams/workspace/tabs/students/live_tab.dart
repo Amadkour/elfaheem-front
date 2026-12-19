@@ -14,6 +14,8 @@ import 'package:flutter_education_app/features/exams/workspace/tabs/students/liv
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_board.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_parts.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_student_sheet.dart';
+import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_parts.dart' show WsSatEarlier;
+import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_tab.dart' show wsCanRemind, wsRemindError;
 import 'package:flutter_education_app/features/exams/workspace/ws_api.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_guards.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_kit.dart';
@@ -85,7 +87,7 @@ class _LiveStudentsState extends State<_LiveStudents> {
   Future<void> _remind(BoardRow r) async {
     final out = await (widget.api ?? ExamWsApi()).remind(ws.examId, RemindWho.notStarted, studentIds: [r.studentId]);
     if (!out.ok) {
-      showAppNotice(out.status == 429 ? xw('xw_p4_remind_wait') : wsErrorText(out), error: true);
+      showAppNotice(out.status == 429 ? xw('xw_p4_remind_wait') : wsRemindError(out), error: true);
       return;
     }
     showAppNotice(xw(RemindOutcome.fromJson(out.map).sent > 0 ? 'xw_p4_reminded' : 'xw_p4_remind_none'));
@@ -95,7 +97,7 @@ class _LiveStudentsState extends State<_LiveStudents> {
   Future<void> _remindAll() async {
     final out = await (widget.api ?? ExamWsApi()).remind(ws.examId, RemindWho.notStarted);
     if (!out.ok) {
-      showAppNotice(out.status == 429 ? xw('xw_p4_remind_wait') : wsErrorText(out), error: true);
+      showAppNotice(out.status == 429 ? xw('xw_p4_remind_wait') : wsRemindError(out), error: true);
       return;
     }
     final sent = RemindOutcome.fromJson(out.map).sent;
@@ -109,7 +111,7 @@ class _LiveStudentsState extends State<_LiveStudents> {
               row: r,
               guard: ws.guards.canUnlockRetry(),
               readOnly: !ws.facts.exam.canManage,
-              canRemind: examStageRunning(ws.stage) && r.studentId > 0,
+              canRemind: wsCanRemind(ws) && !(_board.board?.anonymous ?? false) && r.studentId > 0,
             ));
     if (a == null || !mounted) return;
     switch (a) {
@@ -161,7 +163,7 @@ class _LiveStudentsState extends State<_LiveStudents> {
             onUnlock: manage ? (r) => _act(r, AttemptAction.unlock) : null,
             onReport: manage ? () => ws.openSheet(WsSheet.proctorReport) : null,
             onPick: manage ? _pick : null,
-            onRemind: manage && ws.stage == ExamStage.live ? _remindAll : null,
+            onRemind: manage && ws.stage == ExamStage.live && wsCanRemind(ws) ? _remindAll : null,
             onGrade: ws.openTab == null ? null : () => ws.openTab!(WsTab.grading),
             onSettings: manage ? () => ws.openSheet(WsSheet.settings) : null,
             onWithdraw: manage ? () => ws.openSheet(WsSheet.withdrawKey) : null,
@@ -238,6 +240,7 @@ class LiveStudentsView extends StatelessWidget {
         index: chips.indexWhere((x) => x.$1 == shown),
         onChanged: (i) => onFilter(chips[i].$1),
       ),
+      if (board.satEarlier > 0) ...[AppSpace.gapXs, WsSatEarlier(board.satEarlier)],
       AppSpace.gapMd,
       AppCard(
         child: n.all == 0

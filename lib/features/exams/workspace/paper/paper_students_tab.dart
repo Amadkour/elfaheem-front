@@ -65,6 +65,7 @@ class _PaperStudents extends StatefulWidget {
 class _PaperStudentsState extends State<_PaperStudents> {
   List<PaperRosterRow>? _rows;
   bool _error = false;
+  int _seq = 0;
 
   @override
   void initState() {
@@ -72,13 +73,22 @@ class _PaperStudentsState extends State<_PaperStudents> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant _PaperStudents old) {
+    super.didUpdateWidget(old);
+    // a scan or print sheet that closes makes the frame read the exam again: its `sections` are then a new list
+    final a = old.ws.facts.exam.raw['sections'], b = widget.ws.facts.exam.raw['sections'];
+    if (a != null && !identical(a, b)) _load();
+  }
+
   Future<void> _load() async {
+    final seq = ++_seq;
     setState(() => _error = false);
     try {
       final r = await widget.loader(widget.ws.examId);
-      if (mounted) setState(() => _rows = r);
+      if (mounted && seq == _seq) setState(() => _rows = r);
     } catch (_) {
-      if (mounted) setState(() => _error = true);
+      if (mounted && seq == _seq) setState(() => _error = true);
     }
   }
 

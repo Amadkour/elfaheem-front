@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt;
+import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
 import 'package:flutter_education_app/features/exams/exam_live_settings.dart' show ExamLiveSettingsApi, liveSettingsError;
+import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText;
 import 'package:flutter_education_app/features/exams/workspace/frame/window_sheet.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/ws_layout.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_logic.dart';
@@ -56,7 +58,7 @@ class WsScheduledTab extends WsTabBody {
     }
     return WsTwoPane(
       main: b != null
-          ? WsReadiness(board: b, onRemind: ws.facts.exam.canManage && b.rows.isNotEmpty ? () => _remind(ws, b) : null)
+          ? WsReadiness(board: b, onRemind: ws.facts.exam.canManage && wsCanRemind(ws) && b.rows.isNotEmpty ? () => _remind(ws, b) : null)
           : ws.boardError != null
               ? AppErrorState(message: ws.boardError, onRetry: ws.refresh)
               : const AppListSkeleton(items: 4),
@@ -73,7 +75,7 @@ class WsScheduledTab extends WsTabBody {
   Future<void> _remind(ExamWsContext ws, ExamBoard b) async {
     final r = await (api ?? ExamWsApi()).remind(ws.examId, b.deviceCheckRequired ? RemindWho.notReady : RemindWho.notStarted);
     if (!r.ok) {
-      showAppNotice(r.status == 429 ? xw('xw_s_remind_wait') : wsRemindError(r.code, r.message), error: true);
+      showAppNotice(r.status == 429 ? xw('xw_s_remind_wait') : wsRemindError(r), error: true);
       return;
     }
     final out = RemindOutcome.fromJson(r.map);
@@ -119,5 +121,19 @@ class WsScheduledTab extends WsTabBody {
   }
 }
 
-String wsRemindError(String? code, String message) =>
-    code == 'exam_not_open' ? xw('xw_s_remind_closed') : (message.isNotEmpty ? message : xw('xw_s_remind_failed'));
+/// The server takes a reminder at all: not for a paper exam (`paper_exam`), not while paused (`exam_paused`).
+bool wsCanRemind(ExamWsContext ws) =>
+    !ws.facts.paper && !ws.facts.paused && (ws.stage == ExamStage.scheduled || ws.stage == ExamStage.live);
+
+/// A refused reminder in words. A paper or paused exam is said for the teacher here: the same codes of a refused start
+/// speak to the student (`examCodeText`).
+String wsRemindError(EngineResult r) {
+  final c = r.code ?? '';
+  return switch (c) {
+    'exam_not_open' => xw('xw_s_remind_closed'),
+    'paper_exam' => xw('xw_fix_remind_paper'),
+    'exam_paused' => xw('xw_fix_remind_paused'),
+    _ when examCodeText(c) != c => examCodeText(c),
+    _ => r.message.isNotEmpty ? r.message : xw('xw_s_remind_failed'),
+  };
+}

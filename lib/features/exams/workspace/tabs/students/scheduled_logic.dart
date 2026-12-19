@@ -28,7 +28,9 @@ List<BoardRow> wsWaiting(ExamBoard b) {
   final rows = [for (final r in b.rows) if (r.ready != true) r];
   rows.sort((x, y) {
     final a = x.ready == false ? 0 : 1, c = y.ready == false ? 0 : 1;
-    return a != c ? a.compareTo(c) : x.name.compareTo(y.name);
+    if (a != c) return a.compareTo(c);
+    final n = x.name.compareTo(y.name);
+    return n != 0 ? n : x.no.compareTo(y.no);
   });
   return rows;
 }

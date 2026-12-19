@@ -13,6 +13,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
@@ -99,7 +100,7 @@ class _Number extends StatelessWidget {
       height: _glyph,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.chip)),
-      child: Text(place == null ? '؟' : appNumber(place!),
+      child: Text(place == null ? (AppConfig.lang == 'ar' ? '؟' : '?') : appNumber(place!),
           textScaler: TextScaler.noScaling,
           style: AppType.label(context).copyWith(fontWeight: FontWeight.w600, color: appInkOn(context, tone.ink, tone.tint))),
     );

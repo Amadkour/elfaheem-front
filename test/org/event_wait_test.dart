@@ -145,6 +145,29 @@ void main() {
       w.dispose();
     });
 
+    testWidgets('pollOnReconnect: a stream that comes back polls at once; the first connection does not', (tester) async {
+      w = EventOrPoll(
+          kind: 'export', every: const Duration(seconds: 15), fallbackEvery: const Duration(seconds: 60), pollOnReconnect: true,
+          poll: () async => polls++, bus: _bus, stream: s.handle)
+        ..start();
+      s.connected.value = true;
+      await tester.pump();
+      expect(polls, 0);
+      s.connected.value = false;
+      await tester.pump(const Duration(seconds: 2));
+      expect(polls, 0);
+      s.connected.value = true;
+      await tester.pump();
+      expect(polls, 1, reason: 'what happened meanwhile is not replayed');
+      w.dispose();
+      w = make()..start();
+      s.connected.value = false;
+      s.connected.value = true;
+      await tester.pump();
+      expect(polls, 1, reason: 'off by default');
+      w.dispose();
+    });
+
     testWidgets('stop / dispose cancels the timer, the subscription and releases the bind; start is idempotent', (tester) async {
       w = make()..start();
       w.start();

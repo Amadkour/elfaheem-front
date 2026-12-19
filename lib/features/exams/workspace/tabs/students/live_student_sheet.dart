@@ -16,10 +16,10 @@ import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 
 enum LiveStudentAction { unlock, extra, retry, cancel, paper, proctor, remind, fix }
 
-/// The row's name; anonymous grading hides names (and ids), so a row is then known by its attempt.
+/// The row's name; anonymous grading hides names and ids, so a row is then known by its place in the list.
 String liveName(BoardRow r) => r.name.isNotEmpty
     ? r.name
-    : appDigits(xwFill('xw_p4_student_n', {'n': r.studentId > 0 ? '${r.studentId}' : r.key.replaceAll(RegExp('[^0-9]'), '')}));
+    : appDigits(xwFill('xw_p4_student_n', {'n': '${r.studentId > 0 ? r.studentId : r.no}'}));
 
 /// «أجاب ٧ من ٢٠» · «سلّم ١٠:٤٢ ص» · «لم يبدأ بعد».
 String liveLine(BoardRow r) {

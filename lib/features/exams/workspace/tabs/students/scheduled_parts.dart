@@ -72,6 +72,15 @@ class _Countdown extends StatelessWidget {
   }
 }
 
+/// «أدّى ٣ طلاب الاختبار في دفعة سابقة»: who is in no count of this round.
+class WsSatEarlier extends StatelessWidget {
+  const WsSatEarlier(this.n, {super.key});
+  final int n;
+
+  @override
+  Widget build(BuildContext context) => Text(xwCount(n, 'xw_fix_sat_earlier'), style: AppType.meta(context));
+}
+
 class WsReadiness extends StatefulWidget {
   const WsReadiness({super.key, required this.board, this.onRemind});
   final ExamBoard board;
@@ -104,6 +113,7 @@ class _WsReadinessState extends State<WsReadiness> {
         ]),
         AppSpace.gapMd,
       ],
+      if (b.satEarlier > 0) ...[WsSatEarlier(b.satEarlier), AppSpace.gapSm],
       AppCard(
         child: rows.isEmpty
             ? AppEmpty(
@@ -125,7 +135,7 @@ class _WsReadinessState extends State<WsReadiness> {
                     child: Text(xw('xw_s_no_check'), style: AppType.meta(context)),
                   ),
                 AppSpace.gapXs,
-                for (final (i, r) in shown.indexed) ...[if (i > 0) const WsHairline(), _Person(row: r, check: checks)],
+                for (final (i, r) in shown.indexed) ...[if (i > 0) const WsHairline(), _Person(key: ValueKey('xw.s.row.${r.key}'), row: r, check: checks)],
                 if (rows.length > _few) ...[
                   AppSpace.gapXs,
                   Align(
@@ -143,7 +153,7 @@ class _WsReadinessState extends State<WsReadiness> {
 }
 
 class _Person extends StatelessWidget {
-  const _Person({required this.row, required this.check});
+  const _Person({super.key, required this.row, required this.check});
   final BoardRow row;
   final bool check;
 
@@ -154,7 +164,7 @@ class _Person extends StatelessWidget {
     // anonymous grading hides the names
     final name = row.name.isEmpty ? xw('xw_s_unnamed') : row.name;
     final tones = [kit.warmTone, kit.primaryTone, kit.ok, kit.accent(AppAccent.sky)];
-    final tone = tones[(row.studentId.abs() + name.length) % tones.length];
+    final tone = tones[row.no % tones.length];
     final pill = check ? wsReadyPill(row) : null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),

@@ -152,10 +152,12 @@ class WsProctorView extends StatelessWidget {
   Widget _figures(BuildContext context) {
     final kit = context.colors.kit;
     final locked = proctorGroup(items!, ProctorGroup.decide).length, alerts = proctorGroup(items!, ProctorGroup.alerts).length;
+    final cancelled = items!.where(proctorCancelled).length;
     return ExamKpiRow(items: [
       ExamKpi(xw('xw_p4_rep_locked'), appDigits('$locked'), tone: locked > 0 ? kit.live : null),
       ExamKpi(xw('xw_p4_rep_alerts'), appDigits('$alerts'), tone: alerts > 0 ? kit.warmTone : null),
-      ExamKpi(xw('xw_p4_rep_clean'), appDigits('${items!.length - locked - alerts}'), tone: kit.ok),
+      ExamKpi(xw('xw_p4_rep_clean'), appDigits('${items!.where(proctorClean).length}'), tone: kit.ok),
+      if (cancelled > 0) ExamKpi(xw('xw_p4_s_void'), appDigits('$cancelled')),
     ]);
   }
 

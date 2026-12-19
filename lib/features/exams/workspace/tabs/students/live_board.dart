@@ -5,7 +5,8 @@
 //   ListenableBuilder(listenable: b, builder: …)    // b.board · b.error · b.loading
 //   b.reload();  b.release();                       // the last release stops the stream
 //
-// Live refresh: `job_updated {kind: exam_board, exam_id}` through EventOrPoll, a slow poll as the fallback; an exam
+// Live refresh: `job_updated {kind: exam_board, exam_id}` through EventOrPoll (read again when a dropped stream is
+// back, its events are not replayed), a slow poll as the fallback; an exam
 // that is over is read once. The clock is the server's (`server_time`), counted on a monotonic watch (ServerClock).
 library;
 
@@ -57,6 +58,7 @@ class LiveBoard extends ChangeNotifier {
       poll: reload,
       every: const Duration(seconds: 15),
       fallbackEvery: const Duration(seconds: 60),
+      pollOnReconnect: true, // the last event of a burst is not replayed
       match: (e) => e.kind == kExamBoardEventKind && (e.examId ?? int.tryParse(e.id ?? '')) == examId,
     )..start();
   }

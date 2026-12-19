@@ -34,7 +34,7 @@ String _courseName(Map<String, dynamic> raw, String lang) {
   return lang == 'ar' ? (ar.isNotEmpty ? ar : en) : (en.isNotEmpty ? en : ar);
 }
 
-String _rooms(Map<String, dynamic> raw) => [for (final r in asMapList(raw['rooms'])) if ('${r['name'] ?? ''}'.trim().isNotEmpty) '${r['name']}'.trim()].join('، ');
+String _rooms(Map<String, dynamic> raw) => [for (final r in asMapList(raw['rooms'])) if ('${r['name'] ?? ''}'.trim().isNotEmpty) '${r['name']}'.trim()].join(xw('xw_comma'));
 
 /// One exam of the organization's published timetable the student sits.
 class ExamSlot {
