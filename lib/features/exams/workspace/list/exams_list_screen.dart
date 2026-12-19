@@ -26,6 +26,7 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyA
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show staffOrgs;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_wizard.dart' show openExamCreateWizard;
+import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show QuestionBankScreen;
 import 'package:flutter_education_app/features/exams/exam_results_screen.dart' show ExamResultsScreen;
 import 'package:flutter_education_app/features/exams/grade_cam/grade_cam_entry.dart';
 import 'package:flutter_education_app/features/exams/hub/grade/grade_papers_sheet.dart' show GradePapersExtra, openGradePapers;
@@ -197,6 +198,10 @@ class _ExamsListScreenState extends State<ExamsListScreen> {
             onNew: _new,
             onGradePapers: hubGradeKinds().isEmpty && _gradeExtras().isEmpty ? null : _grade,
             onClassic: _courseId == null ? null : _classic,
+            onBank: _courseId == null
+                ? null
+                : () => _flow(() => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => QuestionBankScreen(courseId: _courseId, orgId: _data?.courseOrgs[_courseId] ?? widget.courseOrgId)))),
             loading: d == null && _error == null,
             error: d == null && _error != null ? ApiException.from(_error!).message : null,
             onRetry: _load,

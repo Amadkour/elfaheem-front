@@ -101,7 +101,10 @@ Future<void> examNoticeMarkSession(NavigatorState nav, ExamNotice n) async {
 }
 
 Future<void> _openResults(NavigatorState nav, ExamNotice n) async {
-  if (examWorkspaceOn()) return nav.push(examWorkspaceRoute(examId: n.examId!, tab: WsTab.results));
+  if (examWorkspaceOn()) {
+    await nav.push(examWorkspaceRoute(examId: n.examId!, tab: WsTab.results));
+    return;
+  }
   await nav.push(MaterialPageRoute(
       settings: const RouteSettings(name: '/exam-results'),
       builder: (_) => ExamResultsScreen(examId: n.examId!, examTitle: n.title.isEmpty ? t('الاختبار', 'Exam') : n.title, courseId: n.courseId)));

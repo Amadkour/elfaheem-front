@@ -35859,6 +35859,7 @@
   "xw_p8_back": {"en": "Back to my exams", "ar": "العودة إلى اختباراتي"},
   "xw_p8_close": {"en": "Close", "ar": "إغلاق"},
   "xw_line_n_printed": {"en": "1 paper printed|{n} papers printed", "ar": "طُبعت ورقة واحدة|طُبعت ورقتان|طُبعت {n} أوراق|طُبعت {n} ورقة"},
+  "xw_p9_bank": {"en": "The course's question bank", "ar": "بنك أسئلة الدورة"},
   "xw_p9_classic": {"en": "The course's older exams and the live quiz", "ar": "اختبارات الدورة القديمة والاختبار المباشر"},
   "xw_p9_recheck": {"en": "Recheck marks already recorded", "ar": "راجع درجات سبق رصدها"},
   "xw_p9_recheck_line": {"en": "Compare the papers with the mark list and see what differs", "ar": "قارن الأوراق بكشف الدرجات واعرف ما يختلف"},

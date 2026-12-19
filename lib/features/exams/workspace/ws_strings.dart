@@ -1,10 +1,7 @@
 // The exam workspace's words (exams redesign, D:/platform/EXAMS_REDESIGN/IMPLEMENTATION_PLAN.md).
 //
-// Every user string of the workspace packages is a translation key. Until P9 folds them into
-// `assets/translation.json`, each package keeps its keys in its sidecar `docs/exams-redesign/strings/<pkg>.json`
-// (`{key: {ar, en}}`, فصحى, «دورات», never «كورسات»); keys start with `xw_` so they never clash with older ones.
-// Tests load the sidecars into `translation` with `loadXwSidecars()` (test/support) so layouts are checked with the
-// real words.
+// Every user string of the workspace is a key of `assets/translation.json` (فصحى, «دورات», never «كورسات») starting with
+// `xw_`. Tests load them with `loadXwSidecars()` (test/support) so layouts are checked with the real words.
 //
 //   xw('xw_key')                  the text in the open language (the key itself while it is missing)
 //   xwIn('xw_key', 'ar')          one language's text (a Guard's reasonAr / reasonEn)
@@ -14,7 +11,7 @@
 //   xwFill('xw_key', {'x': v})    replaces `{x}` in the text
 //
 // The kill switch of the whole redesign is `exam.workspace` (`examWorkspaceOn()`): while it is off the old hub and
-// pages stay in charge (P9's redirects ask it).
+// pages stay in charge (every entry asks it, `ws_open.dart`).
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';

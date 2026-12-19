@@ -203,6 +203,7 @@ class ExamsListView extends StatelessWidget {
     required this.onNew,
     this.onGradePapers,
     this.onClassic,
+    this.onBank,
     this.loading = false,
     this.error,
     this.onRetry,
@@ -229,6 +230,9 @@ class ExamsListView extends StatelessWidget {
 
   /// The picked course's older exams and live quiz; null = no course picked.
   final VoidCallback? onClassic;
+
+  /// The picked course's question bank.
+  final VoidCallback? onBank;
   final bool loading, empty;
   final String? error;
   final VoidCallback? onRetry;
@@ -260,7 +264,10 @@ class ExamsListView extends StatelessWidget {
           SliverToBoxAdapter(
               child: Padding(
             padding: const EdgeInsets.only(top: AppSpace.sm),
-            child: Center(child: AppButton.link(key: const ValueKey('exams.list.classic'), label: xw('xw_p9_classic'), icon: Icons.history_rounded, onPressed: onClassic)),
+            child: Wrap(alignment: WrapAlignment.center, spacing: AppSpace.md, children: [
+              if (onBank != null) AppButton.link(key: const ValueKey('exams.list.bank'), label: xw('xw_p9_bank'), icon: Icons.quiz_outlined, onPressed: onBank),
+              AppButton.link(key: const ValueKey('exams.list.classic'), label: xw('xw_p9_classic'), icon: Icons.history_rounded, onPressed: onClassic),
+            ]),
           )),
         // the phone's button floats above the bar: the list ends with its height so it never covers the last row
         SliverToBoxAdapter(child: SizedBox(height: wide ? AppSpace.xl : AppSpace.xxl + AppSpace.xl)),
@@ -450,7 +457,7 @@ class _ListCard extends StatelessWidget {
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter(MediaQuery.sizeOf(context).width)),
       sliver: DecoratedSliver(
-        decoration: BoxDecoration(color: c.cardBg, borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width))),
+        decoration: BoxDecoration(color: c.cardBg, boxShadow: AppShadow.card(context), borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width))),
         sliver: SliverMainAxisGroup(slivers: [
           if (wide) const SliverToBoxAdapter(child: _Columns()),
           SliverList.separated(
