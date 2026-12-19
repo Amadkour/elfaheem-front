@@ -663,6 +663,7 @@ class AnswerPair extends StatefulWidget {
     this.toneWord,
     this.initialView = AnswerPairView.both,
     this.phoneToggle = true,
+    this.view,
     this.answerBody,
     this.quiet = false,
   });
@@ -690,6 +691,9 @@ class AnswerPair extends StatefulWidget {
   /// On a phone, the three-way toggle above the boxes.
   final bool phoneToggle;
 
+  /// On a phone, what the page's own toggle shows (T08 has one for the whole paper); null = this pair's.
+  final AnswerPairView? view;
+
   @override
   State<AnswerPair> createState() => _AnswerPairState();
 }
@@ -712,9 +716,9 @@ class _AnswerPairState extends State<AnswerPair> {
           ]),
         );
       }
-      final view = widget.phoneToggle ? _view : AnswerPairView.both;
+      final view = widget.view ?? (widget.phoneToggle ? _view : AnswerPairView.both);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        if (widget.phoneToggle) ...[
+        if (widget.phoneToggle && widget.view == null) ...[
           AppTabs(
             expand: true,
             items: [AppTabItem(xw('xw_pair_answer')), AppTabItem(xw('xw_pair_model')), AppTabItem(xw('xw_pair_both'))],
