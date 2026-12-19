@@ -551,7 +551,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
           confirmLabel: _t('أغلق الباقات واحفظ', 'Close them and save'),
         );
         if (!ok || !mounted) return null;
-        return _persistPk(closePackages: true);
+        return await _persistPk(closePackages: true);
       }
       if (r == null && !quiet && mounted) {
         final e = fp.lastApiError;
