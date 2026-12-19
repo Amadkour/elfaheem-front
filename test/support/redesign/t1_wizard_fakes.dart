@@ -41,6 +41,8 @@ Map<String, dynamic> t1WizardCourseJson() => {
       'is_published': false,
       'expected_hours': 36.0,
       'delivery_mode': 'both',
+      'capacity_in_person': 20, // required since D-2470
+      'capacity_home': 2,
       'country_code': 'EG',
       'subject': {'id': 3, 'name_ar': 'الرياضيات', 'name_en': 'Mathematics'},
       'area': {'id': 6, 'name_ar': 'مدينة نصر', 'name_en': 'Nasr City', 'parent': {'id': 5, 'name_ar': 'القاهرة', 'name_en': 'Cairo', 'parent': null}},

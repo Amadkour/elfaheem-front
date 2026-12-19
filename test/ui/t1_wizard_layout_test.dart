@@ -206,7 +206,8 @@ void main() {
     await _next(t, CourseWizardStep.pricing.index);
     expect(find.byKey(const ValueKey('wizard.home_seal')), findsOneWidget, reason: 'the course says show_price_home');
     final sw = find.byKey(const ValueKey('wizard.price_home'));
-    await t.ensureVisible(sw);
+    await Scrollable.ensureVisible(t.element(sw), alignment: 0.5);
+    await t.pump(const Duration(milliseconds: 300));
     await t.tap(sw);
     await _settle(t, 4);
     final save = find.byKey(const ValueKey('wizard.save_edits'));
