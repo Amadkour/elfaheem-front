@@ -417,6 +417,10 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
         final name = await showRenameRoundSheet(context, r);
         if (name != null && mounted) await call(() => _api.renameRound(id, r.no, name), xw('xw_p6_arc_renamed'));
       case RoundAction.publish:
+        // the students see their marks at once; the parents are not told from here
+        final go = await appConfirm(context,
+            message: xwFill('xw_fix_publish_round_ask', {'round': r.name, 'n': xwCount(r.students, 'xw_p6_n_students')}), confirmLabel: xw('xw_act_publish_results'));
+        if (!go || !mounted) return;
         if (await publishResults(context, examId: id, round: no, done: xwFill('xw_p6_arc_published_done', {'round': r.name}), api: _api, onReview: () => ws.openTab?.call(WsTab.grading))) {
           await _changed();
         }
