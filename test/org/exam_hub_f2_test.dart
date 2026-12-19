@@ -585,7 +585,7 @@ void main() {
       await expectNoLayoutErrors(t, () => CreateDoneBody(title: 'A long exam title', place: 'Biology', lines: const [('Questions', '12'), ('Opens', 'Now')], onDone: () {}, onOpen: () {}, onFollow: () {}, onShare: () {}));
     });
 
-    // D-697: the first step is online or on paper; a remembered answer table means on paper, its layout chosen later
+    // D-697: the first step is online or on paper; the four choices are on it, the one of last time is the one selected
     testWidgets('the wizard opens on the How step with the last way preselected', (t) async {
       SharedPreferences.setMockInitialValues({'exam_create.answer.0': 'table'});
       final (sync, _, _, _) = _server();
@@ -593,8 +593,7 @@ void main() {
       await t.pumpWidget(layoutHost(ExamCreateWizard(sync: sync, initialPlan: p, initialStep: CreateStep.answer), scaffold: false, scale: 1));
       await t.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('create.answer.on_paper')), findsOneWidget);
-      expect((p.isPaper, p.layout), (true, null));
-      expect(p.answerBooklet, isFalse);
+      expect((p.isPaper, p.answer), (true, AnswerFormat.table));
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));
     });

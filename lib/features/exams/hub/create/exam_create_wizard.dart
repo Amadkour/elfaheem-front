@@ -195,6 +195,9 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   String? _templatesError;
   bool _justSent = false;
 
+  /// The teacher chose the bubble form by hand: it stays. Until then the form follows the number of questions.
+  late bool _templatePicked = _plan.template != null;
+
   // questions
   late bool _started = widget.page.startedQuestions ?? _plan.hasContent;
   String _genNotice = '';
@@ -229,10 +232,12 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   List<CreateStep> get _steps {
     final all = createSteps(_plan, whereNeeded: _whereNeeded, omrOn: _omrOn, identifiersOn: _identifiersOn, sharedOn: _sharedOn);
     final hasWhere = all.contains(CreateStep.where);
+    // no answer-sheet step to ask it in (`exam.answer_sheet` off): a form still missing after the first step has its own
+    final formStep = !all.contains(CreateStep.layout) && (_plan.template == null || _step == CreateStep.template);
     return [
       CreateStep.answer,
       for (final s in all)
-        if (s != CreateStep.answer && s != CreateStep.template && !(s == CreateStep.visibility && hasWhere)) s,
+        if (s != CreateStep.answer && (s != CreateStep.template || formStep) && !(s == CreateStep.visibility && hasWhere)) s,
       if (!all.contains(CreateStep.review)) CreateStep.review,
     ];
   }
@@ -329,6 +334,14 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     }).catchError((_) {});
     return null;
   }
+
+  /// Whatever changed (a question added, imported, removed; the layout), a form nobody picked still holds the questions.
+  @override
+  void setState(VoidCallback fn) => super.setState(() {
+        fn();
+        final all = _templates;
+        if (_plan.isBubble && !_templatePicked && all != null) _plan.template = refitTemplate(_plan, all);
+      });
 
   @override
   void initState() {
@@ -435,7 +448,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     if (!mounted) return;
     final last = got.answer;
     setState(() {
-      _lastAnswer = last;
+      _lastAnswer = rememberedAnswer(last, omrOn: _omrOn);
       _lastTemplate = got.templateId;
       _lastCopies = got.copies;
       _lastLayout = got.layout;
@@ -445,13 +458,14 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       if (got.idSource != null) _plan.idSource = got.idSource!;
       if (_plan.copies == null && got.copies != null) _plan.copies = got.copies;
       // only while the teacher has not answered yet
-      if (_plan.answer == null && last != null) _pickMode(createModeOf(last));
+      if (_plan.answer == null && _lastAnswer != null) _pickAnswer(_lastAnswer!);
     });
+    if (_step == CreateStep.answer && _plan.isBubble && _omrOn && _templates == null) unawaited(_loadTemplates());
   }
 
   void _enter(CreateStep s) {
     if (s == CreateStep.layout) _ensureLayout();
-    if ((s == CreateStep.answer || s == CreateStep.layout) && _plan.isBubble && _templates == null) _loadTemplates();
+    if (const {CreateStep.answer, CreateStep.layout, CreateStep.template}.contains(s) && _plan.isBubble && _templates == null) _loadTemplates();
     if (s == CreateStep.where || s == CreateStep.publish) unawaited(_loadScopeLists());
     if (s == CreateStep.publish && !_scopeOn) _loadSessions();    // with the scope on, the Where step asked it
     if (s == CreateStep.questions) unawaited(_followGen());
@@ -479,6 +493,13 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
 
   /// Online or on paper: every other answer is kept, so a sheet chosen earlier stays chosen on the way back.
   void _pickMode(AnswerFormat v) => _plan.setOffline(v != AnswerFormat.online);
+
+  /// T02: the four choices of the first step are the answer format itself; the layout step still refines it.
+  void _pickAnswer(AnswerFormat v) {
+    if (v == AnswerFormat.online) return _pickMode(v);
+    _layoutPicked = true;
+    _plan.setAnswer(v);
+  }
 
   /// The layout once the questions are known: kept while it still fits them, else the best fit (D-697). Without the
   /// answer-sheet step (`exam.answer_sheet` off) the best fit is taken as it is.
@@ -785,12 +806,14 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   }
 
   Future<void> _askLeave() async {
-    if (_busy) return;
+    if (await _mayLeave() && mounted) Navigator.of(context).pop();
+  }
+
+  /// Asks what to do with the work (save, keep, delete) and does it; true = the page may close.
+  Future<bool> _mayLeave() async {
+    if (_busy) return false;
     final hasDraft = _sync.examId != null;
-    if (!hasDraft && !_plan.hasContent) {
-      Navigator.of(context).pop();
-      return;
-    }
+    if (!hasDraft && !_plan.hasContent) return true;
     final (errors, perQ) = questionStepErrors(_plan);
     final canSave = errors.isEmpty && perQ.isEmpty;
     final pick = await showAppSheet<CreateLeave>(
@@ -798,28 +821,26 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         (ctx) => AppSheetContent(tone: AppTone.warning, icon: Icons.warning_amber_rounded, title: t('الخروج من إنشاء الاختبار؟', 'Leave this exam?'), children: [
               CreateLeaveBody(hasDraft: hasDraft, canSave: canSave, onPick: (v) => Navigator.pop(ctx, v), onStay: () => Navigator.pop(ctx)),
             ]));
-    if (pick == null || !mounted) return;
-    final nav = Navigator.of(context);
+    if (pick == null || !mounted) return false;
     switch (pick) {
       case CreateLeave.keep:
         if (canSave) await _sync.ensure(_plan);   // best effort: the draft keeps the latest answers
-        if (mounted) nav.pop();
+        return true;
       case CreateLeave.save:
-        if (await _syncDraft() && mounted) {
-          showAppNotice(t('حُفظ كمسودة في صفحة الاختبارات', 'Saved as a draft on the Exams page'));
-          nav.pop();
-        }
+        if (!await _syncDraft() || !mounted) return false;
+        showAppNotice(t('حُفظ كمسودة في صفحة الاختبارات', 'Saved as a draft on the Exams page'));
+        return true;
       case CreateLeave.delete:
         setState(() => _busy = true);
         final e = await _sync.discard();
-        if (!mounted) return;
+        if (!mounted) return false;
         setState(() {
           _busy = false;
           _error = e;
         });
-        if (e == null) nav.pop();
+        return e == null;
       case CreateLeave.discard:
-        nav.pop();
+        return true;
     }
   }
 
@@ -859,6 +880,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       final keep = usable.where((x) => x.id == tid).firstOrNull;
       // then the sheet of the previous bubble exam, if it still holds these questions
       final last = usable.where((x) => x.id == _lastTemplate && (x.questions <= 0 || x.questions >= _plan.questionCount)).firstOrNull;
+      _templatePicked = made != null && made.published || _templatePicked && keep != null;
       _plan.template = made != null && made.published ? made : (keep ?? last ?? recommendedTemplate(usable, _plan.questionCount));
       _plan.normalize();
     });
@@ -870,6 +892,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     if (!mounted || made == null) return;
     setState(() {
       _plan.template = made;
+      _templatePicked = true;
       _plan.bubbleForm = BubbleFormSource.imported;
       _plan.normalize();
     });
@@ -1216,7 +1239,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   /// «انسخ اختبارًا سابقًا»: pick an exam, make a draft copy of it (D-665), open it in the editor; the wizard is done.
   Future<void> _copyEarlier() async {
     final e = await pickExamToCopy(context);
-    if (e == null || !mounted) return;
+    if (e == null || !mounted || !await _mayLeave() || !mounted) return;   // the copy replaces this page: its work is asked about first
     setState(() => _busy = true);
     final r = await ExamDuplicateApi().duplicate(e.id);
     if (!mounted) return;
@@ -1260,6 +1283,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         CreateStep.where => _sharedOn ? t('اختر دورة واحدة على الأقل للمتابعة', 'Choose at least one course to continue') : t('اختر المكان للمتابعة', 'Choose a place to continue'),
         CreateStep.visibility => t('اختر دورة واحدة على الأقل للمتابعة', 'Choose at least one course to continue'),
         CreateStep.publish when !_plan.exam.isEntry && !_plan.audience.ready => t('أكمل «من يؤدي الاختبار؟» للمتابعة', 'Finish "Who can take it?" to continue'),
+        CreateStep.answer when _plan.isBubble && _omrOn => t('اختر ورقة معتمدة للمتابعة', 'Choose an approved sheet to continue'),
         CreateStep.answer => t('اختر طريقة الاختبار للمتابعة', 'Choose how the exam is taken to continue'),
         CreateStep.layout => t('اختر ورقة الإجابة للمتابعة', 'Choose the answer sheet to continue'),
         CreateStep.template => t('اختر ورقة معتمدة للمتابعة', 'Choose an approved sheet to continue'),
@@ -1280,13 +1304,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
               setState(() {
                 // leaving the "exam file" card: back to questions in the app, the file stays for the way back
                 if (_plan.exam.isFile && _plan.isElectronic) _plan.exam.source = QuickSource.questions;
-                if (v == AnswerFormat.online) {
-                  _pickMode(v);
-                } else {
-                  // T02: the four choices are the answer format itself; the layout step still refines it after the questions
-                  _layoutPicked = true;
-                  _plan.setAnswer(v);
-                }
+                _pickAnswer(v);
               });
               if (_plan.isBubble && _omrOn && _templates == null) unawaited(_loadTemplates());
             },
@@ -1457,6 +1475,19 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     }
   }
 
+  /// «اختر ورقة أكبر»: the smallest form with room for every question; from then on it follows them.
+  VoidCallback? _largerSheet() {
+    final x = largerTemplate(_plan, _templates ?? const []);
+    return x == null
+        ? null
+        : () => setState(() {
+              _templatePicked = false;
+              _plan.template = x;
+              _plan.bubbleForm = BubbleFormSource.template;
+              _plan.normalize();
+            });
+  }
+
   Widget _templateBody() {
     final check = bubbleCheckOf(_plan);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1469,6 +1500,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         error: _templatesError,
         selectedId: _plan.template?.id,
         onPick: (x) => setState(() {
+          _templatePicked = true;
           _plan.template = x;
           _plan.bubbleForm = BubbleFormSource.template;
           _plan.normalize();
@@ -1484,7 +1516,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         CreatePendingTemplates(items: _pending, justSent: _justSent),
       ],
       if (_plan.ownSheet) ...[const SizedBox(height: AppSpace.sm), const CreateOwnSheetNote()],
-      if (_plan.template != null && check.speaks) ...[const SizedBox(height: AppSpace.sm), CreateBubbleProblems(check: check)],
+      if (_plan.template != null && check.speaks) ...[const SizedBox(height: AppSpace.sm), CreateBubbleProblems(check: check, onLarger: _largerSheet())],
     ]);
   }
 
@@ -1532,7 +1564,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       ],
       if (_plan.answerBooklet) ...[const CreateTableRules(), const SizedBox(height: AppSpace.sm)],
       if (check.blocks) ...[
-        CreateBubbleProblems(check: check, onRemove: _removeNotHeld, onNormal: _usePaper, onEditor: _openEditor),
+        CreateBubbleProblems(check: check, onRemove: _removeNotHeld, onNormal: _usePaper, onEditor: _openEditor, onLarger: _largerSheet()),
         const SizedBox(height: AppSpace.xs),
       ],
       if (q.isFile) ...[

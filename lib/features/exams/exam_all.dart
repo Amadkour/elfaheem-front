@@ -24,6 +24,9 @@ const kAllExamsFeatureKey = 'exam.all_exams';
 /// How students sit the exam, as the list shows it.
 enum AllExamType { online, paper, file }
 
+/// Paper by its settings alone: a Quick exam made for paper. An attached file says nothing, it is also sat in the app.
+bool examPaperOnly(Map<String, dynamic> settings) => '${settings['mode'] ?? ''}' == 'offline';
+
 String allExamTypeLabel(AllExamType k) => switch (k) {
       AllExamType.online => t('إلكتروني', 'Online'),
       AllExamType.paper => t('ورقي', 'Paper'),
@@ -154,6 +157,13 @@ class AllExam {
     if (_settings['paper_file'] is Map) return AllExamType.file;
     if ('${_settings['mode'] ?? ''}' == 'offline') return AllExamType.paper;
     return AllExamType.online;
+  }
+
+  /// Nobody answers it in the app, as the server decides (`attempts.paper_only`): every section is a paper one; a list
+  /// row has no sections, its `settings.mode` says it. An attached exam file ([AllExamType.file]) may be either.
+  bool get onPaper {
+    final modes = [for (final s in asMapList(raw['sections'])) if (s['mode'] != null) '${s['mode']}'];
+    return modes.isEmpty ? examPaperOnly(_settings) : modes.every((m) => m == 'paper');
   }
 
   bool get draft => status == 'draft';

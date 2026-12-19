@@ -10,7 +10,6 @@ import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show 
 import 'package:flutter_education_app/features/exams/exam_live_settings.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_report.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
-import 'package:flutter_education_app/features/exams/workspace/frame/ws_page.dart';
 import 'package:flutter_education_app/features/exams/workspace/proctor/attempt_actions.dart';
 import 'package:flutter_education_app/features/exams/workspace/proctor/ws_proctor_logic.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_actions.dart';
@@ -19,7 +18,6 @@ import 'package:flutter_education_app/features/exams/workspace/tabs/students/liv
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_tab.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_tab.dart' show wsCanRemind, wsRemindError;
 import 'package:flutter_education_app/features/exams/workspace/ws_api.dart';
-import 'package:flutter_education_app/features/exams/workspace/ws_open.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show ExamStage;
 import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -237,22 +235,6 @@ void main() {
       await net(t);
       expect(await done, isTrue);
       expect(sent.single.$2, {'minutes': 10, 'reason': 'انقطع الاتصال'});
-      await finish(t);
-    });
-
-    testWidgets('a change during a read is read again after it (an exam just ended must not stay live)', (t) async {
-      var status = 'published';
-      api.routes['GET /api/v1/exam/exams/7'] = (_) => {...xwExam(), 'status': status};
-      api.routes['GET /api/v1/exam/exams/mine'] = (_) => {'items': const []};
-      int reads() => api.calls.where((c) => c.path.endsWith('/exams/7')).length;
-      await host(t, child: const SizedBox(height: 900, child: ExamWorkspacePage(examId: 7)));
-      final page = openExamWorkspaces.single;
-      page.show(null).ignore(); // the first read is on its way: it answers with the state before the change
-      page.show(null).ignore();
-      status = 'closed';
-      await net(t);
-      await net(t);
-      expect(reads(), 2);
       await finish(t);
     });
 

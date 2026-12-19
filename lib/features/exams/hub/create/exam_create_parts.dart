@@ -606,8 +606,11 @@ class CreateBubbleRules extends StatelessWidget {
 
 /// A bubble exam's questions that will not work, with the fix on the banner.
 class CreateBubbleProblems extends StatelessWidget {
-  const CreateBubbleProblems({super.key, required this.check, this.onRemove, this.onNormal, this.onEditor});
+  const CreateBubbleProblems({super.key, required this.check, this.onRemove, this.onNormal, this.onEditor, this.onLarger});
   final BubbleCheck check;
+
+  /// Takes a sheet with room for every question; null = there is none.
+  final VoidCallback? onLarger;
 
   /// Takes the questions a bubble cannot hold out of the exam.
   final VoidCallback? onRemove;
@@ -653,7 +656,8 @@ class CreateBubbleProblems extends StatelessWidget {
     }
     if (check.over > 0) {
       lines.add(row(t('الورقة تتسع لـ${questionsCountText(check.capacity ?? 0)} فقط. احذف ${questionsCountText(check.over)} أو اختر ورقة أكبر.',
-          'This sheet holds only ${questionsCountText(check.capacity ?? 0)}. Remove ${questionsCountText(check.over)} or choose a larger sheet.')));
+          'This sheet holds only ${questionsCountText(check.capacity ?? 0)}. Remove ${questionsCountText(check.over)} or choose a larger sheet.'),
+          actions: [if (onLarger != null) AppButton.ghost(key: const ValueKey('create.bubble.larger'), size: AppButtonSize.sm, onPressed: onLarger, label: xw('xw_fix_larger_sheet'))]));
     }
     if (check.choicesOver > 0) {
       // D-722: a warning before print, never a block: printing offers the ways out

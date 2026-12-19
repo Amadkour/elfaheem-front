@@ -567,13 +567,13 @@ class HubExamDetail extends StatelessWidget {
     final stage = hubStageOf(e, now: now);
     final run = hubRunState(e, now: now);
     final where = hubWhereText(e, course: course, org: org);
-    final came = e.type == AllExamType.online ? (g?.submitted ?? e.attempts) : (g?.papers ?? e.attempts);
+    final came = !e.onPaper ? (g?.submitted ?? e.attempts) : (g?.papers ?? e.attempts);
     final duration = e.durationMinutes ?? 0;
     final figures = [
       if (!e.draft)
         TeaFigure(
             value: g?.expected == null ? appNumber(came) : t('${appNumber(came)} من ${appNumber(g!.expected!)}', '${appNumber(came)} of ${appNumber(g.expected!)}'),
-            label: e.type == AllExamType.online ? t('سلّموا', 'Handed in') : t('ورقة مرفوعة', 'Papers in')),
+            label: !e.onPaper ? t('سلّموا', 'Handed in') : t('ورقة مرفوعة', 'Papers in')),
       TeaFigure(value: appNumber(e.questionCount), label: t('سؤال', 'Questions')),
       if (duration > 0) TeaFigure(value: t('${appNumber(duration)} د', '${appNumber(duration)} min'), label: t('المدة', 'Duration')),
     ];
@@ -618,7 +618,7 @@ class HubExamDetail extends StatelessWidget {
               if (run != ExamRunState.hidden && run != ExamRunState.paused)
                 ExamRunControlView(
                     state: run,
-                    paperOnly: e.type != AllExamType.online,
+                    paperOnly: e.onPaper,
                     busy: busy,
                     onPressed: () => onAction(run == ExamRunState.stopped ? HubAction.reopen : HubAction.stop)),
               if (e.questionCount > 0)

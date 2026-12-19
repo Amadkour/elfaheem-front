@@ -67,7 +67,39 @@ void main() {
     fake.reset();
     refuse = true;
     expect(await runWsPublish(view.exam, WsPublishPlan(scheduled: true, start: start, duration: 30)), isNotEmpty);
-    expect([for (final c in fake.calls) c.method], ['PUT']);
+    expect([for (final c in fake.calls) c.method], ['PUT', 'GET'], reason: 'a refusal reads the exam again');
+  });
+
+  test('a publish that fails after the times were saved: the retry carries the new version, «الآن» clears the saved start', () async {
+    final d = wsExamView(wsExam(ExamStage.draft))!.exam;
+    // a server that keeps its state: it refuses an old version and the first publish
+    var version = 3, publishes = 0;
+    Object? startsAt;
+    final puts = <Map>[];
+    Map<String, dynamic> exam() => {...wsExam(ExamStage.draft), 'version': version, 'starts_at': startsAt};
+    final fake = FakeApi({
+      'GET /api/v1/exam/exams/7': (_) => exam(),
+      'PUT /api/v1/exam/exams/7/live-settings': (o) {
+        final b = o.data as Map;
+        puts.add(b);
+        if (b['expected_version'] != version) return const FakeResponse(409, {'detail': {'code': 'stale_version', 'message': 'x'}});
+        if (b.containsKey('starts_at')) startsAt = b['starts_at'];
+        version++;
+        return wsLiveSettings(status: 'draft', over: {'version': version, 'starts_at': startsAt, 'ends_at': null, 'duration_minutes': 30});
+      },
+      'POST /api/v1/exam/exams/7/publish': (_) =>
+          ++publishes < 3 ? const FakeResponse(422, {'detail': {'code': 'policy_x', 'message': 'x'}}) : {...exam(), 'status': 'published'},
+    }, latency: Duration.zero)
+      ..install();
+    addTearDown(fake.uninstall);
+    final later = WsPublishPlan(scheduled: true, start: start, duration: 30);
+    expect(await runWsPublish(d, later), isNotNull);
+    expect(await runWsPublish(d, later), isNotNull, reason: 'refused by the publish, not by a stale version');
+    expect(puts, hasLength(1), reason: 'the times are already right');
+    expect(startsAt, isNotNull);
+    expect(await runWsPublish(d, const WsPublishPlan(duration: 30)), isNull);
+    expect(startsAt, isNull, reason: 'sent now: no start is left behind');
+    expect(puts.last['expected_version'], 4);
   });
 
   test('moving the window keeps its length; model answers are counted', () {

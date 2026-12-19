@@ -21,13 +21,15 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t;
-import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam, AllExamType;
+import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam, examPaperOnly;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart'
     show ExamAction, ExamAuthoringApi, examActionConfirmText, examActionLabel, parseEngineUtc;
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show pickEngineDateTime;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult, engineFailText;
 import 'package:flutter_education_app/features/exams/exam_rounds.dart';
 import 'package:flutter_education_app/features/exams/hub/tea_sections.dart' show TeaBanner;
+
+export 'package:flutter_education_app/features/exams/exam_all.dart' show examPaperOnly;
 
 // ───────────────────────────── the state ─────────────────────────────
 
@@ -77,7 +79,7 @@ class ExamRunInfo {
       title: e.displayTitle,
       status: e.status,
       endsAt: e.endsAt,
-      paperOnly: e.type != AllExamType.online,
+      paperOnly: e.onPaper,
       paused: e.paused != null,
       pausedAt: e.paused?.at,
       pauseNote: e.paused?.note ?? '',
@@ -92,7 +94,7 @@ class ExamRunInfo {
   final String status;
   final DateTime? endsAt;
 
-  /// Paper or an attached exam file: nobody sits it in the app, so it keeps today's plain close / reopen, no pause.
+  /// On paper: nobody sits it in the app, so it keeps today's plain close / reopen, no pause.
   final bool paperOnly;
 
   /// Stopped for a while (`paused: {at, note, waiting}` on the exam dict).
@@ -111,8 +113,6 @@ class ExamRunInfo {
 /// The pause is offered: kill switch `exam.pause` on.
 bool examPauseOn() => !AppConfig.disableList.contains(kExamPauseFeatureKey);
 
-/// `settings.mode == offline` (paper) or an attached exam file.
-bool examPaperOnly(Map<String, dynamic> settings) => settings['paper_file'] is Map || '${settings['mode'] ?? ''}' == 'offline';
 
 /// Which face the one control shows.
 enum ExamRunState { hidden, running, paused, stopped }
@@ -262,7 +262,7 @@ Future<bool> runExamStop(BuildContext context, ExamRunInfo e,
     {ExamRoundsApi? api, VoidCallback? onChanged, ValueChanged<bool>? onBusy, Future<ExamStopChoice?> Function(BuildContext context)? ask}) async {
   final rounds = api ?? ExamRoundsApi();
   var choice = const ExamStopChoice();
-  if (e.paperOnly) {
+  if (e.paperOnly && ask == null) {
     final ok = await appConfirm(context, message: examActionConfirmText(ExamAction.close), confirmLabel: examActionLabel(ExamAction.close), danger: true);
     if (!ok) return false;
   } else {

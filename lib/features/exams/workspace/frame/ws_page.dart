@@ -7,7 +7,7 @@
 //   wsMergeRow(exam, row)    what `GET /exams/{id}` does not say, kept from the list's row
 //
 // Requests on opening: the exam, then the roster (a draft and a scheduled exam) or the list's row (any later stage, for
-// the marking counts): 2 with a row, 3 at most without one (test/perf/exams_tab_requests_test.dart).
+// the marking counts, on a server whose exam does not carry them): 1 or 2, 3 at most on that older one (test/perf/exams_tab_requests_test.dart).
 library;
 
 import 'dart:async';
@@ -47,6 +47,21 @@ Map<String, dynamic> wsMergeRow(Map<String, dynamic> exam, Map<String, dynamic>?
       if (exam['sections'] is List) 'question_count': ExamView.fromJson(exam).questionCount,
     };
 
+/// The page's facts from the exam ([exam], null before it is read) and the list's [row]. The exam's own `can_manage` and
+/// `grading` win. With neither said by anyone (a grading assistant whose list has no such row) the person is NOT taken
+/// for a manager and the marking is unknown ([ExamWsFacts.unsure]); only a manager can read a draft, and a personal
+/// exam without a course has nobody else.
+ExamWsFacts? wsFactsOf(Map<String, dynamic>? exam, Map<String, dynamic>? row) {
+  if (exam == null) return row == null ? null : ExamWsFacts.fromJson(row);
+  final raw = wsMergeRow(exam, row);
+  final draft = raw['status'] == 'draft';
+  final own = raw['org_id'] == null && raw['course_id'] == null;
+  if (row == null && !raw.containsKey('can_manage')) raw['can_manage'] = draft || own;
+  final view = draft ? wsExamView(exam) : null;
+  return ExamWsFacts.fromJson(raw,
+      missingAnswers: view == null ? null : wsMissingAnswers(view), unsure: row == null && !draft && raw['grading'] == null);
+}
+
 class ExamWorkspacePage extends StatefulWidget {
   const ExamWorkspacePage({super.key, required this.examId, this.row, this.course, this.tab, this.round, this.api, this.wsApi});
   final int examId;
@@ -83,6 +98,12 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> implements OpenEx
   /// The home course's name: the list gives it, an address does not.
   late String _course = widget.course ?? '';
   Future<void>? _loading;
+
+  /// A refresh was asked for while one was loading: what that one read may be older than the change.
+  bool _again = false;
+
+  /// The list's row was asked for (found or not).
+  bool _rowAsked = false;
 
   @override
   void initState() {
@@ -146,25 +167,22 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> implements OpenEx
     return kind == kExamSettingsEventKind || (kind == 'exam_board' && f != null && !examStageRunning(examStageOf(f)));
   }
 
+  /// The exam said itself what the list's row says (D-2849): the row is not asked for.
+  bool get _complete => const ['can_manage', 'grading', 'attempts'].every((k) => _exam?[k] != null);
+
+  /// Null until the exam can be drawn truthfully: one opened from a link waits for the row that says who the reader is.
   ExamWsFacts? get _facts {
-    final exam = _exam;
-    if (exam == null) return _row == null ? null : ExamWsFacts.fromJson(_row!);
-    final view = exam['status'] == 'draft' ? wsExamView(exam) : null;
-    return ExamWsFacts.fromJson(wsMergeRow(exam, _row), missingAnswers: view == null ? null : wsMissingAnswers(view));
+    final f = wsFactsOf(_exam, _row);
+    final said = _row != null || _rowAsked || f == null || f.draft || _complete;
+    return said ? f : null;
   }
 
-  /// One read at a time. A refresh asked for during a read gets its own read after it: the running one may have
-  /// asked the server before the change (ending the exam would leave the page on «live»).
   Future<void> _refresh() {
-    final running = _loading;
-    if (running == null) return _loading = _loadAll();
-    _again = true;
-    return running;
+    if (_loading != null) _again = true;
+    return _loading ??= _run();
   }
 
-  bool _again = false;
-
-  Future<void> _loadAll() async {
+  Future<void> _run() async {
     try {
       do {
         _again = false;
@@ -186,9 +204,12 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> implements OpenEx
     });
     _followBoard();
     unawaited(_nameCourse());
-    final stage = examStageOf(_facts!);
+    final stage = examStageOf(wsFactsOf(_exam, _row)!);
     final roster = stage == ExamStage.draft || stage == ExamStage.scheduled;
-    await Future.wait([if (roster) _loadBoard(), if (!roster || firstBare) _loadRow()]);
+    await Future.wait([if (roster) _loadBoard(), if (!_complete && (!roster || firstBare)) _loadRow()]);
+    if (!mounted) return;
+    if (!_rowAsked) setState(() => _rowAsked = true);
+    _followBoard();
   }
 
   Future<void> _nameCourse() async {
@@ -207,7 +228,7 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> implements OpenEx
     });
   }
 
-  /// The marking counts live in the list's row only.
+  /// An older server: the marking counts live in the list's row only.
   Future<void> _loadRow() async {
     final e = AllExam(_exam!);
     final r = await _api.myExams(orgIds: [?e.orgId], courseIds: [?e.courseId]);
@@ -287,7 +308,7 @@ List<ExamWsChip> wsHeaderChips(ExamWsFacts f, {String? course}) {
         },
         xw('xw_type_${e.type.name}')),
     if (e.durationMinutes != null) ExamWsChip(Icons.schedule_rounded, xwCount(e.durationMinutes!, 'xw_n_minutes_plain')),
-    if (!f.paper && (e.proctored || const {'standard', 'strict'}.contains(hall)))
+    if (!f.paper && (e.proctored || const {'standard', 'strict', 'custom'}.contains(hall)))
       ExamWsChip(Icons.verified_user_outlined, xw(const {'standard', 'strict'}.contains(hall) ? 'xw_proctor_$hall' : 'xw_proctor_on')),
   ];
 }
@@ -331,6 +352,9 @@ class ExamWorkspaceView extends StatelessWidget {
         final phone = box.maxWidth < kWsPhoneBelow;
         final f = ws.facts;
         final now = wsNowCard(context, ws, onAction);
+        final offered = examStateButton(ws.stage);
+        // printing the papers is the manager's
+        final state = offered == WsAction.print && !f.exam.canManage ? null : offered;
         final body = wsBodyOf(tab, ws);
         final hint = tab == WsTab.students || wsTabReady(tab, ws) ? null : examTabHint(tab, ws.stage);
         final gap = phone ? AppSpace.gapSm : AppSpace.gapMd;
@@ -355,8 +379,8 @@ class ExamWorkspaceView extends StatelessWidget {
                     title: f.title,
                     stage: ws.stage,
                     chips: wsHeaderChips(f, course: ws.course),
-                    stateButton: examStateButton(ws.stage),
-                    onState: () => onAction(examStateButton(ws.stage)!),
+                    stateButton: state,
+                    onState: () => onAction(state!),
                     onSettings: f.exam.canManage ? () => ws.openSheet(WsSheet.settings) : null,
                     menu: [
                       if (f.exam.canManage)
