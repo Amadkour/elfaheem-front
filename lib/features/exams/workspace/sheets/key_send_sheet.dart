@@ -236,16 +236,22 @@ class _KeySendPanelState extends State<KeySendPanel> {
                             Icon(on ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
                                 size: AppIconSize.lg, color: on ? c.primary : (p.graded ? c.textMedium : c.divider)),
                             AppSpace.gapXs,
+                            // the state goes under a name that leaves it no room
                             Expanded(
-                                child: Text(p.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppType.row(context).copyWith(color: p.graded ? null : c.textMedium))),
-                            if (!p.graded || p.sent) ...[
-                              AppSpace.gapXs,
-                              Text(xw(p.sent ? 'xw_p6_key_sent' : 'xw_p6_waiting'),
-                                  style: AppType.meta(context).copyWith(color: p.sent ? c.kit.ok.ink : c.textMedium)),
-                            ],
+                              child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: AppSpace.xs,
+                                  children: [
+                                    Text(p.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppType.row(context).copyWith(color: p.graded ? null : c.textMedium)),
+                                    if (!p.graded || p.sent)
+                                      Text(xw(p.sent ? 'xw_p6_key_sent' : 'xw_p6_waiting'),
+                                          style: AppType.meta(context).copyWith(color: p.sent ? c.kit.ok.ink : c.textMedium)),
+                                  ]),
+                            ),
                           ]),
                         ),
                       ),
