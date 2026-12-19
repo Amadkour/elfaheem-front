@@ -17,6 +17,8 @@ import 'package:flutter_education_app/features/exams/hub/create/exam_create_logi
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart' show ProctorLimits;
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings_form.dart' show ProctorPresetCards;
 import '../tea_sections.dart';
+import 'package:flutter_education_app/features/exams/hub/create/create_other_ways.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 
 /// From this width the summary is a rail beside the step.
 const createRailFrom = 960.0;
@@ -343,7 +345,7 @@ IconData answerFormatIcon(AnswerFormat f) => switch (f) {
 /// How the exam is taken (Tea2Exams how): a card per way, two to a row, each glyph in its tone. An uploaded exam file is
 /// a way of its own here ([onFile]): students open it in the app and hand their answer in.
 class CreateAnswerBody extends StatelessWidget {
-  const CreateAnswerBody({super.key, required this.formats, required this.value, required this.onPick, this.lastUsed, this.file = false, this.onFile, this.onMarks});
+  const CreateAnswerBody({super.key, required this.formats, required this.value, required this.onPick, this.lastUsed, this.file = false, this.onFile, this.onMarks, this.onCopy, this.below});
   final List<AnswerFormat> formats;
   final AnswerFormat? value;
   final ValueChanged<AnswerFormat> onPick;
@@ -358,47 +360,39 @@ class CreateAnswerBody extends StatelessWidget {
   /// "Marks from Excel": an exam held outside, only its marks come in (null = no course, or its switch is off).
   final VoidCallback? onMarks;
 
+  /// "Copy an earlier exam" (the duplicate picker).
+  final VoidCallback? onCopy;
+
+  /// Under the cards: the bubble form once a bubble sheet is picked.
+  final Widget? below;
+
   static const double _tall = 140;
 
   @override
   Widget build(BuildContext context) {
     final kit = context.colors.kit;
-    return TeaGrid(min: 240, children: [
-      for (final f in formats)
-        TeaOption(
-          key: ValueKey('create.answer.${answerFormatKey(f)}'),
-          minHeight: _tall,
-          icon: answerFormatIcon(f),
-          tone: f == AnswerFormat.online ? AppAreaScope.of(context).tone : kit.warmTone,
-          title: answerFormatLabel(f),
-          hint: answerFormatHint(f),
-          selected: value == f && !(file && f == AnswerFormat.online),
-          badge: f == lastUsed ? TeaTag(t('آخر اختيار', 'Last used'), tone: kit.primaryTone) : null,
-          onTap: () => onPick(f),
-        ),
-      if (onFile != null)
-        TeaOption(
-          key: const ValueKey('create.answer.file'),
-          minHeight: _tall,
-          icon: Icons.description_outlined,
-          tone: kit.accent(AppAccent.sun),
-          title: t('ملف امتحان', 'Exam file'),
-          hint: t('ترفع ملفاً ويرفع الطالب إجابته', 'You upload a file and the student uploads the answer'),
-          selected: file,
-          onTap: onFile,
-        ),
-      if (onMarks != null)
-        TeaOption(
-          key: const ValueKey('create.answer.marks'),
-          minHeight: _tall,
-          check: false,
-          icon: Icons.table_chart_outlined,
-          tone: kit.ok,
-          title: t('درجات من Excel', 'Marks from Excel'),
-          hint: t('اختبار أُجري خارج التطبيق وتريد إدخال درجاته', 'An exam held outside the app whose marks you want to enter'),
-          selected: false,
-          onTap: onMarks,
-        ),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TeaGrid(min: 240, children: [
+        for (final f in formats)
+          TeaOption(
+            key: ValueKey('create.answer.${answerFormatKey(f)}'),
+            minHeight: _tall,
+            icon: answerFormatIcon(f),
+            tone: f == AnswerFormat.online ? AppAreaScope.of(context).tone : kit.warmTone,
+            title: answerFormatLabel(f),
+            hint: answerFormatHint(f),
+            selected: value == f && !(file && f == AnswerFormat.online),
+            badge: f == lastUsed
+                ? TeaTag(t('آخر اختيار', 'Last used'), tone: kit.primaryTone)
+                : (f == AnswerFormat.online && lastUsed == null ? TeaTag(xw('xw_p7_most_used'), tone: kit.primaryTone) : null),
+            onTap: () => onPick(f),
+          ),
+      ]),
+      if (below != null) ...[const SizedBox(height: AppSpace.md), below!],
+      if (onFile != null || onMarks != null || onCopy != null) ...[
+        const SizedBox(height: AppSpace.md),
+        CreateOtherWays(onFile: onFile, onMarks: onMarks, onCopy: onCopy, fileSelected: file),
+      ],
     ]);
   }
 }
