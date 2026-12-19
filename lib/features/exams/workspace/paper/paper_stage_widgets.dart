@@ -106,7 +106,7 @@ class _RosterRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
         // a narrow card puts the status under the name instead of squeezing both
         child: LayoutBuilder(
-          builder: (context, box) => box.maxWidth < 420
+          builder: (context, box) => box.maxWidth < (AppWidth.chip + AppTouch.min * 2.5) * MediaQuery.textScalerOf(context).scale(1)
               ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   avatar,
                   const SizedBox(width: AppSpace.sm),

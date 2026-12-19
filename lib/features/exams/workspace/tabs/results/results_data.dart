@@ -277,9 +277,11 @@ List<ResultBand> resultBands(ResultStats s, {double passing = 50}) {
     count[_bandCuts.lastIndexWhere((x) => e.percent! >= x).clamp(0, _bandCuts.length - 1)]++;
   }
   int from(int i) => (_bandCuts[i] * max / 100).ceil();
+  // one mark wide (an exam out of 10): the mark alone
+  String span(int a, int b) => a == b ? '$a' : '$a–$b';
   return [
     for (var i = 0; i < _bandCuts.length; i++)
-      ResultBand('${from(i)}–${i == _bandCuts.length - 1 ? max.round() : from(i + 1) - 1}', count[i],
+      ResultBand(span(from(i), i == _bandCuts.length - 1 ? max.round() : from(i + 1) - 1), count[i],
           failing: (i == _bandCuts.length - 1 ? 101 : _bandCuts[i + 1]) <= passing),
   ];
 }

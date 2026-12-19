@@ -1,7 +1,7 @@
 // The exam workspace's kit (exams redesign P0, DESIGN.md §2 / §6, pictures in D:/platform/EXAMS_REDESIGN/png/).
 // Plain-value widgets only: no provider, no call, so every package and the layout harness can pump them.
 //
-//   examStageTone(context, stage)   THE colour map (pill, glyph, stepper): draft grey · scheduled sky · live red ·
+//   examStageTone(context, stage)   THE colour map (pill, glyph, stepper): draft grey · scheduled sky · live red · paused sun ·
 //                                   grading sun · results mint · finished petrol tint · paper orange
 //   ExamStatePill(stage:)           the dot + word pill
 //   ExamStepper(steps:)             the five fixed steps over the roadmap's node model (`AppRoadmapNode` +
@@ -43,8 +43,8 @@ KitTone examStageTone(BuildContext context, ExamStage s) {
   return switch (s) {
     ExamStage.draft => KitTone(c.textMedium, kit.track, c.textMedium),
     ExamStage.scheduled => kit.accent(AppAccent.sky),
-    ExamStage.live || ExamStage.paused => kit.live,
-    ExamStage.grading => kit.accent(AppAccent.sun),
+    ExamStage.live => kit.live,
+    ExamStage.paused || ExamStage.grading => kit.accent(AppAccent.sun),
     ExamStage.results => kit.ok,
     ExamStage.finished => kit.primaryTone,
     ExamStage.printing || ExamStage.sat => kit.warmTone,
@@ -90,7 +90,10 @@ class ExamStatePill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
         decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle)),
+          if (stage == ExamStage.paused)
+            Icon(Icons.pause_rounded, size: AppIconSize.sm, color: appInkOn(context, tone.ink, tone.tint))
+          else
+            Container(width: AppSpace.xs, height: AppSpace.xs, decoration: BoxDecoration(color: tone.color, shape: BoxShape.circle)),
           const SizedBox(width: AppSpace.xxs + AppSpace.hair),
           Flexible(
             child: Text(text,
@@ -172,9 +175,10 @@ class _StepCell extends StatelessWidget {
         border = c.primary;
         mark = Icon(Icons.check_rounded, size: AppIconSize.sm, color: appInkOnFill(context, c.primary));
       case WsStepState.current:
-        fill = kit.hot;
-        border = kit.hot;
-        mark = Text(appNumber(number), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInkOnFill(context, kit.hot)));
+        // the bright end of the orange button, with a wash of it around
+        fill = kit.hotB;
+        border = kit.hotB;
+        mark = Text(appNumber(number), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: kit.hotFg));
       case WsStepState.todo:
         fill = c.cardBg;
         border = c.divider;
@@ -197,7 +201,7 @@ class _StepCell extends StatelessWidget {
               width: ExamStepper._dot,
               height: ExamStepper._dot,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: fill, shape: BoxShape.circle, border: Border.all(color: border, width: AppBorder.strong)),
+              decoration: BoxDecoration(color: fill, shape: BoxShape.circle, border: Border.all(color: border, width: AppBorder.strong), boxShadow: step.state == WsStepState.current ? [BoxShadow(color: kit.warmTone.tint, spreadRadius: AppSpace.xxs)] : null),
               child: mark,
             ),
             line(lineOut),
@@ -220,7 +224,7 @@ class _StepCell extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.hair),
             child: Text(step.line!,
                 textAlign: TextAlign.center,
-                maxLines: 2,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: AppType.meta(context).copyWith(color: c.textMedium)),
           ),
@@ -451,8 +455,11 @@ class ExamWsHeader extends StatelessWidget {
         ...menu,
       ];
       final more = _MoreMenu(items: items, onSelected: onMenu);
+      // T03 – T07: the page's name on a wide page; the app bar's line on a phone
       final titleText = Text(title,
-          maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context).copyWith(color: c.textDark));
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: (phone ? AppType.pageTitle(context) : AppType.display(context)).copyWith(color: c.textDark));
       final chipWrap = chips.isEmpty
           ? null
           : Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final ch in chips) _Chip(chip: ch)]);
@@ -533,7 +540,15 @@ class _MoreMenu extends StatelessWidget {
       key: const ValueKey('xw.header.more'),
       tooltip: xw('xw_more'),
       position: PopupMenuPosition.under,
-      icon: Icon(Icons.more_horiz_rounded, color: c.textDark),
+      padding: EdgeInsets.zero,
+      // the same round plate as the buttons beside it (AppIconButton)
+      icon: Container(
+        width: AppDashSize.glyph,
+        height: AppDashSize.glyph,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: c.cardBg, shape: BoxShape.circle, border: Border.all(color: c.kit.line, width: AppBorder.strong)),
+        child: Icon(Icons.more_horiz_rounded, size: AppIconSize.md, color: c.textMedium),
+      ),
       onSelected: onSelected,
       itemBuilder: (_) => [
         for (final m in items)

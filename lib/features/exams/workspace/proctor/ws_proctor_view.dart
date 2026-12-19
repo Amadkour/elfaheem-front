@@ -102,7 +102,7 @@ class WsProctorView extends StatelessWidget {
 
   Widget _head(BuildContext context, bool phone) {
     final c = context.colors;
-    final title = Text(xw('xw_p4_report'), style: AppType.pageTitle(context).copyWith(color: c.textDark));
+    final title = Text(xw('xw_p4_report'), style: (phone ? AppType.pageTitle(context) : AppType.display(context)).copyWith(color: c.textDark));
     final tags = [
       if (stage != null) ExamStatePill(stage: stage!),
       if (options != null)
