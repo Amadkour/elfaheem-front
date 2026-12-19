@@ -73,12 +73,12 @@ void main() {
       final all = groupAnswers(items(mockupAnswers()), {507: 7, 512: 12});
       expect(answerGroupLine(all[0], .95), '٨ إجابات · ٥ منها اقتراحها بثقة عالية');
       expect(answerGroupLine(all[1], .95), '٤ إجابات · اقتراحات جاهزة');
-      expect(answerGroupLine(groupAnswers(items([answer(1, 5, score: null, state: 'needs_review')])).single, .95), 'إجابة واحدة · ضع الدرجة بنفسك');
+      expect(answerGroupLine(groupAnswers(items([answer(1, 5, score: null, state: 'needs_review')])).single, .95), 'إجابة وحدة · حط الدرجة بنفسك');
     });
 
     test('appeals name the question and who asked', () {
       expect(appealFrom(['مريم خالد', 'كريم فؤاد']), 'من مريم خالد وكريم فؤاد');
-      expect(appealFrom(['مريم', 'كريم', 'عمر', 'ليلى']), 'من مريم و٣ طلاب آخرين');
+      expect(appealFrom(['مريم', 'كريم', 'عمر', 'ليلى']), 'من مريم و٣ طلاب ثانيين');
       expect(appealFrom([]), '');
     });
   });
@@ -86,22 +86,22 @@ void main() {
   group('the now sentence', () {
     test('mixed: the share the machine graded, then what is left', () {
       final n = gradingNow(GradingTotals.of({'none': 224, 'proposed': 12, 'reviewed': 19}), essays: true, proposals: true);
-      expect(n.title, 'صُحّح ٨٨٪ آليًا، وبقيت ١٢ إجابة مقالية تنتظرك');
-      expect((n.step, n.label), (GradingStep.reviewAnswers, 'راجِع الـ١٢ إجابة'));
+      expect(n.title, 'تصحّح ٨٨٪ آليًا، وبقيت ١٢ إجابة مقالية تنتظرك');
+      expect((n.step, n.label), (GradingStep.reviewAnswers, 'راجع الـ١٢ إجابة'));
     });
 
     test('an all-objective exam says plainly that everything was graded automatically', () {
       final n = gradingNow(GradingTotals.of({'none': 680}, rows([for (var i = 1; i <= 34; i++) attempt(i, score: 15)])));
-      expect(n.title, 'صُحّح الاختبار كله آليًا، ولا شيء ينتظرك');
+      expect(n.title, 'الاختبار كله تصحّح آليًا، وما فيه شي ينتظرك');
       expect(n.line, contains('٦٨٠ إجابة'));
-      expect(n.line, contains('٣٤ طالبًا'));
+      expect(n.line, contains('٣٤ طالب'));
       expect(n.step, GradingStep.results);
     });
 
     test('nothing left but appeals', () {
       final n = gradingNow(GradingTotals.of({'none': 10, 'reviewed': 5}), appeals: 2);
-      expect((n.step, n.label), (GradingStep.appeals, 'راجِع التظلّمين'));
-      expect(n.line, contains('وبقي تظلّمان'));
+      expect((n.step, n.label), (GradingStep.appeals, 'راجع التظلّمين'));
+      expect(n.line, contains('وبقي تظلّمين'));
     });
 
     test('paper: the readings come before the written answers; nothing scanned asks for the photos', () {
@@ -111,7 +111,7 @@ void main() {
           unmatchedPages: 1);
       expect((scans.readings.length, scans.unmatched, scans.retakes, scans.waiting), (1, 2, 3, 6));
       final n = gradingNow(GradingTotals.of({'none': 300, 'proposed': 4}), paper: true, scans: scans);
-      expect(n.title, 'قُرئت ٥٠ ورقة، وبقيت ٦ قراءات تحتاج قرارك');
+      expect(n.title, 'انقرت ٥٠ ورقة، وبقيت ٦ قراءات تحتاج قرارك');
       expect(n.step, GradingStep.reviewScans);
       expect(gradingNow(const GradingTotals(), paper: true).step, GradingStep.scanPapers);
     });
@@ -119,7 +119,7 @@ void main() {
     test('everything with the grader: no button, nobody is asked yet', () {
       final n = gradingNow(GradingTotals.of({'none': 5, 'queued': 3}));
       expect(n.step, isNull);
-      expect(n.title, 'المصحّح الذكي يقرأ ٣ إجابات الآن');
+      expect(n.title, 'المصحّح الذكي يقرأ ٣ إجابات الحين');
     });
   });
 

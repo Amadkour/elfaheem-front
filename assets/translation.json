@@ -35460,7 +35460,7 @@
   "xw_p5_from_one": {"en": "From {a}", "ar": "من {a}"},
   "xw_p5_from_two": {"en": "From {a} and {b}", "ar": "من {a} و{b}"},
   "xw_p5_from_many": {"en": "From {a} and {n}", "ar": "من {a} و{n}"},
-  "xw_p5_n_others": {"en": "1 other|{n} others", "ar": "طالب ثاني|طالبين غيره|{n} طلاب غيره|{n} طالب غيره"},
+  "xw_p5_n_others": {"en": "1 other|{n} others", "ar": "طالب ثاني|طالبين ثانيين|{n} طلاب ثانيين|{n} طالب ثاني"},
   "xw_p5_all_appeals": {"en": "All appeals", "ar": "سجلّ التظلّمات"},
   "xw_p5_student_n": {"en": "Student #{n}", "ar": "الطالب رقم {n}"},
   "xw_p5_answer_of": {"en": "Answer by {name}", "ar": "إجابة {name}"},

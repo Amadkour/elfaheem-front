@@ -111,7 +111,7 @@ void main() {
 
     test('what is recorded, and the export', () {
       final o = ProctorOptions.fromJson(((xwExam()['settings'] as Map)['proctoring']));
-      expect(proctorWatched(o), 'مغادرة الصفحة، الكاميرا');
+      expect(proctorWatched(o), 'الخروج من الصفحة، الكاميرا');
       final e = proctorExport(items, (id) => xwNames[id] ?? '$id', examTitle: 'x', rounds: false);
       expect(e.rows.length, 62);
       expect(e.rows.first['student'], 'سارة محمود');
@@ -229,12 +229,12 @@ void main() {
       await t.tap(find.byKey(const ValueKey('xw.p4.act.ok')), warnIfMissed: false);
       await settle(t);
       expect(sent, isEmpty);
-      await t.tap(find.text('انقطع الاتصال'));
+      await t.tap(find.text('انقطع النت'));
       await settle(t);
       await t.tap(find.byKey(const ValueKey('xw.p4.act.ok')));
       await net(t);
       expect(await done, isTrue);
-      expect(sent.single.$2, {'minutes': 10, 'reason': 'انقطع الاتصال'});
+      expect(sent.single.$2, {'minutes': 10, 'reason': 'انقطع النت'});
       await finish(t);
     });
 

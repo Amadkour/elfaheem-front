@@ -148,7 +148,7 @@ void main() {
               const AnswerPair(answer: '(أ) ص = ٢^س', model: '(ب) ص = (½)^س', tone: AnswerTone.wrong, initialView: AnswerPairView.model),
             ]),
         act: (tester) async {
-          final tab = find.text('معًا');
+          final tab = find.text('مع بعض');
           if (tab.evaluate().isNotEmpty) await tester.tap(tab.first, warnIfMissed: false);
         });
   });

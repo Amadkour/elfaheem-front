@@ -113,7 +113,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 80));
     }
     expect(find.byKey(const ValueKey('xw.key.send')), findsOneWidget);
-    expect(find.text('أرسل إلى ١٢ طالبًا'), findsOneWidget);
+    expect(find.text('أرسل لـ ١٢ طالب'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
     fake.uninstall();

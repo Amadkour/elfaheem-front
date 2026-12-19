@@ -68,8 +68,8 @@ void main() {
     KeySendPick? pick;
     await t.pumpWidget(layoutHost(opener(KeySendPanel(subtitle: 'x', people: people), (v) => pick = v as KeySendPick?), scale: 1));
     await open(t);
-    expect(find.text('يصل إلى ١٠ طلاب الآن. وطالبان بعد تصحيح ورقتيهما.'), findsOneWidget);
-    await t.tap(find.text('أرسل إلى ١٠ طلاب'));
+    expect(find.text('يوصل لـ ١٠ طلاب الحين. وطالبين بعد ما تتصحّح أوراقهم.'), findsOneWidget);
+    await t.tap(find.text('أرسل لـ ١٠ طلاب'));
     await t.pump(const Duration(seconds: 1));
     expect(pick!.all, isTrue);
     expect(pick!.explain, isTrue);
@@ -83,7 +83,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
     await t.tap(find.byKey(const ValueKey('xw.key.person.103')));
     await t.pump();
-    await t.tap(find.text('أرسل إلى طالب واحد'));
+    await t.tap(find.text('أرسل لطالب واحد'));
     await t.pump(const Duration(seconds: 1));
     expect(pick!.attemptIds, [103]);
   });

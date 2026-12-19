@@ -114,10 +114,10 @@ void main() {
     expect(wsFieldLock(live, g, 'starts_at'), contains('بدأ الاختبار'));
     expect(wsFieldLock(live, g, 'ends_at'), isNull);
     final paused = wsSample(ExamStage.paused).guards;
-    expect(wsFieldLock(live, paused, 'duration_minutes'), 'بعد الاستئناف');
+    expect(wsFieldLock(live, paused, 'duration_minutes'), 'بعد ما تكمّله');
     final closed = LiveSettings.fromJson(wsLiveSettings(status: 'closed'));
     final after = wsSample(ExamStage.results).guards;
-    expect(wsFieldLock(closed, after, 'passcode'), contains('مغلق'));
+    expect(wsFieldLock(closed, after, 'passcode'), contains('مقفل'));
     expect(wsFieldLock(closed, after, 'results_policy'), isNull);
   });
 }

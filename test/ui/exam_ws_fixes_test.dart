@@ -110,7 +110,7 @@ void main() {
     await t.tap(find.text('go'));
     await settle(t);
     expect(bodies, isEmpty);
-    await t.tap(find.text('أبلِغ أولياء الأمور أيضًا'));
+    await t.tap(find.text('بلّغ أولياء الأمور بعد'));
     await settle(t, 6);
     await t.tap(find.byKey(const ValueKey('xw.publish.go')));
     await settle(t);
@@ -134,7 +134,7 @@ void main() {
     await t.ensureVisible(tool);
     await t.tap(tool);
     await settle(t, 8);
-    expect(find.textContaining('سنُبلغ أولياء أمور'), findsOneWidget);
+    expect(find.textContaining('بنبلّغ أولياء أمور'), findsOneWidget);
     expect(fake.calls.where((c) => c.method == 'POST'), isEmpty);
     await end(t, fake);
   });
@@ -160,7 +160,7 @@ void main() {
       await settle(t, 10);
       await t.tap(find.text('نشر نتائج هذه الدفعة'));
       await settle(t, 10);
-      expect(find.textContaining('ستُنشر نتائج الدفعة الثانية (١٨ طالبًا)'), findsOneWidget);
+      expect(find.textContaining('بتنتشر نتائج الدفعة الثانية (١٨ طالب)'), findsOneWidget);
       expect(sent, isEmpty);
     }
 

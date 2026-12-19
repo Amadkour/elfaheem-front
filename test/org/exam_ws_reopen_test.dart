@@ -83,7 +83,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('xw.reopen.same')), warnIfMissed: false);
     await t.pump();
     expect(find.byKey(const ValueKey('xw.reopen.label')), findsOneWidget);
-    expect(find.text('اسحب النموذج أولًا'), findsOneWidget);
+    expect(find.text('اسحب النموذج أول'), findsOneWidget);
     // the window is over: a closing time a week ahead is filled in, so one tap opens it
     expect(t.widget<AppButton>(find.byKey(const ValueKey('xw.reopen.submit'))).onPressed, isNotNull);
 
@@ -112,7 +112,7 @@ void main() {
   testWidgets('«اسحب النموذج أولًا» withdraws, then the same round can continue', (t) async {
     keyOut = true;
     await start(t);
-    await t.tap(find.text('اسحب النموذج أولًا'));
+    await t.tap(find.text('اسحب النموذج أول'));
     await settle(t);
     await t.tap(find.text('سحب'));
     await settle(t);
