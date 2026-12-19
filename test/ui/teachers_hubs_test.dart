@@ -11,6 +11,7 @@ import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/hubs/packages_hub.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show kRewardsCouponsKey;
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart';
 import 'package:flutter_education_app/features/teachers/teachers_hub_parts.dart';
@@ -43,6 +44,8 @@ Future<void> _frames(WidgetTester tester, [int n = 10]) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+const _fcourse = CourseBrief(id: 1, nameAr: 'دورة', modes: ['live', 'recorded', 'in_person'], places: ['center', 'home']);
 
 void main() {
   late MyAuthProvider auth;
@@ -315,23 +318,17 @@ void main() {
       expect((d.area?.id, d.arrangeWithStudent, d.showPhone), (11, true, true));
     });
 
-    testWidgets('in person: one of area, address or agreement is needed; the phone switch says who sees it', (tester) async {
-      final d = PackageDraft.of(_pkg({'delivery': 'offline', 'location': null}));
-      await pump(tester, Scaffold(body: PackageWizardForm(draft: d, areas: _areas, onSave: ({required bool publish}) {})));
+    testWidgets('in person: the place fields and the phone switch (who sees the number) sit under More options', (tester) async {
+      final d = PackageDraft.of(_pkg({'delivery': 'offline', 'location': null}))..mode = 'in_person';
+      await pump(tester, Scaffold(body: PackageWizardForm(draft: d, course: _fcourse, moreOpen: true, areas: _areas, onSave: () {})));
       expect(find.byKey(const ValueKey('package.area')), findsOneWidget);
       expect(find.text('u6_wz_phone_seat'.tr), findsNothing);
       expect(find.text('u6_wz_phone_open'.tr), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const ValueKey('package.next')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('package.next')));
-      await _frames(tester);
-      expect(find.byKey(const ValueKey('package.place.error')), findsOneWidget);
       await tester.ensureVisible(find.byKey(const ValueKey('package.arrange')));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('package.arrange')));
       await _frames(tester, 3);
       expect(d.arrangeWithStudent, isTrue);
-      expect(find.byKey(const ValueKey('package.place.error')), findsNothing);
       await tester.ensureVisible(find.byKey(const ValueKey('package.phone')));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('package.phone')));
@@ -339,14 +336,14 @@ void main() {
       expect(d.showPhone, isTrue);
       await close(tester);
 
-      // online: nobody without a seat can ask for the number
-      await pump(tester, Scaffold(body: PackageWizardForm(draft: PackageDraft.of(_pkg({'delivery': 'online'})), areas: _areas, onSave: ({required bool publish}) {})));
+      // remote: nobody without a seat can ask for the number
+      await pump(tester, Scaffold(body: PackageWizardForm(draft: PackageDraft.of(_pkg({'delivery': 'online'}))..mode = 'live', course: _fcourse, moreOpen: true, areas: _areas, onSave: () {})));
       expect(find.byKey(const ValueKey('package.area')), findsNothing);
       expect(find.text('u6_wz_phone_seat'.tr), findsOneWidget);
       await close(tester);
 
       AppConfig.setDisableList(const [kPackagesPhoneFeature]);
-      await pump(tester, Scaffold(body: PackageWizardForm(draft: PackageDraft.of(_pkg()), areas: _areas, onSave: ({required bool publish}) {})));
+      await pump(tester, Scaffold(body: PackageWizardForm(draft: PackageDraft.of(_pkg()), course: _fcourse, moreOpen: true, areas: _areas, onSave: () {})));
       expect(find.byKey(const ValueKey('package.phone')), findsNothing);
       await close(tester);
     });
@@ -387,9 +384,12 @@ void main() {
         tester,
         () => PackageWizardForm(
             draft: PackageDraft.of(_pkg({'delivery': 'offline'}))
+              ..mode = 'in_person'
               ..area = longArea
               ..showPhone = true,
+            course: _fcourse,
+            moreOpen: true,
             areas: _areas,
-            onSave: ({required bool publish}) {}));
+            onSave: () {}));
   });
 }

@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_fra
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency;
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart' show TeacherCourse;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kPackagesFeature;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/redesign/t1_wizard_fakes.dart';
@@ -65,6 +66,7 @@ Future<void> _next(WidgetTester t, int n) async {
 
 void main() {
   setUp(() async {
+    AppConfig.disableList = [kPackagesFeature];
     _loadStrings();
     await t1WizardSetUp(t1WizardApi());
   });

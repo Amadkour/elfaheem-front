@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/courses/teacher/course_form_scree
 import 'package:flutter_education_app/features/courses/teacher/teacher_courses_provider.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/components/teacher_course_parts.dart';
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kPackagesFeature;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -245,6 +246,8 @@ void main() {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
       mockRequestPlugins();
+      AppConfig.disableList = [kPackagesFeature]; // these tests drive the classic wizard (pricing step included)
+      addTearDown(() => AppConfig.disableList = []);
       detailFails = true;
       final catJson = jsonDecode(File('test/fixtures/payloads/edu_catalog_eg.json').readAsStringSync());
       api = FakeApi({

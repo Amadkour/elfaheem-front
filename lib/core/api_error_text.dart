@@ -384,6 +384,33 @@ String apiErrorText(ApiException e) {
           'Students have joined this package, so the sessions, the schedule and the start date can no longer change.');
     case 'package_closed':
       return _t('أُغلقت هذه الباقة', 'This package is closed');
+    // courses -> packages
+    case 'course_required':
+      return _t('اختر الدورة التي تتبعها الباقة', 'Choose the course this package belongs to');
+    case 'course_not_found':
+      return _t('لم نجد هذه الدورة، أو ليست من دوراتك', 'We could not find this course, or it is not yours');
+    case 'mode_not_offered':
+      return _t('هذه الدورة لا تُدرَّس بهذه الطريقة. عدّل طرق التدريس في الدورة أولاً.', 'This course is not taught this way. Change how the course is taught first.');
+    case 'seats_required':
+      return _t('اكتب عدد المقاعد (واحد على الأقل)', 'Enter the number of seats (at least one)');
+    case 'seats_below_booked':
+      final n = int.tryParse('${d['booked'] ?? ''}');
+      return n == null
+          ? _t('لا ينزل عدد المقاعد عن عدد المحجوز', 'The seats cannot go below the number booked')
+          : _t('المحجوز $n مقعداً، فلا ينزل العدد عنه', '$n seats are booked, so the number cannot go below that');
+    case 'seats_not_used':
+      return _t('الباقة المسجّلة بلا مقاعد', 'A recorded package has no seats');
+    case 'course_closed':
+      return _t('الدورة مغلقة. أعد فتحها أولاً.', 'The course is closed. Reopen it first.');
+    case 'package_has_subscribers':
+      return _t('لا تُحذف باقة لها مشتركون. أغلقها بدلاً من ذلك.', 'A package with subscribers cannot be deleted. Close it instead.');
+    case 'package_required':
+      return _t('أضف باقة مفتوحة واحدة على الأقل قبل نشر الدورة', 'Add at least one open package before you publish the course');
+    case 'modes_in_use':
+      final n = int.tryParse('${d['packages'] ?? ''}');
+      return n == null
+          ? _t('باقات مفتوحة تستخدم طريقة التدريس هذه', 'Open packages use this way of teaching')
+          : _t('$n باقة تستخدم طريقة التدريس هذه', '$n packages use this way of teaching');
     // V5 T4: the package review, the cover and the specialties
     case 'review_required':
       return _t('أرسل الباقة للمراجعة أولاً، وتُنشر بعد موافقة الإدارة', 'Send the package for review first; it is published once approved');

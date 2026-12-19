@@ -33,7 +33,20 @@ enum CourseWizardStep {
   final IconData icon;
   final String labelKey;
 
-  String get label => labelKey.tr;
+  /// The courses -> packages flow (a new personal course sold by package) names the same four steps differently: what
+  /// I teach, how I teach, the packages, review and publish. The screen sets it while it is open.
+  static bool packagesFlow = false;
+
+  String get label {
+    if (!packagesFlow) return labelKey.tr;
+    final ar = AppConfig.lang == 'ar';
+    return switch (this) {
+      CourseWizardStep.basics => ar ? 'ماذا أُدرّس؟' : 'What I teach',
+      CourseWizardStep.audience => ar ? 'كيف أُدرّس؟' : 'How I teach',
+      CourseWizardStep.pricing => ar ? 'الباقة الأولى' : 'First package',
+      CourseWizardStep.review => ar ? 'مراجعة ونشر' : 'Review and publish',
+    };
+  }
 }
 
 /// The review's folded cards, in their order.
@@ -67,6 +80,7 @@ String wizardNextLine(CourseWizardStep s) {
 /// What stops the teacher leaving [step] (null: nothing). Field validators show their own text on the visible step;
 /// this is the same rule for a step that is not on screen (the final save checks every step).
 String? wizardStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormProvider p) {
+  if (CourseWizardStep.packagesFlow) return _packagesStepIssue(step, d, p);
   switch (step) {
     case CourseWizardStep.basics:
       if (!d.hasBasics) return 'cf_title_required'.tr;
@@ -85,6 +99,27 @@ String? wizardStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormProv
       return p.subjectTargetsValid ? null : courseSubjectTargetRequiredText();
     case CourseWizardStep.review:
       // the folded cards live on the review: their rule is the review's
+      for (final m in WizardMore.values) {
+        final issue = wizardMoreIssue(m, d);
+        if (issue != null) return issue;
+      }
+      return null;
+  }
+}
+
+/// The packages flow's rule per step: "what" = the title and the audience, "how" = the place of an in-person course (its
+/// seats are the packages' business now), the packages step stops nothing (the server says why a course cannot be
+/// published), the review keeps its folded cards' rule.
+String? _packagesStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormProvider p) {
+  switch (step) {
+    case CourseWizardStep.basics:
+      if (!d.hasBasics) return 'cf_title_required'.tr;
+      return p.subjectTargetsValid ? null : courseSubjectTargetRequiredText();
+    case CourseWizardStep.audience:
+      return p.deliveryMode != 'online' && p.area1 == null ? courseAreaRequiredText() : null;
+    case CourseWizardStep.pricing:
+      return null;
+    case CourseWizardStep.review:
       for (final m in WizardMore.values) {
         final issue = wizardMoreIssue(m, d);
         if (issue != null) return issue;

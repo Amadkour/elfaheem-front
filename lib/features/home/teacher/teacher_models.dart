@@ -319,6 +319,9 @@ class TeacherCourse with DiscountInfo {
   final CategoryModel? category;
   final bool isPublished;
 
+  /// Courses → packages: a course sold only through its packages, and closed for booking as a whole.
+  final bool sellsByPackage, bookingClosed;
+
   /// The publish review (docs/redesign/api/governance.md §1): null | pending_review | approved | rejected, and the
   /// reviewer's reason when rejected.
   final String? reviewStatus, reviewReason;
@@ -396,6 +399,8 @@ class TeacherCourse with DiscountInfo {
     this.price = 0,
     this.category,
     this.isPublished = false,
+    this.sellsByPackage = false,
+    this.bookingClosed = false,
     this.reviewStatus,
     this.reviewReason,
     this.schedules = const [],
@@ -466,6 +471,8 @@ class TeacherCourse with DiscountInfo {
         ? CategoryModel.fromJson(j['category'] as Map<String, dynamic>)
         : null,
     isPublished: j['is_published'] as bool? ?? false,
+    sellsByPackage: j['sells_by_package'] == true,
+    bookingClosed: j['booking_closed'] == true,
     reviewStatus: j['review_status'] as String?,
     reviewReason: j['review_reason'] as String?,
     type: j['type'] as String? ?? 'recorded',
@@ -592,6 +599,8 @@ class TeacherCourse with DiscountInfo {
     priceSixMonths: priceSixMonths ?? this.priceSixMonths,
     category: category,
     isPublished: isPublished ?? this.isPublished,
+    sellsByPackage: sellsByPackage,
+    bookingClosed: bookingClosed,
     reviewStatus: clearReview ? null : (reviewStatus ?? this.reviewStatus),
     reviewReason: clearReview ? null : (reviewReason ?? this.reviewReason),
     schedules: schedules ?? this.schedules,

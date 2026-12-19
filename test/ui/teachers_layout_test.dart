@@ -6,6 +6,7 @@
 // badge reads the server's words per specialty in both languages, the approve form and the review timeline.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart';
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart';
@@ -114,14 +115,15 @@ void main() {
     }
   });
 
-  testWidgets('package wizard: every step with the summary', (tester) async {
-    for (final step in PackageStep.values) {
+  testWidgets('package form: closed and with More options open', (tester) async {
+    const course = CourseBrief(id: 1, nameAr: 'دورة', modes: ['live', 'recorded', 'in_person'], places: ['center', 'home']);
+    for (final open in [false, true]) {
       final d = PackageDraft.of(_pkg(owner: true))
-        ..overbook = 'allow'
-        ..overbookLimit = 3;
+        ..mode = 'live'
+        ..overbook = 'waitlist';
       await expectNoLayoutErrors(
         tester,
-        () => PackageWizardForm(draft: d, onSave: ({required bool publish}) {}, initialStep: step, locked: step == PackageStep.schedule, error: step == PackageStep.price ? 'Students run from 1 to 500' : null),
+        () => PackageWizardForm(draft: d, course: course, onSave: () {}, locked: open, moreOpen: open, error: open ? 'Seats: at least 1' : null),
       );
     }
   });

@@ -20,6 +20,7 @@ import 'package:flutter_education_app/features/courses/teacher/course_reel_field
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/form_parts.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/form_sections.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/package_flow.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/place_prices.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show kSeatRequestsFeature;
 import 'package:flutter_education_app/features/courses/teacher/wizard/weekly_slot_sheet.dart';
@@ -72,21 +73,31 @@ List<WeeklySlotValue> wizardSlots(CourseFormProvider p) => [
 
 /// The cards of [step].
 class WizardStepBody extends StatelessWidget {
-  const WizardStepBody({super.key, required this.step, required this.draft, required this.actions});
+  const WizardStepBody({super.key, required this.step, required this.draft, required this.actions, this.flow});
 
   final CourseWizardStep step;
   final CourseFormDraft draft;
   final WizardActions actions;
 
+  /// The courses -> packages flow (null = the wizard as it was, pricing included).
+  final PackagesFlow? flow;
+
   @override
   Widget build(BuildContext context) {
     final p = context.watch<CourseFormProvider>();
-    final cards = switch (step) {
-      CourseWizardStep.basics => _basics(context),
-      CourseWizardStep.audience => _audience(context),
-      CourseWizardStep.pricing => _pricing(context, p),
-      CourseWizardStep.review => _review(context, p),
-    };
+    final cards = flow != null
+        ? switch (step) {
+            CourseWizardStep.basics => [..._basics(context), ..._audience(context)],
+            CourseWizardStep.audience => _how(context, p),
+            CourseWizardStep.pricing => [_card(WzHead(icon: Icons.inventory_2_outlined, title: step.label), [WzPackageStep(flow: flow!)])],
+            CourseWizardStep.review => _reviewPackages(context, p),
+          }
+        : switch (step) {
+            CourseWizardStep.basics => _basics(context),
+            CourseWizardStep.audience => _audience(context),
+            CourseWizardStep.pricing => _pricing(context, p),
+            CourseWizardStep.review => _review(context, p),
+          };
     // Tea1Wizard: ONE card per step, its sections apart on a dashed rule (a section whose kill switch is off is
     // left out with its rule)
     return AppCard(key: ValueKey('wizard.card.${step.name}'), child: _sections(cards));
@@ -122,15 +133,17 @@ class WizardStepBody extends StatelessWidget {
             featureKey: 'course_form.audience',
             child: _card(WzHead(icon: Icons.category_outlined, title: 'r2_wz_kind_q'.tr), [CfKindFields(draft: draft)]),
           ),
-          ParentComponent(
-            featureKey: 'course_form.audience',
-            child: _card(WzHead(icon: Icons.co_present_outlined, title: 'r2_wz_mode_q'.tr), [const CfDeliveryFields()]),
-          ),
-          if (context.read<CourseFormProvider>().inPerson)
+          if (flow == null) ...[
             ParentComponent(
               featureKey: 'course_form.audience',
-              child: _card(WzHead(icon: Icons.place_outlined, title: 'r2_wz_place_q'.tr), [CfPlaceFields(draft: draft)]),
+              child: _card(WzHead(icon: Icons.co_present_outlined, title: 'r2_wz_mode_q'.tr), [const CfDeliveryFields()]),
             ),
+            if (context.read<CourseFormProvider>().inPerson)
+              ParentComponent(
+                featureKey: 'course_form.audience',
+                child: _card(WzHead(icon: Icons.place_outlined, title: 'r2_wz_place_q'.tr), [CfPlaceFields(draft: draft)]),
+              ),
+          ],
         ],
         ParentComponent(
           featureKey: 'course_form.basic_info',
@@ -157,6 +170,25 @@ class WizardStepBody extends StatelessWidget {
           featureKey: 'course_form.basic_info',
           child: _card(WzHead(icon: Icons.local_offer_outlined, title: 'Specialization'.tr), [CfTypeFields(draft: draft)]),
         ),
+      ];
+
+  // ── packages flow · "how do I teach" ───────────────────────────────────────
+
+  List<Widget> _how(BuildContext context, CourseFormProvider p) => [
+        ParentComponent(
+          featureKey: 'course_form.audience',
+          child: _card(WzHead(icon: Icons.co_present_outlined, title: 'r2_wz_mode_q'.tr), [const CfDeliveryFields()]),
+        ),
+        if (p.deliveryMode != 'in_person')
+          ParentComponent(
+            featureKey: 'course_form.audience',
+            child: _card(WzHead(icon: Icons.ondemand_video_outlined, title: AppConfig.lang == 'ar' ? 'كيف يتعلم الطالب عن بُعد؟' : 'How do students learn remotely?'), [const CfTeachingTypeFields()]),
+          ),
+        if (p.inPerson)
+          ParentComponent(
+            featureKey: 'course_form.audience',
+            child: _card(WzHead(icon: Icons.place_outlined, title: 'r2_wz_place_q'.tr), [CfPlaceFields(draft: draft, showSeats: false)]),
+          ),
       ];
 
   // ── 3 · price, plans and the home card ─────────────────────────────────────
@@ -488,6 +520,99 @@ class WizardStepBody extends StatelessWidget {
           ),
         ),
       ];
+
+  // ── 4 · review and publish (the packages flow) ─────────────────────────────
+
+  List<Widget> _reviewPackages(BuildContext context, CourseFormProvider p) {
+    final f = flow!;
+    final more = <(WizardMore, List<Widget>)>[
+      (WizardMore.privacy, _privacy(context)),
+      (WizardMore.schedule, _schedule(context, p)),
+      (WizardMore.extras, _extras(context, p)),
+    ].where((m) => m.$2.any((w) => !_hidden(w))).toList();
+    final ar = AppConfig.lang == 'ar';
+    final hasOpen = f.openCount > 0;
+    final typeText = p.deliveryMode == 'in_person'
+        ? ''
+        : switch (p.teachingType) {
+            'live' => ar ? 'مباشر' : 'Live',
+            'recorded' => ar ? 'مسجّل' : 'Recorded',
+            _ => ar ? 'مباشر ومسجّل' : 'Live and recorded',
+          };
+    final how = [if (typeText.isNotEmpty) typeText, wizardPlaceText(p)].join(' · ');
+    return [
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Semantics(header: true, child: Text('t1_wz_review_title'.tr, style: AppType.section(context))),
+        const SizedBox(height: AppSpace.md),
+        WzSummaryRow(
+          key: const ValueKey('wizard.review.basics'),
+          icon: CourseWizardStep.basics.icon,
+          label: CourseWizardStep.basics.label,
+          text: () {
+            final t = wizardSummary(CourseWizardStep.basics, draft, p);
+            return t.isEmpty ? 't1_wz_none'.tr : t;
+          }(),
+          ok: draft.hasBasics && p.subjectTargetsValid,
+          onEdit: () => actions.goTo(CourseWizardStep.basics),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        WzSummaryRow(
+          key: const ValueKey('wizard.review.audience'),
+          icon: CourseWizardStep.audience.icon,
+          label: CourseWizardStep.audience.label,
+          text: how,
+          ok: p.deliveryMode == 'online' || p.area1 != null,
+          onEdit: () => actions.goTo(CourseWizardStep.audience),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        WzSummaryRow(
+          key: const ValueKey('wizard.review.pricing'),
+          icon: Icons.inventory_2_outlined,
+          label: ar ? 'الباقات' : 'Packages',
+          text: packagesFlowSummary(f.packages),
+          ok: hasOpen,
+          onEdit: () => actions.goTo(CourseWizardStep.pricing),
+        ),
+        if (!hasOpen) ...[
+          const SizedBox(height: AppSpace.sm),
+          WzNote(
+              key: const ValueKey('wizard.review.nopackage'),
+              text: ar ? 'لا تُنشر الدورة قبل أن تضيف باقة مفتوحة واحدة على الأقل.' : 'The course is not published until it has at least one open package.'),
+        ],
+      ]),
+      if (more.isNotEmpty)
+        Column(key: const ValueKey('wizard.more'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          WzHead(icon: Icons.tune_rounded, title: 'th_wz_more'.tr, note: 't1_wz_optional_word'.tr),
+          const SizedBox(height: AppSpace.xxs),
+          Text('th_wz_more_hint'.tr, style: AppType.meta(context)),
+          const SizedBox(height: AppSpace.md),
+          for (final (i, (m, cards)) in more.indexed) ...[
+            if (i > 0) const SizedBox(height: AppSpace.sm),
+            WzFold(
+              key: ValueKey('wizard.more.${m.name}'),
+              icon: m.icon,
+              title: m.label,
+              summary: wizardMoreSummary(m, draft, p),
+              open: draft.openMore.contains(m),
+              warn: wizardMoreIssue(m, draft) != null,
+              onToggle: () {
+                if (!draft.openMore.remove(m)) draft.openMore.add(m);
+                draft.touch();
+              },
+              child: _sections(cards),
+            ),
+          ],
+        ]),
+      // a published course can be taken back to a draft here
+      if (draft.isEdit && draft.isPublished)
+        ParentComponent(
+          featureKey: 'course_form.publish_status',
+          child: CfStatusCard(isPublished: draft.isPublished, isLoading: draft.statusLoading, onToggle: actions.toggleStatus),
+        ),
+      if (draft.isEdit && draft.isPublished)
+        CourseProgressStatusCard(status: draft.progressStatus, isLoading: draft.progressStatusLoading, onChanged: actions.changeProgress),
+    ];
+  }
 
   // ── 4 · review and publish ─────────────────────────────────────────────────
 

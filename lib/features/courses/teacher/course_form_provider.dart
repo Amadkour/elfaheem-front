@@ -125,6 +125,28 @@ class CourseFormProvider extends BaseProvider {
   ];
   Map<String, dynamic>? selectedTeachingType;
 
+  /// How a remote course is taught: live, recorded or both (the packages' modes follow it).
+  String get teachingType => '${selectedTeachingType?['text'] ?? 'both'}';
+
+  void setTeachingType(String type) {
+    selectedTeachingType = teachingTypes.firstWhere((t) => t['text'] == type, orElse: () => teachingTypes[2]);
+    _setupDirty = true;
+    notifyListeners();
+  }
+
+  /// The modes a package of this course may use, as the server derives them (PLAN decision 2).
+  List<String> get packageModes => [
+        if (deliveryMode != 'online') 'in_person',
+        if (deliveryMode != 'in_person' && teachingType != 'recorded') 'live',
+        if (deliveryMode != 'in_person' && teachingType != 'live') 'recorded',
+      ];
+
+  /// The in-person places a package may use: center | home.
+  List<String> get packagePlaces => [
+        if (offersCenter) 'center',
+        if (offersHome) 'home',
+      ];
+
   // ── Default plan students see first: 0 yearly · 1 six months · 2 monthly ──
   int defaultPlanIndex = 0;
 
@@ -895,6 +917,7 @@ class CourseFormProvider extends BaseProvider {
     XFile? certificateTemplateFile,
     bool publish = false,
     bool? showPriceHome, // `show_price_home` (server 0229): the price on the student home's card
+    bool sellsByPackage = false, // courses -> packages: a course sold only through its packages (set at creation)
   }) async {
     final result = await run(
           () => _api.post(
@@ -911,6 +934,7 @@ class CourseFormProvider extends BaseProvider {
       if (isPrivate && (accessCode ?? '').trim().isNotEmpty)
       'access_code': accessCode!.trim(),
       'show_price_home': ?showPriceHome,
+      if (sellsByPackage) 'sells_by_package': true,
       'fees': fees,
       'price_monthly': ?priceMonthly,
       'price_six_months': ?priceSixMonths,
@@ -1002,6 +1026,7 @@ class CourseFormProvider extends BaseProvider {
         bool clearDiscount = false,
         int? discountDays,
         bool? showPriceHome,
+        bool closePackages = false, // after a 409 `modes_in_use`: save and pause the packages that use a removed mode
       }) async {
     final patchResult = await run(
           () => _api.put(
@@ -1017,6 +1042,7 @@ class CourseFormProvider extends BaseProvider {
       if (isPrivate && (accessCode ?? '').trim().isNotEmpty)
       'access_code': accessCode!.trim(),
       'show_price_home': ?showPriceHome,
+      if (closePackages) 'close_packages': true,
       'fees': ?fees,
       'price_monthly': priceMonthly,
       'price_six_months': priceSixMonths,
