@@ -217,11 +217,11 @@ List<ExamWsChip> wsHeaderChips(ExamWsFacts f, {String? course}) {
 }
 
 /// The shared now card: where the exam stands in one sentence, and what to do about it.
-Widget? wsNowCard(ExamWsContext ws, void Function(WsAction a) run) {
+Widget? wsNowCard(BuildContext context, ExamWsContext ws, void Function(WsAction a) run) {
   final f = ws.facts, now = ws.now;
   if (!f.exam.canManage) return null;
-  final own = wsNowCards[ws.stage];
-  if (own != null) return own(ws, run);
+  final own = wsBodyOf(examFirstTab(ws.stage), ws).nowCard(context, ws);
+  if (own != null) return own;
   final p = examPrimary(f, now: now), s = examSecondary(f, now: now);
   final miss = f.missingAnswers ?? 0;
   final almost = ws.stage == ExamStage.draft && f.exam.questionCount > 0 && !f.paper;
@@ -255,7 +255,7 @@ class ExamWorkspaceView extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final phone = box.maxWidth < kWsPhoneBelow;
         final f = ws.facts;
-        final now = wsNowCard(ws, onAction);
+        final now = wsNowCard(context, ws, onAction);
         final body = wsBodyOf(tab, ws);
         final hint = examTabHint(tab, ws.stage);
         final gap = phone ? AppSpace.gapSm : AppSpace.gapMd;

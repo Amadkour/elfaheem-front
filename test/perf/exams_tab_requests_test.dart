@@ -1,9 +1,12 @@
 // Exams redesign: how many requests the exams pages make when they open (IMPLEMENTATION_PLAN §perf).
+// P2: the teacher's Exams tab, at most 2 (the teacher's courses + ONE GET /exam/exams/mine) and no duplicates. The
+// teacher home's budget is unchanged: shell tabs are lazy, so this tab loads nothing until it is visited.
 // P3: the workspace, at most 3 (the exam, then the roster or the list's row); 2 when it opens from a list's row.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/ws_page.dart';
+import 'package:flutter_education_app/features/exams/workspace/list/exams_list_screen.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,7 +14,10 @@ import '../support/exam_ws_samples.dart';
 import '../support/fake_api.dart';
 import '../support/xw_strings.dart';
 import '../ui/layout_harness.dart';
+import 'home_requests_harness.dart';
 
+/// Requests on opening the Exams tab (the 2 are my-courses + exams/mine).
+const examsTabBudget = (open: 2, duplicates: 0);
 const kWorkspaceBudget = 3;
 
 void main() {
@@ -19,6 +25,20 @@ void main() {
   setUp(() {
     mockRequestPlugins();
     AppConfig.disableList = [];
+  });
+
+  testWidgets('Exams tab: open within the budget, no duplicates', (tester) async {
+    final api = await pumpHome(tester, 'teacher', const ExamsListScreen());
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final calls = api.calls.map((c) => '$c').toList();
+    expect(api.calls.length, lessThanOrEqualTo(examsTabBudget.open), reason: calls.join('\n'));
+    expect(api.duplicates.length, examsTabBudget.duplicates, reason: '${api.duplicates}');
+    await tester.pumpWidget(const SizedBox());
+    for (var i = 0; i < 70; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
   });
 
   for (final (stage, row, want) in [

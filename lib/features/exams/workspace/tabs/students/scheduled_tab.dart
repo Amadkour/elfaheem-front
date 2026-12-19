@@ -36,6 +36,12 @@ class WsScheduledTab extends WsTabBody {
     return ws.stage == ExamStage.draft || n == 0 ? null : n;
   }
 
+  /// The petrol countdown card; a draft keeps the frame's own.
+  @override
+  Widget? nowCard(BuildContext context, ExamWsContext ws) => ws.stage == ExamStage.scheduled
+      ? WsScheduledNow(facts: ws.facts, board: ws.board, now: ws.now, onPreview: () => ws.openSheet(WsSheet.preview))
+      : null;
+
   @override
   Widget build(BuildContext context, ExamWsContext ws) {
     final b = ws.board;

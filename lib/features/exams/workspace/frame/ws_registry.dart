@@ -2,8 +2,8 @@
 //
 //   wsTabBodies   tab → its bodies; the first whose `handles(ws)` says yes is drawn. Every `WsPlaceholderTab` below names
 //                 the package that replaces it; until then it opens today's page of that job, so nothing is lost.
-//   wsNowCards    stage → the petrol / live card above the tabs, for the stages that have their own (P4: live and paused,
-//                 P6: results and finished when they need more than the shared sentence); any other stage gets `wsNowCard`.
+//                 The card above the tabs is the `nowCard` of the stage's first tab's body (P5 grading has one), else the
+//                 shared sentence (`wsNowCard` in ws_page.dart).
 //   wsSheets      WsSheet → what opens it. Mine: publish, settings, preview. The others run today's flows directly (never
 //                 through `runHubStep`, which P9 points back at this page) until their package lands.
 library;
@@ -22,7 +22,6 @@ import 'package:flutter_education_app/features/exams/workspace/frame/publish_she
 import 'package:flutter_education_app/features/exams/workspace/frame/settings_logic.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/settings_page.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/questions/questions_tab.dart';
-import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_parts.dart' show WsScheduledNow;
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_tab.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
@@ -34,9 +33,9 @@ const Map<WsTab, List<WsTabBody>> wsTabBodies = {
   WsTab.questions: [WsQuestionsTab()],
   WsTab.students: [
     WsScheduledTab(), // draft + scheduled (P3)
-    WsPlaceholderTab(WsTab.students, owner: 'P4 live board + who sat, P7 paper'),
+    WsPlaceholderTab(WsTab.students, owner: 'P7 PaperStudentsTab while ws.paperMode, then P4 live board + who sat'),
   ],
-  WsTab.grading: [WsPlaceholderTab(WsTab.grading, owner: 'P5', sheet: WsSheet.gradeOtherWays)],
+  WsTab.grading: [WsPlaceholderTab(WsTab.grading, owner: 'P5 GradingTab', sheet: WsSheet.gradeOtherWays)],
   WsTab.results: [WsPlaceholderTab(WsTab.results, owner: 'P6')],
 };
 
@@ -69,16 +68,6 @@ class WsPlaceholderTab extends WsTabBody {
         onAction: () => ws.openSheet(sheet),
       );
 }
-
-// ─────────────────────────────── the now cards ───────────────────────────────
-
-/// [run] does an action of the card (`runWsAction`); null = the stage draws no card.
-typedef WsNowBuilder = Widget? Function(ExamWsContext ws, void Function(WsAction a) run);
-
-Widget? _scheduledNow(ExamWsContext ws, void Function(WsAction a) run) =>
-    WsScheduledNow(facts: ws.facts, board: ws.board, now: ws.now, onPreview: () => run(WsAction.preview));
-
-const Map<ExamStage, WsNowBuilder> wsNowCards = {ExamStage.scheduled: _scheduledNow};
 
 // ─────────────────────────────── the sheets ───────────────────────────────
 

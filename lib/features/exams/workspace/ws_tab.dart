@@ -153,4 +153,8 @@ abstract class WsTabBody {
   int? badge(ExamWsContext ws) => null;
 
   Widget build(BuildContext context, ExamWsContext ws);
+
+  /// The now card this tab's package owns, drawn above the tabs while the exam is in this tab's stage; null = the
+  /// frame's default sentence (`examNowText`).
+  Widget? nowCard(BuildContext context, ExamWsContext ws) => null;
 }
