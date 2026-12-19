@@ -10,6 +10,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_api.dart';
 import 'package:flutter_education_app/features/exams/workspace/proctor/attempt_actions.dart';
 import 'package:flutter_education_app/features/exams/workspace/proctor/ws_proctor_page.dart';
+import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_bar.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_board.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_parts.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_student_sheet.dart';
@@ -27,6 +28,14 @@ class LiveStudentsTab extends WsTabBody {
 
   @override
   WsTab get tab => WsTab.students;
+
+  /// Draft and scheduled have P3's body; a paper exam has P7's, registered before this one.
+  @override
+  bool handles(ExamWsContext ws) => ws.stage != ExamStage.draft && ws.stage != ExamStage.scheduled;
+
+  @override
+  Widget? nowCard(BuildContext context, ExamWsContext ws) =>
+      examStageRunning(ws.stage) ? LiveControlBar(key: ValueKey((ws.examId, ws.round)), ws: ws, api: api) : null;
 
   @override
   Widget build(BuildContext context, ExamWsContext ws) =>
