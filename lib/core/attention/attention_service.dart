@@ -68,6 +68,9 @@ class AttentionTabs {
   /// The high-priority items of the teacher's automatic to-do list (D-303, services/teacher_todo_service.py).
   static const teacherTodo = 'teacher.todo';
 
+  /// The teacher's / student's Exams tab (engine to-do items + live exams; the server's TABS key `exams`).
+  static const exams = 'exams';
+
   /// Unread messages of NextBrain Messages (D-330, services/chat).
   static const chat = 'chat';
 

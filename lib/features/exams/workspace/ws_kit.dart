@@ -367,7 +367,9 @@ class ExamNowCard extends StatelessWidget {
             Expanded(child: head),
             if (buttons.isNotEmpty) ...[
               const SizedBox(width: AppSpace.md),
-              Flexible(
+              // not a Flexible: beside an Expanded it keeps half the row and the button floats in the middle
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
                 child: Wrap(
                   alignment: WrapAlignment.end,
                   spacing: AppSpace.xs,
@@ -553,7 +555,7 @@ class _MoreMenu extends StatelessWidget {
 // ─────────────────────────────── KPIs ───────────────────────────────
 
 class ExamKpi {
-  const ExamKpi(this.label, this.value, {this.hint});
+  const ExamKpi(this.label, this.value, {this.hint, this.tone});
   final String label;
 
   /// Already formatted (`appNumber`, a percentage, «١٤٫٢»).
@@ -561,6 +563,9 @@ class ExamKpi {
 
   /// A small line under the label («من ٢٠»).
   final String? hint;
+
+  /// The figure's ink (T06: green for what is done, orange for what waits); null = the text ink.
+  final KitTone? tone;
 }
 
 /// Equal tiles in one row, even on a phone (DESIGN §T06 / F-18); four on a phone go 2 × 2.
@@ -619,7 +624,7 @@ class _KpiTile extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: Text(kpi.value,
-                maxLines: 1, style: (phone ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(color: c.textDark)),
+                maxLines: 1, style: (phone ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(color: kpi.tone == null ? c.textDark : appInkOn(context, kpi.tone!.ink, c.cardBg))),
           ),
           const SizedBox(height: AppSpace.xxs),
           Text(kpi.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
@@ -653,6 +658,8 @@ class AnswerPair extends StatefulWidget {
     this.phoneToggle = true,
     this.answerOnly = false,
     this.textBuilder,
+    this.answerBody,
+    this.quiet = false,
   });
 
   /// No model box at all (S03 before the teacher sends the model answer).
@@ -660,6 +667,12 @@ class AnswerPair extends StatefulWidget {
 
   /// Draws a box's text (the student's page writes powers as powers); null = plain text.
   final Widget Function(String text, TextStyle style)? textBuilder;
+
+  /// A pending answer in a plain well, with no colour, icon or word: the grading pane already says what it waits for.
+  final bool quiet;
+
+  /// Drawn instead of the answer's plain text (T06: the grader's evidence highlighted in the student's words).
+  final Widget? answerBody;
 
   /// The student's answer as text (choice answers with their option letter, «(ج) ٨»); '' = unanswered.
   final String answer;
@@ -739,9 +752,10 @@ class _Box extends StatelessWidget {
             AnswerTone.wrong => kit.live,
             AnswerTone.partial => kit.warn,
             AnswerTone.unanswered => KitTone(c.textMedium, kit.track, c.textMedium),
-            AnswerTone.pending => kit.accent(AppAccent.sky),
+            AnswerTone.pending => w.quiet ? KitTone(c.textMedium, kit.well, c.textMedium) : kit.accent(AppAccent.sky),
           };
     final bg = isModel ? c.cardBg : tone.tint;
+    final plain = !isModel && w.quiet && w.tone == AnswerTone.pending;
     final icon = isModel
         ? Icons.key_rounded
         : switch (w.tone) {
@@ -751,7 +765,7 @@ class _Box extends StatelessWidget {
             AnswerTone.unanswered => Icons.remove_rounded,
             AnswerTone.pending => Icons.hourglass_empty_rounded,
           };
-    final word = isModel
+    final word = isModel || plain
         ? null
         : w.toneWord ??
             switch (w.tone) {
@@ -773,8 +787,7 @@ class _Box extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Icon(icon, size: AppIconSize.sm, color: titleInk),
-          const SizedBox(width: AppSpace.xxs),
+          if (!plain) ...[Icon(icon, size: AppIconSize.sm, color: titleInk), const SizedBox(width: AppSpace.xxs)],
           Flexible(
             child: Text(word == null ? title : '$title · $word',
                 maxLines: 1,
@@ -783,7 +796,9 @@ class _Box extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: AppSpace.xxs),
-        if (!empty && w.textBuilder != null)
+        if (!isModel && !empty && w.answerBody != null)
+          w.answerBody!
+        else if (!empty && w.textBuilder != null)
           w.textBuilder!(body, AppType.body(context).copyWith(color: c.textDark))
         else
           Text(empty ? xw(isModel ? 'xw_pair_no_model' : 'xw_pair_no_answer') : body,

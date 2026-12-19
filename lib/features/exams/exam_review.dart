@@ -331,8 +331,9 @@ class ExamReviewApi {
           }));
 
   /// `dryRun`: how many proposals in the WHOLE exam the approval would take (the screen shows only a page).
-  Future<EngineResult> bulkApprove(int examId, {double? minConfidence, bool dryRun = false}) =>
-      engineCall(() => _api.post('$base/exams/$examId/review/bulk-approve', body: {'min_confidence': ?minConfidence, 'dry_run': dryRun}));
+  /// [answerIds]: only these answers (one question of the workspace's queue); an empty list means every one to the server.
+  Future<EngineResult> bulkApprove(int examId, {double? minConfidence, bool dryRun = false, List<int>? answerIds}) =>
+      engineCall(() => _api.post('$base/exams/$examId/review/bulk-approve', body: {'min_confidence': ?minConfidence, 'answer_ids': ?answerIds, 'dry_run': dryRun}));
 
   Future<EngineResult> scans(int examId, {String? status}) =>
       engineCall(() => _api.get('$base/exams/$examId/scans', queryParams: {'status': ?status}));
