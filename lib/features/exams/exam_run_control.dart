@@ -257,14 +257,16 @@ Future<bool> runExamControl(BuildContext context, ExamRunInfo e,
 
 /// «إيقاف الاختبار»: the stop sheet (paper: today's confirm), then `POST …/pause {note?, extend_end}` or
 /// `POST …/close {submit_open?}`. While paused only the finish card is offered (closing a paused exam is allowed).
-Future<bool> runExamStop(BuildContext context, ExamRunInfo e, {ExamRoundsApi? api, VoidCallback? onChanged, ValueChanged<bool>? onBusy}) async {
+/// [ask] replaces the sheet (the exam workspace asks for the pause and for the end in two sheets of its own).
+Future<bool> runExamStop(BuildContext context, ExamRunInfo e,
+    {ExamRoundsApi? api, VoidCallback? onChanged, ValueChanged<bool>? onBusy, Future<ExamStopChoice?> Function(BuildContext context)? ask}) async {
   final rounds = api ?? ExamRoundsApi();
   var choice = const ExamStopChoice();
   if (e.paperOnly) {
     final ok = await appConfirm(context, message: examActionConfirmText(ExamAction.close), confirmLabel: examActionLabel(ExamAction.close), danger: true);
     if (!ok) return false;
   } else {
-    final picked = await showAppSheet<ExamStopChoice>(
+    final picked = ask != null ? await ask(context) : await showAppSheet<ExamStopChoice>(
         context,
         (_) => ExamStopSheet(
               title: e.title,
