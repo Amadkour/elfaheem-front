@@ -91,6 +91,17 @@ class _LiveStudentsState extends State<_LiveStudents> {
     showAppNotice(xw(RemindOutcome.fromJson(out.map).sent > 0 ? 'xw_p4_reminded' : 'xw_p4_remind_none'));
   }
 
+  /// «ذكّرهم»: everyone who has not started.
+  Future<void> _remindAll() async {
+    final out = await (widget.api ?? ExamWsApi()).remind(ws.examId, RemindWho.notStarted);
+    if (!out.ok) {
+      showAppNotice(out.status == 429 ? xw('xw_p4_remind_wait') : wsErrorText(out), error: true);
+      return;
+    }
+    final sent = RemindOutcome.fromJson(out.map).sent;
+    showAppNotice(sent == 0 ? xw('xw_s_remind_none') : xwCount(sent, 'xw_s_reminded'));
+  }
+
   Future<void> _open(BoardRow r) async {
     final a = await showAppSheet<LiveStudentAction>(
         context,
@@ -150,6 +161,7 @@ class _LiveStudentsState extends State<_LiveStudents> {
             onUnlock: manage ? (r) => _act(r, AttemptAction.unlock) : null,
             onReport: manage ? () => ws.openSheet(WsSheet.proctorReport) : null,
             onPick: manage ? _pick : null,
+            onRemind: manage && ws.stage == ExamStage.live ? _remindAll : null,
             onGrade: ws.openTab == null ? null : () => ws.openTab!(WsTab.grading),
             onSettings: manage ? () => ws.openSheet(WsSheet.settings) : null,
             onWithdraw: manage ? () => ws.openSheet(WsSheet.withdrawKey) : null,
@@ -171,6 +183,7 @@ class LiveStudentsView extends StatelessWidget {
     this.onUnlock,
     this.onReport,
     this.onPick,
+    this.onRemind,
     this.onGrade,
     this.onSettings,
     this.onWithdraw,
@@ -188,7 +201,7 @@ class LiveStudentsView extends StatelessWidget {
 
   /// Null = a read-only viewer (a linked course's teacher).
   final Future<void> Function(BoardRow r)? onUnlock;
-  final VoidCallback? onReport, onPick, onGrade, onSettings, onWithdraw;
+  final VoidCallback? onReport, onPick, onRemind, onGrade, onSettings, onWithdraw;
 
   @override
   Widget build(BuildContext context) {
@@ -252,6 +265,13 @@ class LiveStudentsView extends StatelessWidget {
           if (endsAt != null)
             WsSideRow(
                 icon: Icons.schedule_rounded, label: xw(running ? 'xw_p4_closes' : 'xw_p4_closed'), value: _when(endsAt!, board.serverTime)),
+          if (onRemind != null && n.notStarted > 0)
+            WsSideRow(
+                key: const ValueKey('xw.p4.remind_all'),
+                icon: Icons.notifications_none_rounded,
+                label: xwCount(n.notStarted, 'xw_p4_side_absent'),
+                value: xw('xw_s_remind'),
+                onTap: onRemind),
           if (onPick != null && n.notStarted < n.all)
             WsSideRow(icon: Icons.group_outlined, label: xw('xw_p4_side_one'), value: xw('xw_p4_side_pick'), onTap: onPick),
           if (onReport != null)

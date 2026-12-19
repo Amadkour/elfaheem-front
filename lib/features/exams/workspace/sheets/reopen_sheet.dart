@@ -65,7 +65,10 @@ class _ReopenPanelState extends State<ReopenPanel> {
   final _label = TextEditingController();
   late bool _shuffle = p.leakRisk;
   bool _retake = false, _submitUnfinished = false, _busy = false;
-  DateTime? _end;
+
+  /// Needed when the window is over: a week from now on the hour, so one tap opens it; the row changes it.
+  late DateTime? _end = p.needsEnd ? _inAWeek(widget.now ?? DateTime.now().toUtc()) : null;
+  static DateTime _inAWeek(DateTime now) => DateTime.utc(now.year, now.month, now.day + 7, now.hour + 1);
   String? _error;
 
   @override

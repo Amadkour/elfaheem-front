@@ -84,8 +84,8 @@ void main() {
     await t.pump();
     expect(find.byKey(const ValueKey('xw.reopen.label')), findsOneWidget);
     expect(find.text('اسحب النموذج أولًا'), findsOneWidget);
-    // the window is over: no closing time, no opening
-    expect(t.widget<AppButton>(find.byKey(const ValueKey('xw.reopen.submit'))).onPressed, isNull);
+    // the window is over: a closing time a week ahead is filled in, so one tap opens it
+    expect(t.widget<AppButton>(find.byKey(const ValueKey('xw.reopen.submit'))).onPressed, isNotNull);
 
     await t.enterText(find.descendant(of: find.byKey(const ValueKey('xw.reopen.label')), matching: find.byType(TextField)), 'إعادة للغائبين');
     await t.tap(find.byKey(const ValueKey('xw.reopen.retake.yes')));
