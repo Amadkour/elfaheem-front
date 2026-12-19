@@ -6,6 +6,7 @@
 // homes still land on the root navigator (AppTabNavigator hands them up).
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter_education_app/core/routing/app_routes.dart';
+import 'package:flutter_education_app/features/hubs/open_learning.dart';
 import 'dart:async' show Completer, unawaited;
 
 import 'package:flutter/material.dart';
@@ -195,6 +196,12 @@ class AppNavigator {
     final inviteExam = int.tryParse('${data['exam_id'] ?? ''}') ?? targetId;
     if (module == 'exam' && (data['type'] == 'exam_invite' || kind == 'exam_invite') && inviteExam != null) {
       await nav.pushNamed('/exams/$inviteExam');
+      return;
+    }
+    // the student tabs (games, Quran, grammar) have no tab in a teacher's shell: the same screens open as pages
+    final section = ctx.read<MyAuthProvider>().currentUser?.role == 'teacher' ? learningSectionOfTab(module) : null;
+    if (section != null) {
+      if (!learningSectionOff(section)) await nav.push<void>(learningSectionPageRoute(section));
       return;
     }
     switch (module) {

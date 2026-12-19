@@ -26,11 +26,12 @@ import 'question_report_api.dart';
 
 export 'question_report_api.dart' show QuestionHide, QuestionRef;
 
-/// A student's own account, and the platform has not switched it off.
+/// A student's or a teacher's own account (teachers learn too), and the platform has not switched it off.
 bool canHideQuestions(BuildContext context) {
   if (questionReportsOff() || ViewAsState.active) return false;
   try {
-    return context.read<MyAuthProvider>().currentUser?.role == 'student';
+    final role = context.read<MyAuthProvider>().currentUser?.role;
+    return role == 'student' || role == 'teacher';
   } catch (_) {
     return false;
   }

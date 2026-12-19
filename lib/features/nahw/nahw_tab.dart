@@ -29,6 +29,7 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
 import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
 import 'package:flutter_education_app/features/self_learning/sl_models.dart' show SlState;
+import 'package:flutter_education_app/features/hubs/open_learning.dart' show LearningPushed;
 import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -188,7 +189,7 @@ class _NahwTabState extends State<NahwTab> {
                   review: p.review,
                   onReview: nahwReviewOff() ? null : _review,
                   onGames: AppConfig.disableList.contains('student_tab_games') ? null : () => AppNavigator.openModule('games_hub', kind: 'nahw'),
-                  onTeachers: teacherDiscoveryOff() ? null : () => nahwOpenTeachers(context),
+                  onTeachers: teacherDiscoveryOff() || LearningPushed.of(context) ? null : () => nahwOpenTeachers(context),
                 ),
         ),
       );
@@ -197,7 +198,7 @@ class _NahwTabState extends State<NahwTab> {
       area: AppArea.nahw,
       child: BasePage(
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: t('النحو', 'Arabic grammar'), showBack: false, actions: [if (StuPhoneTools.on(context)) const StuPhoneTools()]),
+        appBar: ScreenAppBar(title: t('النحو', 'Arabic grammar'), showBack: LearningPushed.of(context), actions: [if (!LearningPushed.of(context) && StuPhoneTools.on(context)) const StuPhoneTools()]),
         child: SafeArea(child: body),
       ),
     );

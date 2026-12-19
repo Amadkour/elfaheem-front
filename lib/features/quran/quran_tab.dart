@@ -47,6 +47,7 @@ import 'package:flutter_education_app/features/quran/quran_teachers_page.dart';
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' show openSelfLearning;
 import 'package:flutter_education_app/features/self_learning/sl_daily_cards.dart';
 import 'package:flutter_education_app/features/self_learning/sl_models.dart' show SlState;
+import 'package:flutter_education_app/features/hubs/open_learning.dart' show LearningPushed;
 import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero, StuPhoneTools;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
@@ -253,7 +254,7 @@ class _QuranTabState extends State<QuranTab> {
       onReview: memo && quranReviewReady ? () => _visit(openQuranReview) : null,
       onLearn: quranLearnReady && h?.learn != false ? () => openQuranLearn(context) : null,
       onGames: on && !gamesOff() && !gamesHubMixOff() ? () => openQuranGames(context) : null,
-      onTeachers: _openTeachers,
+      onTeachers: LearningPushed.of(context) ? null : _openTeachers, // a teacher does not book a teacher
       due: _progress?.cardsDue ?? 0,
       next: _next(memo),
     );
@@ -278,9 +279,9 @@ class _QuranTabState extends State<QuranTab> {
         width: AppWidth.wide,
         appBar: ScreenAppBar(
           title: 'sd_quran_title'.tr,
-          showBack: false,
+          showBack: LearningPushed.of(context),
           actions: [
-            if (StuPhoneTools.on(context)) const StuPhoneTools(),
+            if (!LearningPushed.of(context) && StuPhoneTools.on(context)) const StuPhoneTools(),
           ],
         ),
         child: SafeArea(
@@ -296,7 +297,7 @@ class _QuranTabState extends State<QuranTab> {
               onReminderSeen: (id) => hubReminderSeen(id, api: _remApi),
               onReminderRead: (a) => _read((c) => openQuranReader(c, QuranPlace.surah(a.surah, ayah: a.from))),
               onReminderSettings: () => openQuranSettings(context),
-              teachers: _teachers?.items ?? const [],
+              teachers: LearningPushed.of(context) ? const [] : _teachers?.items ?? const [],
               onOpenTeacher: (it) => openQuranTeacher(context, it, _api),
               onMoreTeachers: _openTeachers,
               // today's Quran / tajweed / fiqh progress; the lesson and the reviews are on the daily page (D-1603)

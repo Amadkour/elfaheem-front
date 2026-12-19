@@ -33,6 +33,7 @@ import 'package:flutter_education_app/features/games/champions/champions_strip.d
 import 'package:flutter_education_app/features/games/engines/game_engine.dart';
 import 'package:flutter_education_app/features/hubs/games_hub.dart' show gamesHubMixOff;
 import 'package:flutter_education_app/features/games/game_play_page.dart';
+import 'package:flutter_education_app/features/hubs/open_learning.dart' show LearningPushed;
 import 'package:flutter_education_app/features/games/games_api.dart';
 import 'package:flutter_education_app/features/games/games_models.dart';
 import 'package:flutter_education_app/features/games/games_progress.dart';
@@ -241,7 +242,8 @@ class _GamesTabState extends State<GamesTab> {
       index: _classic ? 1 : 0,
       onChanged: (i) => setState(() => _classic = i == 1),
     );
-    final phoneBar = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    final pushed = LearningPushed.of(context); // a teacher opened the section from More: Back, no shell tools
+    final phoneBar = !pushed && MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     final guest = GuestState.active;
     // the hall stays reachable from the champions band, so its icon shows only while there is no band (the classic
     // list without the hub keeps it); the hub has its progress tile, the classic list keeps the icon
@@ -272,7 +274,7 @@ class _GamesTabState extends State<GamesTab> {
         // Stu2Games: on a wide window the shell's bar holds the title and the hub's hero the help, so the page adds
         // no band of its own; the phone bar has the shell's student tools (messages, the bell, the menu with help)
         helpPageId: phoneBar || v4 ? null : 'games.home',
-        showBack: false,
+        showBack: pushed,
         actions: [
           ?hall,
           ?progress,

@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/version_check_service.dart';
 import 'package:flutter_education_app/core/app_locale.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/auth/forget_screen.dart';
+import 'package:flutter_education_app/features/hubs/open_learning.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart';
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
@@ -1018,7 +1019,12 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
     // an inner page of a learning hub with no page of its own (`/games/wardrobe`, `/quran/teachers/5`, `/teachers/7`,
     // `/packages/3`): a reload opens the hub's tab, not the "page loading" fallback
     final hubTab = AppRoutes.hubTabOf(settings.name);
-    if (hubTab != null && context.read<MyAuthProvider>().currentUser?.role == 'student') {
+    final hubRole = context.read<MyAuthProvider>().currentUser?.role;
+    final hubSection = hubRole == 'teacher' ? learningSectionOfTab(hubTab) : null;
+    if (hubSection != null && !learningSectionOff(hubSection)) {
+      return _fade(_Guard(child: LearningSectionPage(hubSection)), RouteSettings(name: learningSectionRoute(hubSection)));
+    }
+    if (hubTab != null && hubRole == 'student') {
       return _fade(_Guard(child: _RedirectHome(tab: hubTab)), settings);
     }
     // a role home on one of its tabs (`/dashboard/my-courses`): the person's own home, switched to that tab
