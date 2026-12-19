@@ -10,7 +10,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_api.dart';
 import 'package:flutter_education_app/features/exams/workspace/proctor/attempt_actions.dart';
 import 'package:flutter_education_app/features/exams/workspace/proctor/ws_proctor_page.dart';
-import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_bar.dart' show kWsTwoColumns;
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_board.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_parts.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_student_sheet.dart';
@@ -45,11 +44,16 @@ class _LiveStudents extends StatefulWidget {
 }
 
 class _LiveStudentsState extends State<_LiveStudents> {
-  late final LiveBoard _board =
-      LiveBoard.hold(widget.ws.examId, round: widget.ws.round, live: examStageRunning(widget.ws.stage), api: widget.api);
+  late final LiveBoard _board;
   LiveFilter _filter = LiveFilter.all;
 
   ExamWsContext get ws => widget.ws;
+
+  @override
+  void initState() {
+    super.initState();
+    _board = LiveBoard.hold(ws.examId, round: ws.round, live: examStageRunning(ws.stage), api: widget.api);
+  }
 
   @override
   void dispose() {
@@ -95,7 +99,7 @@ class _LiveStudentsState extends State<_LiveStudents> {
         ws.openStudent(r.attemptId!);
       case LiveStudentAction.proctor:
         await showProctorAttempt(context, attemptId: r.attemptId!, name: liveName(r), guard: ws.guards.canUnlockRetry(), api: widget.proctor);
-        if (mounted) await _changed();
+        if (mounted) await _board.reload();
       case LiveStudentAction.remind:
         await _remind(r);
       case LiveStudentAction.fix:
@@ -129,9 +133,9 @@ class _LiveStudentsState extends State<_LiveStudents> {
             guard: ws.guards.canUnlockRetry(),
             onRow: _open,
             onUnlock: manage ? (r) => _act(r, AttemptAction.unlock) : null,
-            onReport: () => ws.openSheet(WsSheet.proctorReport),
+            onReport: manage ? () => ws.openSheet(WsSheet.proctorReport) : null,
             onPick: manage ? _pick : null,
-            onGrade: () => ws.openTab?.call(WsTab.grading),
+            onGrade: ws.openTab == null ? null : () => ws.openTab!(WsTab.grading),
             onSettings: manage ? () => ws.openSheet(WsSheet.settings) : null,
             onWithdraw: manage ? () => ws.openSheet(WsSheet.withdrawKey) : null,
           );
@@ -198,8 +202,8 @@ class LiveStudentsView extends StatelessWidget {
                   key: const ValueKey('xw.p4.review'), label: xw('xw_p4_review_open'), size: AppButtonSize.sm, onPressed: onReport),
         ),
         AppSpace.gapMd,
+        if (!guard.allowed && onUnlock != null) ...[GuardLine(guard: guard, onFix: onWithdraw), AppSpace.gapMd],
       ],
-      if (!guard.allowed && n.locked > 0) ...[GuardLine(guard: guard, onFix: onWithdraw), AppSpace.gapMd],
       AppTabs(
         hug: true,
         items: [for (final x in chips) AppTabItem(x.$2)],
@@ -207,27 +211,24 @@ class LiveStudentsView extends StatelessWidget {
         onChanged: (i) => onFilter(chips[i].$1),
       ),
       AppSpace.gapMd,
-      if (n.all == 0)
-        AppCard(
-          child: AppEmpty(
-            icon: Icons.group_outlined,
-            title: xw('xw_p4_empty'),
-            message: xw('xw_p4_empty_line'),
-            actionLabel: onSettings == null ? null : xw('xw_settings'),
-            onAction: onSettings,
-          ),
-        )
-      else
-        AppCard(
-          child: _Rows(
-            key: ValueKey(shown),
-            hint: xw(running ? 'xw_p4_list_hint' : 'xw_p4_list_hint_after'),
-            rows: liveRows(board, shown),
-            guard: guard,
-            onRow: onRow,
-            onUnlock: onUnlock,
-          ),
-        ),
+      AppCard(
+        child: n.all == 0
+            ? AppEmpty(
+                icon: Icons.group_outlined,
+                title: xw('xw_p4_empty'),
+                message: xw('xw_p4_empty_line'),
+                actionLabel: onSettings == null ? null : xw('xw_settings'),
+                onAction: onSettings,
+              )
+            : _Rows(
+                key: ValueKey(shown),
+                hint: xw(running ? 'xw_p4_list_hint' : 'xw_p4_list_hint_after'),
+                rows: liveRows(board, shown),
+                guard: guard,
+                onRow: onRow,
+                onUnlock: onUnlock,
+              ),
+      ),
     ]);
     final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       AppCard(
@@ -274,9 +275,6 @@ class LiveStudentsView extends StatelessWidget {
   }
 }
 
-/// The side column's width on a wide page.
-const double kWsSideWidth = AppWidth.control - AppSpace.xl;
-
 class _Rows extends StatefulWidget {
   const _Rows({super.key, required this.hint, required this.rows, required this.guard, required this.onRow, this.onUnlock});
   final String hint;
@@ -296,11 +294,10 @@ class _RowsState extends State<_Rows> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final quiet = AppType.meta(context).copyWith(color: c.textMedium);
     return LayoutBuilder(builder: (context, box) {
       final phone = box.maxWidth < kWsPhoneBelow;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text(widget.hint, style: quiet),
+        Text(widget.hint, style: AppType.meta(context).copyWith(color: c.textMedium)),
         AppSpace.gapXs,
         if (widget.rows.isEmpty)
           Padding(
@@ -341,10 +338,13 @@ class _Row extends StatelessWidget {
     final locked = r.state == BoardState.locked;
     final flagged = r.flagsCount > 0 && !locked;
     final unlock = locked && onUnlock != null;
+    // one thing at the end on a phone: the button, else the state (alerts stand in for «يؤدّي» on both)
+    final showState = !(phone && unlock) && !(flagged && !r.handedIn);
     final trailing = [
-      if (!(phone && unlock) && !(flagged && !r.handedIn) && !(flagged && phone))
+      if (showState)
         WsPill(liveStateLabel(r.state), tone: liveStateTone(context, r.state), icon: locked ? Icons.lock_outline_rounded : null),
-      if (flagged) WsPill(xwCount(r.flagsCount, 'xw_p4_n_alerts'), tone: c.kit.warmTone, icon: Icons.warning_amber_rounded),
+      if (flagged && !(phone && r.handedIn))
+        WsPill(xwCount(r.flagsCount, 'xw_p4_n_alerts'), tone: c.kit.warmTone, icon: Icons.warning_amber_rounded),
       if (unlock)
         AppButton.tonal(
             key: ValueKey('xw.p4.unlock.${r.key}'),
@@ -354,7 +354,6 @@ class _Row extends StatelessWidget {
             tooltip: guard.allowed ? null : guard.reason,
             onPressed: guard.allowed ? onUnlock : null),
     ];
-    final line = Text(liveLine(r), style: AppType.meta(context).copyWith(color: c.textMedium));
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Row(mainAxisSize: MainAxisSize.min, children: [
         Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context))),
@@ -362,8 +361,8 @@ class _Row extends StatelessWidget {
       ]),
       const SizedBox(height: AppSpace.xxs),
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        SizedBox(width: phone ? AppSpace.xxxl : AppWidth.chip - AppSpace.xl, child: LiveProgress(r)),
-        line,
+        SizedBox(width: phone ? AppSpace.xxl : AppWidth.chip - AppSpace.xl, child: LiveProgress(r)),
+        Text(liveLine(r), style: AppType.meta(context).copyWith(color: c.textMedium)),
       ]),
     ]);
     // large text on a narrow phone: the pill or button drops under the name instead of squeezing it

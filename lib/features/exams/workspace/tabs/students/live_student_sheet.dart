@@ -16,9 +16,10 @@ import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 
 enum LiveStudentAction { unlock, extra, retry, cancel, paper, proctor, remind, fix }
 
-/// The row's name; anonymous grading hides names, so a row is then known by its attempt.
-String liveName(BoardRow r) =>
-    r.name.isNotEmpty ? r.name : appDigits(xwFill('xw_p4_student_n', {'n': '${r.studentId > 0 ? r.studentId : (r.attemptId ?? 0)}'}));
+/// The row's name; anonymous grading hides names (and ids), so a row is then known by its attempt.
+String liveName(BoardRow r) => r.name.isNotEmpty
+    ? r.name
+    : appDigits(xwFill('xw_p4_student_n', {'n': r.studentId > 0 ? '${r.studentId}' : r.key.replaceAll(RegExp('[^0-9]'), '')}));
 
 /// «أجاب ٧ من ٢٠» · «سلّم ١٠:٤٢ ص» · «لم يبدأ بعد».
 String liveLine(BoardRow r) {
@@ -82,10 +83,9 @@ class LiveStudentSheet extends StatelessWidget {
     final c = context.colors;
     final r = row;
     final open = liveOpenAttempt(r);
-    final lock = r.state == BoardState.locked ? proctorTeacherLockReason(r.lockReason) : null;
     String? at(DateTime? d) => d == null ? null : AppTime.time(d);
     final facts = <(String, String?)>[
-      ('xw_p4_d_lock', lock),
+      ('xw_p4_d_lock', r.state == BoardState.locked ? proctorTeacherLockReason(r.lockReason) : null),
       ('xw_p4_d_started', at(r.startedAt)),
       ('xw_p4_d_handed', at(r.submittedAt)),
       ('xw_p4_d_ends', open && r.state != BoardState.paused ? at(r.deadlineAt) : null),
@@ -100,51 +100,59 @@ class LiveStudentSheet extends StatelessWidget {
         key: ValueKey('xw.p4.st.${a.name}'),
         label: attemptActionLabel(w),
         icon: attemptActionIcon(w),
-        onPressed: guard.allowed || w == AttemptAction.cancel ? () => go(a) : null);
+        onPressed: guard.allowed ? () => go(a) : null);
+    final Widget? footer = readOnly
+        ? null
+        : r.state == BoardState.locked
+            ? AppButton.primary(
+                key: const ValueKey('xw.p4.st.unlock'),
+                label: xw('xw_p4_unlock'),
+                icon: Icons.lock_open_rounded,
+                expand: true,
+                onPressed: guard.allowed ? () => go(LiveStudentAction.unlock) : null)
+            : r.handedIn && r.attemptId != null
+                ? AppButton.primary(
+                    key: const ValueKey('xw.p4.st.paper'),
+                    label: xw('xw_p4_paper_of'),
+                    expand: true,
+                    onPressed: () => go(LiveStudentAction.paper))
+                : r.state == BoardState.notStarted && canRemind
+                    ? AppButton.primary(
+                        key: const ValueKey('xw.p4.st.remind'),
+                        label: xw('xw_p4_remind'),
+                        icon: Icons.notifications_active_outlined,
+                        expand: true,
+                        onPressed: () => go(LiveStudentAction.remind))
+                    : null;
     return AppSheetContent(
       title: liveName(r),
       subtitle: liveStateLabel(r.state),
       icon: Icons.person_outline_rounded,
-      footer: readOnly
-          ? null
-          : r.state == BoardState.locked
-              ? AppButton.primary(
-                  key: const ValueKey('xw.p4.st.unlock'),
-                  label: xw('xw_p4_unlock'),
-                  icon: Icons.lock_open_rounded,
-                  expand: true,
-                  onPressed: guard.allowed ? () => go(LiveStudentAction.unlock) : null)
-              : r.handedIn && r.attemptId != null
-                  ? AppButton.primary(
-                      key: const ValueKey('xw.p4.st.paper'), label: xw('xw_p4_paper_of'), expand: true, onPressed: () => go(LiveStudentAction.paper))
-                  : r.state == BoardState.notStarted && canRemind
-                      ? AppButton.primary(
-                          key: const ValueKey('xw.p4.st.remind'),
-                          label: xw('xw_p4_remind'),
-                          icon: Icons.notifications_active_outlined,
-                          expand: true,
-                          onPressed: () => go(LiveStudentAction.remind))
-                      : null,
+      footer: footer,
       children: [
         if (r.attemptId != null) ...[
           LiveProgress(r),
           AppSpace.gapXs,
           Text(appDigits(xwFill('xw_p4_answered_of', {'n': '${r.answered}', 'all': '${r.total}'})),
               style: AppType.meta(context).copyWith(color: c.textMedium)),
-          AppSpace.gapSm,
-        ],
-        WsRuled(children: [
-          for (final (k, v) in facts)
-            if (v != null) WsSideRow(label: xw(k), value: v),
-        ]),
-        if (r.attemptId == null) Text(xw('xw_p4_d_no_start'), style: AppType.body(context).copyWith(color: c.textMedium)),
+          AppSpace.gapXs,
+          WsRuled(children: [
+            for (final (k, v) in facts)
+              if (v != null) WsSideRow(label: xw(k), value: v),
+          ]),
+        ] else
+          Text('${xw('xw_p4_not_started_yet')}. ${xw('xw_p4_d_no_start')}',
+              style: AppType.body(context).copyWith(color: c.textMedium)),
         if (r.attemptId != null && !readOnly) ...[
           AppSpace.gapMd,
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             if (open) act(LiveStudentAction.extra, AttemptAction.extra),
             act(LiveStudentAction.retry, AttemptAction.retry),
             AppButton.secondary(
-                label: xw('xw_p4_proctor_of'), icon: Icons.verified_user_outlined, onPressed: () => go(LiveStudentAction.proctor)),
+                key: const ValueKey('xw.p4.st.proctor'),
+                label: xw('xw_p4_proctor_of'),
+                icon: Icons.verified_user_outlined,
+                onPressed: () => go(LiveStudentAction.proctor)),
             AppButton.danger(
                 key: const ValueKey('xw.p4.st.cancel'), label: xw('xw_p4_void'), onPressed: () => go(LiveStudentAction.cancel)),
           ]),
@@ -168,7 +176,9 @@ class GuardLine extends StatelessWidget {
         guard.reason,
         tone: context.colors.kit.warn,
         icon: Icons.info_outline_rounded,
-        action: guard.fix == null || onFix == null ? null : AppButton.link(label: wsFixLabel(guard.fix!), onPressed: onFix),
+        action: guard.fix == null || onFix == null
+            ? null
+            : AppButton.secondary(label: wsFixLabel(guard.fix!), size: AppButtonSize.sm, onPressed: onFix),
       );
 }
 

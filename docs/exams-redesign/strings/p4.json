@@ -111,7 +111,6 @@
  "xw_p4_extended": {"ar": "أُضيفت دقيقة واحدة للجميع|أُضيفت دقيقتان للجميع|أُضيفت {n} دقائق للجميع|أُضيفت {n} دقيقة للجميع", "en": "1 minute added for everyone|{n} minutes added for everyone"},
  "xw_p4_extend_refused": {"ar": "لا يمكن مدّ وقت هذا الاختبار الآن", "en": "This exam's time cannot be extended now"},
  "xw_p4_rep_line": {"ar": "التنبيهات تساعدك على القرار ولا تُنقص الدرجة وحدها. القرار لك.", "en": "Alerts help you decide. They never lower a mark by themselves; the decision is yours."},
- "xw_p4_rep_level": {"ar": "مراقبة {level}", "en": "{level} proctoring"},
  "xw_p4_rep_level_standard": {"ar": "مراقبة عادية", "en": "Standard proctoring"},
  "xw_p4_rep_level_strict": {"ar": "مراقبة صارمة", "en": "Strict proctoring"},
  "xw_p4_rep_level_custom": {"ar": "مراقبة مخصصة", "en": "Custom proctoring"},
@@ -150,5 +149,7 @@
  "xw_p4_rep_student": {"ar": "الطالب", "en": "Student"},
  "xw_p4_rep_risk": {"ar": "مؤشر الخطورة", "en": "Risk score"},
  "xw_p4_rep_lock_time": {"ar": "وقت القفل", "en": "Locked at"},
- "xw_p4_exams": {"ar": "الاختبارات", "en": "Exams"}
+ "xw_p4_exams": {"ar": "الاختبارات", "en": "Exams"},
+ "xw_p4_comma": {"ar": "، ", "en": ", "},
+ "xw_p4_s_void": {"ar": "أُلغيت", "en": "Cancelled"}
 }

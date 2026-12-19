@@ -553,7 +553,7 @@ class _MoreMenu extends StatelessWidget {
 // ─────────────────────────────── KPIs ───────────────────────────────
 
 class ExamKpi {
-  const ExamKpi(this.label, this.value, {this.hint});
+  const ExamKpi(this.label, this.value, {this.hint, this.tone});
   final String label;
 
   /// Already formatted (`appNumber`, a percentage, «١٤٫٢»).
@@ -619,7 +619,8 @@ class _KpiTile extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: Text(kpi.value,
-                maxLines: 1, style: (phone ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(color: c.textDark)),
+                maxLines: 1, style: (phone ? AppType.figure(context) : AppType.figureLarge(context))
+                    .copyWith(color: kpi.tone == null ? c.textDark : appInkOn(context, kpi.tone!.ink, c.cardBg))),
           ),
           const SizedBox(height: AppSpace.xxs),
           Text(kpi.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),

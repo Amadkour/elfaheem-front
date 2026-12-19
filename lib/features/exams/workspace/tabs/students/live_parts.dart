@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
+/// From this width the live pages have a side column, this wide.
+const double kWsTwoColumns = 900;
+const double kWsSideWidth = AppWidth.control - AppSpace.xl;
+
 /// The first letter on one of the kit's soft tints, picked from the name.
 class WsInitial extends StatelessWidget {
   const WsInitial(this.name, {super.key, this.size = AppTouch.min - AppSpace.sm});
@@ -35,17 +39,24 @@ class WsInitial extends StatelessWidget {
 }
 
 class WsPill extends StatelessWidget {
-  const WsPill(this.label, {super.key, required this.tone, this.icon});
+  const WsPill(this.label, {super.key, required this.tone, this.icon, this.outlined = false});
   final String label;
   final KitTone tone;
   final IconData? icon;
+
+  /// A hairline around it: a fact, not a state.
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
     final ink = appInkOn(context, tone.ink, tone.tint);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
-      decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.pill)),
+      decoration: BoxDecoration(
+        color: tone.tint,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: outlined ? Border.all(color: context.colors.divider, width: AppBorder.hairline) : null,
+      ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: AppIconSize.xs, color: ink), const SizedBox(width: AppSpace.xxs)],
         Flexible(

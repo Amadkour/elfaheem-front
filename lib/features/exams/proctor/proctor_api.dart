@@ -106,6 +106,14 @@ class ProctorApi {
   Future<EngineResult> grantRetry(int attemptId, {required String reason}) =>
       engineCall(() => _api.post('$base/attempts/$attemptId/retry', body: {'reason': reason}));
 
+  /// More minutes for this attempt only, while it is open.
+  Future<EngineResult> extraTime(int attemptId, {required int minutes, required String reason}) =>
+      engineCall(() => _api.post('$base/attempts/$attemptId/extra-time', body: {'minutes': minutes, 'reason': reason}));
+
+  /// Cancel the attempt: it and its mark no longer count.
+  Future<EngineResult> voidAttempt(int attemptId, {required String reason}) =>
+      engineCall(() => _api.post('$base/attempts/$attemptId/void', body: {'reason': reason}));
+
   /// An evidence photo's bytes (managers only, never cached).
   Future<Uint8List> evidencePhoto(int attemptId, String name) =>
       _api.getBytes('$base/attempts/$attemptId/evidence/${Uri.encodeComponent(name)}');
