@@ -139,6 +139,43 @@ void main() {
     await end(t, fake);
   });
 
+  testWidgets('1: publishing an earlier round from the archive names it and asks first', (t) async {
+    big(t);
+    final exam = xwExam(round: 3);
+    final rounds = {...xwRounds, 'rounds': [for (final r in xwRounds['rounds'] as List) {...(r as Map), if (r['no'] == 2) 'published_at': null}]};
+    final sent = <Object?>[];
+    final fake = FakeApi({
+      ...routes(exam, (_) => xwAttempts(round: 3)),
+      'GET $_base/exams/9/rounds': (_) => rounds,
+      'POST $_base/exams/9/results/publish': (o) {
+        sent.add(o.data);
+        return {'results_published_at': '2026-12-19T10:00:00'};
+      },
+    }, latency: const Duration(milliseconds: 5))
+      ..install();
+    await t.pumpWidget(layoutHost(tab(ExamWsContext.fake(raw: exam, now: xwNow, round: 1)), scale: 1));
+    await settle(t);
+    Future<void> ask() async {
+      await t.tap(find.byKey(const ValueKey('xw.arc.menu.2')));
+      await settle(t, 10);
+      await t.tap(find.text('نشر نتائج هذه الدفعة'));
+      await settle(t, 10);
+      expect(find.textContaining('ستُنشر نتائج الدفعة الثانية (١٨ طالبًا)'), findsOneWidget);
+      expect(sent, isEmpty);
+    }
+
+    await ask();
+    await t.tapAt(const Offset(5, 5)); // closed without an answer
+    await settle(t, 10);
+    expect(sent, isEmpty);
+    await ask();
+    await t.tap(find.text('انشر النتائج').last);
+    await settle(t);
+    expect(sent, hasLength(1));
+    expect('${sent.single}', allOf(contains('2'), isNot(contains('notify_parents: true'))));
+    await end(t, fake);
+  });
+
   testWidgets('7 + 8: the newest filter wins, a failed one says so, and the export follows the table', (t) async {
     big(t);
     final exam = xwExam()..['course_ids'] = [7, 8];
