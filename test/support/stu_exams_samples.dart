@@ -27,7 +27,7 @@ List<Map<String, dynamic>> stuListItems() => [
       stuItem(1, 'الدوال الأسية', {'can_start': true, 'ends_at': _at(const Duration(minutes: 22)), 'question_count': 20}),
       stuItem(2, 'مراجعة الفصل الأول', {
         'course_id': 101, 'my_course_id': 101, 'duration_minutes': 60, 'question_count': 30, 'opens_at': _at(const Duration(days: 3)),
-        'start_block': {'code': 'exam_not_started'}, 'device_ready': false,
+        'start_block': {'code': 'exam_not_started'},
         'proctoring_brief': {'device_check': true, 'camera': true, 'mic': true, 'rules': <String>[]},
       }),
       stuItem(3, 'اختبار الفيزياء الشهري', {
@@ -38,7 +38,7 @@ List<Map<String, dynamic>> stuListItems() => [
       }),
       stuItem(5, 'قوانين نيوتن', {
         'course_id': 102, 'my_course_id': 102, 'attempts_used': 1,
-        'results': [{'attempt_id': 71, 'state': 'submitted', 'visible': false, 'submitted_at': _at(const Duration(days: -1))}],
+        'results': [{'attempt_id': 71, 'state': 'submitted', 'visible': false, 'needs_review': true, 'submitted_at': _at(const Duration(days: -1))}],
       }),
     ];
 

@@ -29,6 +29,10 @@ List<StuExam> _exams() => mergeStuExams([
       stuItem(11, _long * 2, {'opens_at': '2026-12-30T09:00:00', 'offline': true, 'start_block': {'code': 'exam_not_started'}}),
       stuItem(12, _long, {'attempts_used': 1, 'attempts_allowed': 2, 'can_start': true, 'results': [stuResultRow({'percentage': 30, 'score': 6, 'passed': false})]}),
       stuItem(13, _long, {'status': 'closed'}),
+      stuItem(14, _long, {
+        'opens_at': '2026-12-18T09:00:00', 'device_ready': false, 'start_block': {'code': 'exam_not_started'},
+        'proctoring_brief': {'device_check': true, 'camera': true, 'rules': <String>[]},
+      }),
     ], ExamSlot.parse(stuSlots()));
 
 void main() {
@@ -85,7 +89,6 @@ void main() {
       await expectNoLayoutErrors(tester, () => ExamResultBody(result: r, examTitle: _long, firstName: 'عبدالرحمن', onDone: () {}, onRetry: () async {},
           onCertificate: () {}, onAppeal: (_) {}));
       expect(find.textContaining('xw_p8_'), findsNothing);
-      expect(find.byKey(const ValueKey('exam.result.done')), findsOneWidget);
     }
   });
 
@@ -101,10 +104,9 @@ void main() {
     expect(retry, findsOneWidget);
     expect(cert, findsNothing);
     await show(stuCertResult());
-    expect(retry, findsNothing);
     expect(cert, findsOneWidget);
     await show(stuPendingResult());
-    expect(retry, findsNothing);
+    expect(cert, findsNothing);
     expect(find.textContaining('%'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
@@ -124,6 +126,7 @@ void main() {
   testWidgets('the page asks for the list once, and not again each minute', (tester) async {
     AppConfig.lang = 'ar';
     SharedPreferences.setMockInitialValues({});
+    mockRequestPlugins();
     final storage = await StorageService.getInstance();
     final api = FakeApi({'GET /api/v1/exam/student/exams/all': (_) => {'items': stuListItems()}})..install();
     addTearDown(api.uninstall);

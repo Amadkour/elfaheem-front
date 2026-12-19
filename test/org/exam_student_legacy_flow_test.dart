@@ -141,8 +141,11 @@ void main() {
     expect(find.byType(StudentExamQuizScreen), findsNothing);
     expect(finished, 0);
 
-    await tester.ensureVisible(find.text('Continue the course'));
-    await tester.tap(find.text('Continue the course'));
+    final done = find.byKey(const ValueKey('exam.result.done'));
+    await tester.scrollUntilVisible(done, 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(done);
+    await tester.pump();
+    await tester.tap(done);
     await frames(tester, 20);
     expect(find.text('the course'), findsOneWidget);
     expect(finished, 1);
@@ -199,11 +202,12 @@ void main() {
         ExamResultBody(
             result: const {'visible': true, 'state': 'graded', 'percentage': 20.0, 'passed': false, 'score': 4.33, 'max_score': 22, 'pass_percent': 50},
             examTitle: 'Unit quiz',
+            doneLabel: 'Back to the course',
             onDone: () {}),
         scale: 1));
     await frames(tester, 15);
     expect(tester.getSemantics(find.text('Back to the course')).label, 'Back to the course');
-    expect(find.textContaining('Not yet'), findsOneWidget); // far under the pass mark: not "Almost there"
+    expect(find.textContaining('Not this time'), findsOneWidget); // far under the pass mark: not "Almost there"
     handle.dispose();
   });
 

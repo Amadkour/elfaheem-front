@@ -190,13 +190,13 @@ class _ExamResultBodyState extends State<ExamResultBody> {
       onPill: (v) => setState(() => _only = v),
       line: words.line,
       note: visible ? null : xw('xw_p8_received'),
-      retry: again == null || passed == true
+      retry: again == null || passed == true || !visible
           ? null
           : AppButton.hot(key: const ValueKey('exam.result.retry'), label: xw('xw_p8_try_again'), icon: Icons.refresh_rounded, expand: true, onPressed: again),
       actions: [
         if (cert && w.onCertificate != null)
           AppButton.primary(key: const ValueKey('exam.result.certificate'), label: xw('xw_p8_my_certificate'), icon: Icons.workspace_premium_outlined, onPressed: w.onCertificate),
-        if (again != null && passed == true)
+        if (again != null && (passed == true || !visible))
           AppButton.secondary(key: const ValueKey('exam.result.retry'), label: xw('xw_p8_try_again'), icon: Icons.refresh_rounded, onPressed: again),
         if (visible && w.onAppeal != null && marked.isNotEmpty)
           AppButton.ghost(key: const ValueKey('exam.result.appeal'), label: xw('xw_p8_appeal_any'), icon: Icons.balance_rounded, onPressed: () => w.onAppeal!(marked)),

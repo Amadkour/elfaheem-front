@@ -129,7 +129,14 @@ class _Striped extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width))),
+        // painted on the start side only: under the far corners the colour would show as a hairline
+        decoration: BoxDecoration(
+            gradient: LinearGradient(
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
+                colors: [color, color, color.withValues(alpha: 0)],
+                stops: const [0, 0.5, 0.5]),
+            borderRadius: BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width))),
         child: Padding(padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs), child: AppCard(onTap: onTap, child: child)),
       );
 }
@@ -175,7 +182,9 @@ class StuUpcomingCard extends StatelessWidget {
     final place = slot == null
         ? ''
         : stuDots([
-            if (slot.rooms.isNotEmpty) xwFill('xw_p8_room', {'room': appDigits(slot.rooms)}),
+            if (slot.rooms.isNotEmpty)
+              // a bare number gets its word; a named room («القاعة ٣», "Lab B") already has it
+              RegExp(r'^[\d٠-٩]+\S?$').hasMatch(slot.rooms) ? xwFill('xw_p8_room', {'room': appDigits(slot.rooms)}) : appDigits(slot.rooms),
             if (slot.seat.isNotEmpty) xwFill('xw_p8_seat', {'seat': appDigits(slot.seat)}),
           ]);
     final who = stuDots([course?.title ?? '', course?.teacher ?? '']);
@@ -314,7 +323,11 @@ class StuResultCard extends StatelessWidget {
         : r != null
             ? stuDots([
                 if (sent != null) xwFill('xw_p8_submitted_at', {'when': stuWhen(sent, now)}),
-                xw(r['needs_review'] == true ? 'xw_p8_with_teacher' : 'xw_p8_not_out'),
+                xw(r['needs_review'] == true || r['state'] == 'submitted'
+                    ? 'xw_p8_with_teacher'
+                    : sent != null
+                        ? 'xw_p8_not_out_yet'
+                        : 'xw_p8_not_out'),
               ])
             : _unsat(exam);
     final link = !shown ? null : xw(exam.keyOut ? 'xw_p8_see_key' : 'xw_p8_see_result');

@@ -47,6 +47,7 @@
   "xw_p8_see_key": {"ar": "النتيجة ونموذج الإجابة", "en": "Result and model answer"},
   "xw_p8_see_result": {"ar": "اعرض النتيجة", "en": "See the result"},
   "xw_p8_with_teacher": {"ar": "عند المعلم للتصحيح", "en": "With the teacher for marking"},
+  "xw_p8_not_out_yet": {"ar": "لم تُنشر النتيجة بعد", "en": "The result is not out yet"},
   "xw_p8_not_out": {"ar": "سُلّم · لم تُنشر النتيجة بعد", "en": "Handed in · the result is not out yet"},
   "xw_p8_will_tell": {"ar": "سنُعلمك فور صدور النتيجة", "en": "We will tell you as soon as the result is out"},
   "xw_p8_ended_unsat": {"ar": "انتهى ولم تؤدِّه", "en": "Ended, you did not sit it"},

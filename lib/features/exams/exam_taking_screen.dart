@@ -1656,8 +1656,8 @@ class ExamProgressBar extends StatelessWidget {
     final flagged = savedFlags?.where((x) => x).length ?? 0;
     final meta = AppType.meta(context);
     final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      Row(children: [
-        Expanded(
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Flexible(
           child: Text(xwFill('xw_p8_question_of', {'n': appDigits('${index + 1}'), 'all': appDigits('$total')}),
               maxLines: 1, overflow: TextOverflow.ellipsis, style: meta.copyWith(color: c.textMedium, fontWeight: FontWeight.w700)),
         ),

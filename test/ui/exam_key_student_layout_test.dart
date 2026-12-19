@@ -107,7 +107,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(StuAnswersSection), findsOneWidget);
     expect(find.text('Model answer'), findsWidgets);
-    expect(find.textContaining('Sent by your teacher on'), findsOneWidget);
+    expect(find.textContaining('Model answer sent'), findsOneWidget);
     expect(find.textContaining('Not answered'), findsOneWidget);
     expect(find.textContaining('never'), findsNothing); // a raw key's keywords never reach the page
     await tester.ensureVisible(find.text('Wrong'));
@@ -120,7 +120,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a result without the key keeps the plain answers card', (tester) async {
+  testWidgets('a result without the key shows the answers alone', (tester) async {
     final r = _result(sent: false);
     for (final a in (r['answers'] as List).cast<Map<String, dynamic>>()) {
       a.remove('correct_answer');
@@ -128,7 +128,8 @@ void main() {
     }
     await tester.pumpWidget(layoutHost(ExamResultBody(result: r, examTitle: 'Biology')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(StuAnswersSection), findsNothing);
+    expect(tester.widget<StuAnswersSection>(find.byType(StuAnswersSection)).withKey, isFalse);
+    expect(find.text('Correct answer'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });
