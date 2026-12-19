@@ -8,10 +8,11 @@ import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show showAppSheet;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/courses/student/my_courses/my_courses_provider.dart';
 import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam;
-import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show openEngineExam;
+import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show ExamSubmitSheet, openEngineExam;
 import 'package:flutter_education_app/features/exams/hub/create/create_other_ways.dart' show pickExamToCopy;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_screen.dart' show OfflineExamsList;
 import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show ResultCourseFilter;
@@ -22,6 +23,10 @@ import 'package:flutter_education_app/features/exams/workspace/paper/paper_stude
 import 'package:flutter_education_app/features/exams/workspace/sheets/results_actions.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/results/results_data.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/results/results_tab.dart';
+import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_tab.dart' show LiveStudentsView;
+import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_parts.dart' show WsSatEarlier;
+import 'package:flutter_education_app/features/exams/workspace/ws_api.dart' show ExamBoard;
+import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show ExamStage;
 import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
 import 'package:flutter_education_app/features/home/student/home_provider.dart';
 import 'package:flutter_education_app/utils/live_events.dart';
@@ -31,7 +36,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_api.dart';
 import '../support/stu_exams_samples.dart';
-import '../support/xw_results_sample.dart';
+import '../support/xw_live_sample.dart' show xwBoard;
+import '../support/xw_results_sample.dart' hide xwBoard;
 import '../support/xw_strings.dart';
 import 'layout_harness.dart';
 
@@ -256,6 +262,42 @@ void main() {
     await t.pumpWidget(at(xwExam()..['delivery'] = 'paper'));
     await settle(t, 4);
     expect(reads, 2);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('who sat an earlier round: one quiet line, only when there is somebody', (t) async {
+    Widget view(int n) => page(LiveStudentsView(
+        board: ExamBoard.fromJson(xwBoard()..['sat_earlier'] = n), stage: ExamStage.live, onFilter: (_) {}, onRow: (_) {}));
+    await expectNoLayoutErrors(t, () => view(12), act: (t) async => expect(find.byType(WsSatEarlier), findsOneWidget));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(layoutHost(view(0), scale: 1));
+    expect(find.byType(WsSatEarlier), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('the hand-in sheet of 48 questions on a small phone: both buttons are in view', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 640);
+    addTearDown(t.view.reset);
+    bool? out;
+    await t.pumpWidget(layoutHost(Builder(
+        builder: (c) => TextButton(
+            onPressed: () async => out = await showAppSheet<bool>(
+                c,
+                (_) => ExamSubmitSheet(answered: 46, left: 2, firstLeft: 4, remainingSeconds: 1934, saved: 1, current: 47,
+                    answeredMap: {for (var i = 1; i <= 48; i++) i: i != 4 && i != 9}, flagged: const {6}, onJump: (_) {})),
+            child: const Text('go'))), scale: 1.3));
+    await t.tap(find.text('go'));
+    await settle(t, 20);
+    expect(t.takeException(), isNull);
+    expect(find.text('ارجع إلى الأسئلة').hitTestable(), findsOneWidget);
+    final yes = find.byKey(const ValueKey('exam.submit.confirm'));
+    expect(yes.hitTestable(), findsOneWidget);
+    await t.tap(yes);
+    await settle(t, 20);
+    expect(out, isTrue);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 2));
   });

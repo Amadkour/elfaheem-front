@@ -17,6 +17,10 @@ enum ProctorGroup { decide, alerts, all }
 bool proctorNeedsDecision(ProctorAttemptItem i) => i.locked;
 bool proctorHasAlerts(ProctorAttemptItem i) => !i.locked && i.flagged && i.state != 'void';
 
+/// A cancelled attempt (void): neither waiting, nor flagged, nor clean.
+bool proctorCancelled(ProctorAttemptItem i) => !i.locked && i.state == 'void';
+bool proctorClean(ProctorAttemptItem i) => !proctorNeedsDecision(i) && !proctorHasAlerts(i) && !proctorCancelled(i);
+
 List<ProctorAttemptItem> proctorGroup(List<ProctorAttemptItem> items, ProctorGroup g) => switch (g) {
       ProctorGroup.decide => [for (final i in items) if (proctorNeedsDecision(i)) i],
       ProctorGroup.alerts => [for (final i in items) if (proctorHasAlerts(i)) i],

@@ -49,7 +49,7 @@ String? _seatOf(PrintPlanItem i) {
 bool _scanned(BoardRow? b) => b != null && (b.attemptId != null || b.handedIn);
 
 List<PaperRosterRow> paperRosterRows(List<PrintPlanItem> plan, List<BoardRow> board) {
-  final byStudent = {for (final b in board) b.studentId: b};
+  final byStudent = {for (final b in board) if (b.studentId > 0) b.studentId: b};
   final named = [for (final i in plan) if (i.studentId != null && i.studentName.isNotEmpty) i];
   if (named.isEmpty) {
     return [for (final b in board) if (b.name.isNotEmpty) PaperRosterRow(name: b.name, studentId: b.studentId, scanned: _scanned(b), attemptId: b.attemptId)];

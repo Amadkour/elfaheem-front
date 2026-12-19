@@ -2595,7 +2595,17 @@ class ExamSubmitSheet extends StatelessWidget {
           ]),
         );
     final mins = remainingSeconds == null ? null : (remainingSeconds! / 60).ceil();
-    return AppSheetContent(title: t('هل تسلّم الآن؟', 'Hand in now?'), children: [
+    // "Yes, hand in" fills the row, "Back to the questions" beside it (under it on a narrow sheet); in the footer, so a long grid never
+    // hides them
+    final buttons = LayoutBuilder(builder: (context, box) {
+      final yes = AppButton.hot(key: const ValueKey('exam.submit.confirm'), label: t('نعم، سلّم', 'Yes, hand in'), expand: true, onPressed: () => Navigator.pop(context, true));
+      final back = AppButton.secondary(label: t('ارجع إلى الأسئلة', 'Back to the questions'), onPressed: () => Navigator.pop(context, false));
+      if (box.maxWidth < AppTouch.min * 5.5 * MediaQuery.textScalerOf(context).scale(1)) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [yes, AppSpace.gapXs, back]);
+      }
+      return Row(children: [Expanded(child: yes), const SizedBox(width: AppSpace.sm), ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .5), child: back)]);
+    });
+    return AppSheetContent(title: t('هل تسلّم الآن؟', 'Hand in now?'), footer: buttons, children: [
       Row(children: [
         figure(answered, t('أجبتَ عنها', 'Answered'), AppAreaScope.of(context).tone),
         const SizedBox(width: AppSpace.sm),
@@ -2637,16 +2647,6 @@ class ExamSubmitSheet extends StatelessWidget {
         AppSpace.gapSm,
         const ExamDotsLegend(),
       ],
-      AppSpace.gapMd,
-      // "Yes, hand in" fills the row, "Back to the questions" beside it (under it on a narrow sheet)
-      LayoutBuilder(builder: (context, box) {
-        final yes = AppButton.hot(key: const ValueKey('exam.submit.confirm'), label: t('نعم، سلّم', 'Yes, hand in'), expand: true, onPressed: () => Navigator.pop(context, true));
-        final back = AppButton.secondary(label: t('ارجع إلى الأسئلة', 'Back to the questions'), onPressed: () => Navigator.pop(context, false));
-        if (box.maxWidth < AppTouch.min * 5.5 * MediaQuery.textScalerOf(context).scale(1)) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [yes, AppSpace.gapXs, back]);
-        }
-        return Row(children: [Expanded(child: yes), const SizedBox(width: AppSpace.sm), ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .5), child: back)]);
-      }),
     ]);
   }
 }
