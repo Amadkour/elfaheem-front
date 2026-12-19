@@ -12,7 +12,6 @@ import 'package:flutter_education_app/features/exams/proctor/proctor_settings.da
 import 'package:flutter_education_app/features/exams/workspace/proctor/attempt_actions.dart';
 import 'package:flutter_education_app/features/exams/workspace/proctor/ws_proctor_logic.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_actions.dart';
-import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_bar.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_board.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_student_sheet.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_tab.dart';
@@ -215,7 +214,7 @@ void main() {
     testWidgets('the bar and the tab share ONE board request', (t) async {
       final ws = ExamWsContext.fake(raw: xwExam(), now: xwNow);
       await host(t,
-          child: Builder(builder: (c) => Column(children: [LiveControlBar(ws: ws), const LiveStudentsTab().build(c, ws)])));
+          child: Builder(builder: (c) => Column(children: [const LiveStudentsTab().nowCard(c, ws)!, const LiveStudentsTab().build(c, ws)])));
       await net(t);
       expect(api.calls.where((c) => c.path.endsWith('/board')).length, 1);
       expect(find.text('سارة محمود'), findsOneWidget);
