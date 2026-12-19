@@ -391,19 +391,24 @@ class _GradingAnswerPaneState extends State<GradingAnswerPane> {
     return AppCard(
       key: ValueKey('xw.grading.answer.${it.answerId}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _Number(w.place),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(xwFill('xw_p5_answer_of', {'name': w.name}), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
-              Text(xwFill('xw_p5_answer_at', {'i': appNumber(w.index), 'n': appNumber(w.count)}), style: AppType.meta(context).copyWith(color: c.textMedium)),
-              if (w.info.isNotEmpty) Text(w.info, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-            ]),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Flexible(flex: 0, child: GradingConfidence(item: it, threshold: w.threshold)),
-        ]),
+        LayoutBuilder(builder: (context, box) {
+          // a narrow card keeps its width for the name
+          final under = box.maxWidth < 280 * MediaQuery.textScalerOf(context).scale(1);
+          final sure = GradingConfidence(item: it, threshold: w.threshold);
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _Number(w.place),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(xwFill('xw_p5_answer_of', {'name': w.name}), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
+                Text(xwFill('xw_p5_answer_at', {'i': appNumber(w.index), 'n': appNumber(w.count)}), style: AppType.meta(context).copyWith(color: c.textMedium)),
+                if (w.info.isNotEmpty) Text(w.info, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                if (under) ...[const SizedBox(height: AppSpace.xxs), sure],
+              ]),
+            ),
+            if (!under) ...[const SizedBox(width: AppSpace.xs), sure],
+          ]);
+        }),
         const SizedBox(height: AppSpace.sm),
         if (it.prompt.trim().isNotEmpty) ...[
           AutoDirText(it.prompt, style: AppType.body(context).copyWith(color: c.textDark)),
@@ -425,6 +430,7 @@ class _GradingAnswerPaneState extends State<GradingAnswerPane> {
                   : EvidenceText(text: it.answerText, spans: spans),
           model: it.modelAnswer,
           tone: _tone(it),
+          quiet: true,
           phoneToggle: false,
         ),
         const SizedBox(height: AppSpace.sm),
