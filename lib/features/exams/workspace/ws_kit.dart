@@ -561,6 +561,9 @@ class ExamKpi {
 
   /// A small line under the label («من ٢٠»).
   final String? hint;
+
+  /// The figure's colour (T12: locked red, alerts amber, clean green); null = the text colour.
+  final KitTone? tone;
 }
 
 /// Equal tiles in one row, even on a phone (DESIGN §T06 / F-18); four on a phone go 2 × 2.
