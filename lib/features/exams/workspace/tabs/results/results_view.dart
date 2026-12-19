@@ -478,20 +478,29 @@ class HardQuestionsCard extends StatelessWidget {
     );
   }
 
-  Widget _row(BuildContext context, int n, String line, String prompt, KeyFixCandidate? k) => Row(children: [
-        WsNumberBadge(n),
-        AppSpace.gapXs,
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(line, style: AppType.row(context)),
-            if (prompt.trim().isNotEmpty) Text(prompt, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-          ]),
-        ),
-        if (k != null && onFixKey != null)
-          AppButton.link(key: ValueKey('xw.res.fixKey.$n'), label: xw('xw_p6_fix_key'), onPressed: () => onFixKey!(k))
-        else if (onDetails != null)
-          AppButton.link(key: ValueKey('xw.res.question.$n'), label: xw('xw_p6_details'), onPressed: onDetails),
-      ]);
+  Widget _row(BuildContext context, int n, String line, String prompt, KeyFixCandidate? k) => LayoutBuilder(builder: (context, box) {
+        // a small phone or large text: the link goes under the words
+        final tight = box.maxWidth < MediaQuery.textScalerOf(context).scale(_oneLine);
+        final link = k != null && onFixKey != null
+            ? AppButton.link(key: ValueKey('xw.res.fixKey.$n'), label: xw('xw_p6_fix_key'), onPressed: () => onFixKey!(k))
+            : onDetails != null
+                ? AppButton.link(key: ValueKey('xw.res.question.$n'), label: xw('xw_p6_details'), onPressed: onDetails)
+                : null;
+        return Row(children: [
+          WsNumberBadge(n),
+          AppSpace.gapXs,
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(line, style: AppType.row(context)),
+              if (prompt.trim().isNotEmpty) Text(prompt, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              if (tight) ?link,
+            ]),
+          ),
+          if (!tight) ?link,
+        ]);
+      });
+
+  static const _oneLine = 280.0;
 }
 
 /// A question's number on its tinted square.

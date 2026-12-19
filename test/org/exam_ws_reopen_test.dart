@@ -1,6 +1,7 @@
 // Exams redesign P6 (T11), the whole flow on fake calls: the preview fills the sheet, the answer is the body of
 // `POST …/reopen`, the notice's «تراجع» undoes the round; a key that is out blocks the same round and its link withdraws it.
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_notice.dart' show appNoticeTopOverlay;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/workspace/sheets/reopen_sheet.dart';
@@ -63,6 +64,8 @@ void main() {
                         onChanged: () async => changed++),
                     child: const Text('go')))),
         scale: 1));
+    appNoticeTopOverlay = () => t.state<NavigatorState>(find.byType(Navigator).first).overlay;
+    addTearDown(() => appNoticeTopOverlay = null);
     await t.tap(find.text('go'));
     await settle(t);
   }

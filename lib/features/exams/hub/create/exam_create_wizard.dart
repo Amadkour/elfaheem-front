@@ -36,6 +36,9 @@ import 'package:flutter_education_app/features/exams/exam_all.dart';
 import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show staffOrgs;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show ExamEditorScreen, ExcelImportSheet;
+import 'package:flutter_education_app/features/exams/hub/create/create_other_ways.dart';
+import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart' show ExamDuplicateApi, duplicatedExamId, duplicateErrorText;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 import 'package:flutter_education_app/features/exams/exam_forms_import.dart' show GoogleFormsImportSheet, formExamTitle;
 import 'package:flutter_education_app/features/exams/exam_gen_api.dart' show genMetaOf, kExamAutoCreateKey;
 import 'package:flutter_education_app/features/exams/exam_generate.dart' show ExamGenReview, GenMark, deleteGenItem, regenerateGenItem, sendGenFeedback;
@@ -218,7 +221,28 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     return [for (final id in _plan.courseIds) SharedCourse(id: id, title: names[id] ?? (_plan.place?.courseId == id ? _plan.place!.name : '#$id'), home: id == _plan.exam.courseId)];
   }
 
-  List<CreateStep> get _steps => createSteps(_plan, whereNeeded: _whereNeeded, omrOn: _omrOn, identifiersOn: _identifiersOn, sharedOn: _sharedOn);
+  /// The steps the teacher sees (T02): «الظهور» lives inside the courses step, and the bubble form inside the first step
+  /// (or the answer-sheet step), so the logic's longer list is folded here. Logic stays in `exam_create_logic.dart`.
+  List<CreateStep> get _steps {
+    final all = createSteps(_plan, whereNeeded: _whereNeeded, omrOn: _omrOn, identifiersOn: _identifiersOn, sharedOn: _sharedOn);
+    final hasWhere = all.contains(CreateStep.where);
+    return [
+      for (final s in all)
+        if (s != CreateStep.template && !(s == CreateStep.visibility && hasWhere)) s,
+    ];
+  }
+
+  bool get _visibilityMerged => _whereNeeded && needsVisibilityStep(_plan, sharedOn: _sharedOn);
+
+  /// [createStepReady] for the folded steps: a merged step is ready when every part of it is.
+  bool _ready(CreateStep s) {
+    bool base(CreateStep x) => createStepReady(x, _plan, identifierValid: _identifierValid, omrOn: _omrOn);
+    var ok = base(s);
+    if (s == CreateStep.where && _visibilityMerged) ok = ok && base(CreateStep.visibility);
+    if ((s == CreateStep.answer || s == CreateStep.layout) && _plan.isBubble && _omrOn) ok = ok && _plan.template != null;
+    if ((s == CreateStep.questions || s == CreateStep.layout) && _plan.isBubble && _omrOn && _plan.template != null) ok = ok && !bubbleCheckOf(_plan).blocks;
+    return ok;
+  }
 
   /// A tap on a place in the «الدورات» step. With the switch on, courses of one space are ticked and unticked (the first
   /// one ticked is the home course, never shown as such); a course of another space, or a place without a course,
@@ -409,7 +433,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
 
   void _enter(CreateStep s) {
     if (s == CreateStep.layout) _ensureLayout();
-    if (s == CreateStep.template && _templates == null) _loadTemplates();
+    if ((s == CreateStep.answer || s == CreateStep.layout) && _plan.isBubble && _templates == null) _loadTemplates();
     if (s == CreateStep.where || s == CreateStep.publish) unawaited(_loadScopeLists());
     if (s == CreateStep.publish && !_scopeOn) _loadSessions();    // with the scope on, the Where step asked it
     if (s == CreateStep.questions) unawaited(_followGen());
@@ -666,7 +690,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   Future<void> _next() async {
     if (_busy) return;
     final s = _step;
-    if (!createStepReady(s, _plan, identifierValid: _identifierValid, omrOn: _omrOn)) {
+    if (!_ready(s)) {
       setState(() => _tried = true);
       return;
     }
@@ -844,7 +868,6 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       _layoutPicked = true;
       _plan.setLayout(PaperLayout.allInPaper);
     });
-    if (_step == CreateStep.template) _go(CreateStep.sheets);
   }
 
   // ── questions ──
@@ -1104,11 +1127,11 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     var allBeforeReady = true;
     for (var k = 0; k < steps.length; k++) {
       final s = steps[k];
-      final ready = createStepReady(s, _plan, identifierValid: _identifierValid, omrOn: _omrOn);
+      final ready = _ready(s);
       final locked = s == CreateStep.where && _sync.examId != null;
       final reachable = !locked && !_busy && k != i && allBeforeReady && k <= furthestAt + 1;
       items.add(CreateSummaryItem(
-        label: createStepLabel(s),
+        label: _label(s),
         value: createStepValue(s, _plan),
         state: k == i ? CreateItemState.current : (ready && k <= furthestAt ? CreateItemState.done : CreateItemState.todo),
         locked: locked,
@@ -1117,13 +1140,13 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       if (!ready) allBeforeReady = false;
     }
     final last = i == steps.length - 1;
-    final ready = createStepReady(_step, _plan, identifierValid: _identifierValid, omrOn: _omrOn);
+    final ready = _ready(_step);
     final (title, subtitle) = _texts();
     return ExamCreateShell(
       stepKey: _step,
       items: items,
       index: i,
-      stepLabel: createStepLabel(_step),
+      stepLabel: _label(_step),
       title: title,
       subtitle: subtitle,
       error: _error,
@@ -1142,14 +1165,42 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     );
   }
 
+  /// The stepper's words (T02): the logic's labels, but the merged steps take the names of the design.
+  String _label(CreateStep s) => switch (s) {
+        CreateStep.where when _visibilityMerged => xw('xw_p7_step_where'),
+        CreateStep.answer => xw('xw_p7_step_answer'),
+        CreateStep.publish => xw('xw_p7_step_when'),
+        _ => createStepLabel(s),
+      };
+
+  /// «انسخ اختبارًا سابقًا»: pick an exam, make a draft copy of it (D-665), open it in the editor; the wizard is done.
+  Future<void> _copyEarlier() async {
+    final e = await pickExamToCopy(context);
+    if (e == null || !mounted) return;
+    setState(() => _busy = true);
+    final r = await ExamDuplicateApi().duplicate(e.id);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final id = duplicatedExamId(r);
+    if (id == null) {
+      showAppNotice(r.ok ? t('تعذر فتح النسخة', 'The copy could not be opened') : duplicateErrorText(r), error: true);
+      return;
+    }
+    showAppNotice(t('أُنشئت نسخة مسودة من «${e.displayTitle}»', 'A draft copy of "${e.displayTitle}" is ready'));
+    final nav = Navigator.of(context);
+    nav.pop();
+    await nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId)));
+  }
+
   void _lockedNotice() => showAppNotice(t('المسودة أُنشئت بالفعل في هذا المكان. لتغييره ابدأ اختبارًا جديدًا.', 'The draft already exists here. To change this, start a new exam.'));
 
   (String, String?) _texts() => switch (_step) {
+        CreateStep.where when _visibilityMerged => (xw('xw_p7_where_title'), xw('xw_p7_where_sub')),
         CreateStep.where => _sharedOn
             ? (t('لأي الدورات هذا الاختبار؟', 'Which courses is this exam for?'), t('اختر دورة أو أكثر من المساحة نفسها. يؤدي الطالب الاختبار مرة واحدة، وتُحتسب نتيجته في كل دورة مسجَّل فيها.', 'Pick one course or more from the same space. A student takes it once; the result counts in every course they are enrolled in.'))
             : (t('لأي مقرر هذا الاختبار؟', 'Where does this exam belong?'), t('يحدد المكان طلاب الاختبار', 'The place decides who the students are')),
         CreateStep.visibility => (t('أين يظهر الاختبار؟', 'Where does the exam show?'), null),
-        CreateStep.answer => (t('كيف يُؤدّى الاختبار؟', 'How is the exam taken?'), null),
+        CreateStep.answer => (xw('xw_p7_answer_title'), xw('xw_p7_answer_sub')),
         CreateStep.questions => (t('ما الأسئلة؟', 'What are the questions?'), null),
         CreateStep.layout => (t('أين يجيب الطلاب؟', 'Where do students answer?'), null),
         CreateStep.template => (t('نموذج ورقة التظليل', 'The bubble form'), t('ورقة جاهزة، أو استورد ورقة لديك، أو صمّم ورقة جديدة', 'A ready sheet, one you already have, or a new design')),
@@ -1173,17 +1224,28 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       };
 
   Widget _body() => switch (_step) {
-        CreateStep.where => _whereBody(),
+        CreateStep.where => _visibilityMerged
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_whereBody(), const SizedBox(height: AppSpace.md), _visibilityBody()])
+            : _whereBody(),
         CreateStep.visibility => _visibilityBody(),
         CreateStep.answer => CreateAnswerBody(
-            formats: _plan.extraCourseIds.isEmpty ? kCreateModes : const [AnswerFormat.online],
-            value: _plan.answer == null ? null : createModeOf(_plan.answer!),
-            lastUsed: _lastAnswer == null ? null : createModeOf(_lastAnswer!),
-            onPick: (v) => setState(() {
-              // leaving the "exam file" card: back to questions in the app, the file stays for the way back
-              if (_plan.exam.isFile && _plan.isElectronic) _plan.exam.source = QuickSource.questions;
-              _pickMode(v);
-            }),
+            formats: _plan.extraCourseIds.isEmpty ? answerFormatsFor(omrOn: _omrOn) : const [AnswerFormat.online],
+            value: _plan.answer,
+            lastUsed: _lastAnswer,
+            onPick: (v) {
+              setState(() {
+                // leaving the "exam file" card: back to questions in the app, the file stays for the way back
+                if (_plan.exam.isFile && _plan.isElectronic) _plan.exam.source = QuickSource.questions;
+                if (v == AnswerFormat.online) {
+                  _pickMode(v);
+                } else {
+                  // T02: the four choices are the answer format itself; the layout step still refines it after the questions
+                  _layoutPicked = true;
+                  _plan.setAnswer(v);
+                }
+              });
+              if (_plan.isBubble && _omrOn && _templates == null) unawaited(_loadTemplates());
+            },
             file: _plan.exam.isFile && _plan.isElectronic,
             onFile: _plan.held.isNotEmpty
                 ? null
@@ -1193,9 +1255,11 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
                       _pickMode(AnswerFormat.online);
                     }),
             onMarks: _plan.hasCourse && !_busy && !AppConfig.disableList.contains(kHubImportKey) ? _marksFromExcel : null,
+            onCopy: _busy ? null : _copyEarlier,
+            below: _plan.isBubble && _omrOn ? _templateBody() : null,
           ),
         CreateStep.questions => _questionsBody(),
-        CreateStep.layout => CreateLayoutBody(
+        CreateStep.layout => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [CreateLayoutBody(
             options: paperLayoutOptions(_plan.mix, omrOn: _omrOn),
             value: _plan.layout,
             recommended: recommendedPaperLayout(_plan.mix, omrOn: _omrOn),
@@ -1204,8 +1268,11 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
             onPick: (l) => setState(() {
               _layoutPicked = true;
               _plan.setLayout(l);
+              if (_plan.isBubble && _templates == null) unawaited(_loadTemplates());
             }),
           ),
+          if (_plan.isBubble && _omrOn) ...[const SizedBox(height: AppSpace.md), _templateBody()],
+        ]),
         CreateStep.template => _templateBody(),
         CreateStep.publish => _publishBody(),
         CreateStep.sheets => CreateCopiesBody(
@@ -1290,7 +1357,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   /// Each step taken, in a line: tapping one goes back to it with every answer kept.
   List<ReviewLine> _reviewLines() => [
         for (final s in _steps)
-          if (s != CreateStep.review && createStepValue(s, _plan) != null) (step: s, label: createStepLabel(s), value: createStepValue(s, _plan)!),
+          if (s != CreateStep.review && createStepValue(s, _plan) != null) (step: s, label: _label(s), value: createStepValue(s, _plan)!),
       ];
 
   /// The paper's design (D-196) in the design engine, with this exam's attributes in the sample header; saved on the
