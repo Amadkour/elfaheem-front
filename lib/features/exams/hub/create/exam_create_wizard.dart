@@ -1212,6 +1212,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       error: _error,
       hint: ready ? null : _hint(),
       body: _body(),
+      bare: _step == CreateStep.answer,
       primaryLabel: last ? (_plan.isElectronic ? t('انشر الاختبار', 'Publish the exam') : t('أنشئ وجهّز الطباعة', 'Create and print')) : xwFill('xw_p9_next', {'step': _label(steps[i + 1])}),
       primaryIcon: last && _plan.isElectronic ? Icons.send_rounded : null,
       // the questions step takes the press even when not ready: it is what shows which question needs what
