@@ -16,7 +16,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredExamWorkspace;
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredExamHub, deferredExamWorkspace;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t;
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi;
@@ -411,12 +411,11 @@ class _ExamLinkOpenerState extends State<ExamLinkOpener> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _go());
   }
 
-  /// It is mine to manage: this address is the exam's own page.
+  /// It is mine to manage: this address is the exam's own page (the exams hub while `exam.workspace` is off).
   bool _manage = false;
 
   /// True = the person manages (or grades) the exam and its page is shown here.
   Future<bool> _asManager() async {
-    if (!examWorkspaceOn()) return false;
     final r = await ExamAuthoringApi().exam(widget.examId);
     if (!mounted || !r.ok) return false;
     setState(() => _manage = true);
@@ -445,7 +444,7 @@ class _ExamLinkOpenerState extends State<ExamLinkOpener> {
 
   @override
   Widget build(BuildContext context) => _manage
-      ? deferredExamWorkspace(examId: widget.examId, tab: widget.tab, round: widget.round)
+      ? (examWorkspaceOn() ? deferredExamWorkspace(examId: widget.examId, tab: widget.tab, round: widget.round) : deferredExamHub())
       : Scaffold(
         backgroundColor: context.colors.background,
         body: SafeArea(
