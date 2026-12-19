@@ -1,6 +1,6 @@
 // What a student sees after an Exam Engine attempt: by the exam's results policy (nothing before it allows). Once the
 // teacher sends the model answer (D-2782, `key_sent_at`) or the exam shows the key, the answers become the
-// «نموذج الإجابة» section ([ExamKeySection]): every question as the student saw it, read-only, with the key drawn on it.
+// «نموذج الإجابة» section ([StuAnswersSection]): every question as the student saw it, read-only, with the key drawn on it.
 import 'dart:async' show StreamSubscription;
 import 'dart:typed_data';
 
