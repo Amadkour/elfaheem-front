@@ -17,11 +17,15 @@ import 'package:flutter_education_app/features/exams/workspace/frame/settings_pa
 import 'package:flutter_education_app/features/exams/workspace/frame/ws_page.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/questions/questions_logic.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/exam_ws_samples.dart';
 import '../support/fake_api.dart';
+import '../support/xw_grading_samples.dart' show batch, gradingApi, gradingWs;
+import '../support/xw_live_sample.dart' as live;
+import '../support/xw_results_sample.dart' as res;
 import '../support/xw_strings.dart';
 import 'home_screens_golden_test.dart' show pubspecFonts;
 
@@ -78,8 +82,10 @@ Future<void> _render(WidgetTester tester, String name, Widget Function() build, 
   }
 }
 
-Widget _ws(ExamStage s, {bool paper = false}) {
-  final ws = wsSample(s, paper: paper);
+Widget _ws(ExamStage s, {bool paper = false}) => _page(wsSample(s, paper: paper));
+
+/// The whole page as the registry mounts it: the stage's card and the body of its first tab.
+Widget _page(ExamWsContext ws) {
   return Builder(
       builder: (context) => Scaffold(
           backgroundColor: context.colors.background,
@@ -139,7 +145,21 @@ void main() {
   });
   for (final s in [ExamStage.printing, ExamStage.sat]) {
     testWidgets('page ${s.name}', (t) => served(t, 'page_${s.name}', {
-          'GET /api/v1/courses/10/students': (_) => [for (final e in res.xwNameMap.entries) {'id': e.key, 'name': e.value}],
+          'POST $ex/7/print-plan': (_) => {
+                'items': [
+                  for (final (i, n) in res.xwNameMap.values.indexed)
+                    {
+                      'copy_no': i + 1,
+                      'form': i.isEven ? 'أ' : 'ب',
+                      'pages': const [],
+                      'student': {
+                        'id': i + 1,
+                        'name': n,
+                        'identifiers': [if (i != 2) {'label_ar': 'رقم الجلوس', 'label_en': 'Seat number', 'value': '${14 + i}'}],
+                      },
+                    },
+                ],
+              },
         }, () => wsSample(s, paper: true)));
   }
   testWidgets('settings', (t) async {

@@ -12,7 +12,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appCountLabel;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/workspace/paper/paper_roster.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_kit.dart';
@@ -52,9 +52,9 @@ class PaperRosterView extends StatelessWidget {
     final counts = PaperRosterCounts.of(rows);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ExamKpiRow(items: [
-        ExamKpi(xw('xw_p7_kpi_named'), appCountLabel('${counts.named}')),
-        ExamKpi(xw('xw_p7_kpi_scanned'), appCountLabel('${counts.scanned}')),
-        ExamKpi(xw('xw_p7_kpi_noseat'), appCountLabel('${counts.noSeat}')),
+        ExamKpi(xw('xw_p7_kpi_named'), appDigits('${counts.named}')),
+        ExamKpi(xw('xw_p7_kpi_scanned'), appDigits('${counts.scanned}')),
+        ExamKpi(xw('xw_p7_kpi_noseat'), appDigits('${counts.noSeat}')),
       ]),
       const SizedBox(height: AppSpace.md),
       if (rows.isEmpty)
@@ -83,7 +83,7 @@ class _RosterRow extends StatelessWidget {
     final c = context.colors;
     final kit = c.kit;
     final meta = [
-      row.needsSeat ? xw('xw_p7_row_noseat') : xwFill('xw_p7_row_seat', {'n': row.seat!}),
+      row.needsSeat ? xw('xw_p7_row_noseat') : xwFill('xw_p7_row_seat', {'n': appDigits(row.seat!)}),
       if (row.version != null && row.version!.isNotEmpty) xwFill('xw_p7_row_version', {'v': row.version!}),
     ].join(' · ');
     final initial = row.name.trim().isEmpty ? '' : row.name.trim().characters.first;

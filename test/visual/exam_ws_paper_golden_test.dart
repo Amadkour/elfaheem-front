@@ -13,7 +13,10 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/exams/hub/create/answer_format.dart';
+import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExamPlace;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_parts.dart' show CreateAnswerBody;
+import 'package:flutter_education_app/features/exams/hub/create/exam_create_wizard.dart' show ExamCreateWizard;
+import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show OmrTemplateItem;
 import 'package:flutter_education_app/features/exams/workspace/paper/paper_roster.dart';
 import 'package:flutter_education_app/features/exams/workspace/paper/paper_stage_widgets.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
@@ -130,5 +133,14 @@ void main() {
         () => ListView(padding: const EdgeInsets.all(16), children: [
               CreateAnswerBody(formats: AnswerFormat.values, value: AnswerFormat.online, onPick: (_) {}, onFile: () {}, onMarks: () {}, onCopy: () {}),
             ]));
+  });
+
+  testWidgets('wizard', (tester) async {
+    await _render(
+        tester,
+        'wizard',
+        () => ExamCreateWizard(
+            placesLoader: () async => (<NewExamPlace>[(courseId: 7, orgId: null, name: 'الرياضيات ٣ ثانوي')], const <int, String>{}),
+            templatesLoader: () async => (items: const <OmrTemplateItem>[], error: null)));
   });
 }

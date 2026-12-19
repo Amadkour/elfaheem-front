@@ -1207,6 +1207,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         CreateStep.where when _visibilityMerged => xw('xw_p7_step_where'),
         CreateStep.answer => xw('xw_p7_step_answer'),
         CreateStep.publish => xw('xw_p7_step_when'),
+        CreateStep.visibility => xw('xw_p7_step_where'),
         CreateStep.review when !_plan.isPaper => xw('xw_p9_step_send'),
         _ => createStepLabel(s),
       };
