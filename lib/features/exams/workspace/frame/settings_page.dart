@@ -13,6 +13,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap;
+import 'package:flutter_education_app/features/exams/exam_all.dart' show examCourseNames;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi, ExamDraft, ProctoringDraft, authoringError;
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show ExamEditorScreen, pickEngineDateTime;
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show ExamGradingApi, resultsViewLabel, resultsViews;
@@ -390,7 +391,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
   List<SharedCourse> get _courses => [
         for (final id in {?_f.exam.courseId, ..._f.exam.courseIds})
           SharedCourse(
-              id: id, title: id == _f.exam.courseId && (widget.ws.course ?? '').isNotEmpty ? widget.ws.course! : xwFill('xw_course_n', {'n': '$id'}), home: id == _f.exam.courseId),
+              id: id, title: id == _f.exam.courseId && (widget.ws.course ?? '').isNotEmpty ? widget.ws.course! : examCourseNames[id] ?? xwFill('xw_course_n', {'n': '$id'}), home: id == _f.exam.courseId),
       ];
 
   Future<void> _more() async {
@@ -411,7 +412,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
           WsFact(
               key: const ValueKey('xw.set.start'),
               label: xw('xw_w_start'),
-              value: when(_d.startsAt, 'xw_time_on_send'),
+              value: when(_d.startsAt, _f.draft ? 'xw_time_on_send' : 'xw_time_sent'),
               lockReason: lock('starts_at'),
               onEdit: () => _pickTime(start: true)),
           WsFact(
@@ -603,7 +604,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
 
   Widget _header(BuildContext context, {required bool wide}) {
     void back() => Navigator.of(context).maybePop();
-    final title = Text(xw('xw_set_title'), style: wide ? AppType.pageTitle(context) : AppType.section(context));
+    final title = Text(xw('xw_set_title'), style: wide ? AppType.display(context) : AppType.section(context));
     final pill = ExamStatePill(stage: examStageOf(_f, now: widget.ws.now));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
