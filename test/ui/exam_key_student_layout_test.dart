@@ -10,8 +10,12 @@ import 'package:flutter_education_app/features/exams/exam_grading.dart' show Res
 import 'package:flutter_education_app/features/exams/exam_notice.dart';
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/guest/exam_guest_result_page.dart';
+import 'package:flutter_education_app/features/exams/student_v2/stu_result_parts.dart';
+import 'package:flutter_education_app/features/exams/student_v2/stu_result_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/xw_strings.dart';
+import '../support/xw_strings.dart';
 import 'layout_harness.dart';
 
 const _long = 'Photosynthesis converts light energy into chemical energy stored in glucose, releasing oxygen. ';
@@ -86,6 +90,7 @@ final _png = Uint8List.fromList(const [
 ]);
 
 void main() {
+  setUpAll(loadXwSidecars);
   setUp(() => AppConfig.lang = 'en');
 
   testWidgets('the model answer section: every type, worst cases, with images', (tester) async {
@@ -100,9 +105,9 @@ void main() {
     AppConfig.lang = 'en';
     await tester.pumpWidget(layoutHost(ExamResultBody(result: _result(), examTitle: 'Biology')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(ExamKeySection), findsOneWidget);
+    expect(find.byType(StuAnswersSection), findsOneWidget);
     expect(find.text('Model answer'), findsWidgets);
-    expect(find.textContaining('Sent by your teacher on'), findsOneWidget);
+    expect(find.textContaining('Model answer sent'), findsOneWidget);
     expect(find.textContaining('Not answered'), findsOneWidget);
     expect(find.textContaining('never'), findsNothing); // a raw key's keywords never reach the page
     await tester.ensureVisible(find.text('Wrong'));
@@ -115,7 +120,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a result without the key keeps the plain answers card', (tester) async {
+  testWidgets('a result without the key shows the answers alone', (tester) async {
     final r = _result(sent: false);
     for (final a in (r['answers'] as List).cast<Map<String, dynamic>>()) {
       a.remove('correct_answer');
@@ -123,7 +128,8 @@ void main() {
     }
     await tester.pumpWidget(layoutHost(ExamResultBody(result: r, examTitle: 'Biology')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(ExamKeySection), findsNothing);
+    expect(tester.widget<StuAnswersSection>(find.byType(StuAnswersSection)).withKey, isFalse);
+    expect(find.text('Correct answer'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
   });

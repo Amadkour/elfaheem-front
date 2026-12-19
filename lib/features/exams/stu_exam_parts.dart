@@ -1,7 +1,7 @@
 // stu_exam_parts.dart: pieces of the student's sitting (v7 fidelity pass, Stu2Exams?screen=take), plain values only so
 // the layout harness pumps them.
 //
-//   ExamFlagPill        "Save for review" on the question's number row; saved: the sun tint and "Saved for review"
+//   ExamFlagPill        "Flag for review" on the question's head row; flagged: the orange tint and its words
 //   ExamMatchBoard      a matching question as tap and match: tap an item, then its value; each pair wears a number
 //                       and a colour (the answer is still `encodeMatching`, left → right)
 //   ExamUploadZone      the dashed "Take a photo of your answer or upload it" box and the uploaded file's line
@@ -19,9 +19,11 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPop;
 import 'package:flutter_education_app/features/exams/stu_exam_sit.dart' show ExamRichText;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show xw;
+import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
 
-/// "Save for review": a pill at the end of the question's number row. Only this sitting remembers it (the strip and
-/// the grid show the saved questions in the sun colour), nothing is sent.
+/// "Flag for review": a button at the end of the question's number row. Only this sitting remembers it (the strip and
+/// the grid show the flagged questions in orange), nothing is sent.
 class ExamFlagPill extends StatelessWidget {
   const ExamFlagPill({super.key, required this.flagged, required this.onTap});
 
@@ -31,26 +33,28 @@ class ExamFlagPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final sun = c.kit.accent(AppAccent.sun);
-    final ink = flagged ? sun.ink : c.textMedium;
-    final label = flagged ? 's7e_flag_saved'.tr : 's7e_flag_save'.tr;
+    final warm = c.kit.warmTone;
+    final ink = flagged ? appInkOn(context, warm.ink, warm.tint) : c.textDark;
+    final label = xw(flagged ? 'xw_p8_flag_on' : 'xw_p8_flag');
+    final shape = RoundedRectangleBorder(
+        borderRadius: AppRadius.controlAll, side: BorderSide(color: flagged ? warm.color : c.kit.line, width: AppBorder.strong));
     return Semantics(
       button: true,
       toggled: flagged,
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: flagged ? sun.tint : c.cardBg,
-        shape: StadiumBorder(side: BorderSide(color: flagged ? sun.color : c.kit.line, width: AppBorder.strong)),
+        color: flagged ? warm.tint : c.cardBg,
+        shape: shape,
         child: InkWell(
           onTap: onTap,
-          customBorder: const StadiumBorder(),
+          customBorder: shape,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 36),
+            constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(flagged ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, size: AppIconSize.sm, color: ink),
+                Icon(flagged ? Icons.flag_rounded : Icons.outlined_flag_rounded, size: AppIconSize.sm, color: ink),
                 const SizedBox(width: AppSpace.xxs),
                 Flexible(
                   child: Text(label,
@@ -345,7 +349,7 @@ class ExamDashedEdge extends CustomPainter {
   bool shouldRepaint(ExamDashedEdge old) => old.color != color || old.radius != radius;
 }
 
-/// The questions as a grid: answered on the area tint, the open one solid, a saved one with a sun dot.
+/// The questions as a grid (S02): answered in petrol, flagged on the orange tint, the open one ringed in orange.
 class ExamQuestionDots extends StatelessWidget {
   const ExamQuestionDots({
     super.key,
@@ -370,19 +374,20 @@ class ExamQuestionDots extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    final sun = c.kit.accent(AppAccent.sun);
+    final warm = c.kit.warmTone;
     Widget cell(int i) {
       final id = questionIds[i];
       final done = answered[id] == true;
       final here = i == current;
-      final fill = here ? set.a : (done ? set.tint : c.cardBg);
-      final ink = here ? c.onHero : (done ? set.ink : c.textDark);
+      final marked = flagged.contains(id);
+      final fill = here ? c.cardBg : (marked ? warm.tint : (done ? set.a : c.inputBg));
+      final ink = here ? c.textDark : (marked ? appInkOn(context, warm.ink, warm.tint) : (done ? c.onHero : c.textDark));
       return Semantics(
         button: true,
         selected: here,
         label: [
           done ? 's7e_grid_answered'.tr.replaceAll('{n}', '${i + 1}') : 's7e_grid_left'.tr.replaceAll('{n}', '${i + 1}'),
-          if (flagged.contains(id)) 's7e_flag_saved'.tr,
+          if (marked) xw('xw_p8_flag_on'),
         ].join('، '),
         excludeSemantics: true,
         child: Stack(clipBehavior: Clip.none, children: [
@@ -390,7 +395,7 @@ class ExamQuestionDots extends StatelessWidget {
             color: fill,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.glyph),
-              side: BorderSide(color: here ? set.a : (done ? Color.lerp(set.tint, set.a, .3)! : c.kit.line), width: AppBorder.strong),
+              side: here ? BorderSide(color: warm.color, width: AppBorder.focus) : BorderSide.none,
             ),
             child: InkWell(
               onTap: () => onJump(i),
@@ -405,14 +410,15 @@ class ExamQuestionDots extends StatelessWidget {
               ),
             ),
           ),
-          if (flagged.contains(id))
+          // flagged and answered: the petrol dot says it is not empty; flagged and open: the orange one
+          if (marked && (done || here))
             PositionedDirectional(
               top: -AppSpace.xxs,
               end: -AppSpace.xxs,
               child: Container(
                 width: AppSpace.sm,
                 height: AppSpace.sm,
-                decoration: BoxDecoration(color: sun.color, shape: BoxShape.circle, border: Border.all(color: c.cardBg, width: AppBorder.strong)),
+                decoration: BoxDecoration(color: here ? warm.color : set.a, shape: BoxShape.circle, border: Border.all(color: c.cardBg, width: AppBorder.strong)),
               ),
             ),
         ]),
@@ -445,25 +451,24 @@ class ExamDotsLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final set = AppAreaScope.of(context);
-    Widget key(Color fill, Color edge, String label, {bool round = false}) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Widget key(Color fill, Color edge, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
             width: AppSpace.sm,
             height: AppSpace.sm,
             decoration: BoxDecoration(
               color: fill,
-              shape: round ? BoxShape.circle : BoxShape.rectangle,
-              borderRadius: round ? null : BorderRadius.circular(AppSpace.xxs),
+              borderRadius: BorderRadius.circular(AppSpace.xxs),
               border: Border.all(color: edge, width: AppBorder.hairline),
             ),
           ),
           const SizedBox(width: AppSpace.xxs),
           Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context))),
         ]);
-    final sun = c.kit.accent(AppAccent.sun);
+    final warm = c.kit.warmTone;
     return Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, children: [
-      key(set.tint, Color.lerp(set.tint, set.a, .3)!, 's7e_legend_answered'.tr),
-      key(c.cardBg, c.kit.line, 's7e_legend_left'.tr),
-      key(sun.color, sun.color, 's7e_legend_saved'.tr, round: true),
+      key(set.a, set.a, xw('xw_p8_legend_answered')),
+      key(warm.tint, warm.color, xw('xw_p8_legend_flagged')),
+      key(c.inputBg, c.kit.line, xw('xw_p8_legend_left')),
     ]);
   }
 }
@@ -490,24 +495,27 @@ class ExamQuestionPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = answered.values.where((v) => v).length;
-    return AppCard(
-      title: 's7e_grid_title'.tr,
-      action: Text(appDigits('s7e_grid_count'.tr.replaceAll('{n}', '$done').replaceAll('{m}', '${questionIds.length}')),
-          style: AppType.meta(context)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ExamQuestionDots(answered: answered, questionIds: questionIds, current: current, onJump: onJump, flagged: flagged, columns: 5),
-        const SizedBox(height: AppSpace.md),
-        const ExamDotsLegend(),
-        if (onSubmit != null) ...[
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      AppCard(
+        title: 's7e_grid_title'.tr,
+        action: Text(appDigits('s7e_grid_count'.tr.replaceAll('{n}', '$done').replaceAll('{m}', '${questionIds.length}')),
+            style: AppType.meta(context)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ExamQuestionDots(answered: answered, questionIds: questionIds, current: current, onJump: onJump, flagged: flagged, columns: 5),
           const SizedBox(height: AppSpace.md),
-          AppButton.secondary(label: 's7e_hand_in'.tr, expand: true, onPressed: onSubmit),
-        ],
-      ]),
-    );
+          const ExamDotsLegend(),
+        ]),
+      ),
+      if (onSubmit != null) ...[
+        const SizedBox(height: AppSpace.md),
+        AppButton.secondary(label: 's7e_hand_in'.tr, expand: true, onPressed: onSubmit),
+      ],
+    ]);
   }
 }
 
-/// The questions in a sheet (phones): the grid, the legend, how many are answered.
+/// The questions in a sheet (phones): the grid, the legend, how many are answered, and "Hand in the exam" ([onSubmit],
+/// which asks before it sends). [helpPageId]: the page's "i", where the bar has no room for it.
 Future<void> showExamQuestionGrid(
   BuildContext context, {
   required Map<int, bool> answered,
@@ -515,11 +523,13 @@ Future<void> showExamQuestionGrid(
   required int current,
   required void Function(int index) onJump,
   Set<int> flagged = const {},
+  VoidCallback? onSubmit,
+  String? helpPageId,
 }) {
   final done = answered.values.where((v) => v).length;
   return showAppSheet<void>(
     context,
-    (sheet) => AppSheetContent(title: 's7e_grid_title'.tr, children: [
+    (sheet) => AppSheetContent(title: 's7e_grid_title'.tr, headerTrailing: helpPageId == null ? null : HelpInfoButton(pageId: helpPageId), children: [
       Text(appDigits('s7e_grid_count'.tr.replaceAll('{n}', '$done').replaceAll('{m}', '${questionIds.length}')),
           style: AppType.meta(sheet)),
       const SizedBox(height: AppSpace.sm),
@@ -536,6 +546,17 @@ Future<void> showExamQuestionGrid(
       ),
       const SizedBox(height: AppSpace.md),
       const ExamDotsLegend(),
+      if (onSubmit != null) ...[
+        const SizedBox(height: AppSpace.md),
+        AppButton.secondary(
+            key: const ValueKey('exam.grid.submit'),
+            label: 's7e_hand_in'.tr,
+            expand: true,
+            onPressed: () {
+              Navigator.pop(sheet);
+              onSubmit();
+            }),
+      ],
     ]),
   );
 }

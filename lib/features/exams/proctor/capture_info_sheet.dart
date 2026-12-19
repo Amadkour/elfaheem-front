@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/proctor/capture_facts.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart' show PillSensor;
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show xw;
 import 'package:flutter_education_app/features/live/companion/companion_words.dart' show captureExamLine;
 
 /// The promise at the top of the panel: the §3.6 sentence when the server says no video and no sound are kept,
@@ -33,8 +34,11 @@ String _sensorState(PillSensor s, {required bool camera}) => switch (s) {
     };
 
 class CaptureInfoSheet extends StatelessWidget {
-  const CaptureInfoSheet({super.key, required this.facts, this.camera, this.mic, this.cameraFromPhone = false, this.micFromPhone = false});
+  const CaptureInfoSheet({super.key, required this.facts, this.camera, this.mic, this.cameraFromPhone = false, this.micFromPhone = false, this.onSelfView});
   final CaptureFacts facts;
+
+  /// Shows the student's own picture on the paper again (null: it shows, or there is none).
+  final VoidCallback? onSelfView;
 
   /// Null: the sitting does not use it (no row).
   final PillSensor? camera;
@@ -74,6 +78,19 @@ class CaptureInfoSheet extends StatelessWidget {
             text: _sensorState(mc, camera: false),
             source: captureSourceWord(phone: micFromPhone),
           ),
+        if (onSelfView != null) ...[
+          AppSpace.gapXs,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.link(
+                key: const ValueKey('capture_info.self_view'),
+                label: xw('xw_p8_show_me'),
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  onSelfView!();
+                }),
+          ),
+        ],
         if (cam != null || mc != null) AppSpace.gapMd,
         Text(line, key: const ValueKey('capture_info.line'), style: AppType.body(context).copyWith(height: 1.6)),
         if (facts.known && line != facts.message()) ...[
@@ -121,7 +138,7 @@ class _SensorRow extends StatelessWidget {
 
 /// Opens the panel over the sitting.
 Future<void> showCaptureInfoSheet(BuildContext context,
-        {required CaptureFacts facts, PillSensor? camera, PillSensor? mic, bool cameraFromPhone = false, bool micFromPhone = false}) =>
+        {required CaptureFacts facts, PillSensor? camera, PillSensor? mic, bool cameraFromPhone = false, bool micFromPhone = false, VoidCallback? onSelfView}) =>
     showAppSheet<void>(
         context,
-        (_) => CaptureInfoSheet(facts: facts, camera: camera, mic: mic, cameraFromPhone: cameraFromPhone, micFromPhone: micFromPhone));
+        (_) => CaptureInfoSheet(facts: facts, camera: camera, mic: mic, cameraFromPhone: cameraFromPhone, micFromPhone: micFromPhone, onSelfView: onSelfView));

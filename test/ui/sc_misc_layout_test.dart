@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_screen.dart' show ScCourseBar;
 import 'package:flutter_education_app/features/analytics/student/student_course_analytics_screen.dart' show ScRingTile;
-import 'package:flutter_education_app/features/exams/exam_result_screen.dart' show ExamScoreCard;
+import 'package:flutter_education_app/features/exams/student_v2/stu_result_parts.dart' show StuResultTop;
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show ExamSubmitSheet, ExamOptionTile;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_core.dart' show OfflineStage;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_screen.dart' show OfflineStepsView;
@@ -22,7 +22,7 @@ void main() {
             child: Column(children: [
               ExamSubmitSheet(answered: 18, left: 1, firstLeft: 19, remainingSeconds: 1920),
               ExamOptionTile(text: 'ثمانية وأربعون وحدة مربعة تقريباً بعد التقريب', mark: 'ب', selected: true),
-              ExamScoreCard(percentage: 88, score: '44', maxScore: '50', passed: true),
+              StuResultTop(title: 'Unit quiz', visible: true, percentage: 88, score: '44', maxScore: '50', passed: true),
               OfflineStepsView(stage: OfflineStage.waitingToSync),
             ]),
           ),

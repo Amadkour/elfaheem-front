@@ -664,9 +664,17 @@ class AnswerPair extends StatefulWidget {
     this.initialView = AnswerPairView.both,
     this.phoneToggle = true,
     this.view,
+    this.answerOnly = false,
+    this.textBuilder,
     this.answerBody,
     this.quiet = false,
   });
+
+  /// No model box at all (S03 before the teacher sends the model answer).
+  final bool answerOnly;
+
+  /// Draws a box's text (the student's page writes powers as powers); null = plain text.
+  final Widget Function(String text, TextStyle style)? textBuilder;
 
   /// A pending answer in a plain well, with no colour, icon or word: the grading pane already says what it waits for.
   final bool quiet;
@@ -706,6 +714,7 @@ class _AnswerPairState extends State<AnswerPair> {
     return LayoutBuilder(builder: (context, box) {
       final phone = box.maxWidth < kWsPhoneBelow;
       final answer = _Box.answer(widget);
+      if (widget.answerOnly) return answer;
       final model = _Box.model(widget);
       if (!phone) {
         return IntrinsicHeight(
@@ -800,6 +809,8 @@ class _Box extends StatelessWidget {
         const SizedBox(height: AppSpace.xxs),
         if (!isModel && !empty && w.answerBody != null)
           w.answerBody!
+        else if (!empty && w.textBuilder != null)
+          w.textBuilder!(body, AppType.body(context).copyWith(color: c.textDark))
         else
           Text(empty ? xw(isModel ? 'xw_pair_no_model' : 'xw_pair_no_answer') : body,
               style: AppType.body(context).copyWith(color: empty ? c.textMedium : c.textDark)),

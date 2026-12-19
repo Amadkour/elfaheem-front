@@ -22,6 +22,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_api.dart';
+import '../support/xw_strings.dart';
 import '../ui/layout_harness.dart';
 
 Map<String, dynamic> _exam(int id, String name, {int minutes = 10, int max = 3, int used = 0}) => {
@@ -36,6 +37,7 @@ final _questions = [
 ];
 
 void main() {
+  setUpAll(loadXwSidecars);
   late List<Map<String, dynamic>> sent;
   late FakeApi fake;
 
@@ -109,7 +111,7 @@ void main() {
     var finished = 0;
     prov.onFlowFinished = () async => finished++;
     await start(tester, prov);
-    expect(find.text('1 of 3'), findsOneWidget);
+    expect(find.textContaining('1 of 3'), findsOneWidget);
     expect(prov.secondsLeft, lessThanOrEqualTo(600));
     expect(prov.secondsLeft, greaterThan(590));
 
@@ -117,7 +119,7 @@ void main() {
     await frames(tester, 3);
     await tester.tap(find.text('Next'));
     await frames(tester, 5);
-    expect(find.text('2 of 3'), findsOneWidget);
+    expect(find.textContaining('2 of 3'), findsOneWidget);
     await tester.tap(find.text('Next')); // question 2 stays without an answer
     await frames(tester, 5);
     await tester.enterText(find.byType(TextField), 'Because');
@@ -139,8 +141,11 @@ void main() {
     expect(find.byType(StudentExamQuizScreen), findsNothing);
     expect(finished, 0);
 
-    await tester.ensureVisible(find.text('Continue the course'));
-    await tester.tap(find.text('Continue the course'));
+    final done = find.byKey(const ValueKey('exam.result.done'));
+    await tester.scrollUntilVisible(done, 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(done);
+    await tester.pump();
+    await tester.tap(done);
     await frames(tester, 20);
     expect(find.text('the course'), findsOneWidget);
     expect(finished, 1);
@@ -197,11 +202,12 @@ void main() {
         ExamResultBody(
             result: const {'visible': true, 'state': 'graded', 'percentage': 20.0, 'passed': false, 'score': 4.33, 'max_score': 22, 'pass_percent': 50},
             examTitle: 'Unit quiz',
+            doneLabel: 'Back to the course',
             onDone: () {}),
         scale: 1));
     await frames(tester, 15);
     expect(tester.getSemantics(find.text('Back to the course')).label, 'Back to the course');
-    expect(find.textContaining('Not yet'), findsOneWidget); // far under the pass mark: not "Almost there"
+    expect(find.textContaining('Not this time'), findsOneWidget); // far under the pass mark: not "Almost there"
     handle.dispose();
   });
 
