@@ -224,13 +224,16 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   }
 
   /// The steps the teacher sees (T02): «الظهور» lives inside the courses step, and the bubble form inside the first step
-  /// (or the answer-sheet step), so the logic's longer list is folded here. Logic stays in `exam_create_logic.dart`.
+  /// (or the answer-sheet step), so the logic's longer list is folded here. How students answer is asked first, and an
+  /// exam taken in the app ends on a review, as a printed one does (five steps). Logic stays in `exam_create_logic.dart`.
   List<CreateStep> get _steps {
     final all = createSteps(_plan, whereNeeded: _whereNeeded, omrOn: _omrOn, identifiersOn: _identifiersOn, sharedOn: _sharedOn);
     final hasWhere = all.contains(CreateStep.where);
     return [
+      CreateStep.answer,
       for (final s in all)
-        if (s != CreateStep.template && !(s == CreateStep.visibility && hasWhere)) s,
+        if (s != CreateStep.answer && s != CreateStep.template && !(s == CreateStep.visibility && hasWhere)) s,
+      if (!all.contains(CreateStep.review)) CreateStep.review,
     ];
   }
 
@@ -252,6 +255,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   void _pickPlace(NewExamPlace p) {
     final home = _plan.exam.courseId;
     final cid = p.courseId;
+    final space = _plan.exam.orgId;
     setState(() {
       if (_sharedOn && cid != null && home != null && p.orgId != _plan.place?.orgId && _plan.extraCourseIds.isNotEmpty) {
         // several courses are ticked: a course of another space is refused in words, the ticks stay
@@ -277,12 +281,24 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
           return;
         }
         _plan.extraCourseIds = {..._plan.extraCourseIds, cid};
-        if (_plan.isPaper) _pickMode(AnswerFormat.online);   // a shared exam is taken online
+        if (_plan.isPaper) {
+          _pickMode(AnswerFormat.online);   // a shared exam is taken online: said, because the way was chosen first
+          showAppNotice(xw('xw_p9_shared_online'));
+        }
         _plan.exam.scope = const ExamScopeRef.course();      // the extra courses are whole-course: so is the home one
       }
       _plan.normalize();
     });
+    _spaceMoved(space);
     unawaited(_loadScopeLists());
+  }
+
+  /// The bubble forms belong to a space: after a move to another one its own are read (the chosen form stays if it is
+  /// there too, else the best fit is taken).
+  void _spaceMoved(int? before) {
+    if (before == _plan.exam.orgId || _templates == null) return;
+    _templates = null;
+    if (_plan.isBubble && _omrOn) unawaited(_loadTemplates());
   }
 
   /// The chosen courses' students matching [q] (each course's roster, as the teacher already sees it).
@@ -526,7 +542,9 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       onPick: multi
           ? _pickPlace
           : (p) {
+              final space = _plan.exam.orgId;
               setState(() => _plan.setPlace(p));
+              _spaceMoved(space);
               unawaited(_loadScopeLists());
             },
     );
@@ -673,7 +691,10 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
   /// The steps that read the exam on the server (the student list, the attributes, the paper design): the draft is
   /// brought up to date first.
   Future<void> _open(CreateStep s) async {
-    if (const {CreateStep.identify, CreateStep.attributes, CreateStep.design, CreateStep.review}.contains(s) && !await _syncDraft()) return;
+    // an exam taken in the app is reviewed from the answers alone: its draft is made by the last button, so the review
+    // can still go back and change its courses
+    final reads = s == CreateStep.review ? _plan.isPaper : const {CreateStep.identify, CreateStep.attributes, CreateStep.design}.contains(s);
+    if (reads && !await _syncDraft()) return;
     if (mounted) _go(s);
   }
 
@@ -902,9 +923,19 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         : t('أُضيف ${questionsCountText(got.items.length)}. راجعها قبل النشر', '${questionsCountText(got.items.length)} added. Review them before publishing'));
   }
 
+  List<NewExamPlace> get _markPlaces => [for (final p in _places ?? const <NewExamPlace>[]) if (p.courseId != null) p];
+
   /// An exam held outside: make it, then the hub's one totals import. The wizard is done either way.
   Future<void> _marksFromExcel() async {
-    final made = await openMarksExamSheet(context, api: _api, courseId: _plan.exam.courseId!, orgId: _plan.exam.orgId, title: _plan.exam.title);
+    // asked on the first step, before the course: the marks belong to a course's students, so it is asked here
+    var course = _plan.exam.courseId, org = _plan.exam.orgId;
+    if (course == null) {
+      final p = _markPlaces.length == 1 ? _markPlaces.single : await pickMarksCourse(context, _markPlaces, orgNames: _orgNames);
+      if (p == null || !mounted) return;
+      course = p.courseId;
+      org = p.orgId;
+    }
+    final made = await openMarksExamSheet(context, api: _api, courseId: course!, orgId: org, title: _plan.exam.title);
     if (made == null || !mounted) return;
     final saved = await openHubDegreesImport(context, examId: made.id, title: made.title);
     if (!mounted) return;
@@ -1158,7 +1189,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       error: _error,
       hint: ready ? null : _hint(),
       body: _body(),
-      primaryLabel: last ? (_plan.isElectronic ? t('انشر الاختبار', 'Publish the exam') : t('أنشئ وجهّز الطباعة', 'Create and print')) : t('التالي', 'Next'),
+      primaryLabel: last ? (_plan.isElectronic ? t('انشر الاختبار', 'Publish the exam') : t('أنشئ وجهّز الطباعة', 'Create and print')) : xwFill('xw_p9_next', {'step': _label(steps[i + 1])}),
       primaryIcon: last && _plan.isElectronic ? Icons.send_rounded : null,
       // the questions step takes the press even when not ready: it is what shows which question needs what
       onPrimary: _busy || !(ready || _step == CreateStep.questions) ? null : _next,
@@ -1176,6 +1207,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         CreateStep.where when _visibilityMerged => xw('xw_p7_step_where'),
         CreateStep.answer => xw('xw_p7_step_answer'),
         CreateStep.publish => xw('xw_p7_step_when'),
+        CreateStep.review when !_plan.isPaper => xw('xw_p9_step_send'),
         _ => createStepLabel(s),
       };
 
@@ -1215,6 +1247,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
         CreateStep.identify => (t('من هم الطلاب؟', 'Who are the students?'), t('تُطبع النسخ من القائمة التي ترفعها', 'The copies are printed from the list you upload')),
         CreateStep.attributes => (t('ماذا يُطبع عن كل طالب؟', 'What is printed about each student?'), null),
         CreateStep.design => (t('تصميم الورقة', 'The paper design'), t('الرأس والشعار وبيانات الطالب', 'The header, the logo and the student details')),
+        CreateStep.review when !_plan.isPaper => (xw('xw_p9_step_send'), t('اضغط على أي سطر لتغييره', 'Tap any line to change it')),
         CreateStep.review => (t('راجع وأنشئ', 'Review and create'), t('اضغط على أي سطر لتغييره', 'Tap any line to change it')),
       };
 
@@ -1260,7 +1293,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
                       _started = true;
                       _pickMode(AnswerFormat.online);
                     }),
-            onMarks: _plan.hasCourse && !_busy && !AppConfig.disableList.contains(kHubImportKey) ? _marksFromExcel : null,
+            onMarks: !_busy && (_plan.hasCourse || _markPlaces.isNotEmpty) && !AppConfig.disableList.contains(kHubImportKey) ? _marksFromExcel : null,
             onCopy: _busy ? null : _copyEarlier,
             below: _plan.isBubble && _omrOn ? _templateBody() : null,
           ),
@@ -1340,8 +1373,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
           ]),
         CreateStep.review => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             CreateReviewBody(lines: _reviewLines(), onEdit: _busy ? null : _open),
-            const SizedBox(height: AppSpace.md),
-            _printPreview(),
+            if (_plan.isPaper) ...[const SizedBox(height: AppSpace.md), _printPreview()],
           ]),
       };
 

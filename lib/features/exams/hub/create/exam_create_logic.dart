@@ -600,31 +600,39 @@ String createStepLabel(CreateStep s) => switch (s) {
 const kCreateModes = <AnswerFormat>[AnswerFormat.online, AnswerFormat.onPaper];
 
 /// Kept for the callers of D-661: every format the teacher can pick (the bubble sheet only while OMR is on).
-List<AnswerFormat> answerFormatsFor({required bool omrOn}) => [for (final f in AnswerFormat.values) if (omrOn || f != AnswerFormat.bubble) f];
+List<AnswerFormat> answerFormatsFor({required bool omrOn}) => [
+      AnswerFormat.online,
+      if (omrOn) AnswerFormat.bubble,
+      AnswerFormat.onPaper,
+      AnswerFormat.table,
+    ];
 
 /// The mode an answer format belongs to: online, or on paper.
 AnswerFormat createModeOf(AnswerFormat f) => f == AnswerFormat.online ? AnswerFormat.online : AnswerFormat.onPaper;
 
 String answerFormatLabel(AnswerFormat f) => switch (f) {
-      AnswerFormat.online => t('إلكتروني', 'Online'),
-      AnswerFormat.onPaper => t('ورقي', 'On paper'),
-      AnswerFormat.table => t('جدول إجابة', 'Answer table'),
+      AnswerFormat.online => t('على المنصة', 'In the app'),
+      AnswerFormat.onPaper => t('على ورقة الأسئلة نفسها', 'On the question paper'),
+      AnswerFormat.table => t('كرّاسة أو جدول إجابة', 'Booklet or answer table'),
       AnswerFormat.bubble => t('ورقة تظليل', 'Bubble sheet'),
     };
 
 /// One line under each choice: what it means for the students and for the marking.
 String answerFormatHint(AnswerFormat f) => switch (f) {
-      AnswerFormat.online => t('يحلّونه في التطبيق ويُصحَّح تلقائيًا', 'Students answer in the app; marking is automatic'),
-      AnswerFormat.onPaper => t('تطبعه، وتُصحَّح أوراق التظليل بالكاميرا', 'You print it; bubble sheets are marked with the camera'),
-      AnswerFormat.table => t('ورقة أسئلة وجدول إجابة منفصل، والمقالي في كراسة الإجابة', 'A question paper and a separate answer table; essays go in the booklet'),
-      AnswerFormat.bubble => t('يظلل الطالب إجابته وتُصحَّح بالمسح', 'Students shade their answers, marked by scanning'),
+      AnswerFormat.online => t('يؤدّيه الطالب من هاتفه أو حاسوبه، ويُصحّح الاختيار من متعدد فور التسليم. يدعم المراقبة والأداء دون اتصال.',
+          'Students take it on their phone or computer; multiple choice is marked on submit. Supports proctoring and offline sitting.'),
+      AnswerFormat.onPaper => t('ورقة واحدة يكتب الطالب إجاباته فيها، وتصحّحها بالكاميرا أو تُدخل الدرجات.',
+          'One paper the student writes on; you mark it with the camera or type the marks.'),
+      AnswerFormat.table => t('ورقة أسئلة وكرّاسة منفصلة، تتّسع للأسئلة المقالية أيضًا.', 'A question paper and a separate booklet, with room for essays too.'),
+      AnswerFormat.bubble => t('تطبع الأسئلة وورقة التظليل، ثم تصوّر الأوراق أو تمسحها فتُصحّح على مفتاح الإجابة.',
+          'You print the questions and the bubble sheet, then photograph or scan the papers; they are marked on the key.'),
     };
 
 /// One line for the summary rail / the chips; null = nothing chosen yet.
 String? createStepValue(CreateStep s, ExamCreatePlan p) => switch (s) {
       CreateStep.where => p.extraCourseIds.isEmpty ? p.place?.name : sharedCoursesCount(p.courseIds.length),
       CreateStep.visibility => p.visibility == ExamVisibility.some ? sharedCoursesCount(p.shownCourseIds.length) : visibilityLabel(p.visibility),
-      CreateStep.answer => p.answer == null ? null : answerFormatLabel(createModeOf(p.answer!)),
+      CreateStep.answer => p.answer == null ? null : answerFormatLabel(p.answer!),
       CreateStep.questions => _questionsValue(p),
       CreateStep.layout => p.layout == null ? null : paperLayoutShort(p.layout!),
       CreateStep.template => p.template?.title,

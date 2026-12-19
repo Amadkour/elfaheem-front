@@ -336,10 +336,10 @@ class _CreateWhereBodyState extends State<CreateWhereBody> {
 // ═══════════════════════════════════════ answers ═══════════════════════════════════════════════════════════════
 
 IconData answerFormatIcon(AnswerFormat f) => switch (f) {
-      AnswerFormat.online => Icons.phone_iphone_rounded,
-      AnswerFormat.onPaper => Icons.print_outlined,
+      AnswerFormat.online => Icons.desktop_windows_outlined,
+      AnswerFormat.onPaper => Icons.description_outlined,
       AnswerFormat.table => Icons.table_chart_outlined,
-      AnswerFormat.bubble => Icons.grid_on_rounded,
+      AnswerFormat.bubble => Icons.apps_rounded,
     };
 
 /// How the exam is taken (Tea2Exams how): a card per way, two to a row, each glyph in its tone. An uploaded exam file is

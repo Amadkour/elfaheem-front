@@ -18,7 +18,7 @@
 //
 // It reuses the hub's decisions (`hub_logic.dart`: hubEnded, hubScheduled, hubCorrectionOf, hubNeedsCorrection,
 // hubUnpublished, hubShortWhen) rather than copying them. Words: `ws_strings.dart` keys (sidecar
-// docs/exams-redesign/strings/p0.json). Tests: test/org/exam_ws_state_test.dart.
+// assets/translation.json). Tests: test/org/exam_ws_state_test.dart.
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';

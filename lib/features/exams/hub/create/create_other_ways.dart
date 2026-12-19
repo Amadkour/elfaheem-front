@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam, loadAllExams;
+import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExamPlace;
+import 'package:flutter_education_app/features/exams/exam_all_screen.dart' show staffOrgs;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart' show hubCanDuplicate;
 import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 
@@ -51,7 +53,7 @@ class CreateOtherWays extends StatelessWidget {
 Future<AllExam?> pickExamToCopy(BuildContext context, {Future<List<AllExam>> Function()? load}) {
   return showAppSheet<AllExam>(
     context,
-    (ctx) => _CopyPicker(load: load ?? () async => (await loadAllExams(orgs: const {})).exams),
+    (ctx) => _CopyPicker(load: load ?? () async => (await loadAllExams(orgs: staffOrgs())).exams),
   );
 }
 
@@ -65,6 +67,10 @@ class _CopyPicker extends StatefulWidget {
 
 class _CopyPickerState extends State<_CopyPicker> {
   late final Future<List<AllExam>> _f = widget.load();
+  String _q = '';
+
+  /// Built at once; the rest are found by the search.
+  static const int _shown = 30;
 
   @override
   Widget build(BuildContext context) {
@@ -76,17 +82,24 @@ class _CopyPickerState extends State<_CopyPicker> {
         if (snap.connectionState != ConnectionState.done) {
           body = const AppListSkeleton(items: 4);
         } else {
-          final list = [for (final e in snap.data ?? const <AllExam>[]) if (hubCanDuplicate(e)) e];
-          body = list.isEmpty
+          final all = [for (final e in snap.data ?? const <AllExam>[]) if (hubCanDuplicate(e)) e];
+          final list = [for (final e in all) if (_q.isEmpty || e.displayTitle.toLowerCase().contains(_q)) e];
+          body = all.isEmpty
               ? AppEmpty(icon: Icons.copy_rounded, title: xw('xw_p7_copy_none'))
               : Column(children: [
-                  for (final e in list.take(30))
+                  if (all.length > 8) ...[
+                    AppSearchField(key: const ValueKey('create.copy.search'), hint: xw('xw_p2_search_hint'), onChanged: (v) => setState(() => _q = v.trim().toLowerCase())),
+                    AppSpace.gapXs,
+                  ],
+                  if (list.isEmpty) AppEmpty(icon: Icons.search_off_rounded, title: xw('xw_p2_none_here')),
+                  for (final e in list.take(_shown))
                     ListTile(
                       key: ValueKey('create.copy.${e.id}'),
                       title: Text(e.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark)),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.pop(ctx, e),
                     ),
+                  if (list.length > _shown) Padding(padding: const EdgeInsets.all(AppSpace.sm), child: Text(xw('xw_p9_copy_more'), style: AppType.meta(context))),
                 ]);
         }
         return AppSheetContent(title: xw('xw_p7_copy_title'), icon: Icons.copy_rounded, children: [body]);
@@ -94,3 +107,17 @@ class _CopyPickerState extends State<_CopyPicker> {
     );
   }
 }
+
+/// Whose marks are in the Excel file: the course, asked when the way was chosen before any course. Null = not picked.
+Future<NewExamPlace?> pickMarksCourse(BuildContext context, List<NewExamPlace> courses, {Map<int, String> orgNames = const {}}) => showAppSheet<NewExamPlace>(
+    context,
+    (ctx) => AppSheetContent(title: xw('xw_p9_marks_course'), icon: Icons.table_chart_outlined, children: [
+          for (final p in courses)
+            AppTile(
+              key: ValueKey('create.marks.course.${p.courseId}'),
+              icon: Icons.menu_book_outlined,
+              title: p.name,
+              subtitle: p.orgId == null ? null : orgNames[p.orgId],
+              onTap: () => Navigator.pop(ctx, p),
+            ),
+        ]));
