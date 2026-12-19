@@ -19,6 +19,10 @@ import 'package:flutter_education_app/features/exams/exam_review_screen.dart' sh
 import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show ProctorAttemptsScreen, ProctorReportScreen;
 import 'package:flutter_education_app/features/exams/marks/review/grade_review_entry.dart' show openMarkSessionFromNotice;
 import 'package:flutter_education_app/features/exams/paper/scan/omr_batch_notice.dart' as batch_notice;
+import 'package:flutter_education_app/features/exams/workspace/proctor/ws_proctor_page.dart' show WsProctorPage, showProctorAttempt;
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart' show examWorkspaceRoute;
+import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show WsTab;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 
 /// What an `exam_notice` (push data, live event fields or a notification target) points at.
 class ExamNotice {
@@ -85,8 +89,9 @@ ExamNoticeTarget examNoticeTarget(ExamNotice n, {bool teacher = false}) {
 }
 
 /// The scan batch finished → the exam's scanned pages, where the batch and its issues list are.
-Future<void> examNoticeBatchDone(NavigatorState nav, ExamNotice n) async =>
-    batch_notice.examNoticeBatchDone(nav.context, {'exam_id': n.examId, 'title': n.title, if (n.batchId != null) 'batch_id': n.batchId});
+Future<void> examNoticeBatchDone(NavigatorState nav, ExamNotice n) async => examWorkspaceOn()
+    ? nav.push(examWorkspaceRoute(examId: n.examId!, tab: WsTab.grading))
+    : batch_notice.examNoticeBatchDone(nav.context, {'exam_id': n.examId, 'title': n.title, if (n.batchId != null) 'batch_id': n.batchId});
 
 /// A grade-review session finished → that session's three lists.
 Future<void> examNoticeMarkSession(NavigatorState nav, ExamNotice n) async {
@@ -96,6 +101,7 @@ Future<void> examNoticeMarkSession(NavigatorState nav, ExamNotice n) async {
 }
 
 Future<void> _openResults(NavigatorState nav, ExamNotice n) async {
+  if (examWorkspaceOn()) return nav.push(examWorkspaceRoute(examId: n.examId!, tab: WsTab.results));
   await nav.push(MaterialPageRoute(
       settings: const RouteSettings(name: '/exam-results'),
       builder: (_) => ExamResultsScreen(examId: n.examId!, examTitle: n.title.isEmpty ? t('الاختبار', 'Exam') : n.title, courseId: n.courseId)));
@@ -104,15 +110,22 @@ Future<void> _openResults(NavigatorState nav, ExamNotice n) async {
 /// A sitting was locked in the exam hall → the exam's proctoring list, with that attempt's report on top.
 Future<void> _openProctor(NavigatorState nav, ExamNotice n) async {
   final title = n.title.isEmpty ? t('الاختبار', 'Exam') : n.title;
+  final ws = examWorkspaceOn();
   final list = nav.push(MaterialPageRoute<void>(
-      settings: const RouteSettings(name: '/exam-proctoring'), builder: (_) => ProctorAttemptsScreen(examId: n.examId!, examTitle: title)));
+      settings: const RouteSettings(name: '/exam-proctoring'),
+      builder: (_) => ws ? WsProctorPage(examId: n.examId!, examTitle: title) : ProctorAttemptsScreen(examId: n.examId!, examTitle: title)));
   if (n.attemptId == null) return list;
   unawaited(list);
   final names = <int, String>{};
   if (n.studentId != null) await loadExamStudentNames(n.examId!, {n.studentId!}, names);
+  final name = names[n.studentId] ?? t('الطالب', 'The student');
+  if (ws) {
+    if (nav.mounted) await showProctorAttempt(nav.context, attemptId: n.attemptId!, name: name);
+    return;
+  }
   await nav.push(MaterialPageRoute<void>(
       settings: const RouteSettings(name: '/exam-proctoring-report'),
-      builder: (_) => ProctorReportScreen(attemptId: n.attemptId!, studentName: names[n.studentId] ?? t('الطالب', 'The student'))));
+      builder: (_) => ProctorReportScreen(attemptId: n.attemptId!, studentName: name)));
 }
 
 /// The student's result link of the «answer key sent» e-mail (`/exams/<id>/result`): their result pushed on [nav].
@@ -149,6 +162,8 @@ Future<bool> _openStudentResult(NavigatorState nav, ExamNotice n, ExamEngineApi 
 /// Opens the screen a notice points at. Returns false when it names nothing this app can open (the caller falls back).
 Future<bool> openExamNotice(NavigatorState nav, ExamNotice n, {bool teacher = false, ExamEngineApi? api}) async {
   switch (examNoticeTarget(n, teacher: teacher)) {
+    case ExamNoticeTarget.appeals when examWorkspaceOn():
+      await nav.push(examWorkspaceRoute(examId: n.examId!, tab: WsTab.grading));
     case ExamNoticeTarget.appeals:
       await nav.push(MaterialPageRoute(
           settings: const RouteSettings(name: '/exam-appeals'),

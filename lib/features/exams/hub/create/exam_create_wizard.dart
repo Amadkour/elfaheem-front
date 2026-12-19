@@ -38,6 +38,8 @@ import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show ExamEditorScreen, ExcelImportSheet;
 import 'package:flutter_education_app/features/exams/hub/create/create_other_ways.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart' show ExamDuplicateApi, duplicatedExamId, duplicateErrorText;
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart' show examWorkspaceRoute;
+import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show WsTab;
 import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 import 'package:flutter_education_app/features/exams/exam_forms_import.dart' show GoogleFormsImportSheet, formExamTitle;
 import 'package:flutter_education_app/features/exams/exam_gen_api.dart' show genMetaOf, kExamAutoCreateKey;
@@ -1109,8 +1111,12 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
       ],
       onDone: () => nav.pop(),
       onPreview: () => openExamPreview(context, examId: id, title: q.title.trim()),
-      onOpen: () => nav.pushReplacement(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: q.courseId, orgId: q.orgId))),
-      onFollow: () => nav.pushReplacement(MaterialPageRoute(builder: (_) => ExamResultsScreen(examId: id, examTitle: q.title.trim(), courseId: q.courseId))),
+      onOpen: () => nav.pushReplacement(examWorkspaceOn()
+          ? examWorkspaceRoute(examId: id, course: where)
+          : MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: q.courseId, orgId: q.orgId))),
+      onFollow: () => nav.pushReplacement(examWorkspaceOn()
+          ? examWorkspaceRoute(examId: id, course: where, tab: WsTab.students)
+          : MaterialPageRoute(builder: (_) => ExamResultsScreen(examId: id, examTitle: q.title.trim(), courseId: q.courseId))),
       onShare: () async {
         await Clipboard.setData(ClipboardData(
             text: teaDigits(t('الاختبار «${q.title.trim()}» متاح الآن في $where على NextBrain.', 'The exam "${q.title.trim()}" is now open in $where on NextBrain.'))));
@@ -1189,7 +1195,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     showAppNotice(t('أُنشئت نسخة مسودة من «${e.displayTitle}»', 'A draft copy of "${e.displayTitle}" is ready'));
     final nav = Navigator.of(context);
     nav.pop();
-    await nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId)));
+    await nav.push(examWorkspaceOn() ? examWorkspaceRoute(examId: id) : MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId)));
   }
 
   void _lockedNotice() => showAppNotice(t('المسودة أُنشئت بالفعل في هذا المكان. لتغييره ابدأ اختبارًا جديدًا.', 'The draft already exists here. To change this, start a new exam.'));

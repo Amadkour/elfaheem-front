@@ -22,22 +22,31 @@ import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
 import 'package:flutter_education_app/features/exams/hub/grade/essay_run_entry.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 
+/// A way to grade that starts from no course: a quiet row under the chooser.
+typedef GradePapersExtra = ({String id, IconData icon, String label, String line, Future<void> Function(BuildContext context) open});
+
 /// Opens the chooser, then the run picked. [initialCourseId]: the course the hub is filtered to, preselected.
-Future<void> openGradePapers(BuildContext context, {required List<NewExamPlace> courses, Map<int, String> orgNames = const {}, int? initialCourseId}) async {
+Future<void> openGradePapers(BuildContext context, {required List<NewExamPlace> courses, Map<int, String> orgNames = const {}, int? initialCourseId, List<GradePapersExtra> extras = const []}) async {
   final kinds = hubGradeKinds();
-  if (kinds.isEmpty) return;
-  final pick = await showAppSheet<(NewExamPlace, GradeKind)>(
+  if (kinds.isEmpty && extras.isEmpty) return;
+  final pick = await showAppSheet<Object>(
       context,
       (ctx) => T2Scope(child: AppSheetContent(icon: Icons.document_scanner_outlined, title: t('تصحيح أوراق', 'Grade papers'), children: [
-            GradePapersBody(
+            if (kinds.isNotEmpty)
+              GradePapersBody(
               courses: courses,
               orgNames: orgNames,
               kinds: kinds,
               initial: courses.where((p) => p.courseId == initialCourseId).firstOrNull ?? (courses.length == 1 ? courses.first : null),
               onPick: (p, k) => Navigator.pop(ctx, (p, k)),
             ),
+            if (kinds.isNotEmpty && extras.isNotEmpty) ...[AppSpace.gapMd, const Divider(), AppSpace.gapXs],
+            for (final x in extras)
+              AppTile(key: ValueKey('grade.extra.${x.id}'), icon: x.icon, title: x.label, subtitle: x.line.isEmpty ? null : x.line, onTap: () => Navigator.pop(ctx, x)),
           ])));
-  if (pick == null || !context.mounted) return;
+  if (!context.mounted) return;
+  if (pick is GradePapersExtra) return pick.open(context);
+  if (pick is! (NewExamPlace, GradeKind)) return;
   final (place, kind) = pick;
   switch (kind) {
     case GradeKind.bubble:

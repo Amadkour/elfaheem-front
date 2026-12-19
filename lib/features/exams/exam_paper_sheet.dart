@@ -38,6 +38,7 @@ import 'package:flutter_education_app/features/exams/exam_paper_pdf.dart';
 import 'package:flutter_education_app/features/exams/exam_quick.dart' show paperFileOf;
 import 'package:flutter_education_app/features/exams/exam_versions.dart';
 import 'package:flutter_education_app/features/exams/exam_versions_sheet.dart';
+import 'package:flutter_education_app/features/exams/hub/deliver/deliver_logic.dart' show ExamDeliverApi;
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart' show ExamSetup, ExamSetupApi, formatBody, setupErrorText;
 import 'package:flutter_education_app/features/exams/paper/omr_counts.dart';
 import 'package:flutter_education_app/features/exams/paper/scan/omr_audience_picker.dart';
@@ -470,6 +471,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
         final name = '${base.title} - ${t('نسخ الطلاب', 'student copies')}'.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
         final path = await saver.dlSaveBytes(res.bytes!, '$name.${word ? 'docx' : 'pdf'}', word ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf');
         appToast(path == null ? t('جاهز للطباعة', 'Ready to print') : '${t('حُفظ في', 'Saved to')} $path');
+        unawaited(ExamDeliverApi().printed(id, copies: _named ? _students.length : _blank));
         if (res.warning != null) appToast(res.warning!, error: true);
       }
     } catch (e) {
@@ -524,6 +526,7 @@ class _ExamPaperSheetState extends State<ExamPaperSheet> {
               ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
               : word ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf');
       await _remember();
+      if (!answerKey && widget.view.exam.id != null) unawaited(ExamDeliverApi().printed(widget.view.exam.id!));
       appToast(path == null ? t('جاهز للطباعة', 'Ready to print') : '${t('حُفظ في', 'Saved to')} $path');
     } catch (e) {
       debugPrint('exam paper failed: $e');

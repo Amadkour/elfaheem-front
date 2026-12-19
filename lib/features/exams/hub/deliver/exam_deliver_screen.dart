@@ -324,6 +324,8 @@ class _ExamDeliverScreenState extends State<_ExamDeliverPage> {
       };
       final path = await saver.dlSaveBytes(bytes!, '${deliverFileStem(widget.page.title, suffix)}.${word ? 'docx' : 'pdf'}', word ? _docxMime : _pdfMime);
       showAppNotice(path == null ? t('جاهز للطباعة', 'Ready to print') : '${t('حُفظ في', 'Saved to')} $path');
+      unawaited(_api.printed(_id,
+          copies: switch (_scope) { DeliverScope.students => _roster.length, DeliverScope.blank => _blank, DeliverScope.versions => null }));
       if (warning != null) showAppNotice(warning, error: true);
     } catch (e) {
       debugPrint('deliver print failed: $e');
@@ -352,6 +354,7 @@ class _ExamDeliverScreenState extends State<_ExamDeliverPage> {
     }
     try {
       final path = await saver.dlSaveBytes(bytes, '${deliverFileStem(widget.page.title, t('أوراق الإجابة', 'answer sheets'))}.pdf', _pdfMime);
+      unawaited(_api.printed(_id));
       _notice(path == null ? t('أوراق الإجابة جاهزة', 'The answer sheets are ready') : '${t('حُفظ في', 'Saved to')} $path');
     } catch (_) {
       _nb2Error = t('تعذّر حفظ الملف', 'The file could not be saved');
@@ -393,6 +396,7 @@ class _ExamDeliverScreenState extends State<_ExamDeliverPage> {
       final who = countText(out.sent, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
       showAppNotice(t('بدأ الإرسال إلى $who. ستظهر النتيجة بالأسفل.', 'Sending to $who has started. The result will appear below.'));
     }
+    if (out.error == null && out.sent > 0) unawaited(_api.printed(_id, copies: out.sent));
     await _reloadDeliveries();
   }
 
@@ -415,6 +419,7 @@ class _ExamDeliverScreenState extends State<_ExamDeliverPage> {
       return;
     }
     if (!r.ok) return _notice(deliverErrorText(r), error: true);
+    unawaited(_api.printed(_id));
     showAppNotice(t('بدأ الإرسال. ستظهر النتيجة بالأسفل.', 'Sending has started. The result will appear below.'));
     await _reloadDeliveries();
   }

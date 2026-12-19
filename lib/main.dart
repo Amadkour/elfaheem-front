@@ -67,6 +67,7 @@ import 'package:flutter_education_app/features/attendance/attendance_push.dart';
 import 'package:flutter_education_app/features/attendance/attendance_store.dart';
 import 'package:flutter_education_app/features/attendance/attendance_teacher_banner.dart';
 import 'package:flutter_education_app/features/guest/guest_live_api.dart' show guestLiveTokenFromRoute, legacyHashRoute;
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart' show examLinkRound, examLinkTab;
 import 'package:flutter_education_app/features/exams/guest/exam_invite_page.dart' show ExamInvitePage, ExamLinkOpener, examInviteTokenFromRoute, examLinkIdFromRoute;
 import 'package:flutter_education_app/features/exams/guest/exam_guest_result_page.dart' show ExamGuestResultPage, examResultTokenFromRoute;
 import 'package:flutter_education_app/features/exams/proctor/proctor_link.dart' show ProctorLinkOpener, proctorLinkFromRoute;
@@ -851,7 +852,8 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
     }
     // /exams/<id> — a student's exam invitation link: signed in, the exam opens as from the list
     final examLink = examLinkIdFromRoute(settings.name);
-    if (examLink != null) return _fade(_Guard(child: ExamLinkOpener(examId: examLink)), settings);
+    if (examLink != null) return _fade(_Guard(child: ExamLinkOpener(
+          examId: examLink, tab: examLinkTab(settings.name), round: examLinkRound(settings.name))), settings);
     // /live/<token> — a live session's public guest link (web deep link, app link, QR). No account needed:
     // it resolves before login and in guest mode, on purpose outside _Guard.
     final guestToken = guestLiveTokenFromRoute(settings.name);

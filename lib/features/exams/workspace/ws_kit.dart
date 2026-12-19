@@ -663,9 +663,9 @@ class AnswerPair extends StatefulWidget {
     this.toneWord,
     this.initialView = AnswerPairView.both,
     this.phoneToggle = true,
-    this.view,
     this.answerOnly = false,
     this.textBuilder,
+    this.view,
     this.answerBody,
     this.quiet = false,
   });

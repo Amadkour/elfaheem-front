@@ -202,6 +202,7 @@ class ExamsListView extends StatelessWidget {
     required this.onOpen,
     required this.onNew,
     this.onGradePapers,
+    this.onClassic,
     this.loading = false,
     this.error,
     this.onRetry,
@@ -225,6 +226,9 @@ class ExamsListView extends StatelessWidget {
   final void Function(ExamsListRow row) onOpen;
   final VoidCallback onNew;
   final VoidCallback? onGradePapers;
+
+  /// The picked course's older exams and live quiz; null = no course picked.
+  final VoidCallback? onClassic;
   final bool loading, empty;
   final String? error;
   final VoidCallback? onRetry;
@@ -250,8 +254,14 @@ class ExamsListView extends StatelessWidget {
           if (rows.isEmpty)
             SliverToBoxAdapter(child: AppEmpty(icon: Icons.search_off_rounded, title: xw('xw_p2_none_here'), message: xw('xw_p2_none_here_body')))
           else
-            SliverToBoxAdapter(child: _ListCard(rows: rows, wide: wide, onOpen: onOpen)),
+            _ListCard(rows: rows, wide: wide, onOpen: onOpen),
         ],
+        if (onClassic != null && !loading)
+          SliverToBoxAdapter(
+              child: Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: Center(child: AppButton.text(key: const ValueKey('exams.list.classic'), label: xw('xw_p9_classic'), icon: Icons.history_rounded, onPressed: onClassic)),
+          )),
         // the phone's button floats above the bar: the list ends with its height so it never covers the last row
         SliverToBoxAdapter(child: SizedBox(height: wide ? AppSpace.xl : AppSpace.xxl + AppSpace.xl)),
       ]),
@@ -426,6 +436,7 @@ class _Filters extends StatelessWidget {
   }
 }
 
+/// The list's card as slivers: only the rows on screen are built (an organization can have hundreds).
 class _ListCard extends StatelessWidget {
   const _ListCard({required this.rows, required this.wide, required this.onOpen});
   final List<ExamsListRow> rows;
@@ -434,22 +445,21 @@ class _ListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = AppSpace.gutter(MediaQuery.sizeOf(context).width);
     final c = context.colors;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: g),
-      child: AppCard(
-        padding: EdgeInsets.zero,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (wide) const _Columns(),
-          // rows are built by a shrink-wrapped list inside the page scroll view;
-          // 300 rows stay cheap (plain rows, no per-row state)
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+    final line = Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line);
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter(MediaQuery.sizeOf(context).width)),
+      sliver: DecoratedSliver(
+        decoration: appCardDecoration(context),
+        sliver: SliverMainAxisGroup(slivers: [
+          if (wide) const SliverToBoxAdapter(child: _Columns()),
+          SliverList.separated(
             itemCount: rows.length,
-            separatorBuilder: (_, _) => Divider(height: AppBorder.hairline, thickness: AppBorder.hairline, color: c.kit.line),
-            itemBuilder: (_, i) => wide ? _WideRow(row: rows[i], onOpen: onOpen) : _PhoneRow(row: rows[i], onOpen: onOpen),
+            separatorBuilder: (_, _) => line,
+            itemBuilder: (_, i) => Material(
+              type: MaterialType.transparency,
+              child: wide ? _WideRow(row: rows[i], onOpen: onOpen) : _PhoneRow(row: rows[i], onOpen: onOpen),
+            ),
           ),
         ]),
       ),

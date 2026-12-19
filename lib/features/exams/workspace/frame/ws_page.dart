@@ -1,8 +1,7 @@
 // THE page of one exam (exams redesign P3, DESIGN §1 – §2): header + stepper + the now card + the four tabs, for every
 // stage. It paints from the list's row at once, then reads the exam; each tab's body comes from `ws_registry.dart`.
 //
-//   openExamWorkspace(context, examId: 7, row: row, course: 'الفيزياء')    the one way in; `reuse` goes back to the
-//                            exam's page when it is already under the open one (the end of a flow it started)
+//   openExamWorkspace(context, examId: 7, …)    the one way in (ws_open.dart, exported here)
 //   ExamWorkspacePage        loads, follows the live events, owns the sheets
 //   ExamWorkspaceView        the same page from plain values (layout tests, goldens)
 //   wsMergeRow(exam, row)    what `GET /exams/{id}` does not say, kept from the list's row
@@ -13,7 +12,6 @@ library;
 
 import 'dart:async';
 
-import 'package:collection/collection.dart' show IterableExtension;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
@@ -29,6 +27,7 @@ import 'package:flutter_education_app/features/exams/workspace/tabs/questions/qu
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_board.dart' show LiveBoard;
 import 'package:flutter_education_app/features/exams/workspace/ws_api.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_kit.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
@@ -36,29 +35,9 @@ import 'package:flutter_education_app/features/help/help_info_button.dart' show 
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
+export 'package:flutter_education_app/features/exams/workspace/ws_open.dart' show openExamWorkspace;
+
 const kExamWorkspaceHelpId = 'exam.workspace';
-
-/// The address of exam [examId]'s page under `/app/`, on [tab] (`examLinkTab` reads it back).
-String examWorkspacePath(int examId, {WsTab? tab, int? round}) {
-  final q = [if (tab != null) 'tab=${tab.name}', if (round != null) 'round=$round'].join('&');
-  return '/exams/$examId${q.isEmpty ? '' : '?$q'}';
-}
-
-/// Opens exam [examId]'s page. With [reuse], a page of the same exam already below the current one is shown again (the
-/// flow's pages above it close) on [tab] instead of a second copy.
-Future<void> openExamWorkspace(BuildContext context, {required int examId, AllExam? row, String? course, WsTab? tab, int? round, bool reuse = false}) async {
-  final nav = Navigator.of(context);
-  if (reuse) {
-    final open = _ExamWorkspacePageState._open.lastWhereOrNull((s) => s.mounted && s.widget.examId == examId && s._route?.navigator == nav);
-    if (open != null) {
-      nav.popUntil((r) => r == open._route || r.isFirst);
-      return open._show(tab);
-    }
-  }
-  await nav.push<void>(MaterialPageRoute(
-      settings: RouteSettings(name: examWorkspacePath(examId, tab: tab, round: round)),
-      builder: (_) => ExamWorkspacePage(examId: examId, row: row, course: course, tab: tab, round: round)));
-}
 
 /// The engine's exam dict with what only the list's row carries.
 Map<String, dynamic> wsMergeRow(Map<String, dynamic> exam, Map<String, dynamic>? row) => {
@@ -84,10 +63,12 @@ class ExamWorkspacePage extends StatefulWidget {
   State<ExamWorkspacePage> createState() => _ExamWorkspacePageState();
 }
 
-class _ExamWorkspacePageState extends State<ExamWorkspacePage> {
-  /// The workspaces on the stack, oldest first ([openExamWorkspace]'s `reuse`).
-  static final List<_ExamWorkspacePageState> _open = [];
+class _ExamWorkspacePageState extends State<ExamWorkspacePage> implements OpenExamWorkspace {
   ModalRoute<dynamic>? _route;
+  @override
+  int get openExamId => widget.examId;
+  @override
+  Route<dynamic>? get openRoute => _route;
 
   late final _api = widget.api ?? ExamAuthoringApi();
   late final _wsApi = widget.wsApi ?? ExamWsApi();
@@ -103,7 +84,7 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> {
   @override
   void initState() {
     super.initState();
-    _open.add(this);
+    openExamWorkspaces.add(this);
     unawaited(_refresh());
     _live.start();
   }
@@ -114,9 +95,11 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> {
     _route = ModalRoute.of(context);
   }
 
-  Future<void> _show(WsTab? tab) {
+  @override
+  Future<void> show(WsTab? tab) async {
+    if (!mounted) return;
     if (tab != null) setState(() => _tab = tab);
-    return _refresh();
+    await _refresh();
   }
 
   /// While the exam runs, the board its bar and tab share (one request for all three) gives the tab its count.
@@ -145,7 +128,7 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> {
 
   @override
   void dispose() {
-    _open.remove(this);
+    openExamWorkspaces.remove(this);
     _live.stop();
     _dropBoard();
     super.dispose();

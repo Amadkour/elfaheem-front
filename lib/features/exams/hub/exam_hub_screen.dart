@@ -53,6 +53,8 @@ import 'package:flutter_education_app/features/exams/shared/exam_courses_drawer.
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedCourse, examSharedCoursesOn;
 import 'package:flutter_education_app/features/exams/hub/hub_entry.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/features/exams/hub/hub_widgets.dart';
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_screen.dart' show openExamGetResult;
@@ -82,6 +84,10 @@ Future<void> runHubStep(
     onDone?.call();
   }
 
+  // the step is done on the exam's own page now (exams redesign); a linked course's teacher keeps the results page
+  final tab = wsTabForStep(a);
+  if (tab != null && examWorkspaceFor(e)) return run(() => openExamWorkspace(context, examId: e.id, row: e, course: course, tab: tab));
+
   switch (a) {
     case HubAction.edit:
       await run(() => nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: e.id, courseId: e.courseId, orgId: e.orgId))));
@@ -107,7 +113,7 @@ Future<void> runHubStep(
       if (e.grading?.run == 'essay') return run(() => openEssayRunScreen(context, examId: e.id));
       await run(() => openExamCorrection(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
     case HubAction.getResult:
-      await run(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
+      await run(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId, manages: e.canManage));
     case HubAction.addDegrees:
       // no degrees yet: from a file, or by grading
       final pick = await showAppSheet<HubAction>(
@@ -132,7 +138,7 @@ Future<void> runHubStep(
       await run(() => openExamPreview(context, examId: e.id, title: e.displayTitle));
     case HubAction.sendKey:
       if (!await hubSendKeyGate(context, e, onCorrect: () => runHubStep(context, e, HubAction.correct, course: course, onDone: onDone, flow: flow, onBusy: onBusy))) return;
-      await run(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
+      await run(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId, manages: e.canManage));
     case HubAction.stop:
       await runExamStop(context, ExamRunInfo.fromAllExam(e), onChanged: onDone, onBusy: onBusy);
     case HubAction.resume:
@@ -152,7 +158,9 @@ Future<void> runHubStep(
         return;
       }
       showAppNotice(t('أُنشئت نسخة مسودة من «${e.displayTitle}»', 'A draft copy of "${e.displayTitle}" is ready'));
-      await run(() => nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId))));
+      await run(() => examWorkspaceOn()
+          ? openExamWorkspace(context, examId: id, course: course)
+          : nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId))));
   }
 }
 
