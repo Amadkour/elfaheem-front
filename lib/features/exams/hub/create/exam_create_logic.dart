@@ -733,6 +733,23 @@ OmrTemplateItem? recommendedTemplate(List<OmrTemplateItem> all, int questions) {
   return (List.of(list)..sort((a, b) => b.questions.compareTo(a.questions))).first;
 }
 
+/// The sheet a plan should hold while the teacher has not picked one by hand: today's while it has room, else the
+/// recommendation for the questions written so far.
+OmrTemplateItem? refitTemplate(ExamCreatePlan p, List<OmrTemplateItem> all) {
+  final now = p.template;
+  final n = p.bubbleQuestionCount;
+  return now != null && (now.questions <= 0 || now.questions >= n) ? now : recommendedTemplate(all, n);
+}
+
+/// A sheet with room for every question when the plan's own is too small; null when there is none.
+OmrTemplateItem? largerTemplate(ExamCreatePlan p, List<OmrTemplateItem> all) {
+  final x = recommendedTemplate(all, p.bubbleQuestionCount);
+  return bubbleCheckOf(p).over > 0 && x != null && x.questions >= p.bubbleQuestionCount ? x : null;
+}
+
+/// The remembered way as it can be offered now: without the bubble sheets it is a paper exam.
+AnswerFormat? rememberedAnswer(AnswerFormat? last, {required bool omrOn}) => last == AnswerFormat.bubble && !omrOn ? AnswerFormat.onPaper : last;
+
 /// The teacher's own sheet types waiting for the platform's approval (`omr.require_approval`).
 List<OmrTemplateItem> pendingTemplates(List<OmrTemplateItem> all) => [for (final x in all) if (x.status == 'pending_approval') x];
 

@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam, loadAllExams;
 import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExamPlace;
@@ -66,7 +67,7 @@ class _CopyPicker extends StatefulWidget {
 }
 
 class _CopyPickerState extends State<_CopyPicker> {
-  late final Future<List<AllExam>> _f = widget.load();
+  late Future<List<AllExam>> _f = widget.load();
   String _q = '';
 
   /// Built at once; the rest are found by the search.
@@ -81,6 +82,10 @@ class _CopyPickerState extends State<_CopyPicker> {
         final Widget body;
         if (snap.connectionState != ConnectionState.done) {
           body = const AppListSkeleton(items: 4);
+        } else if (snap.hasError) {
+          body = AppErrorState(message: ApiException.from(snap.error!).message, onRetry: () => setState(() {
+                    _f = widget.load();
+                  }));
         } else {
           final all = [for (final e in snap.data ?? const <AllExam>[]) if (hubCanDuplicate(e)) e];
           final list = [for (final e in all) if (_q.isEmpty || e.displayTitle.toLowerCase().contains(_q)) e];
