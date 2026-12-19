@@ -45,6 +45,9 @@ class ResultsTab extends WsTabBody {
 
   @override
   Widget build(BuildContext context, ExamWsContext ws) => ResultsTabBody(key: ValueKey('xw.results.${ws.examId}'), ws: ws, api: api, wsApi: wsApi);
+
+  @override
+  Widget? nowCard(BuildContext context, ExamWsContext ws) => ResultsNowCard(key: ValueKey('xw.results.now.${ws.examId}'), ws: ws, hub: api);
 }
 
 class ResultsTabBody extends StatefulWidget {
