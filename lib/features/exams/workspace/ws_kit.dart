@@ -25,6 +25,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_guards.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
@@ -173,11 +174,11 @@ class _StepCell extends StatelessWidget {
       case WsStepState.current:
         fill = kit.hot;
         border = kit.hot;
-        mark = Text('$number', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInkOnFill(context, kit.hot)));
+        mark = Text(appNumber(number), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInkOnFill(context, kit.hot)));
       case WsStepState.todo:
         fill = c.cardBg;
         border = c.divider;
-        mark = Text('$number', style: AppType.meta(context).copyWith(color: c.textMedium));
+        mark = Text(appNumber(number), style: AppType.meta(context).copyWith(color: c.textMedium));
     }
     Widget line(bool? walked) => Expanded(
           child: walked == null
@@ -251,6 +252,7 @@ class ExamNowCard extends StatelessWidget {
     this.secondaryGuard,
     this.extra,
     this.child,
+    this.lead,
     this.busy = false,
   });
 
@@ -278,6 +280,9 @@ class ExamNowCard extends StatelessWidget {
 
   /// The live bar's body (clock, counts, controls); drawn under the sentence.
   final Widget? child;
+
+  /// Beside the sentence (the countdown); on a phone above it, centred. Takes the [icon]'s place.
+  final Widget? lead;
   final bool busy;
 
   @override
@@ -338,7 +343,8 @@ class ExamNowCard extends StatelessWidget {
           if (extra != null) ...[const SizedBox(height: AppSpace.xs), extra!],
         ]);
         final head = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (icon != null) ...[
+          if (lead != null && !phone) ...[lead!, const SizedBox(width: AppSpace.lg)]
+          else if (icon != null) ...[
             Container(
               width: AppTouch.min,
               height: AppTouch.min,
@@ -356,6 +362,7 @@ class ExamNowCard extends StatelessWidget {
             : Text(reasons.join(' · '), style: AppType.meta(context).copyWith(color: muted));
         if (phone) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            if (lead != null) ...[Center(child: lead!), const SizedBox(height: AppSpace.sm)],
             head,
             if (child != null) ...[const SizedBox(height: AppSpace.sm), child!],
             for (final b in buttons) ...[const SizedBox(height: AppSpace.sm), b],
