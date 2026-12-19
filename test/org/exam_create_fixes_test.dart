@@ -151,4 +151,31 @@ void main() {
     expect(find.byKey(const ValueKey('create.copy.5')), findsOneWidget);
     await close(t);
   });
+
+  test('the review line of the schedule says when, how long, and the supervision', () {
+    final p = ExamCreatePlan(title: 'x')..publish = PublishKind.electronic;
+    expect(createStepValue(CreateStep.publish, p), startsWith('Opens when you publish'));
+    p.proctorPreset = 'strict';
+    expect(createStepValue(CreateStep.publish, p), endsWith('Supervision: Strict'));
+    p.proctorPreset = 'off';
+    expect(createStepValue(CreateStep.publish, p), isNot(contains('Supervision')));
+  });
+
+  testWidgets('on a phone, «Next» with an empty question brings that question into sight', (t) async {
+    final p = ExamCreatePlan(title: 'x')..answer = AnswerFormat.online;
+    for (var i = 0; i < 4; i++) {
+      p.exam.questions.add(_mcq());
+    }
+    await open(t, p, CreateStep.questions);
+    t.view.physicalSize = const Size(390, 844);
+    await settle(t);
+    final first = find.byKey(const ValueKey('create.entry.0'));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -1600));
+    await settle(t);
+    expect(t.getRect(first).bottom, lessThan(0));
+    await t.tap(find.textContaining('Next').last);
+    await settle(t);
+    expect(t.getRect(first).top, inInclusiveRange(0, 500));
+    await close(t);
+  });
 }
