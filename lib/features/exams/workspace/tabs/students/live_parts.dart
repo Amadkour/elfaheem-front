@@ -84,17 +84,26 @@ class WsNote extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(color: tone.tint, borderRadius: BorderRadius.circular(AppRadius.tile)),
-      child: Row(crossAxisAlignment: action == null ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
-        Icon(icon, size: AppIconSize.md, color: ink),
-        AppSpace.gapSm,
-        Expanded(
-          child: Text.rich(TextSpan(children: [
-            if (strong != null) TextSpan(text: '$strong ', style: style.copyWith(fontWeight: FontWeight.w700)),
-            TextSpan(text: text),
-          ]), style: style),
-        ),
-        if (action != null) ...[AppSpace.gapSm, action!],
-      ]),
+      child: LayoutBuilder(builder: (context, box) {
+        final body = Text.rich(
+            TextSpan(children: [
+              if (strong != null) TextSpan(text: '$strong ', style: style.copyWith(fontWeight: FontWeight.w700)),
+              TextSpan(text: text),
+            ]),
+            style: style);
+        // little room or large text: the button goes under the words
+        final stack = action != null && box.maxWidth < MediaQuery.textScalerOf(context).scale(AppWidth.chip * 2);
+        return Row(crossAxisAlignment: action == null || stack ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
+          Icon(icon, size: AppIconSize.md, color: ink),
+          AppSpace.gapSm,
+          Expanded(
+            child: stack
+                ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [body, AppSpace.gapXs, action!])
+                : body,
+          ),
+          if (action != null && !stack) ...[AppSpace.gapSm, action!],
+        ]);
+      }),
     );
   }
 }

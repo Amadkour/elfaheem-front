@@ -155,7 +155,8 @@ class LiveControlBarView extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.cardWide)),
       child: LayoutBuilder(builder: (context, box) {
-        if (box.maxWidth >= kWsTwoColumns) {
+        final large = MediaQuery.textScalerOf(context).scale(1) >= 1.2;
+        if (box.maxWidth >= kWsTwoColumns && !large) {
           return Row(children: [
             clock,
             const SizedBox(width: AppSpace.xxl),
@@ -169,7 +170,7 @@ class LiveControlBarView extends StatelessWidget {
         final phone = box.maxWidth < kWsPhoneBelow;
         final b = buttons(phone: true);
         // the two quiet controls share a line when their words fit, the end takes its own
-        final pair = box.maxWidth >= AppWidth.chip * 2 - AppSpace.xl && MediaQuery.textScalerOf(context).scale(1) < 1.2;
+        final pair = box.maxWidth >= AppWidth.chip * 2 - AppSpace.xl && !large;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           clock,
           AppSpace.gapMd,
