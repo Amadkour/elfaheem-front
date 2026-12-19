@@ -245,7 +245,7 @@ String? _stepLine(ExamWsFacts f, ExamStage stage, int i, WsStepState s, DateTime
       if (stage == ExamStage.paused) return xw('xw_line_paused');
       if (done) return e.endsAt == null ? xw('xw_line_ended') : xwFill('xw_line_ended_at', {'when': hubShortWhen(e.endsAt!, now: now)});
       final start = e.startsAt;
-      if (start == null) return null;
+      if (start == null || f.round > 1) return null; // a new round keeps the first one's start: «since 3 days» would be wrong
       final mins = (now ?? DateTime.now().toUtc()).difference(start).inMinutes;
       return mins < 1 ? xw('xw_line_just_opened') : xwFill('xw_line_since', {'span': _span(mins)});
     case 3:
