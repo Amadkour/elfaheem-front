@@ -5,16 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show ResultAnswer;
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart';
-import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart' show capturePillLine;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/student_v2/stu_result_parts.dart';
-import 'package:flutter_education_app/features/exams/student_v2/stu_result_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/xw_strings.dart';
 import '../support/xw_strings.dart';
 import 'layout_harness.dart';
 

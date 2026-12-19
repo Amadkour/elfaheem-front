@@ -11,10 +11,8 @@ import 'package:flutter_education_app/features/exams/exam_notice.dart';
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/guest/exam_guest_result_page.dart';
 import 'package:flutter_education_app/features/exams/student_v2/stu_result_parts.dart';
-import 'package:flutter_education_app/features/exams/student_v2/stu_result_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/xw_strings.dart';
 import '../support/xw_strings.dart';
 import 'layout_harness.dart';
 
