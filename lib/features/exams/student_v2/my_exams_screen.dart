@@ -9,7 +9,6 @@ library;
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
@@ -72,10 +71,19 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
     poll: () async {
       if (!mounted) return;
       final at = _loadedAt;
-      if (at == null || DateTime.now().difference(at) >= const Duration(minutes: 5)) return _load();
+      if (at == null || DateTime.now().difference(at) >= const Duration(minutes: 5) || _justOpened(at)) return _load();
       setState(() {});
     },
   );
+
+  /// An exam's opening time came since the list was read: its Start button is the server's to give.
+  bool _justOpened(DateTime loadedAt) {
+    final now = AppTime.now();
+    return (_exams ?? const <StuExam>[]).any((e) {
+      final at = e.notOpen ? e.opensAt(now) : null;
+      return at != null && !at.isAfter(now) && at.isAfter(loadedAt);
+    });
+  }
 
   @override
   void initState() {

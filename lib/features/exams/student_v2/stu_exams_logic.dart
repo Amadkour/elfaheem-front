@@ -76,8 +76,12 @@ class StuExam {
   bool startable(DateTime now) => engine && engineExamStartable(_r, now: now);
   DateTime? get endsAt => engine ? (examParseUtc(_r['ends_at']) ?? slot?.end) : slot!.end;
 
+  /// The server says it has not opened: it decides, whatever this device's clock reads.
+  bool get notOpen => asMap(_r['start_block'])['code'] == 'exam_not_started';
+
   /// When it opens: told only while it is still closed.
   DateTime? opensAt(DateTime now) {
+    if (notOpen) return examOpensAt(_r, now: now);
     final at = engine ? (examOpensAt(_r, now: now) ?? examParseUtc(_r['opens_at']) ?? (paper ? examParseUtc(_r['starts_at']) ?? slot?.start : null)) : slot!.start;
     return at != null && at.isAfter(now) ? at : null;
   }
@@ -115,7 +119,7 @@ class StuExam {
     if (results.isNotEmpty) return StuExamGroup.finished;
     if (startable(now)) return StuExamGroup.open;
     if (over) return StuExamGroup.finished;
-    if (opensAt(now) != null || paper || paused != null || '${asMap(_r['start_block'])['code'] ?? ''}' == 'exam_paused') return StuExamGroup.upcoming;
+    if (notOpen || opensAt(now) != null || paper || paused != null || '${asMap(_r['start_block'])['code'] ?? ''}' == 'exam_paused') return StuExamGroup.upcoming;
     return StuExamGroup.finished;
   }
 }

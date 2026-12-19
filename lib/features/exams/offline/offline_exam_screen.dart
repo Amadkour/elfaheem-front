@@ -25,7 +25,6 @@ import 'package:flutter_education_app/features/exams/exam_taking.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' show ExamNavBar, ExamProgressBar, ExamQuestionCard, ExamQuestionSwap, ExamTimerChip;
 import 'package:flutter_education_app/features/exams/stu_exam_sit.dart' show ExamSitBar;
-import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_core.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_relay.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';

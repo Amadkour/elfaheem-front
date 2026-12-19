@@ -88,7 +88,11 @@ class StuOpenCard extends StatelessWidget {
         expand: !wide,
         onPressed: onOpen,
       );
-      return Container(
+      return GestureDetector(
+        // the whole card opens it; a screen reader meets the button only
+        excludeFromSemantics: true,
+        onTap: onOpen,
+        child: Container(
         padding: EdgeInsets.all(wide ? AppSpace.lg : AppSpace.md),
         decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(AppRadius.cardWide)),
         child: wide
@@ -100,6 +104,7 @@ class StuOpenCard extends StatelessWidget {
                 AppSpace.gapMd,
                 button,
               ]),
+        ),
       );
     });
   }

@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_api.dart';
+import '../support/xw_strings.dart';
 import '../ui/layout_harness.dart';
 
 Map<String, dynamic> _exam(int id, String title, {bool canStart = true, Map<String, dynamic>? block, String? startsAt, bool withBlockKey = true}) => {
@@ -28,6 +29,7 @@ const _notStarted = {
 };
 
 void main() {
+  setUpAll(loadXwSidecars);
   setUp(() {
     AppConfig.lang = 'en';
     SharedPreferences.setMockInitialValues({});
@@ -112,7 +114,8 @@ void main() {
     final fake = await section(tester, _exam(1, 'CS101 Quiz 1 (online)', canStart: false, block: _notStarted));
     await tester.tap(find.text('CS101 Quiz 1 (online)'));
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.textContaining('Opens Thu 5 Nov'), findsNWidgets(2));          // the card's pill + the notice
+    expect(find.textContaining('Thursday 5 November'), findsOneWidget);       // the card
+    expect(find.textContaining('Opens Thu 5 Nov'), findsOneWidget);           // the notice
     expect(fake.calls.where((c) => c.method == 'POST'), isEmpty);
     await drain(tester);
   });

@@ -5,12 +5,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_keyboard.dart' show EnterSubmits;
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
-import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show PaperQuestion, PaperSection;
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart'

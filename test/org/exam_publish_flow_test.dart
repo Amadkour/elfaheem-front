@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_api.dart';
+import '../support/xw_strings.dart';
 import '../ui/layout_harness.dart';
 
 const _b = '/api/v1/exam';
@@ -58,6 +59,7 @@ Future<void> _end(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(loadXwSidecars);
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
@@ -181,13 +183,13 @@ void main() {
         };
 
     testWidgets('answers with a voided chip; the key only when provided', (tester) async {
-      await _pump(tester, ExamResultBody(result: result(), examTitle: 'Quiz'));
+      await _pump(tester, Material(child: ExamResultBody(result: result(), examTitle: 'Quiz')));
       expect(find.textContaining('Capital of Egypt?'), findsOneWidget); // "1. " + the question in a direction isolate
       expect(find.text('Your answer: Mars'), findsOneWidget);
       expect(find.text('Cancelled, not counted'), findsOneWidget);
       expect(find.textContaining('Correct: '), findsNothing);
 
-      await _pump(tester, ExamResultBody(result: result(key: true), examTitle: 'Quiz'));
+      await _pump(tester, Material(child: ExamResultBody(result: result(key: true), examTitle: 'Quiz')));
       expect(find.textContaining('Correct: '), findsNWidgets(2));
       expect(find.text('Correct: Jupiter'), findsOneWidget);
       await _end(tester);
