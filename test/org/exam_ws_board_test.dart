@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
 import 'package:flutter_education_app/features/exams/exam_live_settings.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_report.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
@@ -15,10 +16,13 @@ import 'package:flutter_education_app/features/exams/workspace/tabs/students/liv
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_board.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_student_sheet.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_tab.dart';
+import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_tab.dart' show wsCanRemind, wsRemindError;
 import 'package:flutter_education_app/features/exams/workspace/ws_api.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show ExamStage;
 import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/exam_ws_samples.dart' show wsSample;
 import '../support/fake_api.dart';
 import '../support/xw_live_sample.dart';
 import '../support/xw_strings.dart';
@@ -53,9 +57,32 @@ void main() {
       expect(liveLockedByLeaving(b.rows), isFalse);
     });
 
-    test('a row without a name is known by its key', () {
-      final b = ExamBoard.fromJson(xwBoard(rows: [xwRow(12, '', 'sitting')..['student_id'] = null]));
-      expect(liveName(b.rows.single), contains('١٢'));
+    test('hidden names: rows are told apart by their key and called by their place', () {
+      final b = ExamBoard.fromJson(xwBoard(rows: [
+        for (final k in ['ka1f', 'kb2c', 'kc3d']) xwRow(1, '', 'sitting')..addAll({'student_id': null, 'name': null, 'key': k}),
+      ])
+        ..['anonymous'] = true);
+      expect([for (final r in b.ordered) r.key], ['ka1f', 'kb2c', 'kc3d']);
+      expect([for (final r in b.rows) liveName(r)], [contains('١'), contains('٢'), contains('٣')]);
+    });
+
+    test('sat_earlier is read, 0 on an older server', () {
+      expect(ExamBoard.fromJson(xwBoard()).satEarlier, 0);
+      expect(ExamBoard.fromJson(xwBoard()..['sat_earlier'] = 3).satEarlier, 3);
+    });
+
+    test('a refused reminder has words for every code, and is not offered when known', () {
+      for (final lang in ['ar', 'en']) {
+        AppConfig.lang = lang;
+        final said = {for (final c in ['paper_exam', 'exam_paused', 'no_device_check', 'exam_anonymous', 'exam_not_open']) wsRemindError(EngineResult.fail(409, c, 'raw'))};
+        expect(said, hasLength(5));
+        expect(said.any((x) => x == 'raw' || x.contains('_')), isFalse, reason: '$said');
+      }
+      ExamWsContext at(ExamStage s, {bool paper = false}) => wsSample(s, paper: paper);
+      expect(wsCanRemind(at(ExamStage.live)), isTrue);
+      expect(wsCanRemind(at(ExamStage.scheduled)), isTrue);
+      expect(wsCanRemind(at(ExamStage.paused)), isFalse);
+      expect(wsCanRemind(at(ExamStage.printing, paper: true)), isFalse);
     });
   });
 

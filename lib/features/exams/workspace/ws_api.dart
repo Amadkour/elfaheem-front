@@ -42,6 +42,7 @@ double? _num(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}
 class BoardRow {
   const BoardRow({
     required this.studentId,
+    this.no = 0,
     this.key = '',
     this.name = '',
     this.guest = false,
@@ -68,9 +69,11 @@ class BoardRow {
     this.keySentAt,
   });
 
-  factory BoardRow.fromJson(Map<String, dynamic> j) => BoardRow(
+  /// [no] = the row's place in the server's list, from 1.
+  factory BoardRow.fromJson(Map<String, dynamic> j, {int no = 0}) => BoardRow(
         studentId: asInt(j['student_id']),
-        key: '${j['key'] ?? ''}',
+        no: no,
+        key: '${j['key'] ?? '#$no'}',
         name: '${j['name'] ?? ''}'.trim(),
         guest: j['guest'] == true,
         source: '${j['source'] ?? ''}',
@@ -96,9 +99,13 @@ class BoardRow {
         keySentAt: parseEngineUtc(j['key_sent_at']),
       );
 
+  /// 0 while names are hidden (and for a guest): never an identity, use [key].
   final int studentId;
 
-  /// The row's stable key (a student, an attempt or an invite).
+  /// The place in the server's list: what a row without a name is called by.
+  final int no;
+
+  /// The row's stable, opaque key: the same before and after the student starts.
   final String key;
 
   /// Empty under anonymous grading (the server hides names).
@@ -182,13 +189,14 @@ class ExamBoard {
     this.anonymous = false,
     this.deviceCheckRequired = false,
     this.totalQuestions = 0,
+    this.satEarlier = 0,
     this.rows = const [],
     this.counts = const BoardCounts(),
     this.serverCounts = const {},
   });
 
   factory ExamBoard.fromJson(Map<String, dynamic> j) {
-    final rows = [for (final r in asMapList(j['items'] ?? j['rows'])) BoardRow.fromJson(r)];
+    final rows = [for (final (i, r) in asMapList(j['items'] ?? j['rows']).indexed) BoardRow.fromJson(r, no: i + 1)];
     return ExamBoard(
       examId: asInt(j['exam_id']),
       round: asInt(j['round'], 1),
@@ -198,6 +206,7 @@ class ExamBoard {
       anonymous: j['anonymous'] == true,
       deviceCheckRequired: j['device_check_required'] == true,
       totalQuestions: asInt(j['total_questions']),
+      satEarlier: asInt(j['sat_earlier']),
       rows: rows,
       counts: BoardCounts.of(rows),
       serverCounts: {for (final e in asMap(j['counts']).entries) e.key: asInt(e.value)},
@@ -218,6 +227,9 @@ class ExamBoard {
   /// The exam asks for the device check (T04's readiness counts apply).
   final bool deviceCheckRequired;
   final int totalQuestions;
+
+  /// A later round: who sat an earlier one and may not start again (no row, in no count).
+  final int satEarlier;
   final List<BoardRow> rows;
 
   /// Computed from [rows], so the chips always add up.
@@ -238,7 +250,9 @@ class ExamBoard {
         };
     return [...rows]..sort((a, b) {
         final r = rank(a).compareTo(rank(b));
-        return r != 0 ? r : a.name.compareTo(b.name);
+        if (r != 0) return r;
+        final n = a.name.compareTo(b.name);
+        return n != 0 ? n : a.no.compareTo(b.no);
       });
   }
 }

@@ -83,9 +83,13 @@ class _CopyPickerState extends State<_CopyPicker> {
         if (snap.connectionState != ConnectionState.done) {
           body = const AppListSkeleton(items: 4);
         } else if (snap.hasError) {
-          body = AppErrorState(message: ApiException.from(snap.error!).message, onRetry: () => setState(() {
-                    _f = widget.load();
-                  }));
+          body = AppErrorState(
+              key: const ValueKey('create.copy.error'), message: ApiException.from(snap.error!).message, onRetry: () {
+                final again = widget.load();
+                setState(() {
+                  _f = again; // a block: setState refuses a closure that returns a future
+                });
+              });
         } else {
           final all = [for (final e in snap.data ?? const <AllExam>[]) if (hubCanDuplicate(e)) e];
           final list = [for (final e in all) if (_q.isEmpty || e.displayTitle.toLowerCase().contains(_q)) e];

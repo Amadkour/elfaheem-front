@@ -5,6 +5,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_report.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_settings.dart';
 import 'package:flutter_education_app/features/exams/workspace/proctor/ws_proctor_logic.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 import 'package:flutter_education_app/features/exams/workspace/proctor/ws_proctor_view.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_guards.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
@@ -55,6 +56,11 @@ void main() {
       'the key out',
       (t) => expectNoLayoutErrors(
           t, () => page(ProctorGroup.decide, guard: const Guard.no('key_released', 'xw_why_key_released', fix: WsFix.withdrawKey))));
+  testWidgets('a cancelled attempt is counted apart, not as «no alerts»', (t) async {
+    final list = [for (final (i, s) in ['submitted', 'void', 'graded'].indexed) ProctorAttemptItem.fromJson(xwAttempt(i + 1, s, risk: s == 'void' ? 9 : 0))];
+    expect([list.where(proctorClean).length, list.where(proctorCancelled).length], [2, 1]);
+    await expectNoLayoutErrors(t, () => page(ProctorGroup.all, list: list), act: (t) async => expect(find.text(xw('xw_p4_s_void')), findsWidgets));
+  });
   testWidgets('read-only, loading, failed', (t) async {
     await expectNoLayoutErrors(t, () => page(ProctorGroup.decide, readOnly: true));
     await expectNoLayoutErrors(t, () => page(ProctorGroup.decide, loading: true));

@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/exams/exam_result_screen.dart' de
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examStartBlockText;
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_screen.dart' show offlineSittingFor, openOfflineExam;
+import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart' show OfflineExamStore, offlineExamsSupported;
 import 'package:flutter_education_app/features/exams/proctor/proctor_config.dart' show ProctorBrief;
 
 import 'stu_device_check.dart' deferred as device_check;
@@ -40,7 +41,7 @@ Future<bool> openStudentExamItem(BuildContext context, Map<String, dynamic> exam
       if (passcode == null || !context.mounted) return false;
     }
     if (!await loadDeferredShown('exam_taking', exam_taking.loadLibrary) || !context.mounted) return false;
-    await exam_taking.openEngineExam(context, exam, passcode: passcode);
+    await exam_taking.openEngineExam(context, exam, passcode: passcode, onUnreachable: () => _openSaved(context, exam));
     return true;
   }
   if (results.isNotEmpty) {
@@ -61,6 +62,16 @@ Future<bool> openStudentExamItem(BuildContext context, Map<String, dynamic> exam
   // nothing to open yet: say why (when it opens, no attempt left, ended), never a silent tap
   showAppNotice(examStartBlockText(exam) ?? t('هذا الاختبار غير متاح الآن', 'This exam is not available now'));
   return false;
+}
+
+/// The start did not reach the server: the copy kept on this phone, if there is one. An attempt already open online is
+/// never sat a second time offline.
+Future<bool> _openSaved(BuildContext context, Map<String, dynamic> exam) async {
+  if (!offlineExamsSupported || exam['offline'] != true || exam['open_attempt_id'] != null) return false;
+  final saved = await OfflineExamStore.instance.latestPackage(asInt(exam['id']));
+  if (saved == null || !context.mounted) return false;
+  await openOfflineExam(context, saved);
+  return true;
 }
 
 /// True: the check passed.
