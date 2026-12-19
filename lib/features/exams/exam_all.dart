@@ -196,6 +196,25 @@ class AllExamsFilter {
 
 const _keep = Object();
 
+/// Course names this session has read, by id: a page opened from an address names its course without the list.
+final examCourseNames = <int, String>{};
+
+/// The name of course [id]: what was read before, else one read of the teacher's courses; null = not theirs or no answer.
+Future<String?> examCourseName(int id, {ApiClient? api}) async {
+  if (examCourseNames[id] == null) {
+    try {
+      final r = asMap(await (api ?? ApiClient()).get('/api/v1/my-courses', queryParams: {'scope': 'all', 'skip': 0, 'limit': 100}));
+      for (final c in asMapList(r['items'])) {
+        final name = _pickName(c);
+        if (name.isNotEmpty) examCourseNames[asInt(c['id'])] = name;
+      }
+    } catch (_) {
+      // the page says how many courses instead
+    }
+  }
+  return examCourseNames[id];
+}
+
 /// Every loaded exam, the names to show with them, and where they came from.
 class AllExamsData {
   const AllExamsData({required this.exams, this.courseNames = const {}, this.courseOrgs = const {}, this.orgNames = const {}, this.fallback = false});
@@ -316,6 +335,7 @@ Future<AllExamsData> loadAllExams({required Map<int, String> orgs, ApiClient? ap
   for (final e in exams) {
     if (e.courseId != null) courseOrgs.putIfAbsent(e.courseId!, () => e.orgId);
   }
+  examCourseNames.addAll(courseNames);
   return AllExamsData(exams: exams, courseNames: courseNames, courseOrgs: courseOrgs, orgNames: orgs, fallback: fallback);
 }
 

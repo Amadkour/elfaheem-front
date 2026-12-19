@@ -3,7 +3,8 @@
 //   buildExamsListRows(data, now:)   one `ExamsListRow` per exam: stage (ws_state), meta, one fact, progress, the
 //                                    next step's word and the tab it opens (examFirstTab)
 //   examsListChipOf(stage)           which filter chip an exam sits under (all excludes the archive)
-//   examsListAttention(rows)         at most 3 «يحتاجك الآن» cards: live first, then grading, then unpublished results
+//   examsListAttention(rows)         at most 3 «يحتاجك الآن» cards: one of each kind first (live, grading, unpublished
+//                                    results), so three running exams never hide the one waiting to be graded
 //   ExamsListView(...)               hero + cards + chips + search + course dropdown + the list (a table on a wide
 //                                    page, stacked rows on a phone) + the phone's «اختبار جديد» button and the
 //                                    spacer under the last row. Plain values: the layout harness pumps it.
@@ -46,7 +47,8 @@ ExamsListChip examsListChipOf(ExamStage s) => switch (s) {
 IconData examsListStageIcon(ExamStage s) => switch (s) {
       ExamStage.draft => Icons.description_outlined,
       ExamStage.scheduled => Icons.calendar_month_outlined,
-      ExamStage.live || ExamStage.paused => Icons.schedule_rounded,
+      ExamStage.live => Icons.schedule_rounded,
+      ExamStage.paused => Icons.pause_rounded,
       ExamStage.printing || ExamStage.sat => Icons.print_outlined,
       ExamStage.grading => Icons.edit_outlined,
       ExamStage.results => Icons.send_rounded,
@@ -106,9 +108,39 @@ String _actionWord(ExamWsFacts f, ExamStage s, DateTime? now) {
 String _pill(AllExam e, ExamStage s, DateTime? now) {
   if (s == ExamStage.live && e.endsAt != null) {
     final left = e.endsAt!.difference(now ?? DateTime.now().toUtc()).inMinutes;
+    // minutes near the end, hours for a long window, days for one that stays open
+    if (left >= 48 * 60) return xwCount(left ~/ (24 * 60), 'xw_p2_live_left_days');
+    if (left > 90) return xwCount((left / 60).round(), 'xw_p2_live_left_hours');
     if (left > 0) return xwFill('xw_p2_live_left', {'n': appNumber(left)});
   }
   return examStageLabel(s);
+}
+
+/// The one fact of the progress column: the counts when the server sends them, otherwise the hub's sentence. The pill
+/// beside it already says the stage, so it is not repeated.
+String _fact(AllExam e, ExamStage s, DateTime? now) {
+  final g = e.grading;
+  final all = g?.expected ?? 0;
+  if ((s == ExamStage.live || s == ExamStage.paused) && all > 0) return xwFill('xw_p2_fact_submitted', {'n': appNumber(g!.submitted), 'all': appNumber(all)});
+  if (s == ExamStage.grading && all > 0 && g!.graded != null && g.graded! < all) {
+    return xwFill('xw_p2_fact_graded', {'n': appNumber(g.graded!), 'all': appNumber(all), 'left': appNumber(all - g.graded!)});
+  }
+  if (s == ExamStage.scheduled && e.startsAt != null) return xwFill('xw_p2_fact_opens', {'when': hubShortWhen(e.startsAt!, now: now)});
+  return hubStatusText(e, now: now);
+}
+
+/// Who waits for the teacher comes first: sitting now, to grade, to publish, then what is coming, then what is over.
+int _urgency(ExamsListRow r) {
+  if (r.archived) return 9;
+  return switch (r.stage) {
+    ExamStage.live || ExamStage.paused => 0,
+    ExamStage.grading => 1,
+    ExamStage.results => ExamWsFacts(r.exam).resultsVisible ? 6 : 2,
+    ExamStage.scheduled => 3,
+    ExamStage.printing || ExamStage.sat => 4,
+    ExamStage.draft => 5,
+    ExamStage.finished => 6,
+  };
 }
 
 /// The list rows (every exam, archive included; the filter decides what is shown).
@@ -131,15 +163,17 @@ List<ExamsListRow> buildExamsListRows(AllExamsData d, {DateTime? now}) {
       title: e.displayTitle,
       meta: [if (course != null && course.isNotEmpty) course, hubTypeLabel(e.type), ?q].join(' · '),
       pillLabel: _pill(e, s, now),
-      fact: hubStatusText(e, now: now),
+      fact: _fact(e, s, now),
       actionLabel: _actionWord(f, s, now),
       tab: examFirstTab(s),
       course: e.courseId,
       progress: progress,
     ));
   }
-  // newest first, as the hub did
+  // what waits for the teacher first, then newest first
+  final rank = {for (final r in out) r.id: _urgency(r)};
   out.sort((a, b) {
+    if (rank[a.id] != rank[b.id]) return rank[a.id]!.compareTo(rank[b.id]!);
     final wa = a.exam.when, wb = b.exam.when;
     if (wa != null && wb != null && wa != wb) return wb.compareTo(wa);
     return b.id.compareTo(a.id);
@@ -163,21 +197,16 @@ Map<ExamsListChip, int> examsListCounts(List<ExamsListRow> rows, {int? course, b
       for (final c in ExamsListChip.values) c: filterExamsListRows(rows, chip: c, course: course, noCourse: noCourse, query: query).length,
     };
 
-/// «يحتاجك الآن»: live exams first (students are sitting), then answers waiting, then results not published; at
-/// most 3. [total] (the title's number) counts every one that qualifies.
+/// «يحتاجك الآن»: one live exam (students are sitting), one with answers waiting, one with results not published,
+/// then more of the same in that order; at most 3. [total] (the title's number) counts every one that qualifies.
 ({List<ExamsListRow> cards, int total}) examsListAttention(List<ExamsListRow> rows) {
-  int rank(ExamsListRow r) {
-    if (r.archived) return 9;
-    return switch (r.stage) {
-      ExamStage.live || ExamStage.paused => 0,
-      ExamStage.grading => 1,
-      ExamStage.results => ExamWsFacts(r.exam).resultsVisible ? 9 : 2,
-      _ => 9,
-    };
+  final kinds = [for (var k = 0; k < 3; k++) [for (final r in rows) if (_urgency(r) == k) r]];
+  final cards = [for (final k in kinds) ...k.take(1)];
+  for (final k in kinds) {
+    cards.addAll(k.skip(1).take(3 - cards.length));
   }
-
-  final hits = [for (final r in rows) if (rank(r) < 9) r]..sort((a, b) => rank(a).compareTo(rank(b)));
-  return (cards: hits.take(3).toList(), total: hits.length);
+  cards.sort((a, b) => _urgency(a).compareTo(_urgency(b)));
+  return (cards: cards, total: kinds.fold(0, (n, k) => n + k.length));
 }
 
 String examsListHeadline(int n) => xwCount(n, 'xw_p2_headline');
@@ -244,7 +273,7 @@ class ExamsListView extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= AppWidth.reading.max;
     return Stack(children: [
       CustomScrollView(slivers: [
-        SliverToBoxAdapter(child: _Head(wide: wide, n: attentionTotal, onNew: onNew, onGrade: onGradePapers, hasData: !loading && error == null)),
+        SliverToBoxAdapter(child: _Head(wide: wide, n: attentionTotal, onNew: onNew, onGrade: onGradePapers, hasData: !loading && error == null, search: empty ? null : this)),
         if (loading)
           const SliverToBoxAdapter(child: AppListSkeleton(items: 6))
         else if (error != null)
@@ -270,12 +299,13 @@ class ExamsListView extends StatelessWidget {
             ]),
           )),
         // the phone's button floats above the bar: the list ends with its height so it never covers the last row
-        SliverToBoxAdapter(child: SizedBox(height: wide ? AppSpace.xl : AppSpace.xxl + AppSpace.xl)),
+        SliverToBoxAdapter(child: SizedBox(height: wide ? AppSpace.xl : AppSpace.xxl + AppSpace.xl + MediaQuery.paddingOf(context).bottom)),
       ]),
       if (!wide && !empty && error == null && !loading)
         PositionedDirectional(
           end: AppSpace.md,
-          bottom: AppSpace.md,
+          // the shell's floating bar lies over the page: its room is the bottom padding
+          bottom: AppSpace.md + MediaQuery.paddingOf(context).bottom,
           child: AppButton.hot(key: const ValueKey('exams.list.new'), label: xw('xw_p2_new'), icon: Icons.add_rounded, onPressed: onNew),
         ),
     ]);
@@ -283,11 +313,14 @@ class ExamsListView extends StatelessWidget {
 }
 
 class _Head extends StatelessWidget {
-  const _Head({required this.wide, required this.n, required this.onNew, required this.onGrade, required this.hasData});
+  const _Head({required this.wide, required this.n, required this.onNew, required this.onGrade, required this.hasData, this.search});
   final bool wide, hasData;
   final int n;
   final VoidCallback onNew;
   final VoidCallback? onGrade;
+
+  /// The phone's search button reads and writes the view's query; null = nothing to search.
+  final ExamsListView? search;
 
   @override
   Widget build(BuildContext context) {
@@ -295,7 +328,8 @@ class _Head extends StatelessWidget {
     final title = hasData ? examsListHeadline(n) : xw('xw_p2_kicker');
     final gutter = EdgeInsets.fromLTRB(AppSpace.gutter(MediaQuery.sizeOf(context).width), wide ? AppSpace.lg : AppSpace.xs, AppSpace.gutter(MediaQuery.sizeOf(context).width), AppSpace.md);
     if (!wide) {
-      return Padding(padding: gutter, child: Text(title, style: AppType.body(context).copyWith(color: c.textMedium), maxLines: 2, overflow: TextOverflow.ellipsis));
+      final line = Text(title, style: AppType.body(context).copyWith(color: c.textMedium), maxLines: 2, overflow: TextOverflow.ellipsis);
+      return Padding(padding: gutter, child: search == null || !hasData ? line : _PhoneSearch(line: line, state: search!));
     }
     return Padding(
       padding: gutter,
@@ -315,6 +349,39 @@ class _Head extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// T01 on a phone: the headline with a search button; the field opens under it and stays while it holds words.
+class _PhoneSearch extends StatefulWidget {
+  const _PhoneSearch({required this.line, required this.state});
+  final Widget line;
+  final ExamsListView state;
+
+  @override
+  State<_PhoneSearch> createState() => _PhoneSearchState();
+}
+
+class _PhoneSearchState extends State<_PhoneSearch> {
+  late bool _open = widget.state.searchController.text.isNotEmpty;
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    if (_open) return;
+    widget.state.searchController.clear();
+    widget.state.onQuery('');
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Row(children: [
+          Expanded(child: widget.line),
+          AppIconButton(key: const ValueKey('exams.list.search.toggle'), icon: _open ? Icons.close_rounded : Icons.search_rounded, tooltip: xw('xw_p2_search'), onPressed: _toggle),
+        ]),
+        if (_open) ...[
+          const SizedBox(height: AppSpace.xs),
+          AppSearchField(key: const ValueKey('exams.list.search'), hint: xw('xw_p2_search_hint'), controller: widget.state.searchController, onChanged: widget.state.onQuery),
+        ],
+      ]);
 }
 
 class _GlyphTile extends StatelessWidget {
@@ -353,11 +420,12 @@ class _Attention extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 if (wide) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xxs), child: Align(alignment: AlignmentDirectional.centerStart, child: ExamStatePill(stage: r.stage, label: r.pillLabel))),
                 Text(r.title, style: AppType.bodyStrong(context), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(r.fact, style: AppType.meta(context).copyWith(color: context.colors.textMedium), maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(r.fact, style: AppType.meta(context).copyWith(color: context.colors.textMedium), maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis),
               ]),
             ),
             const SizedBox(width: AppSpace.xs),
-            AppButton(label: r.actionLabel, size: AppButtonSize.sm, variant: AppButtonVariant.tonal, onPressed: () => onOpen(r)),
+            // «انشر», the table's column says it in full
+            AppButton(label: r.stage == ExamStage.results ? xw('xw_p2_act_publish') : r.actionLabel, size: AppButtonSize.sm, variant: AppButtonVariant.tonal, onPressed: () => onOpen(r)),
           ]),
         );
     return Padding(
@@ -412,19 +480,17 @@ class _Filters extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(g, 0, g, AppSpace.md),
       child: wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(flex: 4, child: Align(alignment: AlignmentDirectional.centerStart, child: tabs)),
+              const SizedBox(width: AppSpace.md),
               Expanded(flex: 3, child: Row(children: [
                 Expanded(child: search),
                 const SizedBox(width: AppSpace.xs),
                 SizedBox(width: AppWidth.chip + AppSpace.xl, child: dropdown),
               ])),
-              const SizedBox(width: AppSpace.md),
-              Flexible(flex: 4, child: tabs),
             ])
           : Column(children: [
               tabs,
               const SizedBox(height: AppSpace.sm),
-              search,
-              const SizedBox(height: AppSpace.xs),
               LayoutBuilder(builder: (context, box) {
                 final grade = s.onGradePapers == null
                     ? null
