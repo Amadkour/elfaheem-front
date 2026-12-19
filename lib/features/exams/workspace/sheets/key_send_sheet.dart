@@ -348,7 +348,7 @@ Future<void> openKeyPreview(BuildContext context, {required List<KeyPerson> peop
   final first = person ?? ready.firstOrNull ?? people.firstOrNull;
   if (first == null) return;
   final keys = api ?? ExamAnswerKeyApi();
-  await showAppSheet<void>(
+  await showWsSheet<void>(
       context,
       (_) => KeyPreviewSheet(
             people: ready,
@@ -439,7 +439,7 @@ Future<KeySendEnd> openKeySend(
     );
   }
 
-  final pick = await showAppSheet<KeySendPick>(
+  final pick = await showWsSheet<KeySendPick>(
       context,
       (_) => onlyOne != null || board != null
           ? panel(onlyOne != null ? null : board)

@@ -101,7 +101,7 @@ const xwAnalytics = {
   'data': {
     'attempts': 12,
     'items': [
-      {'question_id': 6, 'type': 'mcq_single', 'points': 2, 'answered': 12, 'difficulty': .38, 'flags': ['negative_discrimination']},
+      {'question_id': 6, 'type': 'mcq_single', 'points': 2, 'answered': 12, 'difficulty': .38, 'flags': ['negative']},
       {'question_id': 11, 'type': 'mcq_single', 'points': 2, 'answered': 12, 'difficulty': .45, 'flags': []},
     ],
   },

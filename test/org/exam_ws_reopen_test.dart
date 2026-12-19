@@ -95,7 +95,7 @@ void main() {
       'label': 'إعادة للغائبين',
       'retake': true,
       'unfinished': 'keep',
-      'ends_at': '2026-12-23T18:00:00',
+      'ends_at': '2026-12-23T18:00:00.000Z',
       'shuffle': true,
     });
     expect(changed, 1);
@@ -119,7 +119,7 @@ void main() {
     await t.pump();
     await t.tap(find.byKey(const ValueKey('xw.reopen.submit')));
     await settle(t);
-    expect(posts['reopen'], {'mode': 'continue', 'ends_at': '2026-12-23T18:00:00'});
+    expect(posts['reopen'], {'mode': 'continue', 'ends_at': '2026-12-23T18:00:00.000Z'});
     await finish(t);
   });
 }

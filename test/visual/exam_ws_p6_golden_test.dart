@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/exams/workspace/results/student_p
 import 'package:flutter_education_app/features/exams/workspace/sheets/key_send_sheet.dart';
 import 'package:flutter_education_app/features/exams/workspace/sheets/reopen_sheet.dart';
 import 'package:flutter_education_app/features/exams/workspace/sheets/results_actions.dart';
+import 'package:flutter_education_app/features/exams/workspace/sheets/ws_sheet_kit.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/results/archive_view.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/results/results_data.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/results/results_tab.dart';
@@ -118,7 +119,7 @@ Widget _page(Widget Function(BuildContext) body) => T2Scope(
             backgroundColor: c.colors.background,
             body: SingleChildScrollView(padding: EdgeInsets.all(AppSpace.gutter(MediaQuery.sizeOf(c).width)), child: Builder(builder: body)))));
 
-Widget _sheet(Widget Function() sheet) => _page((c) => Center(child: TextButton(onPressed: () => showAppSheet<void>(c, (_) => sheet()), child: const Text('go'))));
+Widget _sheet(Widget Function() sheet) => _page((c) => Center(child: TextButton(onPressed: () => showWsSheet<void>(c, (_) => sheet()), child: const Text('go'))));
 Future<void> _go(WidgetTester t) async {
   await t.tap(find.text('go'));
   await _settle(t);

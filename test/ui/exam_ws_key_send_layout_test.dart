@@ -5,6 +5,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show keyViewAnswers;
 import 'package:flutter_education_app/features/exams/workspace/sheets/key_send_sheet.dart';
+import 'package:flutter_education_app/features/exams/workspace/sheets/ws_sheet_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,7 +24,7 @@ void main() {
 
   final people = KeyPerson.of(xwBoard(open: 2));
   Widget opener(Widget sheet, [void Function(Object?)? got]) => Builder(
-      builder: (c) => Center(child: TextButton(onPressed: () async => got?.call(await showAppSheet<Object?>(c, (_) => sheet)), child: const Text('go'))));
+      builder: (c) => Center(child: TextButton(onPressed: () async => got?.call(await showWsSheet<Object?>(c, (_) => sheet)), child: const Text('go'))));
   Future<void> open(WidgetTester t) async {
     await t.tap(find.text('go'));
     for (var i = 0; i < 6; i++) {
@@ -35,7 +36,8 @@ void main() {
     await expectNoLayoutErrors(
         t, () => opener(KeySendPanel(subtitle: 'اختبار الوحدة الثانية · الدفعة الحالية', people: people, publishes: true, onPreview: (_, _) {})), act: (t) async {
       await open(t);
-      await t.scrollUntilVisible(find.byKey(const ValueKey('xw.key.choose')), 80, scrollable: find.byType(Scrollable).last);
+      final choose = find.byKey(const ValueKey('xw.key.choose'));
+      if (choose.evaluate().isEmpty) await t.scrollUntilVisible(choose, 80, scrollable: find.byType(Scrollable).last);
       await t.tap(find.byKey(const ValueKey('xw.key.choose')));
     });
   });

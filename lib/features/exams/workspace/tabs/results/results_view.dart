@@ -381,15 +381,23 @@ class _PhoneRow extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.sm),
             child: LayoutBuilder(builder: (context, box) {
-              // a small phone or large text: the mark stands over the pill, so the name keeps its room
+              // a small phone or large text: the mark and the pill go under the name, so it keeps its room
               final tight = box.maxWidth < MediaQuery.textScalerOf(context).scale(_oneLine);
-              final facts = [ResultMark(entry: entry), tight ? const SizedBox(height: AppSpace.xxs) : AppSpace.gapXs, ResultPill(entry: entry)];
+              final facts = [ResultMark(entry: entry), AppSpace.gapXs, if (tight) Flexible(child: ResultPill(entry: entry)) else ResultPill(entry: entry)];
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                 child: Row(children: [
-                  Expanded(child: _Who(entry: entry)),
+                  Expanded(
+                    child: !tight
+                        ? _Who(entry: entry)
+                        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                            _Who(entry: entry),
+                            const SizedBox(height: AppSpace.xxs),
+                            Row(children: facts),
+                          ]),
+                  ),
                   AppSpace.gapXs,
-                  if (tight) Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: facts) else ...facts,
+                  if (!tight) ...facts,
                   if (onTap != null) Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: context.colors.textMedium),
                 ]),
               );

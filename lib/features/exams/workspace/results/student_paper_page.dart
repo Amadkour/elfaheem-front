@@ -296,7 +296,7 @@ class _PaperChip extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: onTap == null ? AppSpace.xxs : AppSpace.xs),
+          padding: EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: AppIconSize.sm, color: ink),
             const SizedBox(width: AppSpace.xxs),
@@ -327,11 +327,10 @@ class _AnswerCard extends StatelessWidget {
     return AppCard(
       key: ValueKey('xw.paper.q.${a.n}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
           WsNumberBadge(a.n),
           AppSpace.gapXs,
-          Expanded(
-              child: Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(a.prompt.isEmpty ? '—' : a.prompt, style: AppType.bodyStrong(context)))),
+          Expanded(child: Text(a.prompt.isEmpty ? '—' : a.prompt, style: AppType.bodyStrong(context))),
           AppSpace.gapXs,
           Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),

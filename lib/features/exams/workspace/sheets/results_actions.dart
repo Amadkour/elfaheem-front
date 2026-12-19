@@ -23,6 +23,7 @@ import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' 
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
 import 'package:flutter_education_app/features/exams/workspace/sheets/key_send_sheet.dart';
 import 'package:flutter_education_app/features/exams/workspace/sheets/reopen_sheet.dart';
+import 'package:flutter_education_app/features/exams/workspace/sheets/ws_sheet_kit.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/results/results_data.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_guards.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_kit.dart';
@@ -39,7 +40,7 @@ Future<bool> publishResults(BuildContext context,
   if (!context.mounted) return r.ok;
   final pending = ReviewPending.from(r);
   if (pending != null && !gradedOnly) {
-    final pick = await showAppSheet<PublishChoice>(context, (_) => PublishBlockedSheet(pending: pending));
+    final pick = await showWsSheet<PublishChoice>(context, (_) => PublishBlockedSheet(pending: pending));
     if (pick == null || !context.mounted) return false;
     if (pick == PublishChoice.publishReviewed) {
       return publishResults(context, examId: examId, notifyParents: notifyParents, gradedOnly: true, round: round, done: done, api: hub, onReview: onReview);
@@ -127,7 +128,7 @@ Future<bool> openResultsSheet(BuildContext context, ExamWsContext ws, WsSheet sh
   void review() => ws.openTab?.call(WsTab.grading);
   switch (sheet) {
     case WsSheet.publishResults:
-      final parents = await showAppSheet<bool>(context, (_) => PublishResultsSheet(title: f.title, openAnswers: f.openAnswers));
+      final parents = await showWsSheet<bool>(context, (_) => PublishResultsSheet(title: f.title, openAnswers: f.openAnswers));
       if (parents == null || !context.mounted) return true;
       if (await publishResults(context, examId: f.id, notifyParents: parents, api: hub, onReview: review)) await ws.refresh();
     case WsSheet.sendKey:

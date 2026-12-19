@@ -152,7 +152,7 @@
   "xw_p6_arc_one": {"ar": "يشمل الجدول {n}.", "en": "The table covers {n}."},
   "xw_p6_arc_merge": {"ar": "{p} في جدول واحد: {n}، ولكل طالب عمود يبيّن دفعته.", "en": "{p} in one table: {n}, and a column shows each student's round."},
   "xw_p6_arc_show": {"ar": "اعرض المحدد هنا", "en": "Show the ticked ones here"},
-  "xw_p6_arc_hint": {"ar": "من ⋯ أمام كل دفعة: إعادة التسمية، ونشر نتائجها أو إلغاؤه، وإرسال نموذج الإجابة إليها أو سحبه.", "en": "From ⋯ beside a round: rename it, publish or unpublish its results, send or withdraw its model answer."},
+  "xw_p6_arc_hint": {"ar": "من زر المزيد أمام كل دفعة: إعادة التسمية، ونشر نتائجها أو إلغاؤه، وإرسال نموذج الإجابة إليها أو سحبه.", "en": "From the More button beside a round: rename it, publish or unpublish its results, send or withdraw its model answer."},
   "xw_p6_arc_empty": {"ar": "لا شيء في الأرشيف بعد", "en": "Nothing in the archive yet"},
   "xw_p6_arc_empty_line": {"ar": "تظهر هنا نتائج كل دفعة تؤدي الاختبار.", "en": "Every round that sits the exam shows here."},
   "xw_p6_arc_renamed": {"ar": "حُفظ اسم الدفعة", "en": "Round name saved"},

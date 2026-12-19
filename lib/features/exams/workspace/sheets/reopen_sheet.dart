@@ -266,7 +266,7 @@ Future<bool> openExamReopen(
   final preview = ReopenPreview.fromJson(r.map);
   final guards = ExamWsGuards(facts, now: now);
   var withdraw = false;
-  final done = await showAppSheet<ReopenOutcome>(
+  final done = await showWsSheet<ReopenOutcome>(
       context,
       (sheet) => ReopenPanel(
             preview: preview,

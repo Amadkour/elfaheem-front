@@ -6,6 +6,11 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/app_side_sheet.dart' show AppSheetMode, appSheetIsSide;
+
+/// P6's sheets as the design draws them (T09, T11): a centred dialog on a wide window, a bottom sheet on a phone.
+Future<T?> showWsSheet<T>(BuildContext context, WidgetBuilder builder) =>
+    showAppSheet<T>(context, builder, mode: appSheetIsSide(context) ? AppSheetMode.dialog : AppSheetMode.bottom);
 
 /// One answer to a sheet's question: the radio, the title (with a small badge), one line, and an optional link under it
 /// (a disabled card keeps its link live: «اسحب النموذج أولًا»).
@@ -113,9 +118,8 @@ class WsSheetButtons extends StatelessWidget {
           ]);
         }
         return Row(children: [
-          if (secondary != null) Flexible(child: secondary!(false)),
-          const Spacer(),
-          Flexible(flex: 2, child: Align(alignment: AlignmentDirectional.centerEnd, child: primary(false))),
+          if (secondary != null) ...[secondary!(false), AppSpace.gapSm],
+          Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: primary(false))),
         ]);
       });
 }

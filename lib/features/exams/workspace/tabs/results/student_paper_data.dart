@@ -82,12 +82,18 @@ String? _options(Map<String, dynamic> it, Set<String> ids) {
 
 String _clean(String s) => s.trim() == '—' ? '' : s.trim();
 
+/// A key is {correct | blanks | model …}; a plain answer shape ({text: …}) is read as an answer.
+String _modelText(dynamic model) {
+  final s = _clean(keyValueText(model));
+  return s.isNotEmpty ? s : _clean(answerValueText(model));
+}
+
 PaperAnswer _answerOf(int n, Map<String, dynamic> it, ResultAnswer? view) {
   final ans = asMap(it['answer']);
   final file = ans['file'] is Map ? '${asMap(ans['file'])['name'] ?? ''}' : null;
   final model = it['model_answer'];
   final answer = file ?? _options(it, optionIdsOf(ans)) ?? view?.yourAnswerDisplay ?? (ans['source'] == 'manual' ? xw('xw_p6_mark_by_hand') : _clean(answerValueText(ans)));
-  final right = _options(it, optionIdsOf(model)) ?? view?.modelAnswer ?? view?.correctDisplay ?? _clean(keyValueText(model));
+  final right = _options(it, optionIdsOf(model)) ?? view?.modelAnswer ?? view?.correctDisplay ?? _modelText(model);
   final why = view?.explanation;
   final max = view?.max ?? _num(it['points']);
   final score = view?.voided != null ? view?.score : _num(it['final_score']);
