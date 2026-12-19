@@ -10,6 +10,7 @@ import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, t;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAppealsScreen;
@@ -146,7 +147,8 @@ Future<bool> _openStudentResult(NavigatorState nav, ExamNotice n, ExamEngineApi 
     if (r.ok) result = r.map;
   }
   if (result == null) {
-    final r = await api.studentExams(courseId: n.courseId, orgId: n.orgId);
+    // neither a course nor an organization is named in a link or a push: ask for the one exam
+    final r = await api.studentExams(courseId: n.courseId, orgId: n.orgId, examId: n.courseId == null && n.orgId == null ? n.examId : null);
     final list = r.ok ? (r.map['items'] ?? r.map['value'] ?? r.map['exams']) : null;
     for (final e in list is List ? list : const []) {
       if (e is Map && asInt(e['id']) == n.examId && e['results'] is List && (e['results'] as List).isNotEmpty) {
@@ -172,7 +174,7 @@ Future<bool> openExamNotice(NavigatorState nav, ExamNotice n, {bool teacher = fa
           settings: const RouteSettings(name: '/exam-appeals'),
           builder: (_) => ExamAppealsScreen(examId: n.examId!, examTitle: n.title.isEmpty ? t('الاختبار', 'Exam') : n.title)));
     case ExamNoticeTarget.studentResult:
-      await _openStudentResult(nav, n, api ?? ExamEngineApi());
+      if (!await _openStudentResult(nav, n, api ?? ExamEngineApi())) showAppNotice(t('النتيجة لم تظهر بعد', 'The result is not out yet'));
     case ExamNoticeTarget.batchDone:
       await examNoticeBatchDone(nav, n);
     case ExamNoticeTarget.markSession:
