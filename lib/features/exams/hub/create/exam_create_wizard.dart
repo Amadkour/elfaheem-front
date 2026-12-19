@@ -1165,7 +1165,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     for (var k = 0; k < steps.length; k++) {
       final s = steps[k];
       final ready = _ready(s);
-      final locked = s == CreateStep.where && _sync.examId != null;
+      final locked = _locked(s);
       final reachable = !locked && !_busy && k != i && allBeforeReady && k <= furthestAt + 1;
       items.add(CreateSummaryItem(
         label: _label(s),
@@ -1230,6 +1230,9 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
     nav.pop();
     await nav.push(examWorkspaceOn() ? examWorkspaceRoute(examId: id) : MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId)));
   }
+
+  /// The place is fixed once its draft exists on the server.
+  bool _locked(CreateStep s) => s == CreateStep.where && _sync.examId != null;
 
   void _lockedNotice() => showAppNotice(t('المسودة أُنشئت بالفعل في هذا المكان. لتغييره ابدأ اختبارًا جديدًا.', 'The draft already exists here. To change this, start a new exam.'));
 
@@ -1373,7 +1376,7 @@ class _ExamCreateWizardState extends State<_ExamCreateWizardPage> {
             _printPreview(),
           ]),
         CreateStep.review => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            CreateReviewBody(lines: _reviewLines(), onEdit: _busy ? null : _open),
+            CreateReviewBody(lines: _reviewLines(), onEdit: _busy ? null : (s) => _locked(s) ? _lockedNotice() : _open(s)),
             if (_plan.isPaper) ...[const SizedBox(height: AppSpace.md), _printPreview()],
           ]),
       };

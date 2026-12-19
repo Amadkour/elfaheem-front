@@ -73,7 +73,8 @@ import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 
 /// Entry point from an exam list: consent → attempt → taking screen. Shows the server's refusal when there is one.
-Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {String? passcode}) async {
+/// [onUnreachable]: the start never got an answer (no connection); true = it opened something else, so nothing is said.
+Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {String? passcode, Future<bool> Function()? onUnreachable}) async {
   final api = ExamEngineApi();
   final examId = asInt(exam['id']);
   final title = '${exam['title'] ?? ''}';
@@ -191,6 +192,7 @@ Future<void> openEngineExam(BuildContext context, Map<String, dynamic> exam, {St
             })));
         return;
       }
+      if (r.status == 0 && onUnreachable != null && await onUnreachable()) return;
       // never a silent tap: when it opens, the app's text for the code, or the server's own words (round 3 e2e)
       showAppNotice(examRefusalText(r.code, r.message, r.detail), error: true);
       return;

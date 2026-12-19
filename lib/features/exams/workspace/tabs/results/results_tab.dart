@@ -47,7 +47,7 @@ class ResultsTab extends WsTabBody {
   Widget build(BuildContext context, ExamWsContext ws) => ResultsTabBody(key: ValueKey('xw.results.${ws.examId}'), ws: ws, api: api, wsApi: wsApi);
 
   @override
-  Widget? nowCard(BuildContext context, ExamWsContext ws) => ResultsNowCard(key: ValueKey('xw.results.now.${ws.examId}'), ws: ws, hub: api);
+  Widget? nowCard(BuildContext context, ExamWsContext ws) => ResultsNowCard(key: ValueKey('xw.results.now.${ws.examId}'), ws: ws);
 }
 
 class ResultsTabBody extends StatefulWidget {
@@ -67,6 +67,13 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
   ResultsSources? _src;
   ResultsBoard? _board;
   ResultsFailure? _error;
+
+  /// The course [_board] was read for: under another filter it is not the answer and is not drawn.
+  int? _boardCourse;
+
+  /// Only the newest read may draw (a slower earlier reply is dropped).
+  int _seq = 0, _selSeq = 0, _roundsSeq = 0;
+  Future<void>? _reading, _selReading;
   List<String>? _absent;
   List<LabColumnChoice> _columns = const [];
   int _appeals = 0;
@@ -93,6 +100,7 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
   @override
   void initState() {
     super.initState();
+    ResultsOnScreen.add(ws.examId, _shown);
     final r = ws.round;
     _archive = r != null && r < ws.facts.round;
     _load(exam: _read);
@@ -112,6 +120,7 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
 
   @override
   void dispose() {
+    ResultsOnScreen.remove(_shown);
     _search.dispose();
     super.dispose();
   }
@@ -119,25 +128,43 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
   /// The exam the frame has read; null while it only holds the list's row.
   Map<String, dynamic>? get _read => ws.facts.exam.raw['sections'] is List ? ws.facts.exam.raw : null;
 
-  Future<void> _load({Map<String, dynamic>? exam}) async {
+  /// The table on screen, for the header's export (see [ResultsOnScreen]).
+  Future<ResultsBoard?> _shown() async {
+    Future<void>? now() => _archive ? (_viewing ? _selReading : null) : _reading;
+    for (Future<void>? p; p != now();) {
+      p = now();
+      await p;
+    }
+    if (_archive) return _viewing ? _selBoard : null;
+    final b = _boardCourse == _course ? _board : null;
+    if (b == null && _error != null) throw _error!;
+    return b;
+  }
+
+  Future<void> _load({Map<String, dynamic>? exam}) => _reading = _readBoard(exam);
+
+  Future<void> _readBoard(Map<String, dynamic>? exam) async {
+    final seq = ++_seq, course = _course;
     try {
-      final s = await _loader.load(courseId: _course, exam: exam);
-      if (!mounted) return;
+      final s = await _loader.load(courseId: course, exam: exam);
+      if (!mounted || seq != _seq) return;
       setState(() {
         _src = s;
         _board = s.board(period: _period);
+        _boardCourse = course;
         _error = null;
       });
-      _extras(_board!);
+      _extras(_board!, seq);
     } on ResultsFailure catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted && seq == _seq) setState(() => _error = e);
     }
   }
 
   /// What fills in after the table: who was absent, the Data Lab's columns, the open appeals.
-  Future<void> _extras(ResultsBoard b) async {
+  Future<void> _extras(ResultsBoard b, int seq) async {
     final absent = await _loader.absent();
-    if (mounted && absent != null) setState(() => _absent = absent);
+    if (!mounted || seq != _seq) return;
+    if (absent != null) setState(() => _absent = absent);
     if (b.courseId != null && _columns.isEmpty && _lab(b) == LabAccess.ready) {
       final c = await _loader.labColumns(b.courseId!);
       if (mounted) setState(() => _columns = c);
@@ -173,10 +200,20 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
   }
 
   Future<void> _tellParents() async {
+    if (!await appConfirm(context, message: xw('xw_fix_parents_ask'), confirmLabel: xw('xw_p6_tool_parents_go')) || !mounted) return;
     if (await publishResults(context, examId: ws.examId, notifyParents: true, gradedOnly: ws.facts.openAnswers > 0, done: xw('xw_p6_parents_done'), api: _api)) {
       await _changed();
     }
   }
+
+  Future<void> _publishGraded() async {
+    await openResultsSheet(context, ws, WsSheet.publishResults, gradedOnly: ws.facts.openAnswers > 0, hub: widget.api);
+    if (mounted) await _load();
+  }
+
+  /// Marks are ready and nobody sees them, while the now card is busy with another step (grading, a running exam).
+  bool _canPublishGraded(ResultsBoard b) =>
+      ws.facts.exam.canManage && b.publishable && ws.guards.canPublish(gradedOnly: true).allowed && (ws.stage != ExamStage.results || ws.facts.openAnswers > 0);
 
   Future<void> _dataLab() async {
     final b = _archive ? _selBoard : _board;
@@ -199,6 +236,14 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
     final lab = _lab(b);
     final label = b.dataLabColumn == null ? null : (_columns.where((c) => c.key == b.dataLabColumn).firstOrNull?.label ?? b.dataLabColumn!);
     return [
+      if (_canPublishGraded(b))
+        ResultTool(
+            id: 'publishGraded',
+            icon: Icons.campaign_outlined,
+            label: xw('xw_fix_tool_unpublished'),
+            action: xw(ws.facts.openAnswers > 0 ? 'xw_fix_publish_graded' : 'xw_act_publish_results'),
+            accent: AppAccent.sun,
+            onTap: _publishGraded),
       if (ws.facts.keyApplies && b.hasAttempts) ...[
         ResultTool(
             id: 'key',
@@ -284,8 +329,9 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
   // ── the archive ──
 
   Future<void> _loadRounds() async {
+    final seq = ++_roundsSeq;
     final r = await _api.rounds(ws.examId);
-    if (!mounted) return;
+    if (!mounted || seq != _roundsSeq) return;
     setState(() {
       if (!r.ok) {
         _roundsError = resultErrorText(r);
@@ -310,17 +356,24 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
     if (on && _rounds == null) _loadRounds();
   }
 
-  Future<ResultsBoard?> _loadSelected() async {
+  Future<ResultsBoard?> _loadSelected() {
+    final read = _readSelected();
+    _selReading = read;
+    return read;
+  }
+
+  Future<ResultsBoard?> _readSelected() async {
+    final seq = ++_selSeq;
     try {
       final s = await _loader.loadSelection(_sel, exam: _src?.exam ?? ws.facts.exam.raw, rounds: _rounds, pick: _pick);
-      if (!mounted) return null;
+      if (!mounted || seq != _selSeq) return null;
       setState(() {
         _selSrc = s;
         _selBoard = s.board();
       });
       return _selBoard;
     } on ResultsFailure catch (e) {
-      showAppNotice(e.message, error: true);
+      if (seq == _selSeq) showAppNotice(e.message, error: true);
       return null;
     }
   }
@@ -330,7 +383,9 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
       _viewing = true;
       _selBoard = null;
     });
-    if (await _loadSelected() == null && mounted) setState(() => _viewing = false);
+    final read = _loadSelected();
+    final seq = _selSeq;
+    if (await read == null && mounted && seq == _selSeq) setState(() => _viewing = false);
   }
 
   Future<void> _exportFile({bool studio = false}) async {
@@ -399,7 +454,10 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
               courses: _loader.courses,
               selectedId: _course,
               onSelect: (id) {
-                setState(() => _course = id);
+                setState(() {
+                  _course = id;
+                  _error = null;
+                });
                 _load();
               }),
           AppSpace.gapSm,
@@ -437,7 +495,7 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
       });
 
   Widget _current() {
-    final b = _board, e = _error;
+    final b = _boardCourse == _course ? _board : null, e = _error;
     if (b == null) {
       if (e == null) return const AppListSkeleton(key: ValueKey('xw.res.loading'), items: 5);
       if (e.unavailable) {
@@ -451,6 +509,18 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
       }
       return AppErrorState(key: const ValueKey('xw.res.error'), message: e.message, onRetry: _load);
     }
+    if (e != null) {
+      // the newest read failed: what is drawn may be old
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        AppErrorState(key: const ValueKey('xw.res.stale'), message: e.message, onRetry: _load, compact: true),
+        AppSpace.gapSm,
+        _table(b),
+      ]);
+    }
+    return _table(b);
+  }
+
+  Widget _table(ResultsBoard b) {
     if (b.stats.empty) {
       return AppEmpty(
           key: const ValueKey('xw.res.empty'),
