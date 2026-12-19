@@ -12,7 +12,6 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show ExamAnswerKeyApi, KeyReleaseState;
 import 'package:flutter_education_app/features/exams/exam_answer_key_send_sheet.dart' show runKeyWithdraw;
@@ -232,7 +231,7 @@ class _ReopenPanelState extends State<ReopenPanel> {
         AppSwitchTile(
             key: const ValueKey('xw.reopen.shuffle'),
             title: xw('xw_p6_reopen_shuffle'),
-            subtitle: p.leakRisk ? xw('xw_p6_reopen_shuffle_why') : null,
+            subtitle: p.keyReleased ? xw('xw_p6_reopen_shuffle_why') : null,
             value: _shuffle,
             onChanged: _busy ? null : (v) => setState(() => _shuffle = v)),
         if (p.unpublishedGraded > 0 && !p.published) ...[
@@ -300,7 +299,7 @@ Future<bool> openExamReopen(
   }
   final out = ReopenResult.fromJson(res.map);
   if (out.newRound) {
-    showAppNotice(xwFill('xw_p6_reopen_done_new', {'round': roundName(out.round, done.choice.label ?? '')}),
+    showAppNotice(xwFill('xw_p6_reopen_done_new', {'round': roundName(out.round, done.choice.label)}),
         actionLabel: xw('xw_p6_undo'), onAction: () => undoExamRound(rounds, facts.id, onChanged));
   } else {
     showAppNotice(xw('xw_p6_reopen_done_same'));

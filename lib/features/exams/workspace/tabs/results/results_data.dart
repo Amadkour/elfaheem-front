@@ -193,8 +193,8 @@ class ResultsLoader {
     final r = await ws.board(examId, round: round);
     if (!r.ok) return null;
     final b = ExamBoard.fromJson(r.map);
-    return b.anonymous ? null : [for (final x in b.rows) if (x.state == BoardState.notStarted && x.name.trim().isNotEmpty) x.name]
-      ..sort();
+    if (b.anonymous) return null;
+    return [for (final x in b.rows) if (x.state == BoardState.notStarted && x.name.trim().isNotEmpty) x.name]..sort();
   }
 
   /// The Data Lab's number columns the results can be written to.
