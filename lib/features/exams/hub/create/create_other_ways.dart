@@ -28,15 +28,16 @@ class CreateOtherWays extends StatelessWidget {
     final c = context.colors;
     return Container(
       key: const ValueKey('create.other_ways'),
+      width: double.infinity,
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: c.cardBg,
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: c.divider, width: AppBorder.hairline),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      // the question and its answers on one line where they fit, under it on a phone
+      child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, runSpacing: AppSpace.sm, children: [
         Text(xw('xw_p7_not_new'), style: AppType.body(context).copyWith(color: c.textMedium)),
-        const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           if (onFile != null)
             AppChip(key: const ValueKey('create.answer.file'), label: xw('xw_p7_have_file'), icon: Icons.upload_file_rounded, selected: fileSelected, onTap: () async => onFile!()),
