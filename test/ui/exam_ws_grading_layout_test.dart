@@ -14,7 +14,7 @@ import 'package:flutter_education_app/features/exams/workspace/tabs/grading/grad
 import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/fake_api.dart';
+import '../support/fake_api.dart' show mockRequestPlugins;
 import '../support/xw_grading_samples.dart';
 import '../support/xw_strings.dart';
 import 'layout_harness.dart';
@@ -30,6 +30,7 @@ Widget page(List<Widget> children) => SingleChildScrollView(
 
 void main() {
   setUpAll(loadXwSidecars);
+  setUp(mockRequestPlugins);
   tearDown(() => AppConfig.lang = 'ar');
 
   testWidgets('nothing waiting: auto-graded whole, done, nobody yet', (tester) async {

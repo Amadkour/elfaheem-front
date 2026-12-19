@@ -49,6 +49,7 @@ Future<void> _loadFonts() async {
 final _shot = GlobalKey();
 
 Future<void> _render(WidgetTester tester, String name, FakeApi api, ExamWsContext Function() ws, {Future<void> Function()? act}) async {
+  mockRequestPlugins();
   api.install();
   addTearDown(api.uninstall);
   addTearDown(tester.view.reset);
@@ -65,7 +66,7 @@ Future<void> _render(WidgetTester tester, String name, FakeApi api, ExamWsContex
         key: _shot,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: theme.materialTheme(),
+          theme: theme.materialTheme(dark: false),
           builder: (_, w) => Directionality(textDirection: TextDirection.rtl, child: w!),
           home: Builder(
             builder: (context) => Scaffold(

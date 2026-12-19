@@ -21,7 +21,6 @@ import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_tokens.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/exam_autograde_widgets.dart' show AnswerMemorySheet, ScanCropView;
@@ -293,7 +292,10 @@ class _GradingTabViewState extends State<GradingTabView> {
     final (n, why) = await _store.approve(ids);
     if (!mounted) return;
     setState(() => _approving = null);
-    if (why != null) return showAppNotice(why, error: true);
+    if (why != null) {
+      showAppNotice(why, error: true);
+      return;
+    }
     showAppNotice(approvedProposalsText(n));
     await _ws.refresh();
   }
@@ -348,7 +350,10 @@ class _GradingTabViewState extends State<GradingTabView> {
   Future<void> _memory([ReviewItem? it]) async {
     final qs = it == null ? await _store.allWrittenQuestions() : {it.questionId: it.prompt, ..._store.writtenQuestions};
     if (!mounted) return;
-    if (qs.isEmpty) return showAppNotice(xw('xw_p5_no_open_questions'));
+    if (qs.isEmpty) {
+      showAppNotice(xw('xw_p5_no_open_questions'));
+      return;
+    }
     await showAppSheet<void>(context, (_) => AnswerMemorySheet(questions: qs, initial: it?.questionId));
   }
 
@@ -359,7 +364,10 @@ class _GradingTabViewState extends State<GradingTabView> {
 
   Future<void> _switch(String key, bool value) async {
     final why = await _store.setPolicy(key, value);
-    if (why != null) return showAppNotice(why, error: true);
+    if (why != null) {
+      showAppNotice(why, error: true);
+      return;
+    }
     // what may be approved at once depends on it
     await _store.load();
   }

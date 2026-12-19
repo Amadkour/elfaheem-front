@@ -16,9 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_bidi.dart';
-import 'package:flutter_education_app/design/app_contrast.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_tokens.dart';
 
 import 'package:flutter_education_app/features/exams/exam_autograde_widgets.dart' show AutoAnswerText, AutoGradePanel, Nb2CharsView;
 import 'package:flutter_education_app/features/exams/exam_insights.dart' show Appeal;
@@ -128,7 +126,7 @@ class _Row extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
         decoration: last ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
         child: LayoutBuilder(builder: (context, box) {
-          final under = actions.length > 1 && box.maxWidth < 520 * MediaQuery.textScalerOf(context).scale(1);
+          final under = actions.isNotEmpty && box.maxWidth < (actions.length > 1 ? 520 : 280) * MediaQuery.textScalerOf(context).scale(1);
           final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             if (autoDir)
               AutoDirText(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle)
@@ -548,18 +546,24 @@ class _GradingAnswerPaneState extends State<GradingAnswerPane> {
     final w = widget;
     final c = context.colors;
     final hint = w.item.isOpen ? xw('xw_p5_auto_next') : '';
-    final prev = AppButton.secondary(key: const ValueKey('xw.grading.prev'), label: xw('xw_p5_prev'), icon: Icons.chevron_left_rounded, size: AppButtonSize.sm, onPressed: w.busy ? null : w.onPrevious);
-    final next = AppButton.secondary(key: const ValueKey('xw.grading.next'), label: xw('xw_p5_next'), trailingIcon: Icons.chevron_right_rounded, size: AppButtonSize.sm, onPressed: w.busy ? null : w.onNext);
-    return Row(children: [
-      prev,
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-          child: Text(hint, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-        ),
-      ),
-      next,
-    ]);
+    Widget prev(bool expand) => AppButton.secondary(
+        key: const ValueKey('xw.grading.prev'), label: xw('xw_p5_prev'), icon: Icons.chevron_left_rounded, size: AppButtonSize.sm, expand: expand, onPressed: w.busy ? null : w.onPrevious);
+    Widget next(bool expand) => AppButton.secondary(
+        key: const ValueKey('xw.grading.next'), label: xw('xw_p5_next'), trailingIcon: Icons.chevron_right_rounded, size: AppButtonSize.sm, expand: expand, onPressed: w.busy ? null : w.onNext);
+    final words = Text(hint, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium));
+    return LayoutBuilder(builder: (context, box) {
+      if (box.maxWidth < kWsPhoneBelow) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [Expanded(child: prev(true)), const SizedBox(width: AppSpace.sm), Expanded(child: next(true))]),
+          if (hint.isNotEmpty) ...[const SizedBox(height: AppSpace.xs), words],
+        ]);
+      }
+      return Row(children: [
+        prev(false),
+        Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs), child: words)),
+        next(false),
+      ]);
+    });
   }
 }
 
