@@ -3197,6 +3197,7 @@
   "POST /api/v1/exam/exams/{exam_id:int}/pause",
   "POST /api/v1/exam/exams/{exam_id:int}/people/file",
   "POST /api/v1/exam/exams/{exam_id:int}/print-plan",
+  "POST /api/v1/exam/exams/{exam_id:int}/printed",
   "POST /api/v1/exam/exams/{exam_id:int}/publish",
   "POST /api/v1/exam/exams/{exam_id:int}/questions/import",
   "POST /api/v1/exam/exams/{exam_id:int}/questions/import-rows",
