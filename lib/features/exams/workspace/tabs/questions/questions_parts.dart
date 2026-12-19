@@ -80,15 +80,17 @@ class WsQuestionCard extends StatelessWidget {
             child: Text(appNumber(number), style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: appInkOn(context, c.kit.primaryTone.ink, c.kit.primaryTone.tint))),
           ),
           AppSpace.gapXs,
-          Flexible(
-            child: Container(
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
               decoration: BoxDecoration(color: tone.tint, borderRadius: AppRadius.chipAll),
               child: Text(questionTypeLabel(question.type),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInkOn(context, tone.ink, tone.tint))),
+              ),
             ),
           ),
-          const Spacer(),
           AppSpace.gapXs,
           Text(wsPoints(question.points), style: AppType.meta(context).copyWith(color: c.textMedium)),
           if (onMenu != null) _menu(context),

@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/publish_sheet.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/settings_page.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/ws_page.dart';
@@ -43,7 +44,7 @@ Future<void> _loadFonts() async {
 }
 
 Widget _host(Widget child) {
-  final theme = ThemeConfigProvider();
+  final theme = ThemeConfigProvider(api: ApiClient());
   return ThemeConfigScope(
     provider: theme,
     child: MaterialApp(

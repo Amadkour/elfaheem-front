@@ -13,7 +13,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap;
-import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi, ExamDraft, ProctoringDraft, authoringError, resultsPolicyLabel;
+import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi, ExamDraft, ProctoringDraft, authoringError;
 import 'package:flutter_education_app/features/exams/exam_authoring_screen.dart' show ExamEditorScreen, pickEngineDateTime;
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show ExamGradingApi, resultsViewLabel, resultsViews;
 import 'package:flutter_education_app/features/exams/exam_info_fields_widgets.dart' show ExamInfoFieldsEditor;
@@ -31,7 +31,7 @@ import 'package:flutter_education_app/features/exams/workspace/frame/settings_lo
 import 'package:flutter_education_app/features/exams/workspace/frame/settings_parts.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/window_sheet.dart' show WsFormError;
 import 'package:flutter_education_app/features/exams/workspace/frame/ws_layout.dart';
-import 'package:flutter_education_app/features/exams/workspace/tabs/questions/questions_logic.dart' show wsExamView;
+import 'package:flutter_education_app/features/exams/workspace/tabs/questions/questions_logic.dart' show wsExamView, wsResultsWhen;
 import 'package:flutter_education_app/features/exams/workspace/ws_guards.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_kit.dart' show ExamStatePill;
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
@@ -360,7 +360,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
     final v = await askWsChoice(context,
         title: xw('xw_set_results_when'),
         value: _d.resultsPolicy,
-        options: [for (final p in const ['when_published', 'after_submit', 'hidden']) (id: p, label: resultsPolicyLabel(p), line: null)]);
+        options: [for (final p in const ['when_published', 'after_submit', 'hidden']) (id: p, label: wsResultsWhen(p), line: null)]);
     if (v != null && mounted) _set(() => _d.resultsPolicy = v);
   }
 
@@ -457,7 +457,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
           WsFact(
               key: const ValueKey('xw.set.results'),
               label: xw('xw_set_results_when'),
-              value: resultsPolicyLabel(_d.resultsPolicy),
+              value: wsResultsWhen(_d.resultsPolicy),
               dropdown: true,
               lockReason: lock('results_policy'),
               onEdit: _pickResults),
@@ -583,16 +583,17 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
               return Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: AppWidth.content.max),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter(box.maxWidth)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  child: Builder(builder: (context) {
+                    // the list scrolls under its own gutters, so the cards' shadows are never cut at their sides
+                    final gutter = EdgeInsets.symmetric(horizontal: AppSpace.gutter(box.maxWidth));
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       AppSpace.gapSm,
-                      _header(context, wide: wide),
+                      Padding(padding: gutter, child: _header(context, wide: wide)),
                       AppSpace.gapMd,
-                      Expanded(child: _content(context, wide: wide)),
-                      if (_s != null && _dirty) _saveBar(context, wide: wide),
-                    ]),
-                  ),
+                      Expanded(child: _content(context, wide: wide, gutter: gutter)),
+                      if (_s != null && _dirty) Padding(padding: gutter, child: _saveBar(context, wide: wide)),
+                    ]);
+                  }),
                 ),
               );
             }),
@@ -618,15 +619,15 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
     ]);
   }
 
-  Widget _content(BuildContext context, {required bool wide}) {
+  Widget _content(BuildContext context, {required bool wide, required EdgeInsets gutter}) {
     if (_loadError != null) return Align(alignment: Alignment.topCenter, child: AppErrorState(message: _loadError, onRetry: () => _load(first: true)));
-    if (_s == null) return const AppListSkeleton(items: 5, withAvatar: false);
+    if (_s == null) return Padding(padding: gutter, child: const AppListSkeleton(items: 5, withAvatar: false));
     final sections = _sections;
     final banner = _banner(context);
     final at = sections.contains(_at) ? _at : sections.first;
     final list = SingleChildScrollView(
       controller: _scroll,
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: gutter.copyWith(top: AppSpace.xxs, bottom: AppSpace.xl),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (banner != null) ...[banner, AppSpace.gapMd],
         for (final s in sections) ...[_card(s), AppSpace.gapMd],
@@ -635,13 +636,18 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
     );
     if (wide) {
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: AppDashSize.avatar * 3.5, child: SingleChildScrollView(child: WsSettingsNav(sections: sections, selected: at, onSelected: _goTo))),
-        AppSpace.gapLg,
+        SizedBox(
+            width: AppDashSize.avatar * 3.5 + gutter.horizontal,
+            child: SingleChildScrollView(
+                padding: gutter.copyWith(top: AppSpace.xxs, bottom: AppSpace.xl),
+                child: WsSettingsNav(sections: sections, selected: at, onSelected: _goTo))),
         Expanded(child: list),
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      AppTabs(items: [for (final s in sections) AppTabItem(wsSectionShort(s))], index: sections.indexOf(at), onChanged: (i) => _goTo(sections[i])),
+      Padding(
+          padding: gutter,
+          child: AppTabs(items: [for (final s in sections) AppTabItem(wsSectionShort(s))], index: sections.indexOf(at), onChanged: (i) => _goTo(sections[i]))),
       AppSpace.gapSm,
       Expanded(child: list),
     ]);

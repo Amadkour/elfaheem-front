@@ -173,7 +173,7 @@ class _Person extends StatelessWidget {
         ),
         if (pill != null) ...[
           AppSpace.gapXs,
-          Flexible(child: AppStatusBadge(label: pill, tone: row.ready == false ? AppTone.warning : AppTone.neutral)),
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: AppWidth.chip), child: AppStatusBadge(label: pill, tone: row.ready == false ? AppTone.warning : AppTone.neutral)),
         ],
       ]),
     );

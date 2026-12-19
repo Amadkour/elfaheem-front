@@ -25,6 +25,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_guards.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
@@ -173,11 +174,11 @@ class _StepCell extends StatelessWidget {
       case WsStepState.current:
         fill = kit.hot;
         border = kit.hot;
-        mark = Text('$number', style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInkOnFill(context, kit.hot)));
+        mark = Text(appNumber(number), style: AppType.meta(context).copyWith(fontWeight: FontWeight.w600, color: appInkOnFill(context, kit.hot)));
       case WsStepState.todo:
         fill = c.cardBg;
         border = c.divider;
-        mark = Text('$number', style: AppType.meta(context).copyWith(color: c.textMedium));
+        mark = Text(appNumber(number), style: AppType.meta(context).copyWith(color: c.textMedium));
     }
     Widget line(bool? walked) => Expanded(
           child: walked == null
@@ -373,7 +374,8 @@ class ExamNowCard extends StatelessWidget {
             Expanded(child: head),
             if (buttons.isNotEmpty) ...[
               const SizedBox(width: AppSpace.md),
-              Flexible(
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
                 child: Wrap(
                   alignment: WrapAlignment.end,
                   spacing: AppSpace.xs,

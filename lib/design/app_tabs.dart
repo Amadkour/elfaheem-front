@@ -250,7 +250,7 @@ class _TabStripState extends State<_TabStrip> {
             : sel
                 ? c.textDark
                 : it.dimmed
-                    ? c.textLight
+                    ? Color.lerp(c.textLight, c.background, 0.4)!
                     : c.textMedium;
         final ts = style.copyWith(color: ink);
         // the segment pill is 38 high inside the 4 px inset (46 strip), but its target stays 48: the box is laid out

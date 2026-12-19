@@ -2,6 +2,7 @@
 // 320 × 640 and 1400 × 900, Arabic and English, text × 1.3 — and what «احفظ التغييرات» sends.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/settings_page.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +61,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byKey(const ValueKey('xw.set.save')), findsNothing);
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('xw.set.shuffle')), matching: find.bySemanticsLabel(RegExp('.*'))).last, warnIfMissed: false);
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('xw.set.shuffle')), matching: find.byType(AppSwitch)));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('xw.set.save')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('xw.set.save')));

@@ -99,10 +99,14 @@ class WsFact extends StatelessWidget {
         ),
         AppSpace.gapSm,
       ],
-      Expanded(child: Text(label, style: AppType.body(context).copyWith(color: c.textMedium))),
-      AppSpace.gapXs,
-      Flexible(
-        child: Text(teaDigits(value), textAlign: TextAlign.end, style: AppType.body(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
+      Expanded(
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Flexible(child: Text(label, style: AppType.body(context).copyWith(color: c.textMedium))),
+          AppSpace.gapXs,
+          Flexible(
+            child: Text(teaDigits(value), textAlign: TextAlign.end, style: AppType.body(context).copyWith(color: ink, fontWeight: FontWeight.w600)),
+          ),
+        ]),
       ),
       if (locked || edits) ...[
         AppSpace.gapXs,

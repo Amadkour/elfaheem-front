@@ -62,7 +62,10 @@ Map<String, dynamic> wsExam(ExamStage stage, {bool paper = false, String? title,
       _ => wsIso(Duration(minutes: after ? -2 : 22)),
     },
     if (stage == ExamStage.paused) 'paused': {'at': wsIso(const Duration(minutes: -3)), 'note': 'انقطع الإنترنت', 'waiting': 12},
-    'settings': {if (paper) 'mode': 'offline'},
+    'settings': {
+      if (paper) 'mode': 'offline',
+      if (stage == ExamStage.finished) 'key_release': {'all': true, 'at': wsIso(Duration.zero)},
+    },
     'proctoring': {
       'options': {'preset': stage == ExamStage.scheduled ? 'strict' : 'standard'}
     },
@@ -74,6 +77,7 @@ Map<String, dynamic> wsExam(ExamStage stage, {bool paper = false, String? title,
         'questions': empty ? const [] : wsQuestions(),
       }
     ],
+    'max_score': empty ? 0 : 20,
     'question_count': empty ? 0 : 8,
     'can_manage': true,
     'proctored': !paper,
@@ -84,7 +88,7 @@ Map<String, dynamic> wsExam(ExamStage stage, {bool paper = false, String? title,
     if (after || paper)
       'grading': {
         'ended': after,
-        'state': stage == ExamStage.grading ? 'in_progress' : (stage == ExamStage.sat || stage == ExamStage.printing ? 'waiting' : 'done'),
+        'state': stage == ExamStage.grading ? 'in_progress' : (stage == ExamStage.sat || stage == ExamStage.printing ? 'waiting' : 'corrected'),
         'submitted': stage == ExamStage.sat || stage == ExamStage.printing ? 0 : 32,
         'papers': 0,
         'answers_open': stage == ExamStage.grading ? 14 : 0,
