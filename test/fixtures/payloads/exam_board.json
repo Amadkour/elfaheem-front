@@ -8,7 +8,7 @@
   "round": 1,
   "current_round": 1,
   "status": "published",
-  "server_time": "2026-12-18T18:28:42.604068",
+  "server_time": "2026-12-19T08:55:24.630531",
   "anonymous": false,
   "device_check_required": false,
   "total_questions": 2,
@@ -24,9 +24,10 @@
    "not_ready": 0,
    "unchecked": 6
   },
+  "sat_earlier": 0,
   "items": [
    {
-    "key": "a1",
+    "key": "k58a3367ed2956635f5b72e4c",
     "student_id": 11,
     "name": "Student 11",
     "guest": false,
@@ -38,10 +39,10 @@
     "attempts": 1,
     "answered": 1,
     "total": 2,
-    "started_at": "2026-12-18T18:28:38.872716",
+    "started_at": "2026-12-19T08:55:17.112012",
     "submitted_at": null,
-    "deadline_at": "2026-12-18T18:58:38.872716",
-    "last_seen_at": "2026-12-18T18:28:39.964194",
+    "deadline_at": "2026-12-19T09:25:17.112012",
+    "last_seen_at": "2026-12-19T08:55:17.868201",
     "flags_count": 0,
     "lock_reason": null,
     "extra_minutes": 0,
@@ -53,7 +54,7 @@
     "key_sent_at": null
    },
    {
-    "key": "a2",
+    "key": "kf5208fc16579e35f5688fca6",
     "student_id": 12,
     "name": "Student 12",
     "guest": false,
@@ -65,10 +66,10 @@
     "attempts": 1,
     "answered": 2,
     "total": 2,
-    "started_at": "2026-12-18T18:28:40.055834",
-    "submitted_at": "2026-12-18T18:28:41.163649",
-    "deadline_at": "2026-12-18T18:58:40.055834",
-    "last_seen_at": "2026-12-18T18:28:41.117091",
+    "started_at": "2026-12-19T08:55:18.255652",
+    "submitted_at": "2026-12-19T08:55:18.999235",
+    "deadline_at": "2026-12-19T09:25:18.255652",
+    "last_seen_at": "2026-12-19T08:55:18.910334",
     "flags_count": 0,
     "lock_reason": null,
     "extra_minutes": 0,
@@ -80,7 +81,7 @@
     "key_sent_at": null
    },
    {
-    "key": "a3",
+    "key": "kdbe25fe984faf664df66d442",
     "student_id": 13,
     "name": "Student 13",
     "guest": false,
@@ -92,10 +93,10 @@
     "attempts": 1,
     "answered": 0,
     "total": 2,
-    "started_at": "2026-12-18T18:28:41.277284",
+    "started_at": "2026-12-19T08:55:19.457817",
     "submitted_at": null,
-    "deadline_at": "2026-12-18T18:58:41.277284",
-    "last_seen_at": "2026-12-18T18:28:41.277284",
+    "deadline_at": "2026-12-19T09:25:19.457817",
+    "last_seen_at": "2026-12-19T08:55:19.457817",
     "flags_count": 2,
     "lock_reason": "left_page",
     "extra_minutes": 0,
@@ -107,7 +108,7 @@
     "key_sent_at": null
    },
    {
-    "key": "s3",
+    "key": "k9723f08ead51ea6d5be76148",
     "student_id": 14,
     "name": "Student 14",
     "guest": false,
@@ -134,7 +135,7 @@
     "key_sent_at": null
    },
    {
-    "key": "s4",
+    "key": "k4c5cee30c117622e16debef1",
     "student_id": 15,
     "name": "Student 15",
     "guest": false,
@@ -161,7 +162,7 @@
     "key_sent_at": null
    },
    {
-    "key": "s5",
+    "key": "k3c76898ff1e147a80c74c8a7",
     "student_id": 16,
     "name": "Student 16",
     "guest": false,
