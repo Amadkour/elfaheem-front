@@ -33,6 +33,10 @@ class PaperNowCard extends StatelessWidget {
       primaryLabel: xw(notPrinted ? 'xw_p7_paper_print_cta' : 'xw_p7_paper_scan_cta'),
       primaryIcon: notPrinted ? Icons.print_outlined : Icons.photo_camera_outlined,
       onPrimary: notPrinted ? onPrint : onScan,
+      // printed outside the app: the photos may come without the app ever printing
+      secondaryLabel: notPrinted ? xw('xw_p7_paper_scan_cta') : null,
+      secondaryIcon: notPrinted ? Icons.photo_camera_outlined : null,
+      onSecondary: notPrinted ? onScan : null,
     );
   }
 }
@@ -61,7 +65,7 @@ class PaperRosterView extends StatelessWidget {
           child: Column(children: [
             for (var i = 0; i < rows.length; i++) ...[
               if (i > 0) Divider(height: 0, thickness: AppBorder.hairline, color: context.colors.divider),
-              _RosterRow(row: rows[i], onSetSeat: onSetSeat == null ? null : () => onSetSeat!(rows[i]), onOpen: onOpen == null ? null : () => onOpen!(rows[i])),
+              _RosterRow(row: rows[i], onSetSeat: onSetSeat == null ? null : () => onSetSeat!(rows[i]), onOpen: onOpen == null || rows[i].attemptId == null ? null : () => onOpen!(rows[i])),
             ],
           ]),
         ),

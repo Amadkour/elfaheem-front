@@ -1,30 +1,27 @@
-// What the workspace mounts (exams redesign P3). ►► P9 SWAPS THE REAL BODIES IN HERE ◄◄ and nowhere else.
+// What the workspace mounts (exams redesign): the bodies of its tabs, the card above them and what each sheet opens.
 //
-//   wsTabBodies   tab → its bodies; the first whose `handles(ws)` says yes is drawn. Every `WsPlaceholderTab` below names
-//                 the package that replaces it; until then it opens today's page of that job, so nothing is lost.
-//                 The card above the tabs is the `nowCard` of the stage's first tab's body (P5 grading has one), else the
-//                 shared sentence (`wsNowCard` in ws_page.dart).
-//   wsSheets      WsSheet → what opens it. Mine: publish, settings, preview. The others run today's flows directly (never
-//                 through `runHubStep`, which P9 points back at this page) until their package lands.
+//   wsTabBodies   tab → its bodies; the first whose `handles(ws)` says yes is drawn
+//   wsStageCard   the card of the stages that own more than a sentence: a paper exam's print / scan card, the live
+//                 control bar, the grading and the results cards. null = the shared sentence (`wsNowCard`, ws_page.dart)
+//   wsSheets      WsSheet → what opens it. Flows are opened directly, never through `runHubStep`: it leads back here
 library;
 
 import 'package:flutter/material.dart';
 
-import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/exam_paper_sheet.dart' show openExamPaper;
 import 'package:flutter_education_app/features/exams/exam_preview_screen.dart' show openExamPreview;
-import 'package:flutter_education_app/features/exams/exam_run_control.dart' show ExamRunInfo, runExamOpen, runExamResume, runExamStop;
-import 'package:flutter_education_app/features/exams/hub/correct/exam_correct_flow.dart' show openExamCorrection;
 import 'package:flutter_education_app/features/exams/hub/deliver/exam_deliver_screen.dart' show openExamDeliver;
-import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_screen.dart' show openExamGetResult;
-import 'package:flutter_education_app/features/exams/proctor/proctor_report_screen.dart' show openProctorReport;
 import 'package:flutter_education_app/features/exams/workspace/frame/publish_sheet.dart';
-import 'package:flutter_education_app/features/exams/workspace/frame/settings_logic.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/settings_page.dart';
+import 'package:flutter_education_app/features/exams/workspace/paper/paper_students_tab.dart';
+import 'package:flutter_education_app/features/exams/workspace/sheets/results_actions.dart' show openResultsSheet;
+import 'package:flutter_education_app/features/exams/workspace/tabs/grading/grading_tab.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/questions/questions_tab.dart';
+import 'package:flutter_education_app/features/exams/workspace/tabs/results/results_tab.dart';
+import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_actions.dart' show openLiveSheet;
+import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_tab.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_tab.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
-import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
 
 // ─────────────────────────────── the tabs ───────────────────────────────
@@ -32,41 +29,33 @@ import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
 const Map<WsTab, List<WsTabBody>> wsTabBodies = {
   WsTab.questions: [WsQuestionsTab()],
   WsTab.students: [
-    WsScheduledTab(), // draft + scheduled (P3)
-    WsPlaceholderTab(WsTab.students, owner: 'P7 PaperStudentsTab while ws.paperMode, then P4 live board + who sat'),
+    WsScheduledTab(), // draft + scheduled
+    PaperStudentsTab(), // a paper exam from printing on
+    LiveStudentsTab(), // the live board, then who sat
   ],
-  WsTab.grading: [WsPlaceholderTab(WsTab.grading, owner: 'P5 GradingTab', sheet: WsSheet.gradeOtherWays)],
-  WsTab.results: [WsPlaceholderTab(WsTab.results, owner: 'P6')],
+  WsTab.grading: [GradingTab()],
+  WsTab.results: [ResultsTab()],
 };
 
 WsTabBody wsBodyOf(WsTab t, ExamWsContext ws) => wsTabBodies[t]!.firstWhere((b) => b.handles(ws), orElse: () => wsTabBodies[t]!.last);
 
-/// Stands in for a body another package owns: one line and the way to today's page.
-class WsPlaceholderTab extends WsTabBody {
-  const WsPlaceholderTab(this.tab, {required this.owner, this.sheet = WsSheet.export});
+/// The tab has something to show although its stage has not come: marks come in while an exam is still open, and a paper
+/// exam's marks may be typed before anything is scanned.
+bool wsTabReady(WsTab t, ExamWsContext ws) =>
+    !examTabDimmed(t, ws.stage) ||
+    switch (t) {
+      WsTab.questions || WsTab.students => false,
+      WsTab.grading => ws.stage == ExamStage.printing || ws.facts.submitted > 0 || ws.facts.openAnswers > 0,
+      WsTab.results => ws.facts.submitted > 0,
+    };
 
-  @override
-  final WsTab tab;
-
-  /// Which package replaces this (read by people, never drawn).
-  final String owner;
-
-  /// The flow its button opens.
-  final WsSheet sheet;
-
-  @override
-  Widget build(BuildContext context, ExamWsContext ws) => AppEmpty(
-        icon: switch (tab) {
-          WsTab.questions => Icons.quiz_outlined,
-          WsTab.students => Icons.groups_2_outlined,
-          WsTab.grading => Icons.fact_check_outlined,
-          WsTab.results => Icons.bar_chart_rounded,
-        },
-        title: wsTabLabel(tab),
-        message: xw('xw_ph_line'),
-        actionLabel: xw('xw_ph_open'),
-        onAction: () => ws.openSheet(sheet),
-      );
+/// The stage's own card; null = the shared sentence. The live bar and the grading card also serve who may grade but not
+/// manage (they hide what that person may not do).
+Widget? wsStageCard(BuildContext context, ExamWsContext ws) {
+  final manage = ws.facts.exam.canManage;
+  if (ws.stage == ExamStage.draft) return null;
+  if (!manage && ws.stage != ExamStage.grading && !examStageRunning(ws.stage)) return null;
+  return wsBodyOf(examFirstTab(ws.stage), ws).nowCard(context, ws);
 }
 
 // ─────────────────────────────── the sheets ───────────────────────────────
@@ -74,45 +63,23 @@ class WsPlaceholderTab extends WsTabBody {
 typedef WsSheetOpener = Future<void> Function(BuildContext context, ExamWsContext ws);
 
 final Map<WsSheet, WsSheetOpener> wsSheets = {
-  // P3
   WsSheet.publish: (context, ws) async {
     final sent = await openWsPublish(context, ws);
     if (sent && ws.paperMode && context.mounted) await _print(context, ws);
   },
   WsSheet.settings: openWsSettings,
   WsSheet.preview: (context, ws) => openExamPreview(context, examId: ws.examId, title: ws.facts.title),
-  // P4
-  WsSheet.pause: _stop,
-  WsSheet.end: _stop,
-  WsSheet.resume: (context, ws) => runExamResume(context, _info(ws), onChanged: ws.refresh),
-  WsSheet.extend: (context, ws) => openWsSettings(context, ws, section: WsSettingsSection.time),
-  WsSheet.proctorReport: (context, ws) =>
-      openProctorReport(context, examId: ws.examId, examTitle: ws.facts.title, currentRound: ws.facts.round),
-  // P5 / P7
-  WsSheet.scan: _correct,
-  WsSheet.gradeOtherWays: _correct,
+  for (final s in const [WsSheet.pause, WsSheet.resume, WsSheet.end, WsSheet.extend, WsSheet.proctorReport])
+    s: (context, ws) => openLiveSheet(context, ws, s),
+  WsSheet.scan: (context, ws) async {
+    await openGradingScan(context, ws);
+    await ws.refresh();
+  },
+  WsSheet.gradeOtherWays: showGradeWaysSheet,
   WsSheet.print: _print,
-  // P6
-  WsSheet.publishResults: _results,
-  WsSheet.sendKey: _results,
-  WsSheet.withdrawKey: _results,
-  WsSheet.export: _results,
-  WsSheet.reopen: (context, ws) => runExamOpen(context, _info(ws), onChanged: ws.refresh),
+  for (final s in const [WsSheet.publishResults, WsSheet.sendKey, WsSheet.withdrawKey, WsSheet.reopen, WsSheet.export])
+    s: (context, ws) => openResultsSheet(context, ws, s),
 };
-
-ExamRunInfo _info(ExamWsContext ws) => ExamRunInfo.fromAllExam(ws.facts.exam);
-
-Future<void> _stop(BuildContext context, ExamWsContext ws) => runExamStop(context, _info(ws), onChanged: ws.refresh);
-
-Future<void> _results(BuildContext context, ExamWsContext ws) async {
-  await openExamGetResult(context, examId: ws.examId, title: ws.facts.title, courseId: ws.facts.exam.courseId);
-  await ws.refresh();
-}
-
-Future<void> _correct(BuildContext context, ExamWsContext ws) async {
-  await openExamCorrection(context, examId: ws.examId, title: ws.facts.title, courseId: ws.facts.exam.courseId);
-  await ws.refresh();
-}
 
 Future<void> _print(BuildContext context, ExamWsContext ws) async {
   if (ws.paperMode) {

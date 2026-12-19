@@ -34,6 +34,9 @@ class LiveStudentsTab extends WsTabBody {
   bool handles(ExamWsContext ws) => ws.stage != ExamStage.draft && ws.stage != ExamStage.scheduled;
 
   @override
+  int? badge(ExamWsContext ws) => ws.board?.rows.length;
+
+  @override
   Widget? nowCard(BuildContext context, ExamWsContext ws) =>
       examStageRunning(ws.stage) ? LiveControlBar(key: ValueKey((ws.examId, ws.round)), ws: ws, api: api) : null;
 

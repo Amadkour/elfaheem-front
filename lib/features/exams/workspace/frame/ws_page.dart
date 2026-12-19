@@ -1,7 +1,8 @@
 // THE page of one exam (exams redesign P3, DESIGN §1 – §2): header + stepper + the now card + the four tabs, for every
 // stage. It paints from the list's row at once, then reads the exam; each tab's body comes from `ws_registry.dart`.
 //
-//   openExamWorkspace(context, examId: 7, row: row, course: 'الفيزياء')    the one way in (P9 points every entry here)
+//   openExamWorkspace(context, examId: 7, row: row, course: 'الفيزياء')    the one way in; `reuse` goes back to the
+//                            exam's page when it is already under the open one (the end of a flow it started)
 //   ExamWorkspacePage        loads, follows the live events, owns the sheets
 //   ExamWorkspaceView        the same page from plain values (layout tests, goldens)
 //   wsMergeRow(exam, row)    what `GET /exams/{id}` does not say, kept from the list's row
@@ -12,6 +13,7 @@ library;
 
 import 'dart:async';
 
+import 'package:collection/collection.dart' show IterableExtension;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
@@ -22,7 +24,9 @@ import 'package:flutter_education_app/features/exams/exam_authoring.dart' show E
 import 'package:flutter_education_app/features/exams/exam_live_settings.dart' show kExamSettingsEventKind;
 import 'package:flutter_education_app/features/exams/workspace/frame/ws_actions.dart';
 import 'package:flutter_education_app/features/exams/workspace/frame/ws_registry.dart';
+import 'package:flutter_education_app/features/exams/workspace/results/student_paper_page.dart' show openStudentPaper;
 import 'package:flutter_education_app/features/exams/workspace/tabs/questions/questions_logic.dart' show wsExamView, wsMissingAnswers;
+import 'package:flutter_education_app/features/exams/workspace/tabs/students/live_board.dart' show LiveBoard;
 import 'package:flutter_education_app/features/exams/workspace/ws_api.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_kit.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
@@ -34,10 +38,27 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 const kExamWorkspaceHelpId = 'exam.workspace';
 
-Future<void> openExamWorkspace(BuildContext context, {required int examId, AllExam? row, String? course, WsTab? tab, int? round}) =>
-    Navigator.of(context).push<void>(MaterialPageRoute(
-        settings: RouteSettings(name: '/exam/$examId'),
-        builder: (_) => ExamWorkspacePage(examId: examId, row: row, course: course, tab: tab, round: round)));
+/// The address of exam [examId]'s page under `/app/`, on [tab] (`examLinkTab` reads it back).
+String examWorkspacePath(int examId, {WsTab? tab, int? round}) {
+  final q = [if (tab != null) 'tab=${tab.name}', if (round != null) 'round=$round'].join('&');
+  return '/exams/$examId${q.isEmpty ? '' : '?$q'}';
+}
+
+/// Opens exam [examId]'s page. With [reuse], a page of the same exam already below the current one is shown again (the
+/// flow's pages above it close) on [tab] instead of a second copy.
+Future<void> openExamWorkspace(BuildContext context, {required int examId, AllExam? row, String? course, WsTab? tab, int? round, bool reuse = false}) async {
+  final nav = Navigator.of(context);
+  if (reuse) {
+    final open = _ExamWorkspacePageState._open.lastWhereOrNull((s) => s.mounted && s.widget.examId == examId && s._route?.navigator == nav);
+    if (open != null) {
+      nav.popUntil((r) => r == open._route || r.isFirst);
+      return open._show(tab);
+    }
+  }
+  await nav.push<void>(MaterialPageRoute(
+      settings: RouteSettings(name: examWorkspacePath(examId, tab: tab, round: round)),
+      builder: (_) => ExamWorkspacePage(examId: examId, row: row, course: course, tab: tab, round: round)));
+}
 
 /// The engine's exam dict with what only the list's row carries.
 Map<String, dynamic> wsMergeRow(Map<String, dynamic> exam, Map<String, dynamic>? row) => {
@@ -64,6 +85,10 @@ class ExamWorkspacePage extends StatefulWidget {
 }
 
 class _ExamWorkspacePageState extends State<ExamWorkspacePage> {
+  /// The workspaces on the stack, oldest first ([openExamWorkspace]'s `reuse`).
+  static final List<_ExamWorkspacePageState> _open = [];
+  ModalRoute<dynamic>? _route;
+
   late final _api = widget.api ?? ExamAuthoringApi();
   late final _wsApi = widget.wsApi ?? ExamWsApi();
   late final _live = EventOrPoll(poll: _refresh, every: const Duration(minutes: 1), fallbackEvery: const Duration(minutes: 2), match: _mine);
@@ -78,13 +103,51 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> {
   @override
   void initState() {
     super.initState();
+    _open.add(this);
     unawaited(_refresh());
     _live.start();
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  Future<void> _show(WsTab? tab) {
+    if (tab != null) setState(() => _tab = tab);
+    return _refresh();
+  }
+
+  /// While the exam runs, the board its bar and tab share (one request for all three) gives the tab its count.
+  LiveBoard? _running;
+
+  void _followBoard() {
+    final f = _facts;
+    final live = f != null && !f.paper && examStageRunning(examStageOf(f));
+    if (live == (_running != null)) return;
+    if (live) {
+      _running = LiveBoard.hold(widget.examId, round: widget.round, api: _wsApi)..addListener(_boardMoved);
+    } else {
+      _dropBoard();
+    }
+  }
+
+  void _boardMoved() {
+    if (mounted) setState(() {});
+  }
+
+  void _dropBoard() {
+    _running?.removeListener(_boardMoved);
+    _running?.release();
+    _running = null;
+  }
+
+  @override
   void dispose() {
+    _open.remove(this);
     _live.stop();
+    _dropBoard();
     super.dispose();
   }
 
@@ -115,6 +178,7 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> {
       _exam = r.map;
       _error = null;
     });
+    _followBoard();
     final stage = examStageOf(_facts!);
     final roster = stage == ExamStage.draft || stage == ExamStage.scheduled;
     await Future.wait([if (roster) _loadBoard(), if (!roster || firstBare) _loadRow()]);
@@ -145,12 +209,11 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> {
     return ws = ExamWsContext(
       facts: f,
       round: widget.round,
-      board: _board,
+      board: _running == null ? _board : _running!.board,
       boardError: _boardError,
       course: widget.course,
       refresh: _refresh,
-      // ►► P9: one student's paper (P5's page) opens here; until then the results page shows it.
-      openStudent: (aid) => unawaited(wsSheets[WsSheet.export]!(context, ws)),
+      openStudent: (aid) => unawaited(openStudentPaper(context, facts: f, attemptId: aid, onChanged: _refresh)),
       openSheet: (s) => wsSheets[s]!(context, ws),
       openTab: (t) => setState(() => _tab = t),
     );
@@ -218,9 +281,8 @@ List<ExamWsChip> wsHeaderChips(ExamWsFacts f, {String? course}) {
 /// The shared now card: where the exam stands in one sentence, and what to do about it.
 Widget? wsNowCard(BuildContext context, ExamWsContext ws, void Function(WsAction a) run) {
   final f = ws.facts, now = ws.now;
-  if (!f.exam.canManage) return null;
-  final own = wsBodyOf(examFirstTab(ws.stage), ws).nowCard(context, ws);
-  if (own != null) return own;
+  final own = wsStageCard(context, ws);
+  if (own != null || !f.exam.canManage) return own;
   final p = examPrimary(f, now: now), s = examSecondary(f, now: now);
   final miss = f.missingAnswers ?? 0;
   final almost = ws.stage == ExamStage.draft && f.exam.questionCount > 0 && !f.paper;
@@ -256,7 +318,7 @@ class ExamWorkspaceView extends StatelessWidget {
         final f = ws.facts;
         final now = wsNowCard(context, ws, onAction);
         final body = wsBodyOf(tab, ws);
-        final hint = examTabHint(tab, ws.stage);
+        final hint = tab == WsTab.students || wsTabReady(tab, ws) ? null : examTabHint(tab, ws.stage);
         final gap = phone ? AppSpace.gapSm : AppSpace.gapMd;
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -296,7 +358,7 @@ class ExamWorkspaceView extends StatelessWidget {
                   gap,
                   AppUnderlineTabs(
                     items: [
-                      for (final t in WsTab.values) AppTabItem(wsTabLabel(t), count: wsBodyOf(t, ws).badge(ws), dimmed: examTabDimmed(t, ws.stage)),
+                      for (final t in WsTab.values) AppTabItem(wsTabLabel(t), count: wsBodyOf(t, ws).badge(ws), dimmed: !wsTabReady(t, ws)),
                     ],
                     index: tab.index,
                     onChanged: (i) => onTab(WsTab.values[i]),
@@ -304,7 +366,7 @@ class ExamWorkspaceView extends StatelessWidget {
                   AppSpace.gapMd,
                   KeyedSubtree(
                     key: ValueKey('xw.tab.${tab.name}'),
-                    child: hint != null && body is WsPlaceholderTab ? AppEmpty(icon: Icons.hourglass_empty_rounded, title: wsTabLabel(tab), message: hint) : body.build(context, ws),
+                    child: hint != null ? AppEmpty(icon: Icons.hourglass_empty_rounded, title: wsTabLabel(tab), message: hint) : body.build(context, ws),
                   ),
                 ]),
               ),

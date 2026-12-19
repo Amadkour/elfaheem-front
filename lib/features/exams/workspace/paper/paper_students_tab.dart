@@ -13,6 +13,7 @@ import 'package:flutter_education_app/features/exams/exam_versions.dart' show Ex
 import 'package:flutter_education_app/features/exams/hub/deliver/exam_deliver_screen.dart' show openExamDeliver;
 import 'package:flutter_education_app/features/exams/hub/deliver/identifier_plan_step.dart' show openIdentifierPlanSheet;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_teacher.dart' show OfflineExamPanel;
+import 'package:flutter_education_app/features/exams/workspace/frame/ws_layout.dart' show WsTwoPane;
 import 'package:flutter_education_app/features/exams/workspace/paper/paper_roster.dart';
 import 'package:flutter_education_app/features/exams/workspace/paper/paper_stage_widgets.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_api.dart';
@@ -39,6 +40,13 @@ class PaperStudentsTab extends WsTabBody {
 
   @override
   WsTab get tab => WsTab.students;
+
+  @override
+  bool handles(ExamWsContext ws) => ws.paperMode;
+
+  @override
+  Widget? nowCard(BuildContext context, ExamWsContext ws) =>
+      ws.stage == ExamStage.printing || ws.stage == ExamStage.sat ? PaperStageNow(ws: ws) : null;
 
   @override
   Widget build(BuildContext context, ExamWsContext ws) => _PaperStudents(ws: ws, loader: loader ?? loadPaperRoster, title: title);
@@ -88,15 +96,18 @@ class _PaperStudentsState extends State<_PaperStudents> {
     } else if (rows == null) {
       list = const AppListSkeleton(items: 4);
     } else {
-      list = PaperRosterView(rows: rows, onSetSeat: (_) => _setSeat());
+      list = PaperRosterView(
+          rows: rows,
+          onSetSeat: widget.ws.facts.exam.canManage ? (_) => _setSeat() : null,
+          onOpen: (r) => widget.ws.openStudent(r.attemptId!));
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      list,
-      const SizedBox(height: AppSpace.md),
-      PaperStageSide(ws: widget.ws, title: widget.title),
-      const SizedBox(height: AppSpace.md),
-      const PaperNoPauseNote(),
-    ]);
+    return WsTwoPane(
+      main: list,
+      side: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (widget.ws.facts.exam.canManage) ...[PaperStageSide(ws: widget.ws, title: widget.title), AppSpace.gapMd],
+        const PaperNoPauseNote(),
+      ]),
+    );
   }
 }
 
@@ -108,7 +119,8 @@ class PaperStageNow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PaperNowCard(
-        spec: paperNowSpec(ws.facts, now: now ?? ws.now),
+        // once it was sat, scanning is next whether or not the print was recorded
+        spec: paperNowSpec(ws.facts, now: now ?? ws.now, sat: ws.stage == ExamStage.sat),
         onPrint: () => ws.openSheet(WsSheet.print),
         onScan: () => ws.openSheet(WsSheet.scan),
       );

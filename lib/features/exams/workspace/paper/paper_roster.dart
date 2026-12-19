@@ -18,9 +18,12 @@ import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 
 class PaperRosterRow {
-  const PaperRosterRow({required this.name, this.studentId, this.seat, this.version, this.scanned = false});
+  const PaperRosterRow({required this.name, this.studentId, this.seat, this.version, this.scanned = false, this.attemptId});
   final String name;
   final int? studentId;
+
+  /// The scanned paper, when there is one.
+  final int? attemptId;
   final String? seat;
   final String? version;
   final bool scanned;
@@ -49,11 +52,11 @@ List<PaperRosterRow> paperRosterRows(List<PrintPlanItem> plan, List<BoardRow> bo
   final byStudent = {for (final b in board) b.studentId: b};
   final named = [for (final i in plan) if (i.studentId != null && i.studentName.isNotEmpty) i];
   if (named.isEmpty) {
-    return [for (final b in board) if (b.name.isNotEmpty) PaperRosterRow(name: b.name, studentId: b.studentId, scanned: _scanned(b))];
+    return [for (final b in board) if (b.name.isNotEmpty) PaperRosterRow(name: b.name, studentId: b.studentId, scanned: _scanned(b), attemptId: b.attemptId)];
   }
   return [
     for (final i in named)
-      PaperRosterRow(name: i.studentName, studentId: i.studentId, seat: _seatOf(i), version: i.form, scanned: _scanned(byStudent[i.studentId])),
+      PaperRosterRow(name: i.studentName, studentId: i.studentId, seat: _seatOf(i), version: i.form, scanned: _scanned(byStudent[i.studentId]), attemptId: byStudent[i.studentId]?.attemptId),
   ];
 }
 
@@ -65,11 +68,11 @@ class PaperNowSpec {
   final String title, line;
 }
 
-PaperNowSpec paperNowSpec(ExamWsFacts f, {DateTime? now}) {
+PaperNowSpec paperNowSpec(ExamWsFacts f, {DateTime? now, bool sat = false}) {
   final at = f.exam.startsAt;
   final clock = now ?? DateTime.now().toUtc();
-  if (!f.printed) return PaperNowSpec(PaperNowKind.notPrinted, xw('xw_p7_paper_unprinted_title'), xw('xw_p7_paper_unprinted_line'));
-  if (at != null && clock.isBefore(at)) {
+  if (!f.printed && !sat) return PaperNowSpec(PaperNowKind.notPrinted, xw('xw_p7_paper_unprinted_title'), xw('xw_p7_paper_unprinted_line'));
+  if (!sat && at != null && clock.isBefore(at)) {
     return PaperNowSpec(PaperNowKind.printedBeforeDate, xw('xw_p7_paper_printed_title'), xwFill('xw_p7_paper_before_date', {'when': hubShortWhen(at, now: now)}));
   }
   return PaperNowSpec(PaperNowKind.afterDate, xw('xw_p7_paper_printed_title'), xw('xw_p7_paper_after_date'));

@@ -41,8 +41,9 @@ bool _off(String key) => AppConfig.disableList.contains(key);
 
 /// Everything the stage, the steps, the actions and the guards are decided from: plain values.
 class ExamWsFacts {
-  ExamWsFacts(this.exam, {KeyReleaseState? key, this.printed = false, this.missingAnswers, int? sitting, int? round})
-      : key = key ?? KeyReleaseState.fromSettings(asMap(exam.raw['settings'])['key_release']),
+  ExamWsFacts(this.exam, {KeyReleaseState? key, bool printed = false, this.missingAnswers, int? sitting, int? round})
+      : printed = printed || asMap(exam.raw['settings'])['paper_printed'] is Map,
+        key = key ?? KeyReleaseState.fromSettings(asMap(exam.raw['settings'])['key_release']),
         sitting = sitting ?? _sittingOf(exam),
         round = round ?? exam.currentRound;
 
@@ -55,8 +56,11 @@ class ExamWsFacts {
   /// The model answer's release (`settings.key_release`, or the counts from the board / attempts list).
   final KeyReleaseState key;
 
-  /// Paper: the papers were printed at least once (the delivery log P7 reads). Online exams ignore it.
+  /// Paper: the papers were printed at least once (`settings.paper_printed`, D-2846). Online exams ignore it.
   final bool printed;
+
+  /// How many copies, when the print said so.
+  int? get printedCopies => asInt(asMap(asMap(exam.raw['settings'])['paper_printed'])['copies']);
 
   /// Questions without a model answer; null = not known (the list row does not say).
   final int? missingAnswers;
@@ -224,7 +228,11 @@ String? _stepLine(ExamWsFacts f, ExamStage stage, int i, WsStepState s, DateTime
       if (done) return null;
       return e.questionCount == 0 ? xw('xw_line_no_questions') : xwCount(e.questionCount, 'xw_n_questions');
     case 1:
-      if (f.paper) return done ? null : xw(f.printed ? 'xw_line_printed' : 'xw_line_not_printed');
+      if (f.paper) {
+        final copies = f.printedCopies ?? 0;
+        if (copies > 0) return xwCount(copies, 'xw_line_n_printed');
+        return done ? null : xw(f.printed ? 'xw_line_printed' : 'xw_line_not_printed');
+      }
       if (done) return null; // an exam without a start time skips «مجدول» the moment it is sent
       return e.startsAt == null ? null : xwFill('xw_line_opens', {'when': hubShortWhen(e.startsAt!, now: now)});
     case 2:
