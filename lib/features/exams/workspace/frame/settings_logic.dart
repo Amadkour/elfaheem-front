@@ -2,8 +2,11 @@
 // (the server's `editable` list first, the guard's words for the reason).
 library;
 
+import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt;
+import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamDraft;
 import 'package:flutter_education_app/features/exams/exam_live_settings.dart';
 import 'package:flutter_education_app/features/exams/exam_policy.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_scope.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_guards.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 
@@ -25,6 +28,21 @@ List<WsSettingsSection> wsSettingsSections({required bool paper, required bool s
       if (scopeOn) WsSettingsSection.scope,
       if (paper) WsSettingsSection.paper,
     ];
+
+/// The settings to send for a new scope, role or certificate: only those, over what the server holds [now] (it replaces
+/// the whole object). [loaded]: the exam as the page last read it.
+Map<String, dynamic> wsScopeSettings({required ExamDraft now, required ExamDraft loaded, required ExamScopeRef scope, required ExamRole role, int? cert}) {
+  final picked = examScopeSettings(scope: scope, role: role, certificateId: cert);
+  final certMoved = cert != wsCertificateOf(loaded);
+  final scopeMoved = scope != ExamScopeRef.fromSettings(loaded.settings) || (role == ExamRole.entry) != loaded.isEntry;
+  return {
+    ...now.settings,
+    for (final e in picked.entries)
+      if (e.key == 'certificate_id' ? certMoved : scopeMoved) e.key: e.value,
+  };
+}
+
+int? wsCertificateOf(ExamDraft e) => e.settings['certificate_id'] == null ? null : asInt(e.settings['certificate_id']);
 
 /// Why [field] (a live-settings field) cannot change now; null = it can.
 String? wsFieldLock(LiveSettings s, ExamWsGuards g, String field) {

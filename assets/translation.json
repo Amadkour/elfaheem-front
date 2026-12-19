@@ -34960,6 +34960,8 @@
   "xw_fix_wait_end": {"en": "After the exam ends", "ar": "بعد انتهاء الاختبار"},
   "xw_fix_grade_first": {"en": "Grade the answers", "ar": "صحّح الإجابات"},
   "xw_fix_archive": {"en": "Archive it instead", "ar": "أرشفه بدلًا من ذلك"},
+  "xw_fix_end_paper_ask": {"en": "End this exam? It is marked as sat and you can archive it afterwards. Scanning and grading stay open.", "ar": "إنهاء الاختبار؟ يُعدّ منتهيًا ويمكنك أرشفته بعد ذلك، ويبقى تصوير الأوراق وتصحيحها متاحًا."},
+  "xw_fix_proctor_error": {"en": "The proctoring settings could not be loaded.", "ar": "تعذّر تحميل إعدادات المراقبة."},
   "xw_fix_confirm_leak": {"en": "Send anyway", "ar": "أرسل رغم ذلك"},
   "xw_why_key_released": {"en": "The model answer was sent, so nobody can answer again", "ar": "أُرسل نموذج الإجابة لهذا الاختبار، فلا يُفتح لأحد من جديد"},
   "xw_why_not_over": {"en": "After the exam ends and everyone hands in", "ar": "بعد انتهاء الاختبار وتسليم الجميع"},

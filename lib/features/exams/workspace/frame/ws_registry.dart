@@ -45,7 +45,7 @@ bool wsTabReady(WsTab t, ExamWsContext ws) =>
     !examTabDimmed(t, ws.stage) ||
     switch (t) {
       WsTab.questions || WsTab.students => false,
-      WsTab.grading => ws.stage == ExamStage.printing || ws.facts.submitted > 0 || ws.facts.openAnswers > 0,
+      WsTab.grading => ws.facts.unsure || ws.stage == ExamStage.printing || ws.facts.submitted > 0 || ws.facts.openAnswers > 0,
       WsTab.results => ws.facts.submitted > 0,
     };
 

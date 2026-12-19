@@ -75,6 +75,12 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
   LiveSettings? _s;
   late LiveSettingsDraft _d;
   ProctoringDraft? _proctor;
+
+  /// The proctoring could not be read: the section says so, with a retry, instead of vanishing.
+  String? _proctorError;
+
+  /// The exam's version after the last answer (every successful save moves it, whichever route it took).
+  int _version = 0;
   String _proctorBase = '';
   ExamPolicy _policy = ExamPolicy.current;
 
@@ -112,8 +118,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
     if (!mounted) return;
     if (!r.ok) return setState(() => _loadError = liveSettingsError(r));
     setState(() {
-      _s = LiveSettings.fromJson(r.map);
-      _d = LiveSettingsDraft.from(_s!);
+      _takeLive(r.map);
       _loadError = _error = null;
       if (first) _resetScope(wsExamView(raw)?.exam);
     });
@@ -126,12 +131,18 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
     ]);
   }
 
+  void _takeLive(Map<String, dynamic> live) {
+    _s = LiveSettings.fromJson(live);
+    _d = LiveSettingsDraft.from(_s!);
+    _version = _s!.version;
+  }
+
   void _resetScope(ExamDraft? e) {
     _exam = e;
     if (e == null) return;
     _scope = ExamScopeRef.fromSettings(e.settings);
     _role = e.isEntry ? ExamRole.entry : ExamRole.regular;
-    _cert = e.settings['certificate_id'] == null ? null : asInt(e.settings['certificate_id']);
+    _cert = wsCertificateOf(e);
   }
 
   Future<void> _loadPolicy() async {
@@ -141,10 +152,16 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
 
   Future<void> _loadProctor() async {
     final r = await _authoring.proctoring(_f.id);
-    if (!mounted || !r.ok) return;
+    if (!mounted) return;
+    if (!r.ok) {
+      // an older engine or the feature switched off has no section at all
+      final none = r.unavailable || r.code == 'feature_disabled';
+      return setState(() => _proctorError = none ? null : authoringError(r));
+    }
     final p = ProctoringDraft.fromJson(asMap(r.map));
-    if (p.options == null) return;
+    if (p.options == null) return setState(() => _proctorError = null);
     setState(() {
+      _proctorError = null;
       _proctor = p;
       _proctorBase = jsonEncode(p.toBody());
     });
@@ -180,7 +197,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
   // ── where the reader stands ──
 
   List<WsSettingsSection> get _sections =>
-      wsSettingsSections(paper: _f.paper, scopeOn: _scopeOn, proctoring: _proctor != null && !(_s?.closed ?? false));
+      wsSettingsSections(paper: _f.paper, scopeOn: _scopeOn, proctoring: (_proctor != null || _proctorError != null) && !(_s?.closed ?? false));
 
   Future<void> _goTo(WsSettingsSection s) async {
     setState(() => _at = s);
@@ -212,8 +229,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
   bool get _scopeChanged {
     final e = _exam;
     if (e == null || !_scopeOn) return false;
-    final cert = e.settings['certificate_id'] == null ? null : asInt(e.settings['certificate_id']);
-    return _scope != ExamScopeRef.fromSettings(e.settings) || (_role == ExamRole.entry) != e.isEntry || _cert != cert;
+    return _scope != ExamScopeRef.fromSettings(e.settings) || (_role == ExamRole.entry) != e.isEntry || _cert != wsCertificateOf(e);
   }
 
   bool get _dirty => _body.isNotEmpty || _proctorChanged || _scopeChanged;
@@ -257,19 +273,21 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
   Future<String?> _send() async {
     final body = _body;
     if (_scopeChanged) {
-      final e = _exam!;
+      final now = await _authoring.exam(_f.id);
+      if (!now.ok) return authoringError(now);
+      final fresh = ExamDraft.fromJson(now.map);
       final r = await _authoring.updateExam(_f.id, {
-        'settings': {...e.mergedSettings(), ...examScopeSettings(scope: _scope, role: _role, certificateId: _cert)},
-        'expected_version': _s!.version,
+        'settings': wsScopeSettings(now: fresh, loaded: _exam!, scope: _scope, role: _role, cert: _cert),
+        'expected_version': fresh.version,
       });
       if (!r.ok) return Guard.fromCode(r.code)?.reason ?? authoringError(r);
-      final version = asInt(r.map['version']);
-      if (version > 0 && body.isNotEmpty) body['expected_version'] = version;
-      _exam = wsExamView(r.map)?.exam ?? ExamDraft.fromJson(r.map);
+      _exam = ExamDraft.fromJson(r.map);
+      _version = _exam!.version;
     }
     if (body.isNotEmpty) {
-      final r = await _api.save(_f.id, body);
+      final r = await _api.save(_f.id, {...body, 'expected_version': _version});
       if (!r.ok) return Guard.fromCode(r.code)?.reason ?? liveSettingsError(r);
+      _takeLive(r.map);     // if the next step fails, only that step is sent again
     }
     if (_proctorChanged) {
       final r = await _authoring.setProctoring(_f.id, _proctor!.toBody());
@@ -283,6 +301,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
     final r = await _authoring.exam(_f.id);
     if (!mounted || !r.ok) return;
     final raw = {..._f.exam.raw, ...r.map};
+    _version = asInt(r.map['version'], _version);     // the courses, the students and the withdrawal moved it
     setState(() => _f = ExamWsFacts.fromJson(raw, printed: _f.printed, missingAnswers: _f.missingAnswers));
   }
 
@@ -477,7 +496,16 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
           if (l.resultsPublished) _withdrawRow(g.canUnpublish()),
         ],
       WsSettingsSection.proctoring => [
-          ProctorSettingsForm(
+          if (_proctor == null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: WsNote(
+                  key: const ValueKey('xw.set.proctor.error'),
+                  text: '${xw('xw_fix_proctor_error')} ${_proctorError ?? ''}'.trim(),
+                  action: xw('xw_p2_retry'),
+                  onAction: _loadProctor),
+            )
+          else ProctorSettingsForm(
               options: _proctor!.options!,
               limits: _proctor!.limits,
               onChanged: (o) => _set(() => _proctor!.options = o)),
@@ -528,7 +556,7 @@ class _WsSettingsPageState extends State<WsSettingsPage> {
       section: s,
       limits: l.closed && s != WsSettingsSection.results ? const [] : wsLimitLines(s, _policy),
       note: switch (s) {
-        WsSettingsSection.proctoring => xw('xw_set_proctoring_note'),
+        WsSettingsSection.proctoring => _proctor == null ? null : xw('xw_set_proctoring_note'),
         WsSettingsSection.fields => lock('info_fields') ?? xw('xw_set_fields_note'),
         _ => null,
       },

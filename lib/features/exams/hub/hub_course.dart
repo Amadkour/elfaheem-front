@@ -138,7 +138,7 @@ Future<void> _publish(BuildContext context, AllExam e, VoidCallback? onDone) asy
     showAppNotice(t('أضف أسئلة قبل النشر، افتح الاختبار في المحرر', 'Add questions before publishing: open the exam in the editor'), error: true);
     return;
   }
-  final online = e.type == AllExamType.online;
+  final online = !e.onPaper;
   final ok = await appConfirm(context,
       message: online
           ? t('إرسال «${e.displayTitle}» للطلاب؟ يرونه ويمكنهم أداؤه في موعده.', 'Send "${e.displayTitle}" to students? They will see it and can take it when it opens.')

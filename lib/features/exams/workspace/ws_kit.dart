@@ -66,6 +66,7 @@ IconData wsActionIcon(WsAction a) => switch (a) {
       WsAction.reopen => Icons.replay_rounded,
       WsAction.export => Icons.download_rounded,
       WsAction.duplicate => Icons.content_copy_rounded,
+      WsAction.end => Icons.stop_circle_outlined,
       WsAction.archive => Icons.archive_outlined,
       WsAction.delete => Icons.delete_outline_rounded,
     };
@@ -403,12 +404,15 @@ class ExamWsChip {
   final String label;
 }
 
-/// One ⋯ item: enabled, or disabled with its reason.
+/// One ⋯ item: enabled, or disabled with its reason. Refused only because the exam is still open, it stays tappable:
+/// the tap offers to end the exam (`runWsAction`).
 class ExamWsMenuItem {
   const ExamWsMenuItem(this.action, {this.guard});
   final WsAction action;
   final Guard? guard;
-  bool get enabled => guard?.allowed ?? true;
+  bool get allowed => guard?.allowed ?? true;
+  bool get enabled => allowed || endsFirst;
+  bool get endsFirst => !allowed && guard!.fix == WsFix.endExam;
 }
 
 class ExamWsHeader extends StatelessWidget {
@@ -548,8 +552,8 @@ class _MoreMenu extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(wsActionLabel(m.action),
                       style: AppType.row(context).copyWith(color: m.action == WsAction.delete ? c.danger : null)),
-                  if (!m.enabled && m.guard!.reason.isNotEmpty)
-                    Text(m.guard!.reason, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  if (!m.allowed && m.guard!.reason.isNotEmpty)
+                    Text(m.endsFirst ? wsFixLabel(WsFix.endExam) : m.guard!.reason, style: AppType.meta(context).copyWith(color: c.textMedium)),
                 ]),
               ),
             ]),

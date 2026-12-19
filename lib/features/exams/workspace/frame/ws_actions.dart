@@ -28,12 +28,16 @@ Guard? wsActionGuard(WsAction a, ExamWsGuards g) => switch (a) {
       WsAction.reopen => g.canReopen(),
       WsAction.resume => g.canResume(),
       WsAction.delete => g.canDelete(),
+      WsAction.end => g.canEnd(),
       // the server archives a closed exam only; one whose window is over is closed on the way (`_archive`)
       WsAction.archive => g.f.closed || (g.f.published && g.f.ended(now: g.now) && !g.f.paused) ? const Guard.ok() : Guard.fromCode('exam_published'),
       _ => null,
     };
 
 Future<void> runWsAction(BuildContext context, ExamWsContext ws, WsAction a) async {
+  // refused only because the exam is still open: offer to end it (its own confirm), then the page reads it again
+  final guard = wsActionGuard(a, ws.guards);
+  if (guard != null && !guard.allowed && guard.fix == WsFix.endExam) return ws.openSheet(WsSheet.end);
   switch (a) {
     case WsAction.addQuestions:
       ws.openTab?.call(WsTab.questions);
@@ -65,6 +69,8 @@ Future<void> runWsAction(BuildContext context, ExamWsContext ws, WsAction a) asy
       await ws.openSheet(WsSheet.export);
     case WsAction.duplicate:
       await _duplicate(context, ws);
+    case WsAction.end:
+      await ws.openSheet(WsSheet.end);
     case WsAction.archive:
       await _archive(context, ws);
     case WsAction.delete:

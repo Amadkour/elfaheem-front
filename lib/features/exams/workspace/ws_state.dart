@@ -41,15 +41,15 @@ bool _off(String key) => AppConfig.disableList.contains(key);
 
 /// Everything the stage, the steps, the actions and the guards are decided from: plain values.
 class ExamWsFacts {
-  ExamWsFacts(this.exam, {KeyReleaseState? key, bool printed = false, this.missingAnswers, int? sitting, int? round})
+  ExamWsFacts(this.exam, {KeyReleaseState? key, bool printed = false, this.missingAnswers, this.unsure = false, int? sitting, int? round})
       : printed = printed || asMap(exam.raw['settings'])['paper_printed'] is Map,
         key = key ?? KeyReleaseState.fromSettings(asMap(exam.raw['settings'])['key_release']),
         sitting = sitting ?? _sittingOf(exam),
         round = round ?? exam.currentRound;
 
   /// From a plain exam map (tests, the pushed pages): the list row's shape.
-  factory ExamWsFacts.fromJson(Map<String, dynamic> raw, {KeyReleaseState? key, bool printed = false, int? missingAnswers}) =>
-      ExamWsFacts(AllExam(raw), key: key, printed: printed, missingAnswers: missingAnswers);
+  factory ExamWsFacts.fromJson(Map<String, dynamic> raw, {KeyReleaseState? key, bool printed = false, int? missingAnswers, bool unsure = false}) =>
+      ExamWsFacts(AllExam(raw), key: key, printed: printed, missingAnswers: missingAnswers, unsure: unsure);
 
   final AllExam exam;
 
@@ -65,6 +65,10 @@ class ExamWsFacts {
   /// Questions without a model answer; null = not known (the list row does not say).
   final int? missingAnswers;
 
+  /// Neither the exam nor a list's row said how the marking stands (a grading assistant on an older server): the
+  /// grading tab leads and nothing is claimed about the results.
+  final bool unsure;
+
   /// Students answering now (`attempts.by_state.in_progress`); null = unknown.
   final int? sitting;
 
@@ -79,8 +83,8 @@ class ExamWsFacts {
   int get id => exam.id;
   String get title => exam.displayTitle;
 
-  /// Paper or an attached exam file: nobody sits it in the app (no pause, no extend, the print stages).
-  bool get paper => exam.type != AllExamType.online;
+  /// On paper: nobody sits it in the app (no pause, no extend, the print stages). An attached exam file may be either.
+  bool get paper => exam.onPaper;
   bool get draft => exam.draft;
   bool get published => exam.published;
   bool get closed => exam.status == 'closed';
@@ -135,7 +139,7 @@ ExamStage examStageOf(ExamWsFacts f, {DateTime? now}) {
     // papers are being scanned or marked: the grading leads, whatever the date says
     if (g != null && (g.papers > 0 || g.state == 'in_progress' || f.openAnswers > 0)) return ExamStage.grading;
     if (f.published && !ended && (!f.printed || !f.started(now: now) || e.startsAt == null)) return ExamStage.printing;
-    return ExamStage.sat;
+    return f.unsure ? ExamStage.grading : ExamStage.sat;
   }
   if (!f.paper && f.published && !ended) {
     if (f.paused) return ExamStage.paused;
@@ -144,6 +148,7 @@ ExamStage examStageOf(ExamWsFacts f, {DateTime? now}) {
   }
   if (!f.paper && f.paused) return ExamStage.paused;
   // the window is over (or a paper exam has marks)
+  if (f.unsure) return ExamStage.grading;
   if (g == null) return f.resultsVisible ? ExamStage.finished : ExamStage.results;
   if (hubNeedsCorrection(e) || hubCorrectionOf(e) == HubCorrection.inProgress) return ExamStage.grading;
   if (!f.graded) return (!f.paper && f.submitted == 0) ? ExamStage.finished : ExamStage.grading;
@@ -316,6 +321,7 @@ enum WsAction {
   export,
   duplicate,
   printPaper,
+  end,
   archive,
   delete,
 }
@@ -336,6 +342,7 @@ String wsActionLabel(WsAction a) => xw(switch (a) {
       WsAction.export => 'xw_act_export',
       WsAction.duplicate => 'xw_act_duplicate',
       WsAction.printPaper => 'xw_act_print_paper',
+      WsAction.end => 'xw_p4_end',
       WsAction.archive => 'xw_act_archive',
       WsAction.delete => 'xw_act_delete',
     });
@@ -394,12 +401,14 @@ WsAction? examStateButton(ExamStage s) => switch (s) {
 /// On a phone the state button is an app-bar icon only when it is export or print; otherwise it lives in ⋯.
 bool examStateButtonIsIcon(WsAction? a) => a == WsAction.export || a == WsAction.print;
 
-/// The ⋯ menu: نسخ الاختبار · طباعة ورقة الاختبار · نسخ الرابط · معاينة كطالب · أرشفة / حذف (حذف: مسودة فقط).
+/// The ⋯ menu: نسخ الاختبار · طباعة ورقة الاختبار · نسخ الرابط · معاينة كطالب · إنهاء الاختبار (ورقي: لا شريط تحكم له) ·
+/// أرشفة / حذف (حذف: مسودة فقط).
 List<WsAction> examMenu(ExamWsFacts f) => [
       if (hubCanDuplicate(f.exam)) WsAction.duplicate,
       if (f.exam.type != AllExamType.file) WsAction.printPaper,
       if (!f.draft) WsAction.copyLink,
       if (f.exam.questionCount > 0) WsAction.preview,
+      if (f.paper && f.published) WsAction.end,
       if (f.draft) WsAction.delete else if (!f.archived) WsAction.archive,
     ];
 

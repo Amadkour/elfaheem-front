@@ -4,7 +4,8 @@
 //
 //   wsPublishBody(…)      pure: the live-settings PUT before the publish; empty = the times are already right
 //   wsPublishProblems(…)  pure: what stops the publish (the server's own checks, `publishBlockers`)
-//   runWsPublish(…)       the two calls; null = sent, else the refusal in words
+//   runWsPublish(…)       the two calls; null = sent, else the refusal in words. It keeps the draft in step with the
+//                         server (times and version), so a second try sends what is true now
 library;
 
 import 'package:flutter/material.dart';
@@ -12,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/exam_authoring.dart';
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart' show EngineResult;
-import 'package:flutter_education_app/features/exams/exam_live_settings.dart' show ExamLiveSettingsApi, liveSettingsError;
+import 'package:flutter_education_app/features/exams/exam_live_settings.dart' show ExamLiveSettingsApi, LiveSettings, liveSettingsError;
 import 'package:flutter_education_app/features/exams/hub/create/exam_audience_step.dart' show StartWhenPicker;
 import 'package:flutter_education_app/features/exams/hub/tea_sections.dart' show TeaStepper;
 import 'package:flutter_education_app/features/exams/workspace/frame/window_sheet.dart';
@@ -71,13 +72,39 @@ List<String> wsPublishProblems(ExamView v, WsPublishPlan p, {DateTime? now}) {
 }
 
 Future<String?> runWsPublish(ExamDraft d, WsPublishPlan p, {ExamAuthoringApi? api, ExamLiveSettingsApi? settings}) async {
+  final authoring = api ?? ExamAuthoringApi();
   final body = wsPublishBody(d, p);
   if (body.isNotEmpty) {
     final EngineResult r = await (settings ?? ExamLiveSettingsApi()).save(d.id!, body);
-    if (!r.ok) return liveSettingsError(r);
+    if (!r.ok) {
+      await _reread(d, authoring);
+      return liveSettingsError(r);
+    }
+    final s = LiveSettings.fromJson(r.map);
+    d
+      ..version = s.version
+      ..startsAt = s.startsAt
+      ..endsAt = s.endsAt
+      ..durationMinutes = s.durationMinutes;
   }
-  final r = await (api ?? ExamAuthoringApi()).lifecycle(d.id!, ExamAction.publish);
-  return r.ok ? null : authoringError(r);
+  final r = await authoring.lifecycle(d.id!, ExamAction.publish);
+  if (r.ok) return null;
+  await _reread(d, authoring);
+  // the answer was lost, not the publish
+  return d.status == 'published' ? null : authoringError(r);
+}
+
+/// After a refusal or a lost answer: what the server holds now. Unreadable = the draft stays as it was.
+Future<void> _reread(ExamDraft d, ExamAuthoringApi api) async {
+  final r = await api.exam(d.id!);
+  if (!r.ok) return;
+  final e = ExamDraft.fromJson(r.map);
+  d
+    ..version = e.version
+    ..status = e.status
+    ..startsAt = e.startsAt
+    ..endsAt = e.endsAt
+    ..durationMinutes = e.durationMinutes;
 }
 
 /// True once the exam is sent.

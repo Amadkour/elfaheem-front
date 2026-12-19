@@ -43,8 +43,9 @@ Future<bool> openLiveSheet(BuildContext context, ExamWsContext ws, WsSheet sheet
       await runExamStop(context, info,
           api: rounds,
           onChanged: ws.refresh,
-          ask: (c) =>
-              showAppSheet<ExamStopChoice>(c, (_) => LiveEndSheet(title: info.title, sitting: info.paused ? info.waiting : info.sitting)));
+          ask: (c) async => ws.paperMode
+              ? (await appConfirm(c, message: xw('xw_fix_end_paper_ask'), confirmLabel: xw('xw_p4_end'), danger: true) ? const ExamStopChoice() : null)
+              : await showAppSheet<ExamStopChoice>(c, (_) => LiveEndSheet(title: info.title, sitting: info.paused ? info.waiting : info.sitting)));
       return true;
     case WsSheet.resume:
       if (refused(ws.guards.canResume())) return true;

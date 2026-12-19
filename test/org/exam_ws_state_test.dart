@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/exams/workspace/frame/ws_page.dart' show wsFactsOf;
 import 'package:flutter_education_app/features/exams/workspace/ws_api.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_guards.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
@@ -57,6 +59,13 @@ Map<String, dynamic> g({bool ended = true, String state = 'waiting', int submitt
 
 ExamWsFacts f(Map<String, dynamic> raw, {bool printed = false}) => ExamWsFacts.fromJson(raw, printed: printed);
 ExamStage st(Map<String, dynamic> raw, {bool printed = false}) => examStageOf(f(raw, printed: printed), now: now);
+
+/// «ملف جاهز»: the exam is a file; [paper] = written on paper, else answered in the app.
+Map<String, dynamic> fileExam({bool paper = false, List<String>? modes}) => {
+      ...exam(starts: const Duration(hours: -1), ends: const Duration(hours: 1)),
+      'settings': {'mode': paper ? 'offline' : 'online', 'paper_file': {'name': 'f.pdf'}},
+      if (modes != null) 'sections': [for (final m in modes) {'id': 1, 'mode': m, 'questions': const []}],
+    };
 
 void main() {
   setUpAll(loadXwSidecars);
@@ -297,5 +306,39 @@ void main() {
     ws.openTab!(WsTab.results);
     await ws.refresh();
     expect(ws.log, ['sheet:sendKey', 'student:12', 'tab:results', 'refresh']);
+  });
+
+  group('review fixes', () {
+    setUpAll(loadXwSidecars);
+    test('an exam file taken in the app is live, with its controls; on paper it prints', () {
+      final app = f(fileExam());
+      expect(app.paper, isFalse);
+      expect(examStageOf(app, now: now), ExamStage.live);
+      final g = ExamWsGuards(app, now: now);
+      expect([g.canPause().allowed, g.canExtend().allowed], [true, true]);
+      expect(examMenu(app), isNot(contains(WsAction.end)), reason: 'its control bar ends it');
+      expect(st(fileExam(paper: true)), ExamStage.printing);
+    });
+    test('the sections decide like the server: all on paper, or not', () {
+      expect(f(fileExam(modes: ['paper'])).paper, isTrue);
+      expect(f(fileExam(paper: true, modes: ['paper', 'online'])).paper, isFalse);
+    });
+    test('a paper exam without an end can be ended', () {
+      final x = f(exam(paper: true));
+      expect(examMenu(x), contains(WsAction.end));
+      expect(ExamWsGuards(x, now: now).canEnd().allowed, isTrue);
+      expect(examMenu(f(exam(paper: true, status: 'closed'))), isNot(contains(WsAction.end)));
+    });
+    test('who manages: the exam says it, else the row, else nobody is taken for the manager', () {
+      final closed = {...exam(status: 'closed'), 'course_id': 3}..remove('grading');
+      final unknown = wsFactsOf(closed, null)!;
+      expect(unknown.exam.canManage, isFalse);
+      expect(examStageOf(unknown, now: now), ExamStage.grading);
+      expect(examFirstTab(examStageOf(unknown, now: now)), WsTab.grading);
+      expect(wsFactsOf({...closed, 'can_manage': true, 'grading': g()}, null)!.exam.canManage, isTrue);
+      expect(wsFactsOf({...closed, 'can_manage': false, 'grading': g()}, {...closed, 'can_manage': true})!.exam.canManage, isFalse);
+      expect(wsFactsOf(closed, {...closed, 'can_manage': true, 'grading': g()})!.unsure, isFalse);
+      expect(wsFactsOf({...closed, 'status': 'draft'}, null)!.exam.canManage, isTrue, reason: 'only a manager reads a draft');
+    });
   });
 }
