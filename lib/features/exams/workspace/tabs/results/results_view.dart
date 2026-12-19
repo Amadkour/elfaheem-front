@@ -296,7 +296,7 @@ class ResultKpis extends StatelessWidget {
     final max = resultCommonMax(s);
     return ExamKpiRow(items: [
       ExamKpi(max == null ? xw('xw_p6_average') : xwFill('xw_p6_average_of', {'max': paperNum(max)}), resultMarkOf(s.average, max)),
-      ExamKpi(xw('xw_p6_kpi_passed'), s.passRate == null ? '—' : appPercent(s.passRate!.round())),
+      ExamKpi(xw('xw_p6_kpi_passed'), s.passRate == null ? '—' : appPercent(s.passRate!.round()), tone: (s.passRate ?? 0) >= 50 ? context.colors.kit.ok : null),
       ExamKpi(xw('xw_p6_kpi_high'), resultMarkOf(s.highest, max)),
       ExamKpi(xw('xw_p6_kpi_low'), resultMarkOf(s.lowest, max)),
     ]);
