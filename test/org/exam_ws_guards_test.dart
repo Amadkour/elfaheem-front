@@ -167,4 +167,24 @@ void main() {
     expect(live().stage, ExamStage.live);
     expect(live(paused: true).stage, ExamStage.paused);
   });
+
+  test('ended by hand before its time: «جارٍ» shows when it was ended, not the planned close', () {
+    String? line(String? closedAt) => examSteps(
+            ExamWsFacts.fromJson({
+              'id': 1,
+              'title': 'x',
+              'status': 'closed',
+              'question_count': 5,
+              'starts_at': iso(const Duration(hours: -3)),
+              'ends_at': iso(const Duration(hours: 2)),
+              'grading': {'ended': true, 'state': 'corrected', 'submitted': 5, 'has_degrees': true},
+              'settings': {'closed_at': ?closedAt},
+            }),
+            now: now)[2]
+        .line;
+    final planned = line(null), byHand = line(iso(const Duration(hours: -1)));
+    expect(planned, isNotNull);
+    expect(byHand, isNotNull);
+    expect(byHand, isNot(planned));
+  });
 }

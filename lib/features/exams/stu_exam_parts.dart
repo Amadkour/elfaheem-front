@@ -380,8 +380,9 @@ class ExamQuestionDots extends StatelessWidget {
       final done = answered[id] == true;
       final here = i == current;
       final marked = flagged.contains(id);
-      final fill = here ? c.cardBg : (marked ? warm.tint : (done ? set.a : c.inputBg));
-      final ink = here ? c.textDark : (marked ? appInkOn(context, warm.ink, warm.tint) : (done ? c.onHero : c.textDark));
+      final open = here && (marked || !done); // the current one keeps its «answered» fill: the orange edge says where you are
+      final fill = open ? c.cardBg : (marked ? warm.tint : (done ? set.a : c.inputBg));
+      final ink = open ? c.textDark : (marked ? appInkOn(context, warm.ink, warm.tint) : (done ? c.onHero : c.textDark));
       return Semantics(
         button: true,
         selected: here,

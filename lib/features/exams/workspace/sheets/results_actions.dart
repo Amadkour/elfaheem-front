@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/routing/deferred_screens.dart' show l
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/export_hub/export_flow.dart' deferred as export_flow;
 import 'package:flutter_education_app/design/export_layout/layout_page.dart' deferred as export_layout;
+import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap;
 import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show ExamAnswerKeyApi;
 import 'package:flutter_education_app/features/exams/exam_answer_key_send_sheet.dart' show runKeyWithdraw;
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show PublishOutcome, ReviewPending;
@@ -86,7 +87,7 @@ Future<void> openResultsStudio(BuildContext context, AppTableExport export) asyn
 
 /// The publish question: who sees it, and the parents' switch. Pops whether to tell the parents; null = not published.
 class PublishResultsSheet extends StatefulWidget {
-  const PublishResultsSheet({super.key, required this.title, this.openAnswers = 0, this.gradedOnly = false});
+  const PublishResultsSheet({super.key, required this.title, this.openAnswers = 0, this.gradedOnly = false, this.withKey = false});
   final String title;
 
   /// Answers still waiting: those students' marks stay hidden until they are graded.
@@ -94,6 +95,9 @@ class PublishResultsSheet extends StatefulWidget {
 
   /// Publishes the graded ones only, the rest stay hidden.
   final bool gradedOnly;
+
+  /// The exam's results view is `answers_key`: publishing shows the correct answers too, so the question says it.
+  final bool withKey;
 
   @override
   State<PublishResultsSheet> createState() => _PublishResultsSheetState();
@@ -115,6 +119,7 @@ class _PublishResultsSheetState extends State<PublishResultsSheet> {
             onPressed: () => Navigator.of(context).pop(_parents)),
         children: [
           Text(xw(widget.gradedOnly ? 'xw_fix_publish_graded_line' : 'xw_p6_publish_line'), style: AppType.body(context)),
+          if (widget.withKey) ...[AppSpace.gapXs, Text(xw('xw_p6_publish_key_line'), style: AppType.body(context))],
           if (widget.openAnswers > 0) ...[
             AppSpace.gapXs,
             Text(xwCount(widget.openAnswers, 'xw_n_answers_waiting'), style: AppType.meta(context)),
@@ -133,7 +138,7 @@ Future<bool> openResultsSheet(BuildContext context, ExamWsContext ws, WsSheet sh
   void review() => ws.openTab?.call(WsTab.grading);
   switch (sheet) {
     case WsSheet.publishResults:
-      final parents = await showWsSheet<bool>(context, (_) => PublishResultsSheet(title: f.title, openAnswers: f.openAnswers, gradedOnly: gradedOnly));
+      final parents = await showWsSheet<bool>(context, (_) => PublishResultsSheet(title: f.title, openAnswers: f.openAnswers, gradedOnly: gradedOnly, withKey: asMap(f.exam.raw['settings'])['results_view'] == 'answers_key'));
       if (parents == null || !context.mounted) return true;
       if (await publishResults(context, examId: f.id, notifyParents: parents, gradedOnly: gradedOnly, api: hub, onReview: review)) await ws.refresh();
     case WsSheet.sendKey:
