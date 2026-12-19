@@ -10,7 +10,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMapList, t;
 import 'package:flutter_education_app/features/exams/exam_result_screen.dart' deferred as exam_result;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examStartBlockText;

@@ -9,13 +9,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
-import 'package:flutter_education_app/design/app_chips.dart' show AppChip;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_progress.dart' show AppProgressRing;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
-import 'package:flutter_education_app/design/app_tiles.dart' show AppIconBox;
 import 'package:flutter_education_app/features/exams/exam_pause_parts.dart' show examPausedLine;
 import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText, examParseUtc;
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show examSharedCoursesOn, parseSharedInfo;

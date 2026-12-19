@@ -12,13 +12,11 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppBurst, BurstMoment;
-import 'package:flutter_education_app/design/app_progress.dart' show AppProgressRing;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
-import 'package:flutter_education_app/design/app_tabs.dart';
 import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show optionIdsOf;
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show ResultAnswer, gradeLogValueText, voidedChipText;
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' show ExamVerdict, examVerdictOf;

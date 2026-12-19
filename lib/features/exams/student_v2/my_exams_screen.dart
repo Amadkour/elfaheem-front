@@ -9,15 +9,13 @@ library;
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
-import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
-import 'package:flutter_education_app/design/app_states.dart' show AppErrorState;
 import 'package:flutter_education_app/design/boot_splash.dart' show SplashState;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
@@ -147,7 +145,10 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
   Future<void> _download(StuExam e) async {
     final p = await OfflineExamSync.instance.warmExam(e.raw!);
     if (!mounted) return;
-    if (p == null) return showAppNotice(xw('xw_p8_download_failed'), error: true);
+    if (p == null) {
+      showAppNotice(xw('xw_p8_download_failed'), error: true);
+      return;
+    }
     setState(() => _saved.add(p.examId));
   }
 

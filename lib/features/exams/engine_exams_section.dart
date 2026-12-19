@@ -209,7 +209,10 @@ class _EngineExamsSectionState extends State<EngineExamsSection> {
   Future<void> _download(StuExam e) async {
     final p = await OfflineExamSync.instance.warmExam(e.raw!);
     if (!mounted) return;
-    if (p == null) return showAppNotice(xw('xw_p8_download_failed'), error: true);
+    if (p == null) {
+      showAppNotice(xw('xw_p8_download_failed'), error: true);
+      return;
+    }
     setState(() => _saved.add(p.examId));
   }
 

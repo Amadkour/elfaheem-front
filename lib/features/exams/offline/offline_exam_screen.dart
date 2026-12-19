@@ -475,7 +475,6 @@ class _OfflineExamTakingScreenState extends State<OfflineExamTakingScreen> {
         key: const ValueKey('exam.offline'),
         appBar: ExamSitBar(
           title: widget.package.title,
-          subtitle: q == null ? null : appDigits(t('${_index + 1} من ${all.length}', '${_index + 1} of ${all.length}')),
           actions: [ExamTimerChip(remainingSeconds: _left, timed: widget.package.durationMinutes != null || widget.package.endsAt != null)],
         ),
         child: q == null
