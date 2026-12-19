@@ -172,14 +172,15 @@ class _NumberSheetState extends State<_NumberSheet> {
             label: w.title,
             less: xw('xw_less'),
             more: xw('xw_more_n'),
-            onMinus: v == null || (v - w.step < w.min && w.none == null) ? null : () => setState(() => _v = v - w.step < w.min ? null : v - w.step),
+            onMinus: v == null || v <= w.min ? null : () => setState(() => _v = (v - w.step).clamp(w.min, w.max)),
             onPlus: v != null && v >= w.max ? null : () => setState(() => _v = ((v ?? w.min - w.step) + w.step).clamp(w.min, w.max)),
           ),
         ),
-        if (w.quick.isNotEmpty) ...[
+        if (w.quick.isNotEmpty || w.none != null) ...[
           AppSpace.gapMd,
           Wrap(alignment: WrapAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             for (final q in w.quick) AppChip(key: ValueKey('xw.n.$q'), label: w.words(q), selected: v == q, onTap: () => setState(() => _v = q)),
+            if (w.none != null) AppChip(key: const ValueKey('xw.n.none'), label: w.none!, selected: v == null, onTap: () => setState(() => _v = null)),
           ]),
         ],
       ],

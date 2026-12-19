@@ -19,7 +19,6 @@ import 'package:flutter_education_app/features/exams/workspace/frame/window_shee
 import 'package:flutter_education_app/features/exams/workspace/frame/ws_layout.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/questions/questions_logic.dart';
 import 'package:flutter_education_app/features/exams/workspace/tabs/students/scheduled_logic.dart';
-import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_tab.dart';
 

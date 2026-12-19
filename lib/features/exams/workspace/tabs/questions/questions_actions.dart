@@ -146,7 +146,10 @@ class WsQuestionActions {
   Future<void> edit(BuildContext context, SectionDraft s, PlacedQuestion q) async {
     final cur = await api.question(q.questionId);
     if (!context.mounted) return;
-    if (!cur.ok) return showAppNotice(authoringError(cur), error: true);
+    if (!cur.ok) {
+      showAppNotice(authoringError(cur), error: true);
+      return;
+    }
     final saved = await showQuestionEditor(context, draft: QuestionDraft.fromJson(cur.map), orgId: _org, courseId: _course, api: api);
     if (saved == null) return;
     final was = asDouble(cur.map['points']);

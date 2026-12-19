@@ -27,7 +27,10 @@ import 'app_tokens.dart';
 import 'kit_line_icons.dart' show KitLineIcon;
 
 class AppTabItem {
-  const AppTabItem(this.label, {this.icon, this.count, this.glyph});
+  const AppTabItem(this.label, {this.icon, this.count, this.glyph, this.dimmed = false});
+
+  /// Not useful yet: still opens, its label only lighter (the exam workspace: التصحيح before the exam ends).
+  final bool dimmed;
 
   /// A kit line glyph (KitLineIcon) instead of [icon].
   final String? glyph;
@@ -246,7 +249,9 @@ class _TabStripState extends State<_TabStrip> {
             ? (sel ? set.ink : c.onHero)
             : sel
                 ? c.textDark
-                : c.textMedium;
+                : it.dimmed
+                    ? c.textLight
+                    : c.textMedium;
         final ts = style.copyWith(color: ink);
         // the segment pill is 38 high inside the 4 px inset (46 strip), but its target stays 48: the box is laid out
         // 48 high and may overhang the strip by a pixel on each side
