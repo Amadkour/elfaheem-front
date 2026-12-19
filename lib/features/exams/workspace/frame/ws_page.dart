@@ -17,7 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asInt, asMap, asMapList;
-import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam, AllExamType;
+import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam, AllExamType, examCourseName;
 import 'package:flutter_education_app/features/exams/exam_authoring.dart' show ExamAuthoringApi, ExamView, authoringError;
 import 'package:flutter_education_app/features/exams/exam_live_settings.dart' show kExamSettingsEventKind;
 import 'package:flutter_education_app/features/exams/workspace/frame/ws_actions.dart';
@@ -79,6 +79,9 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> implements OpenEx
   ExamBoard? _board;
   String? _boardError, _error;
   late WsTab? _tab = widget.tab;
+
+  /// The home course's name: the list gives it, an address does not.
+  late String _course = widget.course ?? '';
   Future<void>? _loading;
 
   @override
@@ -150,7 +153,27 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> implements OpenEx
     return ExamWsFacts.fromJson(wsMergeRow(exam, _row), missingAnswers: view == null ? null : wsMissingAnswers(view));
   }
 
-  Future<void> _refresh() => _loading ??= _load().whenComplete(() => _loading = null);
+  /// One read at a time. A refresh asked for during a read gets its own read after it: the running one may have
+  /// asked the server before the change (ending the exam would leave the page on «live»).
+  Future<void> _refresh() {
+    final running = _loading;
+    if (running == null) return _loading = _loadAll();
+    _again = true;
+    return running;
+  }
+
+  bool _again = false;
+
+  Future<void> _loadAll() async {
+    try {
+      do {
+        _again = false;
+        await _load();
+      } while (_again && mounted);
+    } finally {
+      _loading = null;
+    }
+  }
 
   Future<void> _load() async {
     final r = await _api.exam(widget.examId);
@@ -162,9 +185,17 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> implements OpenEx
       _error = null;
     });
     _followBoard();
+    unawaited(_nameCourse());
     final stage = examStageOf(_facts!);
     final roster = stage == ExamStage.draft || stage == ExamStage.scheduled;
     await Future.wait([if (roster) _loadBoard(), if (!roster || firstBare) _loadRow()]);
+  }
+
+  Future<void> _nameCourse() async {
+    final id = AllExam(_exam!).courseId;
+    if (_course.isNotEmpty || id == null) return;
+    final name = await examCourseName(id);
+    if (name != null && mounted) setState(() => _course = name);
   }
 
   Future<void> _loadBoard() async {
@@ -194,7 +225,7 @@ class _ExamWorkspacePageState extends State<ExamWorkspacePage> implements OpenEx
       round: widget.round,
       board: _running == null ? _board : _running!.board,
       boardError: _boardError,
-      course: widget.course,
+      course: _course,
       refresh: _refresh,
       openStudent: (aid) => unawaited(openStudentPaper(context, facts: f, attemptId: aid, onChanged: _refresh)),
       openSheet: (s) => wsSheets[s]!(context, ws),
