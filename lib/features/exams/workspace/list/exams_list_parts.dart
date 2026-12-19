@@ -566,7 +566,7 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = examStageTone(context, stage);
+    final tone = examStageTone(context, stage == ExamStage.live ? ExamStage.finished : stage); // the pill is red already; the bar says how far it is
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.pill),
       child: SizedBox(
@@ -661,7 +661,6 @@ class _PhoneRow extends StatelessWidget {
                   child: Text(row.fact, style: AppType.meta(context).copyWith(color: c.textMedium), maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
               ]),
-              if (row.progress != null) ...[const SizedBox(height: AppSpace.xs), _Bar(row.progress!, row.stage)],
             ]),
           ),
         ]),
