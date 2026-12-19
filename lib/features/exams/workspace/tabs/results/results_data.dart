@@ -128,11 +128,12 @@ class ResultsLoader {
     }
   }
 
-  /// The current round's (or one round's) results. Throws [ResultsFailure].
-  Future<ResultsSources> load({int? courseId, int? round}) async {
+  /// The current round's (or one round's) results; [exam] = the exam as it was just read, so it is not asked again.
+  /// Throws [ResultsFailure].
+  Future<ResultsSources> load({int? courseId, int? round, Map<String, dynamic>? exam}) async {
     final scope = round == null ? ResultScope.current : ResultScope.round(round);
     final res = await Future.wait<EngineResult>([
-      api.exam(examId),
+      exam == null ? api.exam(examId) : Future.value(EngineResult.ok(exam)),
       api.attempts(examId, courseId: courseId, scope: scope),
       api.omrResults(examId, scope: scope),
       api.degrees(examId, scope: scope),

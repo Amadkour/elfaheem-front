@@ -95,7 +95,7 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
     super.initState();
     final r = ws.round;
     _archive = r != null && r < ws.facts.round;
-    _load();
+    _load(exam: _read);
     if (_archive) _loadRounds();
   }
 
@@ -105,7 +105,7 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
     final a = old.ws.facts, b = ws.facts;
     // the frame re-read the exam and what this tab shows moved
     if (a.resultsVisible != b.resultsVisible || a.key.any != b.key.any || a.key.sentCount != b.key.sentCount || a.round != b.round || a.openAnswers != b.openAnswers) {
-      _load();
+      _load(exam: _read);
       if (_rounds != null) _loadRounds();
     }
   }
@@ -116,9 +116,12 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  /// The exam the frame has read; null while it only holds the list's row.
+  Map<String, dynamic>? get _read => ws.facts.exam.raw['sections'] is List ? ws.facts.exam.raw : null;
+
+  Future<void> _load({Map<String, dynamic>? exam}) async {
     try {
-      final s = await _loader.load(courseId: _course);
+      final s = await _loader.load(courseId: _course, exam: exam);
       if (!mounted) return;
       setState(() {
         _src = s;
