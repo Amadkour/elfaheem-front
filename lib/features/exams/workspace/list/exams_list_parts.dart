@@ -408,13 +408,19 @@ class _Filters extends StatelessWidget {
               const SizedBox(height: AppSpace.sm),
               search,
               const SizedBox(height: AppSpace.xs),
-              Row(children: [
-                Expanded(child: dropdown),
-                if (s.onGradePapers != null) ...[
-                  const SizedBox(width: AppSpace.xs),
-                  AppButton(key: const ValueKey('exams.list.grade'), label: xw('xw_p2_grade_papers'), icon: Icons.photo_camera_outlined, variant: AppButtonVariant.secondary, onPressed: s.onGradePapers),
-                ],
-              ]),
+              LayoutBuilder(builder: (context, box) {
+                final grade = s.onGradePapers == null
+                    ? null
+                    : AppButton(key: const ValueKey('exams.list.grade'), label: xw('xw_p2_grade_papers'), icon: Icons.photo_camera_outlined, variant: AppButtonVariant.secondary, onPressed: s.onGradePapers);
+                // a very narrow phone puts the button under the course filter instead of squeezing both
+                if (grade == null || box.maxWidth < AppWidth.control) {
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    dropdown,
+                    if (grade != null) ...[AppSpace.gapXs, Align(alignment: AlignmentDirectional.centerStart, child: grade)],
+                  ]);
+                }
+                return Row(children: [Expanded(child: dropdown), AppSpace.gapXs, grade]);
+              }),
             ]),
     );
   }
@@ -484,11 +490,11 @@ class _Bar extends StatelessWidget {
         height: AppSpace.xs,
         child: Stack(children: [
           Positioned.fill(child: ColoredBox(color: context.colors.kit.track)),
-          PositionedDirectional(
-            start: 0,
-            top: 0,
-            bottom: 0,
-            child: FractionallySizedBox(widthFactor: value <= 0 ? 0.001 : value, child: ColoredBox(color: tone.color)),
+          Positioned.fill(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FractionallySizedBox(widthFactor: value <= 0 ? 0.001 : value, heightFactor: 1, child: ColoredBox(color: tone.color)),
+            ),
           ),
         ]),
       ),
