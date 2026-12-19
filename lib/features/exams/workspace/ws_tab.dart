@@ -14,12 +14,18 @@
 // `AppErrorState` with «أعد المحاولة», `EngineResult.unavailable` → the legacy entry); it never pushes a full page
 // except the question editor, the paper designer and one student's paper (DESIGN §1.1); after a change it calls
 // `refresh()` so the header, stepper and now card follow. [paperMode] is the flag P5 reads to put the scan queue first.
+//
+// Scrolling: the frame scrolls the whole page (header, stepper, now card, tabs, body). A body is a Column-like widget
+// that takes its natural height — never a ListView / Expanded / CustomScrollView of its own.
+// Several bodies may share a tab (الطلاب: scheduled, live, paper, who sat): the frame draws the first registered one whose
+// [WsTabBody.handles] says yes (`frame/ws_registry.dart`).
 library;
 
 import 'package:flutter/widgets.dart';
 
 import 'package:flutter_education_app/features/exams/exam_all.dart' show AllExam;
 import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show KeyReleaseState;
+import 'package:flutter_education_app/features/exams/workspace/ws_api.dart' show ExamBoard;
 import 'package:flutter_education_app/features/exams/workspace/ws_guards.dart';
 import 'package:flutter_education_app/features/exams/workspace/ws_state.dart';
 
@@ -54,6 +60,9 @@ class ExamWsContext {
     this.openTab,
     this.round,
     this.now,
+    this.board,
+    this.boardError,
+    this.course,
   })  : stage = examStageOf(facts, now: now),
         guards = ExamWsGuards(facts, now: now);
 
@@ -66,6 +75,9 @@ class ExamWsContext {
     int? missingAnswers,
     int? round,
     DateTime? now,
+    ExamBoard? board,
+    String? boardError,
+    String? course,
     List<String>? log,
   }) {
     final l = log ?? <String>[];
@@ -76,6 +88,9 @@ class ExamWsContext {
       facts: f,
       round: round,
       now: now,
+      board: board,
+      boardError: boardError,
+      course: course,
       refresh: () async => l.add('refresh'),
       openStudent: (aid) => l.add('student:$aid'),
       openSheet: (s) async => l.add('sheet:${s.name}'),
@@ -105,6 +120,14 @@ class ExamWsContext {
   /// The clock decisions use (tests pin it); null = now.
   final DateTime? now;
 
+  /// The roster (`GET …/board`) the frame reads for a draft and a scheduled exam only (the live board owns its own):
+  /// null while it loads, in the other stages, or when it failed ([boardError] then says why).
+  final ExamBoard? board;
+  final String? boardError;
+
+  /// The home course's name, when known.
+  final String? course;
+
   List<String> _log = const [];
 
   /// The recorded calls of a [ExamWsContext.fake] context (empty otherwise).
@@ -122,6 +145,9 @@ abstract class WsTabBody {
 
   /// The tab this body fills.
   WsTab get tab;
+
+  /// This body fits the exam as it stands (several bodies of one tab: the first that says yes is drawn).
+  bool handles(ExamWsContext ws) => true;
 
   /// The tab's count beside its label (e.g. students 62); null = none.
   int? badge(ExamWsContext ws) => null;

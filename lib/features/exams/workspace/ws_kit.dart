@@ -251,6 +251,7 @@ class ExamNowCard extends StatelessWidget {
     this.secondaryGuard,
     this.extra,
     this.child,
+    this.lead,
     this.busy = false,
   });
 
@@ -278,6 +279,9 @@ class ExamNowCard extends StatelessWidget {
 
   /// The live bar's body (clock, counts, controls); drawn under the sentence.
   final Widget? child;
+
+  /// Beside the sentence (the countdown); on a phone above it, centred. Takes the [icon]'s place.
+  final Widget? lead;
   final bool busy;
 
   @override
@@ -338,7 +342,8 @@ class ExamNowCard extends StatelessWidget {
           if (extra != null) ...[const SizedBox(height: AppSpace.xs), extra!],
         ]);
         final head = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (icon != null) ...[
+          if (lead != null && !phone) ...[lead!, const SizedBox(width: AppSpace.lg)]
+          else if (icon != null) ...[
             Container(
               width: AppTouch.min,
               height: AppTouch.min,
@@ -356,6 +361,7 @@ class ExamNowCard extends StatelessWidget {
             : Text(reasons.join(' · '), style: AppType.meta(context).copyWith(color: muted));
         if (phone) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            if (lead != null) ...[Center(child: lead!), const SizedBox(height: AppSpace.sm)],
             head,
             if (child != null) ...[const SizedBox(height: AppSpace.sm), child!],
             for (final b in buttons) ...[const SizedBox(height: AppSpace.sm), b],
@@ -553,7 +559,7 @@ class _MoreMenu extends StatelessWidget {
 // ─────────────────────────────── KPIs ───────────────────────────────
 
 class ExamKpi {
-  const ExamKpi(this.label, this.value, {this.hint});
+  const ExamKpi(this.label, this.value, {this.hint, this.tone});
   final String label;
 
   /// Already formatted (`appNumber`, a percentage, «١٤٫٢»).
@@ -561,6 +567,9 @@ class ExamKpi {
 
   /// A small line under the label («من ٢٠»).
   final String? hint;
+
+  /// Colours the figure (ready = ok, not checked = sun); null = the text colour.
+  final KitTone? tone;
 }
 
 /// Equal tiles in one row, even on a phone (DESIGN §T06 / F-18); four on a phone go 2 × 2.
@@ -619,7 +628,7 @@ class _KpiTile extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: Text(kpi.value,
-                maxLines: 1, style: (phone ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(color: c.textDark)),
+                maxLines: 1, style: (phone ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(color: kpi.tone == null ? c.textDark : appInkOn(context, kpi.tone!.ink, c.cardBg))),
           ),
           const SizedBox(height: AppSpace.xxs),
           Text(kpi.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
