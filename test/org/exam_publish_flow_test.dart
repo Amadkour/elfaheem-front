@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_api.dart';
+import '../support/xw_strings.dart';
 import '../ui/layout_harness.dart';
 
 const _b = '/api/v1/exam';
@@ -63,6 +64,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     mockRequestPlugins();
     translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
+    loadXwSidecars();
   });
   setUp(() => AppConfig.lang = 'en');
 
@@ -181,21 +183,21 @@ void main() {
         };
 
     testWidgets('answers with a voided chip; the key only when provided', (tester) async {
-      await _pump(tester, ExamResultBody(result: result(), examTitle: 'Quiz'));
+      await _pump(tester, Material(child: ExamResultBody(result: result(), examTitle: 'Quiz')));
       expect(find.textContaining('Capital of Egypt?'), findsOneWidget); // "1. " + the question in a direction isolate
-      expect(find.text('Your answer: Mars'), findsOneWidget);
-      expect(find.text('Cancelled, not counted'), findsOneWidget);
-      expect(find.textContaining('Correct: '), findsNothing);
+      expect(find.textContaining('Mars', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Cancelled, not counted'), findsOneWidget);
+      expect(find.text('Correct answer'), findsNothing);
 
-      await _pump(tester, ExamResultBody(result: result(key: true), examTitle: 'Quiz'));
-      expect(find.textContaining('Correct: '), findsNWidgets(2));
-      expect(find.text('Correct: Jupiter'), findsOneWidget);
+      await _pump(tester, Material(child: ExamResultBody(result: result(key: true), examTitle: 'Quiz')));
+      expect(find.text('Correct answer'), findsNWidgets(2));
+      expect(find.textContaining('Jupiter', findRichText: true), findsOneWidget);
       await _end(tester);
     });
 
     testWidgets('no answers in the payload keeps the per-question list', (tester) async {
-      await _pump(tester, ExamResultBody(result: {'visible': true, 'state': 'graded', 'percentage': 100, 'score': 1, 'max_score': 1,
-            'questions': [{'question_id': 4, 'score': 1}, {'question_id': 9, 'position': 7, 'score': 1.5, 'max': 2}]}, examTitle: 'Quiz'));
+      await _pump(tester, Material(child: ExamResultBody(result: {'visible': true, 'state': 'graded', 'percentage': 100, 'score': 1, 'max_score': 1,
+            'questions': [{'question_id': 4, 'score': 1}, {'question_id': 9, 'position': 7, 'score': 1.5, 'max': 2}]}, examTitle: 'Quiz')));
       // D-1131: the place on the paper, never the database id; an older server's row falls back to its order
       expect(find.text('Question 1'), findsOneWidget);
       expect(find.text('Question 7'), findsOneWidget);

@@ -26,6 +26,9 @@ const _dialect = <String>[
 
 const _prefixes = ['', 'و', 'ف', 'ب', 'ل', 'ك', 'ال', 'وال', 'بال', 'لل', 'فال', 'كال', 'ول', 'وب'];
 
+/// Correct words that only look like a prefix plus «دي»: لديّ (I have) and ودّي (amicable).
+const _fusha = {'لدي', 'ودي'};
+
 final _word = RegExp(r'[ء-ي]+');
 final _marks = RegExp(r'[ً-ٰٟ]');
 
@@ -33,7 +36,7 @@ void main() {
   test('no colloquial word in any Arabic value of translation.json', () {
     final forbidden = {
       for (final w in _dialect) for (final p in _prefixes) '$p${w.replaceAll(_marks, '')}',
-    };
+    }..removeAll(_fusha);
     final data = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
     final hits = <String>[];
     data.forEach((key, value) {

@@ -166,7 +166,9 @@ Future<DeliverLoad> loadDeliverSource(int examId, {required String accentFallbac
   final style = PaperStyle.of(tpl);
   final fonts = await Future.wait([rootBundle.load(style.regular), rootBundle.load(style.bold)]);
   final settings = r.map['settings'] is Map ? r.map['settings'] as Map : const {};
-  final format = deliverAnswerFormat(settings, paper: setup?.delivery == 'paper', bubble: setup?.isBubble ?? false);
+  // an exam answered on paper stays one when nobody set its sheet up (the workspace says so from the same mode)
+  final onPaper = setup?.delivery == 'paper' || settings['mode'] == 'offline';
+  final format = deliverAnswerFormat(settings, paper: onPaper, bubble: setup?.isBubble ?? false);
   return DeliverLoad.ok(DeliverSource(
     view: view,
     base: d,
@@ -174,7 +176,7 @@ Future<DeliverLoad> loadDeliverSource(int examId, {required String accentFallbac
     versions: versions,
     regular: fonts[0],
     bold: fonts[1],
-    delivery: setup?.delivery ?? 'online',
+    delivery: onPaper ? 'paper' : setup?.delivery ?? 'online',
     plan: DeliverPlan.ofSettings(r.map['settings']),
     sheetPlan: SheetPlan.ofSettings(r.map['settings']),
     layout: OfflinePlan.ofSettings(settings)?.layout,

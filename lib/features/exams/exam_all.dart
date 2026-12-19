@@ -24,6 +24,9 @@ const kAllExamsFeatureKey = 'exam.all_exams';
 /// How students sit the exam, as the list shows it.
 enum AllExamType { online, paper, file }
 
+/// Paper by its settings alone: a Quick exam made for paper. An attached file says nothing, it is also sat in the app.
+bool examPaperOnly(Map<String, dynamic> settings) => '${settings['mode'] ?? ''}' == 'offline';
+
 String allExamTypeLabel(AllExamType k) => switch (k) {
       AllExamType.online => t('إلكتروني', 'Online'),
       AllExamType.paper => t('ورقي', 'Paper'),
@@ -156,6 +159,13 @@ class AllExam {
     return AllExamType.online;
   }
 
+  /// Nobody answers it in the app, as the server decides (`attempts.paper_only`): every section is a paper one; a list
+  /// row has no sections, its `settings.mode` says it. An attached exam file ([AllExamType.file]) may be either.
+  bool get onPaper {
+    final modes = [for (final s in asMapList(raw['sections'])) if (s['mode'] != null) '${s['mode']}'];
+    return modes.isEmpty ? examPaperOnly(_settings) : modes.every((m) => m == 'paper');
+  }
+
   bool get draft => status == 'draft';
   bool get published => status == 'published';
   bool get resultsPublished => raw['results_published_at'] != null;
@@ -195,6 +205,25 @@ class AllExamsFilter {
 }
 
 const _keep = Object();
+
+/// Course names this session has read, by id: a page opened from an address names its course without the list.
+final examCourseNames = <int, String>{};
+
+/// The name of course [id]: what was read before, else one read of the teacher's courses; null = not theirs or no answer.
+Future<String?> examCourseName(int id, {ApiClient? api}) async {
+  if (examCourseNames[id] == null) {
+    try {
+      final r = asMap(await (api ?? ApiClient()).get('/api/v1/my-courses', queryParams: {'scope': 'all', 'skip': 0, 'limit': 100}));
+      for (final c in asMapList(r['items'])) {
+        final name = _pickName(c);
+        if (name.isNotEmpty) examCourseNames[asInt(c['id'])] = name;
+      }
+    } catch (_) {
+      // the page says how many courses instead
+    }
+  }
+  return examCourseNames[id];
+}
 
 /// Every loaded exam, the names to show with them, and where they came from.
 class AllExamsData {
@@ -316,6 +345,7 @@ Future<AllExamsData> loadAllExams({required Map<int, String> orgs, ApiClient? ap
   for (final e in exams) {
     if (e.courseId != null) courseOrgs.putIfAbsent(e.courseId!, () => e.orgId);
   }
+  examCourseNames.addAll(courseNames);
   return AllExamsData(exams: exams, courseNames: courseNames, courseOrgs: courseOrgs, orgNames: orgs, fallback: fallback);
 }
 

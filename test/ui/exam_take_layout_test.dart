@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show ResultAnswer;
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart';
-import 'package:flutter_education_app/features/exams/exam_result_screen.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_overlays.dart';
 import 'package:flutter_education_app/features/exams/proctor/proctor_words.dart' show capturePillLine;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/exams/student_v2/stu_result_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/xw_strings.dart';
 import 'layout_harness.dart';
 
 ResultAnswer _answer(double? score, {double max = 2, String? voided}) => ResultAnswer(
@@ -19,6 +20,7 @@ ResultAnswer _answer(double? score, {double max = 2, String? voided}) => ResultA
     yourAnswer: 'Carbon dioxide', score: score, max: max, voided: voided, correctAnswer: 'Oxygen', hasCorrect: true);
 
 void main() {
+  setUpAll(loadXwSidecars);
   setUp(() => AppConfig.lang = 'en');
 
   test('a verdict follows the marks', () {
@@ -35,8 +37,8 @@ void main() {
   testWidgets('score block: top mark, pass, not passed, no figure', (tester) async {
     for (final (pct, passed) in const [(96.5, true), (75.0, true), (40.0, false), (null, null)]) {
       await expectNoLayoutErrors(tester, () => SingleChildScrollView(
-          child: ExamScoreBlock(examTitle: 'Organic chemistry, unit three: alkanes, alkenes and alkynes', stateText: 'Graded',
-              percentage: pct, score: pct == null ? null : '${pct / 10}', maxScore: '10', passed: passed, needsReview: true)));
+          child: StuResultTop(title: 'Organic chemistry, unit three: alkanes, alkenes and alkynes', visible: pct != null, kicker: 'Graded',
+              percentage: pct, score: pct == null ? null : '${pct / 10}', maxScore: '10', passed: passed, note: 'Some answers are still with the teacher')));
     }
   });
 

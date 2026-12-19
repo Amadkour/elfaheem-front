@@ -20,8 +20,10 @@ import 'package:flutter_education_app/features/courses/student/my_courses/my_cou
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
 import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_education_app/features/notebook/notebooks_page.dart' deferred as notebooks;
+import 'package:flutter_education_app/features/exams/student_v2/my_exams_screen.dart' deferred as my_exams;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart'
-    show loadDeferredShown, deferredGamesTab, deferredNahwTab, deferredQuranTab, deferredStoreTab, deferredStudentAnalytics, deferredTeachersTab;
+    show DeferredPage, loadDeferredShown, deferredGamesTab, deferredNahwTab, deferredQuranTab, deferredStoreTab, deferredStudentAnalytics, deferredTeachersTab;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherDiscoveryFeature;
 
 // The shells (WideShell / RailShell / MobileShell), DashboardItem and the top-bar icons live in the design layer
@@ -61,6 +63,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final next = [
       for (final e in _allItems)
         if (!Helpers.AppConfig.disableList.contains('student_tab_${e.label}') &&
+            // the exams redesign's own switch: without it the exams stay on each course's page
+            !(e.label == 'exams' && !examWorkspaceOn()) &&
             // Learning Hub v2 teachers (D-1629): the contract's own switch
             !(e.label == 'teachers' && Helpers.AppConfig.disableList.contains(kTeacherDiscoveryFeature)))
           e,
@@ -146,6 +150,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: MyCoursesScreen(courses: context.read<HomeProvider>().myCourses),
         ),
         area: AppArea.learn, glyph: 'courses',
+      ),
+      // every exam of every course (exams redesign S01; kill switches student_tab_exams and exam.workspace)
+      DashboardItem(
+        Icons.assignment_outlined,
+        Icons.assignment_rounded,
+        'exams',
+        null,
+        GuestGate(
+          icon: Icons.assignment_rounded,
+          messageKey: 'xw_p8_guest',
+          child: DeferredPage(id: 'student_exams', load: my_exams.loadLibrary, builder: (_) => my_exams.MyExamsScreen()),
+        ),
+        area: AppArea.exam, glyph: 'exam',
       ),
       DashboardItem(
         Icons.calendar_month_outlined,

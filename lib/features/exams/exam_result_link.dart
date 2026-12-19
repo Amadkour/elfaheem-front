@@ -63,6 +63,9 @@ class _ExamResultLinkOpenerState extends State<ExamResultLinkOpener> {
                         'ستصلك رسالة حين يعلنها معلمك',
                         'You will get a notice when your teacher releases it',
                       ),
+                      // opened from an e-mail there is nothing behind this page: a way on to the exams
+                      actionLabel: t('اختباراتي', 'My exams'),
+                      onAction: () => Navigator.of(context).pushReplacementNamed('/exams'),
                     ),
                   ),
           ),

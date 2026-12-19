@@ -24,6 +24,8 @@ import 'package:flutter_education_app/features/exams/hub/hub_degrees_import_shee
 import 'package:flutter_education_app/features/exams/hub/exam_hub_screen.dart' show hubReopen, openHubExamSettings;
 import 'package:flutter_education_app/features/exams/hub/hub_duplicate.dart';
 import 'package:flutter_education_app/features/exams/hub/hub_logic.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/features/exams/hub/hub_widgets.dart' show HubNoDegreesBody, HubNotEndedBody, hubSendKeyGate;
 import 'package:flutter_education_app/features/exams/hub/result/exam_get_result_screen.dart' show openExamGetResult;
 import 'package:flutter_education_app/features/exams/hub/revision/exam_revision_flow.dart' show openExamRevision;
@@ -59,6 +61,10 @@ Future<void> runHubStep(BuildContext context, AllExam e, HubAction a, {String co
     onDone?.call();
   }
 
+  // the step is done on the exam's own page now (exams redesign); a linked course's teacher keeps the results page
+  final tab = wsTabForStep(a);
+  if (tab != null && examWorkspaceFor(e)) return flow(() => openExamWorkspace(context, examId: e.id, row: e, course: course, tab: tab));
+
   switch (a) {
     case HubAction.edit:
       await flow(() => nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: e.id, courseId: e.courseId, orgId: e.orgId))));
@@ -82,7 +88,7 @@ Future<void> runHubStep(BuildContext context, AllExam e, HubAction a, {String co
       if (e.grading?.run == 'essay') return flow(() => openEssayRunScreen(context, examId: e.id));
       await flow(() => openExamCorrection(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
     case HubAction.getResult:
-      await flow(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
+      await flow(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId, manages: e.canManage));
     case HubAction.addDegrees:
       final pick = await showAppSheet<HubAction>(
           context,
@@ -106,7 +112,7 @@ Future<void> runHubStep(BuildContext context, AllExam e, HubAction a, {String co
       await flow(() => openExamPreview(context, examId: e.id, title: e.displayTitle));
     case HubAction.sendKey:
       if (!await hubSendKeyGate(context, e, onCorrect: () => runHubStep(context, e, HubAction.correct, course: course, onDone: onDone))) return;
-      await flow(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId));
+      await flow(() => openExamGetResult(context, examId: e.id, title: e.displayTitle, courseId: e.courseId, manages: e.canManage));
     case HubAction.stop:
       await runExamStop(context, ExamRunInfo.fromAllExam(e), onChanged: onDone);
     case HubAction.resume:
@@ -121,7 +127,9 @@ Future<void> runHubStep(BuildContext context, AllExam e, HubAction a, {String co
         if (r.ok) onDone?.call();
         return;
       }
-      await flow(() => nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId))));
+      await flow(() => examWorkspaceOn()
+          ? openExamWorkspace(context, examId: id, course: course)
+          : nav.push(MaterialPageRoute(builder: (_) => ExamEditorScreen(examId: id, courseId: e.courseId, orgId: e.orgId))));
   }
 }
 
@@ -130,7 +138,7 @@ Future<void> _publish(BuildContext context, AllExam e, VoidCallback? onDone) asy
     showAppNotice(t('أضف أسئلة قبل النشر، افتح الاختبار في المحرر', 'Add questions before publishing: open the exam in the editor'), error: true);
     return;
   }
-  final online = e.type == AllExamType.online;
+  final online = !e.onPaper;
   final ok = await appConfirm(context,
       message: online
           ? t('إرسال «${e.displayTitle}» للطلاب؟ يرونه ويمكنهم أداؤه في موعده.', 'Send "${e.displayTitle}" to students? They will see it and can take it when it opens.')

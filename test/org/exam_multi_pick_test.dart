@@ -5,6 +5,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/exams/exam_all.dart' show NewExamPlace;
+import 'package:flutter_education_app/features/exams/hub/create/exam_create_logic.dart' show CreateStep;
 import 'package:flutter_education_app/features/exams/hub/create/exam_create_wizard.dart';
 import 'package:flutter_education_app/features/exams/paper/exam_setup.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +36,7 @@ void main() {
   testWidgets('ticking a second and a third course keeps the first', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1400, 1800));
     final theme = ThemeConfigProvider(api: ApiClient());
-    await tester.pumpWidget(ThemeConfigScope(provider: theme, child: MaterialApp(theme: theme.materialTheme(dark: false), home: ExamCreateWizard(placesLoader: _places, templatesLoader: _templates))));
+    await tester.pumpWidget(ThemeConfigScope(provider: theme, child: MaterialApp(theme: theme.materialTheme(dark: false), home: ExamCreateWizard(initialStep: CreateStep.where, placesLoader: _places, templatesLoader: _templates))));
     await tester.pumpAndSettle();
     for (final id in [7, 8, 9]) {
       await tester.tap(find.byKey(ValueKey('create.place.$id.null')));

@@ -44,6 +44,9 @@ import 'package:flutter_education_app/features/exams/hub/result/exam_result_shee
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_widgets.dart';
 import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart' show KeyFixCandidate;
 import 'package:flutter_education_app/features/exams/hub/result/key_fix_sheet.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_open.dart' show openExamWorkspace;
+import 'package:flutter_education_app/features/exams/workspace/ws_state.dart' show WsTab;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/features/exams/exam_links.dart' show loadExamLinks;
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart';
 import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show ResultCourseFilter;
@@ -52,7 +55,10 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import '../../exam_run_control.dart';
 import '../tea_sections.dart';
 
-Future<void> openExamGetResult(BuildContext context, {required int examId, required String title, int? courseId}) async {
+/// An exam's results: its page on the results tab (going back to it when a flow of that page ends here), or this screen
+/// while `exam.workspace` is off and for who may only read one course of it ([manages] false).
+Future<void> openExamGetResult(BuildContext context, {required int examId, required String title, int? courseId, bool manages = true}) async {
+  if (manages && examWorkspaceOn()) return openExamWorkspace(context, examId: examId, tab: WsTab.results, reuse: true);
   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamGetResultScreen(examId: examId, title: title, courseId: courseId)));
 }
 

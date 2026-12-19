@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_api.dart';
+import '../support/xw_strings.dart';
 import '../ui/layout_harness.dart';
 
 Map<String, dynamic> _exam(int id, String title, {String status = 'published', bool paper = false}) => {
@@ -23,6 +24,7 @@ Map<String, dynamic> _exam(int id, String title, {String status = 'published', b
     };
 
 void main() {
+  setUpAll(loadXwSidecars);
   setUp(() {
     AppConfig.lang = 'en';
     SharedPreferences.setMockInitialValues({});
@@ -49,7 +51,7 @@ void main() {
     await frames(tester);
     expect(counts, [2]);
     expect(find.text('CS101 Quiz 1 (online)'), findsOneWidget);
-    expect(find.text('Paper exam — sat in class'), findsOneWidget);
+    expect(find.text('On paper · in class'), findsOneWidget);
   });
 
   testWidgets('student: no engine exams (or the engine not routed) reports 0', (tester) async {

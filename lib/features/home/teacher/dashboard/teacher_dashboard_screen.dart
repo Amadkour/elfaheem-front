@@ -6,6 +6,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/attention/attention_service.dart' show AttentionTabs;
 import 'package:flutter_education_app/design/app_shell.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredExamsList;
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/features/calendar/schedule_page.dart';
 import 'package:flutter_education_app/features/calendar/schedule_store.dart';
 import 'package:flutter_education_app/features/messaging/notification/notifications_provider.dart';
@@ -110,6 +112,15 @@ class _State extends State<TeacherDashboardScreen> {
         glyph: 'courses',
       ),
       DashboardItem(
+        Icons.fact_check_outlined,
+        Icons.fact_check_rounded,
+        'exams',
+        null,
+        deferredExamsList(asTab: true),
+        attentionKeys: const [AttentionTabs.exams], // engine to-do items + live exams (server TABS `exams`)
+        glyph: 'exam',
+      ),
+      DashboardItem(
         Icons.calendar_month_outlined,
         Icons.calendar_month_rounded,
         'my_schedule',
@@ -123,6 +134,7 @@ class _State extends State<TeacherDashboardScreen> {
         'analysis',
         provider.init,
         const TeacherAnalyticsHubScreen(),
+        mobileGroup: ShellMobileGroup.more, // on the phone bar it folds into المزيد with حسابي
         glyph: 'chart',
       ),
       DashboardItem(
@@ -136,7 +148,7 @@ class _State extends State<TeacherDashboardScreen> {
         glyph: 'grid',
       ),
     ]);
-    dashboardItems.removeWhere((e)=>Helpers.AppConfig.disableList.contains('teacher_tab_${e.label}'));
+    dashboardItems.removeWhere((e) => Helpers.AppConfig.disableList.contains('teacher_tab_${e.label}') || (e.label == 'exams' && !examWorkspaceOn()));
 
   }
 

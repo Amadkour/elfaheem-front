@@ -14,15 +14,19 @@ import 'package:flutter_education_app/features/admin/admin_common.dart' show asI
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
 import 'package:flutter_education_app/features/exams/exam_engine_api.dart';
 import 'package:flutter_education_app/features/exams/legacy/student/sc_exam_widgets.dart';
-import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
-import 'package:flutter_education_app/features/exams/exam_result_screen.dart' deferred as exam_result;
 import 'package:flutter_education_app/features/exams/exam_pause_parts.dart' show examListPause, examPausedLine;
-import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText, examOpensAt, examOpensText, examStartBlockText;
-import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
+import 'package:flutter_education_app/features/exams/exam_taking.dart' show examCodeText, examOpensAt, examOpensText;
 import 'package:flutter_education_app/features/exams/offline/offline_exam_screen.dart';
 import 'package:flutter_education_app/features/exams/offline/offline_exam_service.dart';
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show examSharedCoursesOn, parseSharedInfo;
 import 'package:flutter_education_app/features/exams/shared/exam_shared_parts.dart' show SharedExamChip, showSharedCoursesSheet;
+import 'package:flutter_education_app/features/exams/student_v2/stu_exam_open.dart';
+import 'package:flutter_education_app/features/exams/student_v2/stu_exams_logic.dart';
+import 'package:flutter_education_app/features/exams/student_v2/stu_exams_view.dart';
+import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn, xw;
+
+export 'package:flutter_education_app/features/exams/student_v2/stu_exam_open.dart' show ExamPasscodeSheet;
+export 'package:flutter_education_app/features/exams/student_v2/stu_exams_logic.dart' show engineExamStartable;
 
 /// Plain-values card for one engine exam (under the layout harness).
 class EngineExamCard extends StatelessWidget {
@@ -137,11 +141,6 @@ class EngineExamCard extends StatelessWidget {
   }
 }
 
-/// Whether the list offers a start (or a new attempt) of [exam] now: the server's `can_start`, never on paper, never
-/// before the window opens (an older server without `start_block` said can_start true there).
-bool engineExamStartable(Map<String, dynamic> exam, {DateTime? now}) =>
-    exam['can_start'] == true && exam['paper_only'] != true && examOpensAt(exam, now: now) == null;
-
 /// The calm line a paper-only exam shows instead of a Start button.
 String get paperExamLine => t('اختبار ورقي — يُؤدّى في الفصل', 'Paper exam — sat in class');
 
@@ -199,44 +198,55 @@ class _EngineExamsSectionState extends State<EngineExamsSection> {
     }
   }
 
-  Future<void> _open(Map<String, dynamic> exam) async {
-    final results = asMapList(exam['results']);
-    if (exam['offline'] == true) {
-      final begun = await offlineSittingFor(asInt(exam['id']));       // begun offline on this phone: continue there
-      if (!mounted) return;
-      if (begun != null) {
-        await openOfflineExam(context, begun);
-        if (mounted) await _load();
-        return;
-      }
-    }
-    if (exam['paper_only'] != true && (engineExamStartable(exam) || exam['open_attempt_id'] != null)) {
-      String? passcode;
-      if (exam['has_passcode'] == true && exam['open_attempt_id'] == null) {
-        passcode = await _askPasscode();
-        if (passcode == null || !mounted) return;
-      }
-      if (!await loadDeferredShown('exam_taking', exam_taking.loadLibrary) || !mounted) return;
-      await exam_taking.openEngineExam(context, exam, passcode: passcode);
-      if (mounted) await _load();
-      return;
-    }
-    if (results.isNotEmpty && mounted) {
-      if (!await loadDeferredShown('exam_result', exam_result.loadLibrary) || !mounted) return;
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => exam_result.ExamResultScreen(result: results.last, examTitle: '${exam['title'] ?? ''}')));
-      return;
-    }
-    // nothing to open yet: say why (when it opens, no attempt left, ended) — never a silent tap
-    showAppNotice(examStartBlockText(exam) ?? t('هذا الاختبار غير متاح الآن', 'This exam is not available now'));
+  Future<void> _open(Map<String, dynamic> exam, {bool result = false}) async {
+    if (await openStudentExamItem(context, exam, result: result) && mounted) await _load();
   }
 
-  Future<String?> _askPasscode() => showAppSheet<String>(context, (_) => const ExamPasscodeSheet());
+  Future<void> _check(StuExam e) async {
+    if (await checkStudentDevice(context, examId: e.id, brief: e.brief) && mounted) await _load();
+  }
+
+  Future<void> _download(StuExam e) async {
+    final p = await OfflineExamSync.instance.warmExam(e.raw!);
+    if (!mounted) return;
+    if (p == null) {
+      showAppNotice(xw('xw_p8_download_failed'), error: true);
+      return;
+    }
+    setState(() => _saved.add(p.examId));
+  }
 
   @override
   Widget build(BuildContext context) {
     const gap = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.xs);
     if (_offline) return Padding(padding: gap, child: OfflineExamsList(courseId: widget.courseId, shrinkWrap: true));
     if (_hidden || _items == null) return const SizedBox.shrink();
+    if (examWorkspaceOn()) {
+      // the redesign (S01): the same cards as the student's Exams tab, without the course filter
+      return AppAreaScope(
+        area: AppArea.exam,
+        child: Padding(
+          padding: gap,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Semantics(header: true, child: Text(t('اختبارات الدورة', 'Course exams'), style: AppType.section(context)))),
+              AppRefreshAction(onRefresh: _load, always: true, size: AppIconSize.md),
+            ]),
+            AppSpace.gapXs,
+            StuExamsView(
+              exams: mergeStuExams(_items!),
+              now: AppTime.now(),
+              filter: false,
+              saved: _saved,
+              onOpen: (e) => _open(e.raw!),
+              onResult: (e) => _open(e.raw!, result: true),
+              onCheck: _check,
+              onDownload: offlineExamsSupported ? _download : null,
+            ),
+          ]),
+        ),
+      );
+    }
     return AppAreaScope(
       area: AppArea.exam,
       child: Padding(
@@ -257,45 +267,4 @@ class _EngineExamsSectionState extends State<EngineExamsSection> {
       ),
     );
   }
-}
-
-/// The code the teacher gave for a protected exam. Pops the code, or null when it is closed.
-class ExamPasscodeSheet extends StatefulWidget {
-  const ExamPasscodeSheet({super.key});
-
-  @override
-  State<ExamPasscodeSheet> createState() => _ExamPasscodeSheetState();
-}
-
-class _ExamPasscodeSheetState extends State<ExamPasscodeSheet> {
-  final _code = TextEditingController();
-
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
-  }
-
-  void _done() {
-    final v = _code.text.trim();
-    if (v.isNotEmpty) Navigator.pop(context, v);
-  }
-
-  @override
-  Widget build(BuildContext context) => AppSheetContent(title: t('رمز الدخول', 'Passcode'), children: [
-        AppField(
-          key: const ValueKey('exam.passcode'),
-          controller: _code,
-          autofocus: true,
-          obscureText: true,
-          label: t('أدخل الرمز الذي أعطاه المعلم', 'Enter the code your teacher gave'),
-          onSubmitted: (_) => _done(),
-        ),
-        AppSpace.gapMd,
-        ListenableBuilder(
-          listenable: _code,
-          builder: (_, _) => AppButton.primary(
-              key: const ValueKey('exam.passcode.ok'), label: t('متابعة', 'Continue'), expand: true, onPressed: _code.text.trim().isEmpty ? null : _done),
-        ),
-      ]);
 }
