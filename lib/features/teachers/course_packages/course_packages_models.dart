@@ -94,6 +94,25 @@ class CourseBrief {
   String get grade => _lang(gradeAr, gradeEn);
   bool get isClosed => bookingClosed || state == 'closed';
 
+  /// This course with its booking opened or closed (the server's [state] when it sent one).
+  CourseBrief withBooking(bool closed, {String state = ''}) => CourseBrief(
+        id: id,
+        nameAr: nameAr,
+        nameEn: nameEn,
+        subjectAr: subjectAr,
+        subjectEn: subjectEn,
+        gradeAr: gradeAr,
+        gradeEn: gradeEn,
+        imageUrl: imageUrl,
+        modes: modes,
+        places: places,
+        state: state.isNotEmpty ? state : (closed ? 'closed' : (isPublished ? 'open' : 'draft')),
+        isPublished: isPublished,
+        bookingClosed: closed,
+        sellsByPackage: sellsByPackage,
+        currency: currency,
+      );
+
   /// The places a package of [mode] may use (in person only).
   List<String> placesFor(String mode) => mode == 'in_person' ? (places.isEmpty ? const ['center'] : places) : const [];
 }

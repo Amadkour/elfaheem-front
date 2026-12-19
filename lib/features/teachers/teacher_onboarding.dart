@@ -35,6 +35,9 @@ import 'package:flutter_education_app/features/quran/quran_api.dart' show kQuran
 import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart' show QuranTeacherHubPage;
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox;
+import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show MyProfileScreen;
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
+import 'package:flutter_education_app/features/teachers/course_packages/my_courses_section.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teacher_dashboard.dart' show TeacherDashboardPage;
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show TeacherProfilePage;
@@ -65,7 +68,8 @@ class TeacherHubPage extends StatefulWidget {
 class _TeacherHubPageState extends State<TeacherHubPage> {
   late final TeachersApi _api = widget.api ?? TeachersApi();
   TeacherProfile? _profile;
-  List<TeacherPackage>? _packages;
+  List<CourseWithPackages> _courses = const [];
+  final _coursesKey = GlobalKey<MyCoursesSectionState>();
   bool _loading = true;
   String? _error;
 
@@ -82,20 +86,12 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
     });
     try {
       final p = await _api.myProfile();
-      List<TeacherPackage>? pk;
-      if (p.approved && !packagesOff()) {
-        try {
-          pk = await _api.myPackages();
-        } catch (e) {
-          showAppNotice(teachersErrorText(e), error: true);
-        }
-      }
       if (!mounted) return;
       setState(() {
         _profile = p;
-        _packages = pk;
         _loading = false;
       });
+      unawaited(_coursesKey.currentState?.reload());
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -124,7 +120,7 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
   @override
   Widget build(BuildContext context) {
     final p = _profile;
-    final pk = _packages ?? const <TeacherPackage>[];
+    final linked = [for (final c in _courses) ...c.packages];
     final List<Widget> body;
     if (teacherOnboardingOff()) {
       body = [
@@ -141,7 +137,6 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
     } else if (p == null) {
       body = [_loading ? const AppListSkeleton(items: 4) : AppCard(child: AppErrorState(message: _error, onRetry: _load))];
     } else {
-      final locked = !p.approved;
       body = [
         TeacherStatusCard(
           profile: p,
@@ -152,26 +147,14 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
           main: [
             if (!packagesOff())
               AppCard(
-                child: locked
-                    ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Text(t('باقاتي', 'My packages'), style: AppType.section(context)),
-                        AppEmpty(
-                          key: ValueKey('teacher.hub.packages_locked.${p.status}'),
-                          icon: Icons.lock_outline_rounded,
-                          title: t('تُفتح الباقات بعد اعتماد ملفك', 'Packages open once your profile is approved'),
-                          message: teacherPackagesLockedText(p.status),
-                        ),
-                      ])
-                    : MyPackagesSection(
-                        api: _api,
-                        packages: pk,
-                        subjects: teacherPackageSubjects(p),
-                        recurrenceSlot: widget.recurrenceSlot,
-                        onChanged: _load,
-                        // "New package" sits in the hero while there are packages (Tea2Teach hub)
-                        newButton: false,
-                        heading: t('باقاتي', 'My packages'),
-                      ),
+                child: MyCoursesSection(
+                  key: _coursesKey,
+                  api: _api,
+                  recurrenceSlot: widget.recurrenceSlot,
+                  onLoaded: (l) {
+                    if (mounted) setState(() => _courses = l);
+                  },
+                ),
               ),
           ],
           aside: [
@@ -181,27 +164,15 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
         ),
       ];
     }
-    final seats = pk.fold<int>(0, (n, x) => n + x.seatsTaken);
-    final waiting = pk.fold<int>(0, (n, x) => n + x.waitlistCount);
+    final seats = linked.fold<int>(0, (n, x) => n + x.seatsTaken);
+    final waiting = linked.fold<int>(0, (n, x) => n + x.waitlistCount);
     return T2HeroPage(
-      title: t('ملفي كمعلم وباقاتي', 'My teacher profile and packages'),
+      title: t('الملف الشخصي', 'Profile'),
       onRefresh: _load,
       hero: TeaHero(
-        kicker: t('ملفي كمعلم وباقاتي', 'My teacher profile and packages'),
+        kicker: t('الملف الشخصي', 'Profile'),
         title: t('ملفك يظهر في صفحة «المعلمين» للطلاب', 'Your profile shows on the Teachers page for students'),
         subtitle: t('يجدك الطلاب بالمادة، ويحجزون باقاتك مباشرة.', 'Students find you by subject and book your packages directly.'),
-        // the one filled button above the fold (Tea2Teach hub); an empty list keeps its own
-        primary: p != null && p.approved && !packagesOff() && pk.isNotEmpty
-            ? AppButton.hot(
-                key: const ValueKey('package.new'),
-                label: t('باقة جديدة', 'New package'),
-                icon: Icons.add_rounded,
-                onPressed: () async {
-                  final r = await openPackageWizard(context, api: _api, subjects: teacherPackageSubjects(p), recurrenceSlot: widget.recurrenceSlot);
-                  if (r != null && mounted) unawaited(_load());
-                },
-              )
-            : null,
         phoneGhosts: true,
         ghosts: [
           if (p != null && p.exists && !p.pending)
@@ -209,19 +180,12 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
         ],
         stats: p == null || !p.exists || packagesOff()
             ? const []
-            : p.approved
-                ? [
-                    (value: appNumber(pk.length), label: t('باقات', 'Packages')),
-                    (value: appNumber(seats), label: t('طالب حجز', 'Students booked')),
-                    if (p.rating != null && p.reviewsCount > 0) (value: appNumber(p.rating!, decimals: 1), label: t('تقييم الباقات', 'Rating')),
-                    (value: appNumber(waiting), label: t('في قائمة الانتظار', 'On the waiting list')),
-                  ]
-                : [
-                    (value: '–', label: t('باقات', 'Packages')),
-                    (value: '–', label: t('طالب حجز', 'Students booked')),
-                    (value: appNumber(p.subjects.length), label: t('مواد', 'Subjects')),
-                    (value: teacherStatusLabel(p.status), label: t('حالة الملف', 'Profile state')),
-                  ],
+            : [
+                (value: appNumber(linked.length), label: t('باقات', 'Packages')),
+                (value: appNumber(seats), label: t('طالب حجز', 'Students booked')),
+                if (p.approved && p.rating != null && p.reviewsCount > 0) (value: appNumber(p.rating!, decimals: 1), label: t('تقييم الباقات', 'Rating')),
+                if (p.approved) (value: appNumber(waiting), label: t('في قائمة الانتظار', 'On the waiting list')) else (value: teacherStatusLabel(p.status), label: t('حالة الملف', 'Profile state')),
+              ],
       ),
       children: body,
     );
@@ -284,9 +248,18 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
           tone: AppAreaScope.of(context).tone,
           title: t('شاهد ملفي كما يراه الطالب', 'See my profile as a student does'),
           trailing: go,
-          last: true,
           onTap: () => _push('/teachers/${p.userId}', TeacherProfilePage(teacherId: p.userId)),
         ),
+      TeaRow(
+        key: const ValueKey('teacher.hub.mypage'),
+        icon: Icons.person_outline_rounded,
+        tone: AppAreaScope.of(context).tone,
+        title: t('صفحتي كما يراها الطلاب', 'My page as students see it'),
+        subtitle: t('نبذتك وصورتك وما تعرضه', 'Your bio, photo and what you show'),
+        trailing: go,
+        last: true,
+        onTap: () => _push('/profile/me', const MyProfileScreen()),
+      ),
     ];
   }
 }

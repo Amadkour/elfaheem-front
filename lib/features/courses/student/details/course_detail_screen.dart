@@ -30,6 +30,8 @@ import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/attendance/attendance_course_entry.dart';
 import 'package:flutter_education_app/features/attendance/student_ui/student_attend_page.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_packages_section.dart';
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show packagesOff;
 import 'package:flutter_education_app/features/courses/course_space/course_bookmark_api.dart' show CourseBookmarkStep;
 import 'package:flutter_education_app/features/courses/course_space/course_material_open.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_lesson_panel.dart' show SubjectLessonTab;
@@ -102,6 +104,12 @@ void _openRecommendedCourse(BuildContext context, CourseSummary summary) {
 /// course details (enrolled state, price, etc). Shared by the enroll button
 /// and by the payment-status banner's "send it again" action.
 Future<void> _openEnrollment(BuildContext context, CourseModel course) async {
+  // a course sold by package is never paid for directly: its packages are the way in (existing package booking flow)
+  if (course.sellsByPackage) {
+    await openCoursePackages(context, course, title: AppConfig.lang == 'ar' ? (course.titleAr ?? course.titleEn) : (course.titleEn ?? course.titleAr));
+    if (context.mounted) await context.read<CourseDetailProvider>().refresh();
+    return;
+  }
   // a guest: the login sheet, and this course's checkout opens again right after the sign-in (D-1324)
   if (!GuestGuard.ensure(context,
       reasonKey: 'guest_reason_enroll', intent: PendingIntent(kind: PendingIntentKind.bookCourse, id: course.id))) {
@@ -577,6 +585,8 @@ class _CoursePageState extends State<_CoursePage> {
 
     // ── spotlight ──────────────────────────────────────────────────────────
     final spotlight = <Widget>[
+      // a course with packages shows them (the way in for one sold by package); the section hides when it has none
+      if (!c.isEnrolled && !archived && courseId != null && !packagesOff()) CoursePackagesSection(key: ValueKey('course.packages.$courseId'), courseId: courseId),
       // the plan ends within a week, or has ended: one calm line (D-210)
       if (accessBannerText(c.access) != null) CourseAccessBanner(access: c.access),
       CourseArchiveSpot(hub: _hub, onOpenTab: (id) => _openTab(p, id)),
@@ -977,7 +987,8 @@ class _CoursePageState extends State<_CoursePage> {
       if (_quranRefusal != null) CourseBookingRefusal(text: _quranRefusal!),
       if (mode == EnrollBarMode.pending || mode == EnrollBarMode.support) CourseAccessNote(mode: mode, access: c.access),
       // the course's own subscription stays one tap away when the subject is booked by month
-      if (bookable && canEnroll && !free)
+      if (c.sellsByPackage && courseBookingNote(c) != null) CourseBookingRefusal(text: courseBookingNote(c)!),
+      if (bookable && canEnroll && !free && !c.sellsByPackage)
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: AppButton.ghost(label: 'bk_join_course_instead'.tr, onPressed: () => _openEnrollment(context, c)),
@@ -989,6 +1000,11 @@ class _CoursePageState extends State<_CoursePage> {
     if (mine == null && bookable) {
       primary = 'bk_book_cta'.tr;
       onPrimary = () => _openBooking(c, title);
+    } else if (mine == null && canEnroll && entry == null && c.sellsByPackage) {
+      if (courseBookingNote(c) == null) {
+        primary = gt('اختر باقة', 'Choose a package');
+        onPrimary = () => _openEnrollment(context, c);
+      }
     } else if (mine == null && canEnroll && entry == null) {
       primary = mode == EnrollBarMode.renew
           ? 'course_renew_btn'.tr
@@ -1025,7 +1041,7 @@ class _CoursePageState extends State<_CoursePage> {
       steps: steps,
       price: bookable ? bkMoney(from, _bkOptions?.currency) : null,
       priceNote: bookable ? 'bk_per_month'.tr : null,
-      priceBlock: bookable || free || !canEnroll ? null : CoursePriceBlock(course: c),
+      priceBlock: bookable || (free && !c.sellsByPackage) || !canEnroll ? null : CoursePriceBlock(course: c),
       primaryLabel: primary,
       onPrimary: onPrimary,
       notes: notes,

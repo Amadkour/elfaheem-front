@@ -18,6 +18,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teacher_dashboard.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
@@ -175,13 +176,13 @@ void main() {
     await _render(tester, 'dashboard_empty', () => _dashboard(TeacherDashboardBody(data: const TeacherDashboard(), onNew: () {})));
   });
 
-  testWidgets('wizard steps', (tester) async {
-    void save({required bool publish}) {}
-    await _render(tester, 'wizard_cover', () => PackageWizardForm(draft: PackageDraft.of(_pkg()), package: _pkg(), onSave: save, initialStep: PackageStep.cover));
-    await _render(tester, 'wizard_outline', () => PackageWizardForm(draft: PackageDraft.of(_pkg()), package: _pkg(), onSave: save, initialStep: PackageStep.outline));
+  testWidgets('wizard form', (tester) async {
+    const course = CourseBrief(id: 1, nameAr: 'دورة', nameEn: 'Course', modes: ['live', 'recorded', 'in_person'], places: ['center', 'home']);
+    await _render(tester, 'wizard_new', () => PackageWizardForm(draft: PackageDraft(), course: course, onSave: () {}));
+    await _render(tester, 'wizard_more', () => PackageWizardForm(draft: PackageDraft.of(_pkg()), package: _pkg(), course: course, moreOpen: true, onSave: () {}));
     final rejected = _pkg(review: 'rejected', reason: _reason);
-    await _render(tester, 'wizard_rejected', () => PackageWizardForm(draft: PackageDraft.of(rejected), package: rejected, subjects: const ['tajweed'], onSave: save, initialStep: PackageStep.price));
+    await _render(tester, 'wizard_rejected', () => PackageWizardForm(draft: PackageDraft.of(rejected), package: rejected, course: course, onSave: () {}));
     final waiting = _pkg(status: 'published', review: 'approved', pending: {'price': 500.0});
-    await _render(tester, 'wizard_changes_waiting', () => PackageWizardForm(draft: PackageDraft.of(waiting), package: waiting, subjects: const ['tajweed'], onSave: save, initialStep: PackageStep.basics));
+    await _render(tester, 'wizard_changes_waiting', () => PackageWizardForm(draft: PackageDraft.of(waiting), package: waiting, course: course, onSave: () {}));
   });
 }
