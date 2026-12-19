@@ -553,7 +553,7 @@ class _MoreMenu extends StatelessWidget {
 // ─────────────────────────────── KPIs ───────────────────────────────
 
 class ExamKpi {
-  const ExamKpi(this.label, this.value, {this.hint});
+  const ExamKpi(this.label, this.value, {this.hint, this.tone});
   final String label;
 
   /// Already formatted (`appNumber`, a percentage, «١٤٫٢»).
@@ -561,6 +561,9 @@ class ExamKpi {
 
   /// A small line under the label («من ٢٠»).
   final String? hint;
+
+  /// The figure's ink (T06: green for what is done, orange for what waits); null = the text ink.
+  final KitTone? tone;
 }
 
 /// Equal tiles in one row, even on a phone (DESIGN §T06 / F-18); four on a phone go 2 × 2.
@@ -619,7 +622,7 @@ class _KpiTile extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
             child: Text(kpi.value,
-                maxLines: 1, style: (phone ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(color: c.textDark)),
+                maxLines: 1, style: (phone ? AppType.figure(context) : AppType.figureLarge(context)).copyWith(color: kpi.tone == null ? c.textDark : appInkOn(context, kpi.tone!.ink, c.cardBg))),
           ),
           const SizedBox(height: AppSpace.xxs),
           Text(kpi.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
@@ -651,7 +654,11 @@ class AnswerPair extends StatefulWidget {
     this.toneWord,
     this.initialView = AnswerPairView.both,
     this.phoneToggle = true,
+    this.answerBody,
   });
+
+  /// Drawn instead of the answer's plain text (T06: the grader's evidence highlighted in the student's words).
+  final Widget? answerBody;
 
   /// The student's answer as text (choice answers with their option letter, «(ج) ٨»); '' = unanswered.
   final String answer;
@@ -774,8 +781,11 @@ class _Box extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: AppSpace.xxs),
-        Text(empty ? xw(isModel ? 'xw_pair_no_model' : 'xw_pair_no_answer') : body,
-            style: AppType.body(context).copyWith(color: empty ? c.textMedium : c.textDark)),
+        if (!isModel && !empty && w.answerBody != null)
+          w.answerBody!
+        else
+          Text(empty ? xw(isModel ? 'xw_pair_no_model' : 'xw_pair_no_answer') : body,
+              style: AppType.body(context).copyWith(color: empty ? c.textMedium : c.textDark)),
       ]),
     );
   }
