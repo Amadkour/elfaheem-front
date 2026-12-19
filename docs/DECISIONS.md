@@ -6642,3 +6642,18 @@ The server's decisions are `../back/docs/DECISIONS.md` D-2760 – D-2779; the fu
 - One stop / open button (`ExamRunControlButton`) over close / reopen; reopening asks «هل تعزل الطلاب السابقين؟» (two cards, none pre-selected) and a new round moves the earlier students to the archive. Get Result shows the current round; the archive picks rounds / 24 h periods and can merge several; export is the current round only unless the archive selection is exported.
 - Pause (`exam.pause`) freezes the student's clock and covers the paper; rounds are behind `exam.rounds` (off: no bar, no archive).
 - Integration: the F3 slot `ExamGetResultScreen.runControl` keeps its hook but defaults to F2's button; `openProctorReport` callers pass `currentRound`. Contract snapshots and feature keys regenerated from the back worktree.
+
+## D-2850 (2026-12-19) — One exam, one page: every entry leads to the workspace · accepted
+
+- While `exam.workspace` is on, the Exams list and the exam's page replace the hub, All exams, the course's exams page, Get Result and the hub's correction entry. Notices, e-mail links, to-do rows and the wizard open the right tab through `ws_open.dart`; an exam already open is brought forward instead of opened twice. With the switch off nothing changed: the old screens answer.
+- The classic page of a course and its question bank stay one quiet link away at the end of the list when a course is picked (bulk tools of the old page that have no place in the new list).
+- Staff of a course the exam was only linked to cannot read the exam (`GET /exams/{id}` is 403): they keep today's results page, so `GET …/board` needs no `course_id`.
+
+## D-2851 (2026-12-19) — The wizard asks how the exam is taken first · accepted
+
+- The four cards of t02 are step one. An online exam is the mockup's five steps and ends on «مراجعة وإرسال»; a paper exam keeps its sheet steps (layout, copies, students), because a printed exam cannot be made without them, so its step count is longer than the mockup's.
+- Several courses together can only be sat online; the paper cards say so instead of failing at the end.
+
+## D-2852 (2026-12-19) — "Printed" is a fact the server keeps · accepted
+
+- Printing, making the answer sheets and e-mailing them from the deliver screen or the paper sheet post `POST /exams/{id}/printed`; the stepper and the paper "now" card read `settings.paper_printed`. A failed post never blocks the print.

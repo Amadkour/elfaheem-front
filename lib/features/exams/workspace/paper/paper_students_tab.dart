@@ -1,6 +1,6 @@
 // The paper exam's الطلاب tab (T13): the roster of printed copies beside the side card «الطباعة والتسليم». It owns its
 // loading (the print plan and the board, `AppListSkeleton` meanwhile, `AppErrorState` with «أعد المحاولة»), reads no
-// provider, and sends everything the server could refuse through the frame (`ws.openSheet`). P9 mounts it for a paper
+// provider, and sends everything the server could refuse through the frame (`ws.openSheet`). The registry mounts it for a paper
 // exam; the now card and the side card are exported so the frame can place them (`PaperStageNow`, `PaperStageSide`).
 //
 // No pause / extend anywhere here: a paper exam has none (the guards say so), only the quiet note.

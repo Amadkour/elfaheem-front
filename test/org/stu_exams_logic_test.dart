@@ -78,5 +78,13 @@ void main() {
     final g = StuExamGroups.of(all, DateTime.utc(2026, 12, 19));
     expect(g.open.length + g.upcoming.length + g.finished.length, items.length);
     expect(g.open, isNotEmpty);
+    final e = all.firstWhere((e) => e.seat.isNotEmpty);
+    expect((e.courseName('ar'), e.courseName('en'), e.teacher, e.seat, e.rooms), ('الرياضيات', 'Maths', 'Mona', '15', 'القاعة 4'));
+  });
+
+  test('the place comes from the timetable slot when the row has none', () {
+    final slot = ExamSlot({'id': 1, 'starts_at': '2026-12-20T09:00:00', 'seat': 4, 'rooms': [{'name': 'B'}]});
+    expect((StuExam(raw: const {'id': 1, 'rooms': [], 'seat': null}, slot: slot).rooms, StuExam(raw: const {'id': 1}, slot: slot).seat), ('B', '4'));
+    expect(const StuExam(raw: {'id': 1}).courseName('ar'), '');
   });
 }

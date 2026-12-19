@@ -28,6 +28,14 @@ bool engineExamStartable(Map<String, dynamic> exam, {DateTime? now}) =>
 
 enum StuExamGroup { open, upcoming, finished }
 
+String _courseName(Map<String, dynamic> raw, String lang) {
+  final c = asMap(raw['course']);
+  final ar = '${c['name_ar'] ?? ''}'.trim(), en = '${c['name_en'] ?? ''}'.trim();
+  return lang == 'ar' ? (ar.isNotEmpty ? ar : en) : (en.isNotEmpty ? en : ar);
+}
+
+String _rooms(Map<String, dynamic> raw) => [for (final r in asMapList(raw['rooms'])) if ('${r['name'] ?? ''}'.trim().isNotEmpty) '${r['name']}'.trim()].join('، ');
+
 /// One exam of the organization's published timetable the student sits.
 class ExamSlot {
   ExamSlot(this.raw);
@@ -37,15 +45,10 @@ class ExamSlot {
   DateTime? get start => examParseUtc(raw['starts_at']);
   DateTime? get end => examParseUtc(raw['ends_at']);
 
-  String courseName(String lang) {
-    final c = asMap(raw['course']);
-    final ar = '${c['name_ar'] ?? ''}'.trim(), en = '${c['name_en'] ?? ''}'.trim();
-    return lang == 'ar' ? (ar.isNotEmpty ? ar : en) : (en.isNotEmpty ? en : ar);
-  }
+  String courseName(String lang) => _courseName(raw, lang);
+  String get rooms => _rooms(raw);
 
-  String get rooms => [for (final r in asMapList(raw['rooms'])) if ('${r['name'] ?? ''}'.trim().isNotEmpty) '${r['name']}'.trim()].join('، ');
-
-  /// The seat, once the server names it (it does not yet).
+  /// The seat, when the timetable names one.
   String get seat => '${raw['seat'] ?? raw['seat_number'] ?? ''}'.trim();
 
   static List<ExamSlot> parse(Object? reply) =>
@@ -69,6 +72,20 @@ class StuExam {
   int? get courseId {
     final v = engine ? (_r.containsKey('my_course_id') ? _r['my_course_id'] : _r['course_id']) : slot!.raw['course_id'];
     return v == null ? null : asInt(v);
+  }
+
+  /// The course, the teacher, the seat and the rooms as the exam's own row names them (D-2847); '' on an older server: the
+  /// course and the teacher then come from the caller's courses, the place from the timetable slot.
+  String courseName(String lang) => _courseName(_r, lang);
+  String get teacher => '${_r['teacher_name'] ?? ''}'.trim();
+  String get seat {
+    final s = '${_r['seat'] ?? ''}'.trim();
+    return s.isNotEmpty ? s : slot?.seat ?? '';
+  }
+
+  String get rooms {
+    final s = _rooms(_r);
+    return s.isNotEmpty ? s : slot?.rooms ?? '';
   }
 
   bool get paper => _r['paper_only'] == true;

@@ -71,7 +71,13 @@ class _StuExamsViewState extends State<StuExamsView> {
   int? _course;
   static const _outside = -1;
 
-  StuCourse? _courseOf(StuExam e) => widget.filter && e.courseId != null ? widget.courses[e.courseId] : null;
+  /// The exam's own row names its course and teacher; [StuExamsView.courses] fills what an older server leaves out.
+  StuCourse? _courseOf(StuExam e) {
+    if (!widget.filter || e.courseId == null) return null;
+    final mine = widget.courses[e.courseId], name = e.courseName(AppConfig.lang);
+    final title = name.isNotEmpty ? name : mine?.title ?? '', teacher = e.teacher.isNotEmpty ? e.teacher : mine?.teacher ?? '';
+    return title.isEmpty && teacher.isEmpty ? null : (title: title, teacher: teacher);
+  }
 
   List<StuExam> get _shown => switch (_course) {
         null => widget.exams,
@@ -81,9 +87,9 @@ class _StuExamsViewState extends State<StuExamsView> {
 
   Widget? _filterField() {
     if (!widget.filter) return null;
-    final ids = {for (final e in widget.exams) if (e.courseId != null && widget.courses.containsKey(e.courseId)) e.courseId!};
+    final names = {for (final e in widget.exams) if ((_courseOf(e)?.title ?? '').isNotEmpty) e.courseId!: _courseOf(e)!.title};
     final outside = widget.exams.any((e) => e.courseId == null);
-    if (ids.length + (outside ? 1 : 0) < 2) return null;
+    if (names.length + (outside ? 1 : 0) < 2) return null;
     DropdownMenuItem<int?> item(int? v, String text) =>
         DropdownMenuItem(value: v, child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis));
     return SizedBox(
@@ -94,7 +100,7 @@ class _StuExamsViewState extends State<StuExamsView> {
         decoration: InputDecoration(hintText: xw('xw_p8_all_courses'), isDense: true),
         items: [
           item(null, xw('xw_p8_all_courses')),
-          for (final id in ids) item(id, widget.courses[id]!.title),
+          for (final MapEntry(key: id, value: name) in names.entries) item(id, name),
           if (outside) item(_outside, xw('xw_p8_other')),
         ],
         onChanged: (v) => setState(() => _course = v),

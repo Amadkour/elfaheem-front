@@ -1,5 +1,5 @@
 // The tab slot contract of the exam workspace (exams redesign P0): P3 – P8 build their tabs and sheets against
-// [ExamWsContext] without the frame; P3's `frame/ws_page.dart` makes the real context and P9 mounts the bodies.
+// [ExamWsContext] without the frame; `frame/ws_page.dart` makes the real context and `frame/ws_registry.dart` mounts the bodies.
 //
 //   class MyTab extends WsTabBody {
 //     const MyTab();
@@ -120,8 +120,8 @@ class ExamWsContext {
   /// The clock decisions use (tests pin it); null = now.
   final DateTime? now;
 
-  /// The roster (`GET …/board`) the frame reads for a draft and a scheduled exam only (the live board owns its own):
-  /// null while it loads, in the other stages, or when it failed ([boardError] then says why).
+  /// The roster (`GET …/board`) the frame reads for a draft and a scheduled exam, and the live tab's shared one
+  /// while it runs: null while it loads, in the other stages, or when it failed ([boardError] then says why).
   final ExamBoard? board;
   final String? boardError;
 

@@ -178,15 +178,13 @@ class StuUpcomingCard extends StatelessWidget {
             ? stuWhen(opens, now)
             : xw(onPaper && exam.endsAt != null ? 'xw_p8_on_now' : 'xw_p8_date_later');
     final whenText = Text(when, style: AppType.bodyStrong(context).copyWith(color: appInkOn(context, tone.ink, c.cardBg)));
-    final slot = exam.slot;
-    final place = slot == null
-        ? ''
-        : stuDots([
-            if (slot.rooms.isNotEmpty)
-              // a bare number gets its word; a named room («القاعة ٣», "Lab B") already has it
-              RegExp(r'^[\d٠-٩]+\S?$').hasMatch(slot.rooms) ? xwFill('xw_p8_room', {'room': appDigits(slot.rooms)}) : appDigits(slot.rooms),
-            if (slot.seat.isNotEmpty) xwFill('xw_p8_seat', {'seat': appDigits(slot.seat)}),
-          ]);
+    final rooms = exam.rooms, seat = exam.seat;
+    final place = stuDots([
+      if (rooms.isNotEmpty)
+        // a bare number gets its word; a named room («القاعة ٣», "Lab B") already has it
+        RegExp(r'^[\d٠-٩]+\S?$').hasMatch(rooms) ? xwFill('xw_p8_room', {'room': appDigits(rooms)}) : appDigits(rooms),
+      if (seat.isNotEmpty) xwFill('xw_p8_seat', {'seat': appDigits(seat)}),
+    ]);
     final who = stuDots([course?.title ?? '', course?.teacher ?? '']);
     final chips = <Widget>[
       if (onPaper) AppChip(label: xw('xw_p8_paper_class')),

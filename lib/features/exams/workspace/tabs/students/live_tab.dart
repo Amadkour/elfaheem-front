@@ -1,5 +1,5 @@
 // The الطلاب tab while an exam runs (T05), while it is paused (T05b), and after it (who sat) — exams redesign P4.
-// [LiveStudentsTab] is the tab body (P9 mounts it for every stage but draft / scheduled / paper); [LiveStudentsView] is
+// [LiveStudentsTab] is the tab body (mounted for every stage but draft / scheduled / paper); [LiveStudentsView] is
 // the same from plain values. The board is `LiveBoard`, shared with the control bar.
 library;
 
