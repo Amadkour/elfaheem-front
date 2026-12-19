@@ -72,7 +72,10 @@ class _LiveStudentsState extends State<_LiveStudents> {
 
   Future<void> _remind(BoardRow r) async {
     final out = await (widget.api ?? ExamWsApi()).remind(ws.examId, RemindWho.notStarted, studentIds: [r.studentId]);
-    if (!out.ok) return showAppNotice(out.status == 429 ? xw('xw_p4_remind_wait') : wsErrorText(out), error: true);
+    if (!out.ok) {
+      showAppNotice(out.status == 429 ? xw('xw_p4_remind_wait') : wsErrorText(out), error: true);
+      return;
+    }
     showAppNotice(xw(RemindOutcome.fromJson(out.map).sent > 0 ? 'xw_p4_reminded' : 'xw_p4_remind_none'));
   }
 

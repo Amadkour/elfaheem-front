@@ -116,18 +116,19 @@ class WsSideRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppTouch.min),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-        child: Row(children: [
+        child: LayoutBuilder(builder: (context, box) => Row(children: [
           if (icon != null) ...[AppIconBox(icon: icon!, tone: c.kit.primaryTone, size: AppTouch.min - AppSpace.sm), AppSpace.gapSm],
-          Expanded(flex: 3, child: Text(label, style: AppType.body(context).copyWith(color: c.textMedium))),
+          Expanded(child: Text(label, style: AppType.body(context).copyWith(color: c.textMedium))),
           AppSpace.gapSm,
-          Flexible(
-            flex: 2,
+          // its own width, so it ends at the card's edge; never more than half of the row
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
             child: trailing ??
                 Text(value,
                     textAlign: TextAlign.end,
                     style: AppType.bodyStrong(context).copyWith(color: onTap == null ? c.textDark : appInkOn(context, c.primary, c.cardBg))),
           ),
-        ]),
+        ])),
       ),
     );
     return onTap == null ? row : InkWell(onTap: onTap, borderRadius: AppRadius.chipAll, child: row);

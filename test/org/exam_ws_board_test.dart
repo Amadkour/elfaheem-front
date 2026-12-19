@@ -128,6 +128,14 @@ void main() {
       }
     }
 
+    /// Real async (Dio) and frames, in turns: a call may follow an answer.
+    Future<void> net(WidgetTester t) async {
+      for (var i = 0; i < 6; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await settle(t);
+      }
+    }
+
     Future<BuildContext> host(WidgetTester t, {Widget child = const SizedBox()}) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(1360, 2400);
@@ -162,8 +170,7 @@ void main() {
       await settle(t);
       expect(sent, isEmpty);
       await t.tap(find.byKey(const ValueKey('xw.p4.pause.ok')));
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await settle(t);
+      await net(t);
       expect(sent.single.$1, 'POST /exams/7/pause');
       expect(ws.log, ['refresh']);
       sent.clear();
@@ -172,8 +179,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('xw.p4.end.submit')));
       await settle(t);
       await t.tap(find.byKey(const ValueKey('xw.p4.end.ok')));
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await settle(t);
+      await net(t);
       expect(sent.single.$1, 'POST /exams/7/close');
       expect(sent.single.$2, {'submit_open': true});
       await finish(t);
@@ -200,8 +206,7 @@ void main() {
       await t.tap(find.text('انقطع الاتصال'));
       await settle(t);
       await t.tap(find.byKey(const ValueKey('xw.p4.act.ok')));
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await settle(t);
+      await net(t);
       expect(await done, isTrue);
       expect(sent.single.$2, {'minutes': 10, 'reason': 'انقطع الاتصال'});
       await finish(t);
@@ -211,8 +216,7 @@ void main() {
       final ws = ExamWsContext.fake(raw: xwExam(), now: xwNow);
       await host(t,
           child: Builder(builder: (c) => Column(children: [LiveControlBar(ws: ws), const LiveStudentsTab().build(c, ws)])));
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await settle(t);
+      await net(t);
       expect(api.calls.where((c) => c.path.endsWith('/board')).length, 1);
       expect(find.text('سارة محمود'), findsOneWidget);
       expect(find.text('٢٢:١٤'), findsOneWidget);

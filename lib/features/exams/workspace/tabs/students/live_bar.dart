@@ -169,7 +169,7 @@ class LiveControlBarView extends StatelessWidget {
         final phone = box.maxWidth < kWsPhoneBelow;
         final b = buttons(phone: true);
         // the two quiet controls share a line when their words fit, the end takes its own
-        final pair = !paused && box.maxWidth >= AppWidth.chip * 2 - AppSpace.xl && MediaQuery.textScalerOf(context).scale(1) < 1.2;
+        final pair = box.maxWidth >= AppWidth.chip * 2 - AppSpace.xl && MediaQuery.textScalerOf(context).scale(1) < 1.2;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           clock,
           AppSpace.gapMd,
@@ -182,7 +182,7 @@ class LiveControlBarView extends StatelessWidget {
           if (!readOnly) ...[
             AppSpace.gapMd,
             if (phone && pair) ...[
-              Row(children: [Expanded(child: b[0]), AppSpace.gapSm, Expanded(child: b[1])]),
+              Row(children: [Expanded(flex: paused ? 6 : 1, child: b[0]), AppSpace.gapSm, Expanded(flex: paused ? 5 : 1, child: b[1])]),
               AppSpace.gapSm,
               b[2],
             ] else if (phone)

@@ -350,8 +350,8 @@ class _AttemptCard extends StatelessWidget {
         if (chips.isNotEmpty) ...[AppSpace.gapSm, Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: chips)],
         if (actions) ...[
           AppSpace.gapSm,
-          Wrap(alignment: WrapAlignment.spaceBetween, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          LayoutBuilder(builder: (context, box) {
+            final main = [
               if (decide)
                 AppButton.primary(
                     key: ValueKey('xw.p4.rep.unlock.${i.attemptId}'),
@@ -363,9 +363,11 @@ class _AttemptCard extends StatelessWidget {
                 AppButton.secondary(label: xw('xw_p4_details'), icon: Icons.manage_search_rounded, size: AppButtonSize.sm, onPressed: onOpen),
               if (proctorOpenAttempt(i)) quiet(AttemptAction.extra),
               quiet(AttemptAction.retry),
-            ]),
-            AppButton.danger(label: xw('xw_p4_void'), size: AppButtonSize.sm, onPressed: () => onAction(AttemptAction.cancel)),
-          ]),
+            ];
+            final cancel = AppButton.danger(label: xw('xw_p4_void'), size: AppButtonSize.sm, onPressed: () => onAction(AttemptAction.cancel));
+            if (box.maxWidth < kWsPhoneBelow) return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [...main, cancel]);
+            return Row(children: [Expanded(child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: main)), AppSpace.gapXs, cancel]);
+          }),
         ],
       ]),
     );
