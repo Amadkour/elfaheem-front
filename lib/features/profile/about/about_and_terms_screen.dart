@@ -24,6 +24,7 @@ import 'package:flutter_education_app/features/guest/sa_hero_page.dart';
 import 'package:flutter_education_app/design/app_area.dart' show AppArea;
 import 'dart:math' as math;
 
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
@@ -539,7 +540,7 @@ class _AboutScreenState extends State<AboutScreen> {
       textDirection: Helpers.pageDirection,
       child: BasePage(
         key: const ValueKey('about'),
-        appBar: ScreenAppBar(title: 'about_us'.tr, showBack: Navigator.of(context).canPop()),
+        appBar: ScreenAppBar(title: t('عن التطبيق', 'About the app'), showBack: Navigator.of(context).canPop()),
         child: SafeArea(
           // the area hero: the app's name, its tagline, the logo and the version pills; the body is white cards under it
           child: ListenableBuilder(

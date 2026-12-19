@@ -236,7 +236,7 @@ class StudentLinkCodeView extends StatelessWidget {
             ]),
     );
     return SdHeroList(
-      hero: AppHero(title: 'sd_link_title'.tr, subtitle: 'sd_link_sub'.tr, icon: Icons.family_restroom_rounded),
+      hero: AppHero(title: 'sd_profile_parent_link'.tr, subtitle: 'sd_link_sub'.tr, icon: Icons.family_restroom_rounded),
       width: AppWidth.form,
       children: [card, const SizedBox(height: AppSpace.md), linked],
     );

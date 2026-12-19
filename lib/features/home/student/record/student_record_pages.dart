@@ -508,7 +508,7 @@ class _StudentMoneyPageState extends State<StudentMoneyPage> {
           onPressed: _busy ? null : _statement,
         ),
         pageKey: 'student_payments',
-        title: 'md_p7_payments_subscriptions'.tr,
+        title: 'sd_profile_payments'.tr,
         tabs: [AppTabItem('md_sec_payments'.tr), AppTabItem('md_sec_subscriptions'.tr), AppTabItem('w3_tab_left'.tr)],
         builder: (context, tab, me) => switch (tab) {
           0 => EntityListPage<PaymentRow>(

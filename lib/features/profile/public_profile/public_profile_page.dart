@@ -233,7 +233,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
               onField: (k, v) => _save(fields: {k: v}),
               onEdit: _edit,
               onShare: share,
-              onAccount: () => Navigator.of(context).pushNamed('/profile'),
+              onAccount: _edit,
               onDocuments: _documents(),
             ),
     );
@@ -259,7 +259,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                 T3PublicLinksCard(
                   link: m.link != null && m.live ? m.link : null,
                   onDocuments: _documents(),
-                  onAccount: () => Navigator.of(context).pushNamed('/profile'),
+                  onAccount: _edit,
                 ),
               ]),
       );
@@ -482,7 +482,7 @@ class ProfileOwnerPanel extends StatelessWidget {
             if (onDocuments != null)
               AppButton.ghost(label: t('الوثائق والشهادات', 'Documents & credentials'), icon: Icons.badge_rounded, onPressed: onDocuments, size: AppButtonSize.sm),
             if (onAccount != null)
-              AppButton.ghost(label: t('الحساب والإعدادات', 'Account & settings'), icon: Icons.settings_rounded, onPressed: onAccount, size: AppButtonSize.sm),
+              AppButton.ghost(label: t('تعديل الحساب', 'Edit account'), icon: Icons.manage_accounts_rounded, onPressed: onAccount, size: AppButtonSize.sm),
           ]),
         ]),
       ),
