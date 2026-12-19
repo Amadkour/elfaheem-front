@@ -59,12 +59,12 @@ Future<void> _end(WidgetTester tester) async {
 }
 
 void main() {
-  setUpAll(loadXwSidecars);
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
     mockRequestPlugins();
     translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
+    loadXwSidecars();
   });
   setUp(() => AppConfig.lang = 'en');
 
