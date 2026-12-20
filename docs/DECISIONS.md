@@ -6676,3 +6676,7 @@ The server's decisions are `../back/docs/DECISIONS.md` D-2760 – D-2779; the fu
 
 - `landing/src/theme/ActiveTheme.astro`: a `theme-default.json` of `{"_brand_only": true, "_meta_light", "_meta_dark"}` turns D-949 off for that product: no theme is painted or fetched, and `brand.css` alone colours the page. NextBrain keeps D-949 (its file has no flag).
 - Why: Alfaheem's active app theme is an old preset (#D4FEFD / #24B1B1) that the app's own kit does not read but the landing painted over the reference design.
+
+## D-2857 (2026-12-20) — The landing writes the product's digits · accepted
+
+- The persona pages format every number, in the page and in the browser script, with `personas.ts` `locale` (and `moneyLocale` for prices), passed as `data-locale` / `data-money-locale`. NextBrain keeps Latin digits (`ar-u-nu-latn`, `ar-EG-u-nu-latn`); Alfaheem writes Arabic-Indic digits like its design.
