@@ -89,6 +89,53 @@
   --k-ok-ink: #107a70;
   --k-sky-tint: #e0f0ff;
   --k-sky-ink: #0f5ca8;
+
+  /* tokens the upstream landing added after 2026-12-03 (A-013): white / black, the hero shadow, the chip tint on
+     the dark bands, and the design's illustration colours (subject pastels, book covers, role accents, status inks) */
+  --k-on-dark-gold: #ffb98a;
+  --k-shadow-deep: #000a24;
+  --k-white: #ffffff;
+  --k-black: #000000;
+  --il-cover-green-deep: #0c6b55;
+  --il-ok-ink-fixed: #107a70;
+  --il-cover-blue-deep: #135f9a;
+  --il-cover-green: #19c29b;
+  --il-violet-tint-dark: #2f2846;
+  --il-live-dot: #3ee08f;
+  --il-coral-tint-dark: #44292b;
+  --il-sun-tint-dark: #463e26;
+  --il-cover-violet-deep: #4a28b8;
+  --il-violet: #7a4df0;
+  --il-cover-amber-deep: #7a4f10;
+  --il-sun-ink: #7a5200;
+  --il-teacher-accent-dark: #9983d9;
+  --il-violet-ink-dark: #a181f4;
+  --il-cover-rose-deep: #a81e5e;
+  --il-coral-ink: #b23a2e;
+  --il-cover-amber: #b7791f;
+  --il-book-blue-edge: #c4d9e8;
+  --il-wood-shadow: #5a3714;
+  --il-wood-dark: #c59a63;
+  --il-wood: #cda470;
+  --il-wood-light: #d6b384;
+  --il-book-cream-edge: #d8cfb8;
+  --il-book-pink-edge: #dcc8cf;
+  --il-ok-tint-fixed: #dff6f4;
+  --il-book-blue: #e0f0ff;
+  --il-rose-soft: #e99a9a;
+  --il-teacher-tint-fixed: #e9e4f7;
+  --il-violet-tint: #ece5ff;
+  --il-book-blue-hi: #eef7ff;
+  --il-coral-ink-dark: #f46f75;
+  --il-paper-warm: #f6eadb;
+  --il-book-cream: #f6eee3;
+  --il-book-cream-hi: #faf6f0;
+  --il-paper: #fcfcf7;
+  --il-cover-rose: #ff5fa2;
+  --il-coral-tint: #ffe3e0;
+  --il-book-pink: #ffe3ef;
+  --il-book-pink-hi: #fff0f6;
+  --il-sun-tint: #fff4cc;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -121,4 +168,16 @@
     --k-track: #1a2a44;
     --k-band: #000a1f;
   }
+}
+
+/* 3. type (Alfaheem A-013): the reference design's faces, Noto Naskh Arabic for every Arabic word and Aref Ruqaa for
+   the handwritten notebook title, self-hosted in public/fonts (OFL). `:root:root` beats global.css's IBM Plex default;
+   English keeps Inter (global.css's `:root[lang='en']` comes later with the same weight). */
+@font-face { font-family: 'Noto Naskh Arabic'; font-weight: 400; font-display: swap; src: url('/fonts/noto-naskh-arabic-400.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Naskh Arabic'; font-weight: 500; font-display: swap; src: url('/fonts/noto-naskh-arabic-500.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Naskh Arabic'; font-weight: 600; font-display: swap; src: url('/fonts/noto-naskh-arabic-600.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Naskh Arabic'; font-weight: 700 900; font-display: swap; src: url('/fonts/noto-naskh-arabic-700.woff2') format('woff2'); }
+@font-face { font-family: 'Aref Ruqaa'; font-weight: 400 900; font-display: swap; src: url('/fonts/aref-ruqaa-700.woff2') format('woff2'); }
+:root:root {
+  --font: 'Noto Naskh Arabic', 'Inter', system-ui, serif;
 }

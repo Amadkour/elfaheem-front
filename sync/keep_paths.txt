@@ -128,3 +128,11 @@ landing/src/components/GoogleTag.astro
 lib/features/payments/ads/ads_conversion.dart
 lib/features/payments/ads/ads_gtag_web.dart
 lib/features/payments/ads/ads_gtag_stub.dart
+
+# A-013: the landing's own faces (Noto Naskh Arabic, Aref Ruqaa; OFL), declared in brand.css
+landing/public/fonts/noto-naskh-arabic-400.woff2
+landing/public/fonts/noto-naskh-arabic-500.woff2
+landing/public/fonts/noto-naskh-arabic-600.woff2
+landing/public/fonts/noto-naskh-arabic-700.woff2
+landing/public/fonts/aref-ruqaa-700.woff2
+landing/public/fonts/OFL-NotoNaskhArabic.txt

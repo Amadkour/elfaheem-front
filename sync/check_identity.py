@@ -181,6 +181,29 @@ def inline_override_entries(bad: list[str]) -> None:
                 bad.append(f'sync/inline_strings_alfaheem.json: {rel}: {nb!r}: NextBrain no longer has this text')
 
 
+def landing_tokens(bad: list[str]) -> None:
+    """A-013: landing/src/styles/brand.css is Alfaheem's (keep-list), so a colour token NextBrain's landing starts using
+    never arrives by sync. Every `var(--x)` the landing reads must be defined in its CSS or by theme-runtime.js;
+    an undefined one silently falls back (dark text on the navy hero, see-through course cards)."""
+    src = ROOT / 'landing' / 'src'
+    if not src.is_dir():
+        return
+    used: dict[str, str] = {}
+    defined: set[str] = set()
+    for f in sorted(src.rglob('*')):
+        if f.suffix not in ('.css', '.astro', '.js', '.ts') or not f.is_file():
+            continue
+        t = f.read_text(encoding='utf-8')
+        for m in re.finditer(r'var\((--[a-z0-9-]+)\s*([,)])', t):
+            if m.group(2) == ')':           # a var() with its own fallback is not a gap
+                used.setdefault(m.group(1), f.relative_to(ROOT).as_posix())
+        defined |= set(re.findall(r'(--[a-z0-9-]+)\s*:', t))
+        defined |= set(re.findall(r"['\"](--[a-z0-9-]+)['\"]", t))
+    for k, where in sorted(used.items()):
+        if k not in defined:
+            bad.append(f'{where}: the landing reads {k}, which no landing CSS defines (add it to landing/src/styles/brand.css, A-013)')
+
+
 def main() -> int:
     rules = allow_rules()
     used = [0] * len(rules)
@@ -216,6 +239,7 @@ def main() -> int:
     inline_override_entries(bad)
     bad.extend(missing_hooks(_read_lf))
     bad.extend(landing_leftovers(_read_lf, all_files))
+    landing_tokens(bad)
     keep, brand = listed('keep_paths.txt'), listed('brand_assets.txt')
     images = [f for f in all_files if IMAGE.search(f) and not re.match(r'^(test|docs)/', f)]
     try:
