@@ -6,6 +6,8 @@
 //   2. before the first paint: the theme cached by an earlier visit (localStorage) replaces it;
 //   3. then the live theme (GET /api/v1/theme/web, same origin; PUBLIC_LANDING_API_BASE on another host) replaces it
 //      again and is cached. Any failure keeps what is on screen.
+// A product whose landing keeps its brand file's colours (D-2856) bakes {"_brand_only": true, "_meta_light", "_meta_dark"}
+// as theme-default.json: then no theme is painted or fetched, and brand.css alone colours the page.
 import runtime from './theme-runtime.js?raw';
 import colors from './theme-default.json';
 
@@ -14,7 +16,10 @@ const themeCss = new Function(`${runtime}\nreturn themeCss;`)() as (c: Record<st
   light: string;
   dark: string;
 };
-const baked = themeCss(colors as Record<string, unknown>);
+const brandOnly = (colors as Record<string, unknown>)._brand_only === true;
+const baked = brandOnly
+  ? { css: '', light: String((colors as Record<string, unknown>)._meta_light), dark: String((colors as Record<string, unknown>)._meta_dark) }
+  : themeCss(colors as Record<string, unknown>);
 const url = `${import.meta.env.PUBLIC_LANDING_API_BASE ?? ''}/api/api/v1/theme/web`;
 // the comment lines are dropped from the inlined copy (whole-line comments only: no code is touched)
 const lines = runtime.split(String.fromCharCode(10)).filter((l: string) => !l.trim().startsWith('//'));
@@ -23,5 +28,5 @@ const boot = `${lines.join(String.fromCharCode(10))}\nthemeBoot(${JSON.stringify
 
 <meta name="theme-color" content={baked.light} media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content={baked.dark} media="(prefers-color-scheme: dark)" />
-<style id="active-theme" is:inline set:html={baked.css} />
-<script is:inline set:html={boot} />
+{!brandOnly && <style id="active-theme" is:inline set:html={baked.css} />}
+{!brandOnly && <script is:inline set:html={boot} />}

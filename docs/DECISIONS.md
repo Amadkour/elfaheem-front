@@ -6671,3 +6671,8 @@ The server's decisions are `../back/docs/DECISIONS.md` D-2760 – D-2779; the fu
 ## D-2855 (2026-12-20) — Mailed links come from one helper · accepted
 
 - Back `helpers/web_links.py` builds every web-app link in e-mails and notifications. Without `FLUTTER_APP_URL` it uses `PUBLIC_WEB_URL` + `/app`, never localhost (NextBrain's server has no `FLUTTER_APP_URL`, so answer keys were mailed with a localhost link).
+
+## D-2856 (2026-12-20) — A product's landing may keep its brand file's colours · accepted
+
+- `landing/src/theme/ActiveTheme.astro`: a `theme-default.json` of `{"_brand_only": true, "_meta_light", "_meta_dark"}` turns D-949 off for that product: no theme is painted or fetched, and `brand.css` alone colours the page. NextBrain keeps D-949 (its file has no flag).
+- Why: Alfaheem's active app theme is an old preset (#D4FEFD / #24B1B1) that the app's own kit does not read but the landing painted over the reference design.
