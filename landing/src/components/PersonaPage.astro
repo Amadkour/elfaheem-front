@@ -152,6 +152,8 @@ const dictForScript = {
     <main
       id="pp-main"
       data-lang={lang}
+      data-locale={t.locale}
+      data-money-locale={(t as { moneyLocale?: string }).moneyLocale}
       data-who={who}
       data-api={API}
       data-demand={DEMAND_API}
@@ -642,7 +644,7 @@ const dictForScript = {
                         transform="rotate(-90 28 28)"
                       />
                       <text x="28" y="33" text-anchor="middle" class="pp-ringt">
-                        4/4
+                        {fmt.format(4)}/{fmt.format(4)}
                       </text>
                     </svg>
                   </div>

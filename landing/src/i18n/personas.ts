@@ -199,7 +199,8 @@ const arPersona = {
 
 export const arP = {
   dir: 'rtl',
-  locale: 'ar-u-nu-latn',
+  locale: 'ar-u-nu-arab', // the design's Arabic-Indic digits (A-013)
+  moneyLocale: 'ar-SA-u-nu-arab',
   name: 'الفهيم',
   skip: 'انتقل إلى المحتوى',
   home: 'الصفحة الرئيسية',

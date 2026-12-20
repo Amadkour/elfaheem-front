@@ -43,7 +43,8 @@ function init(root: HTMLElement) {
   const demandUrl = root.dataset.demand || '';
   const { getJson, blocked } = makeApi(root.dataset.api || '');
   const demandApi = makeApi('');
-  const fmt = new Intl.NumberFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en');
+  // the product's digits (D-2857): personas.ts `locale` / `moneyLocale`, so a product may write Arabic-Indic digits
+  const fmt = new Intl.NumberFormat(root.dataset.locale || (lang === 'ar' ? 'ar-u-nu-latn' : 'en'));
   const plural = new Intl.PluralRules(lang);
   const dict = JSON.parse(root.dataset.dict || '{}') as {
     courses: Plural;
@@ -317,7 +318,7 @@ function init(root: HTMLElement) {
   const money = (n: unknown, cur?: string | null) => {
     if (typeof n !== 'number' || !isFinite(n) || n <= 0) return '';
     try {
-      return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en', {
+      return new Intl.NumberFormat(lang === 'ar' ? root.dataset.moneyLocale || 'ar-EG-u-nu-latn' : 'en', {
         style: 'currency',
         currency: cur || 'EGP',
         maximumFractionDigits: 0,

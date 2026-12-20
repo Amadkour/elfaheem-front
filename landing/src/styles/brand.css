@@ -181,3 +181,23 @@
 :root:root {
   --font: 'Noto Naskh Arabic', 'Inter', system-ui, serif;
 }
+
+/* 4. the chosen persona card (A-013): the reference design's moving gradient, the role colour into its warm partner
+   (parent #0B8FB8 -> amber #E89B00), drifting under Reduce motion only when allowed. */
+:root .pp .pp-pcard--parent[aria-current='page'] {
+  background: linear-gradient(120deg, #0b8fb8 0%, #0b8fb8 40%, #e89b00 75%, #0b8fb8 100%);
+  background-size: 220% 220%;
+  border-color: #0b8fb8;
+  box-shadow: 0 16px 30px -10px #0b8fb8;
+  animation: alfPcardShift 4s ease-in-out infinite;
+}
+:root .pp-pcard--parent .pp-pchk {
+  color: #0b8fb8;
+}
+@keyframes alfPcardShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .pp .pp-pcard--parent[aria-current='page'] { animation: none; }
+}
