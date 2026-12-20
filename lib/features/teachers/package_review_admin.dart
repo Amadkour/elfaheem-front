@@ -438,7 +438,8 @@ class PackageReviewCard extends StatelessWidget {
             Text(
               [
                 if (teacher.isNotEmpty) teacher,
-                teacherSubjectLabel(p.subject),
+                if (p.isLinked && (p.course?.name ?? '').isNotEmpty) p.course!.name,
+                ...packageSubjectParts(p, level: false),
                 if (when != null) AppTime.date(when).replaceAll(' ', ' '),
               ].join(' · '),
               maxLines: 2,
@@ -598,7 +599,7 @@ class PackageReviewDetail extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpace.xxs),
-          Text([if ((p.teacher?.name ?? '').isNotEmpty) p.teacher!.name, teacherSubjectLabel(p.subject)].join(' · '),
+          Text([if ((p.teacher?.name ?? '').isNotEmpty) p.teacher!.name, if (p.isLinked && (p.course?.name ?? '').isNotEmpty) p.course!.name, ...packageSubjectParts(p, level: false)].join(' · '),
               maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
           if ((it.reviewReason ?? '').isNotEmpty) ...[
             const SizedBox(height: AppSpace.sm),
@@ -632,8 +633,8 @@ class PackageReviewDetail extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             AppInfoRow(Icons.event_repeat_rounded, '${sessionsText(p.sessionsCount)} · ${minutesText(p.sessionMinutes)}'),
             if (it.durationWeeks != null) AppInfoRow(Icons.date_range_rounded, weeksText(it.durationWeeks!)),
-            AppInfoRow(Icons.signal_cellular_alt_rounded, packageLevelLabel(p.level)),
-            AppInfoRow(Icons.place_outlined, [packageDeliveryLabel(p.delivery), if ((p.location ?? '').isNotEmpty) p.location!].join(' · ')),
+            if (!p.isLinked) AppInfoRow(Icons.signal_cellular_alt_rounded, packageLevelLabel(p.level)),
+            AppInfoRow(Icons.place_outlined, [packageHowLabel(p), if ((p.location ?? '').isNotEmpty) p.location!].join(' · ')),
             if (p.startDate != null) AppInfoRow(Icons.event_rounded, packageStartsText(p.startDate!)),
             if (packageScheduleText(p.schedule, p.sessionsCount) != null) AppInfoRow(Icons.schedule_rounded, packageScheduleText(p.schedule, p.sessionsCount)!),
             AppInfoRow(Icons.event_seat_outlined, studentsText(p.maxStudents)),

@@ -35,7 +35,7 @@ import 'package:flutter_education_app/features/payments/points/points_api.dart' 
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_provider.dart';
 import 'package:flutter_education_app/features/teachers/package_review_admin.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kPackagesFeature, teachersErrorCode, teachersErrorText;
-import 'package:flutter_education_app/features/teachers/teachers_models.dart' show teacherSubjectLabel;
+import 'package:flutter_education_app/features/teachers/teachers_models.dart' show packageHowLabel, packageSubjectParts;
 import 'package:provider/provider.dart';
 
 import '../adm_hub.dart';
@@ -316,10 +316,10 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
       amount: p.isFree ? 'cm_pkg_free'.tr : packageFieldValue('price', p.finalPrice, currency: p.currency),
       facts: [
         ('ad6_teacher'.tr, p.teacher?.name ?? ''),
-        (packageFieldLabel('subject'), teacherSubjectLabel(p.subject)),
+        (packageFieldLabel('subject'), [if (p.isLinked && (p.course?.name ?? '').isNotEmpty) p.course!.name, ...packageSubjectParts(p, level: false)].join(' · ')),
         (packageFieldLabel('sessions_count'), packageFieldValue('sessions_count', p.sessionsCount)),
         (packageFieldLabel('session_minutes'), packageFieldValue('session_minutes', p.sessionMinutes)),
-        (packageFieldLabel('delivery'), packageFieldValue('delivery', p.delivery)),
+        (packageFieldLabel('delivery'), p.isLinked ? packageHowLabel(p) : packageFieldValue('delivery', p.delivery)),
         (packageFieldLabel('max_students'), packageFieldValue('max_students', p.maxStudents)),
       ],
       changes: [
