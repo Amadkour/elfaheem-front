@@ -104,6 +104,7 @@ import 'package:flutter_education_app/features/quran/quran_progress.dart' deferr
 import 'package:flutter_education_app/features/quran/quran_teacher_page.dart' deferred as quran_teacher;
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' deferred as self_learning;
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' deferred as teacher_discovery;
+import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' deferred as teacher_onboarding;
 import 'package:flutter_education_app/features/analytics/student/student_analytics_screen.dart' deferred as student_analytics;
 import 'package:flutter_education_app/features/live/meeting_links_page.dart' deferred as meeting_links;
 import 'package:flutter_education_app/features/rewards/my_rewards_page.dart' deferred as my_rewards;
@@ -742,6 +743,16 @@ Widget deferredStoreTab() => DeferredPage(id: 'store_tab', load: store_tab.loadL
 Widget deferredGamesTab() => DeferredPage(id: 'games_tab', load: games_tab.loadLibrary, builder: (_) => games_tab.GamesTab());
 Widget deferredQuranTab() => DeferredPage(id: 'quran_tab', load: quran_tab.loadLibrary, builder: (_) => quran_tab.QuranTab());
 Widget deferredNahwTab() => DeferredPage(id: 'nahw_tab', load: nahw_tab.loadLibrary, builder: (_) => nahw_tab.NahwTab());
+/// A teacher's one page in the app; [fallback] when they have none here (no approved card).
+Widget deferredTeacherPage(int teacherId, {Widget? fallback}) => DeferredPage(
+    id: 'teacher_page',
+    load: teacher_discovery.loadLibrary,
+    builder: (_) => teacher_discovery.TeacherProfilePage(teacherId: teacherId, fallback: fallback));
+
+/// The teacher's own profile: their courses, packages, what students see and the public link.
+Widget deferredTeacherHub() =>
+    DeferredPage(id: 'teacher_hub', load: teacher_onboarding.loadLibrary, builder: (_) => teacher_onboarding.TeacherHubPage());
+
 Widget deferredTeachersTab() =>
     DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.TeachersTab());
 /// A package's page: what the student sees before booking it, and its booking flow (join, hold, pay).

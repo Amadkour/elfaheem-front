@@ -46,6 +46,8 @@ import 'package:flutter_education_app/features/profile/public_profile/public_pro
 import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll, T2Scope;
 import 'package:flutter_education_app/features/profile/teacher/t3_public_panel.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredTeacherHub, deferredTeacherPage;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teacherOnboardingOff;
 
 /// True when the signed-in person is [username] (a confirmed name): their link opens the owner's page.
 bool _isMe(BuildContext context, String username) {
@@ -108,6 +110,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     if (fb != null && r != null && r.status != PublicProfileStatus.found) return fb;
     final p = r?.profile;
     final guest = !_signedIn;
+    // one page per teacher in the app: the shared link opens the same page the Teachers list does
+    if (!guest && p != null && p.isTeacher && p.hasTeacherCard && !teacherOnboardingOff()) return deferredTeacherPage(p.id);
     return SdArea(area: AppArea.me, child: BasePage(
       key: const ValueKey(kPublicLinkFeatureKey),
       enableFooterWidget: false,
@@ -157,10 +161,13 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   String? _error;
   bool _busy = false;
 
+  /// A teacher has ONE profile page, the hub; this screen's teacher layout stays for when the hub is switched off.
+  late final bool _hub = context.read<MyAuthProvider>().isTeacher && !teacherOnboardingOff();
+
   @override
   void initState() {
     super.initState();
-    _load();
+    if (!_hub) _load();
   }
 
   Future<void> _load() async {
@@ -206,6 +213,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_hub) return deferredTeacherHub();
     final m = _mine;
     final p = m?.profile;
     final share = m != null && m.live && m.username != null && p != null
@@ -302,6 +310,152 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     // a student's own page (Stu2Profile screen=public): the hero says what this page is ("how people with your link
     // see it"), with Edit profile and Share on it; the page as visitors see it, then the who-sees-what panel
     return StudentMyProfileFrame(onEdit: _edit, onShare: share, view: view);
+  }
+}
+
+/// «ظهور ملفي» on the teacher's profile hub: public or not, the link to share, and (folded) which sections show. Reads
+/// and writes GET / PUT /me/public-profile by itself, so the hub's own page never waits for it.
+class TeacherVisibilityCard extends StatefulWidget {
+  const TeacherVisibilityCard({super.key});
+
+  @override
+  State<TeacherVisibilityCard> createState() => _TeacherVisibilityCardState();
+}
+
+class _TeacherVisibilityCardState extends State<TeacherVisibilityCard> {
+  MyPublicProfile? _mine;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
+    try {
+      final m = await PublicProfileApi.mine();
+      if (mounted) setState(() => _mine = m);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiException.from(e).message);
+    }
+  }
+
+  Future<void> _save({bool? isPublic, Map<String, bool>? fields, bool? landingCard}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final m = await PublicProfileApi.save(isPublic: isPublic, fields: fields, landingCard: landingCard);
+      if (mounted && m != null) setState(() => _mine = m);
+    } catch (e) {
+      if (mounted) {
+        showAppError(context, e, text: ApiException.from(e).message, onRetry: () => _save(isPublic: isPublic, fields: fields, landingCard: landingCard));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _account() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EditAccountScreen(isTeacher: true)));
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = _mine;
+    if (m == null) {
+      return AppCard(child: _error == null ? const AppListSkeleton(items: 1, withAvatar: false, padding: EdgeInsets.zero) : AppErrorState(message: _error, onRetry: _load));
+    }
+    final name = m.profile?.name ?? '';
+    return TeacherVisibilityView(
+      mine: m,
+      busy: _busy,
+      onPublic: (v) => _save(isPublic: v),
+      onField: (k, v) => _save(fields: {k: v}),
+      onLandingCard: (v) => _save(landingCard: v),
+      onShare: m.live && m.username != null ? () => shareProfileLink(context, username: m.username!, name: name) : null,
+      onAccount: _account,
+    );
+  }
+}
+
+/// [TeacherVisibilityCard] with plain values.
+class TeacherVisibilityView extends StatefulWidget {
+  const TeacherVisibilityView({super.key, required this.mine, required this.onPublic, required this.onField, this.onLandingCard, this.onShare, this.onAccount, this.busy = false});
+
+  final MyPublicProfile mine;
+  final bool busy;
+  final ValueChanged<bool> onPublic;
+  final void Function(String key, bool value) onField;
+  final ValueChanged<bool>? onLandingCard;
+  final VoidCallback? onShare, onAccount;
+
+  @override
+  State<TeacherVisibilityView> createState() => _TeacherVisibilityViewState();
+}
+
+class _TeacherVisibilityViewState extends State<TeacherVisibilityView> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final m = widget.mine;
+    final busy = widget.busy;
+    return AppCard(
+      key: const ValueKey('teacher.visibility'),
+      title: t('ظهور ملفي ومشاركته', 'Who sees my profile'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        AppSwitchTile(
+          key: const ValueKey('teacher.visibility.public'),
+          icon: m.live ? Icons.public_rounded : Icons.lock_rounded,
+          title: t('رابط عام لملفي', 'A public link to my profile'),
+          subtitle: m.isPublic || m.blocked != null ? profilePublicStatus(m) : t('لا يفتح رابطك لأحد الآن.', 'Your link opens for nobody right now.'),
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          value: m.isPublic,
+          onChanged: busy ? null : widget.onPublic,
+        ),
+        if (m.live && m.link != null)
+          Text(m.link!.replaceFirst('https://', ''),
+              textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.primary)),
+        AppSpace.gapSm,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          if (widget.onShare != null)
+            AppButton.secondary(key: const ValueKey('teacher.visibility.share'), label: t('مشاركة الرابط', 'Share the link'), icon: Icons.ios_share_rounded, size: AppButtonSize.sm, onPressed: widget.onShare),
+          AppButton.ghost(
+            key: const ValueKey('teacher.visibility.sections'),
+            label: t('ما يظهر في ملفي', 'What my profile shows'),
+            icon: _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+            size: AppButtonSize.sm,
+            onPressed: () => setState(() => _open = !_open),
+          ),
+          if (widget.onAccount != null)
+            AppButton.ghost(label: t('الصورة واسم المستخدم', 'Photo and username'), icon: Icons.manage_accounts_rounded, size: AppButtonSize.sm, onPressed: widget.onAccount),
+        ]),
+        if (_open) ...[
+          for (final k in m.available)
+            if (k != 'stats' || !AppConfig.disableList.contains(kPublicStatsFeatureKey))
+              AppSwitchTile(
+                dense: true,
+                padding: EdgeInsets.zero,
+                title: profileSectionLabel(k),
+                value: m.fields[k] ?? false,
+                onChanged: busy ? null : (v) => widget.onField(k, v),
+              ),
+          if (m.landingCard != null)
+            AppSwitchTile(
+              dense: true,
+              padding: EdgeInsets.zero,
+              title: t('بطاقتي في الصفحة الرئيسية للموقع', 'My card on the website\'s home page'),
+              value: m.landingCard!,
+              onChanged: busy ? null : widget.onLandingCard,
+            ),
+        ],
+      ]),
+    );
   }
 }
 
@@ -497,9 +651,12 @@ Future<void> openPersonProfile(BuildContext context, TeacherProfileData teacher)
   final older = InstructorProfileScreen(teacher: teacher);
   final off = AppConfig.disableList.contains(kUsernameFeatureKey) || AppConfig.disableList.contains(kPublicLinkFeatureKey);
   final direct = name == null || off;
+  final Widget page = direct ? older : PublicProfileScreen(username: name, fallback: older);
+  // signed in: the same page the Teachers list opens (courses, packages, booking); a guest gets the public one
+  final inApp = teacher.id > 0 && !teacherOnboardingOff() && context.read<MyAuthProvider>().isAuthenticated;
   return Navigator.of(context).push(MaterialPageRoute(
-    settings: direct ? null : RouteSettings(name: '/@$name'),
-    builder: (_) => direct ? older : PublicProfileScreen(username: name, fallback: older),
+    settings: inApp ? RouteSettings(name: '/teachers/${teacher.id}') : (direct ? null : RouteSettings(name: '/@$name')),
+    builder: (_) => inApp ? deferredTeacherPage(teacher.id, fallback: page) : page,
   ));
 }
 

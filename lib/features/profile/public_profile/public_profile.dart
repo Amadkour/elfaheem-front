@@ -98,7 +98,15 @@ class PublicProfile {
     this.completedCourses = const [],
     this.reviews = const [],
     this.sections = const {},
+    this.hasTeacherCard = false,
+    this.teaches = const [],
   });
+
+  /// GET /teachers/{id} answers for this teacher: a signed-in visitor gets that page (courses, packages, booking).
+  final bool hasTeacherCard;
+
+  /// The subjects of a teacher's courses, Arabic and English.
+  final List<({String ar, String en})> teaches;
 
   /// What students wrote about a teacher, never who (empty when the teacher hides reviews).
   final List<AnonReview> reviews;
@@ -136,6 +144,7 @@ class PublicProfile {
   bool get isStudent => kind == 'student';
 
   String? specialization(String lang) {
+    if (teaches.isNotEmpty) return [for (final x in teaches) lang == 'ar' ? x.ar : x.en].join(lang == 'ar' ? '، ' : ', ');
     final ar = specializationAr, en = specializationEn;
     final v = lang == 'ar' ? (ar ?? en) : (en ?? ar);
     return (v == null || v.trim().isEmpty) ? headline : v;
@@ -184,6 +193,12 @@ class PublicProfile {
       completedCourses: [for (final c in _list(j['completed_courses'])) ?PublicCourseBrief.fromJson(c)],
       reviews: AnonReview.listFrom(j['reviews']),
       sections: _bools(j['sections']),
+      hasTeacherCard: j['teacher_card'] == true,
+      teaches: [
+        for (final x in _list(j['teaches']))
+          if (x is Map && (_pStr(x['name_ar']) ?? _pStr(x['name_en'])) != null)
+            (ar: (_pStr(x['name_ar']) ?? _pStr(x['name_en']))!, en: (_pStr(x['name_en']) ?? _pStr(x['name_ar']))!),
+      ],
     );
   }
 }

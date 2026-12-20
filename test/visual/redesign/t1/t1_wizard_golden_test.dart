@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
+import 'package:flutter_education_app/features/courses/course_setup_views.dart' show CourseSubjectField;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/redesign/t1_wizard_fakes.dart';
@@ -68,6 +69,15 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
   }
 
+  testWidgets('wizard new subject', (t) => render(t, 'subject_create', 0, create: true, after: (t) async {
+        await t.tap(find.byKey(const ValueKey('wizard.kind.subject')));
+        for (var k = 0; k < 4; k++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        t.widget<CourseSubjectField>(find.byKey(const ValueKey('wizard.subject'))).onSubject(
+            t.widget<CourseSubjectField>(find.byKey(const ValueKey('wizard.subject'))).subjects.first.id);
+        await t.pump(const Duration(milliseconds: 300));
+      }));
   testWidgets('wizard new basics', (t) => render(t, 'basics_create', 0, create: true, after: fill));
   Future<void> openMore(WidgetTester t) async {
     for (final m in WizardMore.values) {

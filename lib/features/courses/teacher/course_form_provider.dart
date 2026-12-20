@@ -394,10 +394,19 @@ class CourseFormProvider extends BaseProvider {
   /// An edit of a course that already has students: a change to or from a Quran program is refused.
   bool get programKindLocked => (_setupCourse?.studentsCount ?? 0) > 0;
 
+  int? _keptSubjectId;
+
   void setProgramKind(String kind) {
     final k = courseProgramKind(kind);
     if (k == programKind) return;
     if (programKindLocked && (k == 'quran' || programKind == 'quran')) return;
+    // only a study subject carries a subject: a course drops it, and going back brings it back
+    if (k == 'subject') {
+      subjectId ??= _keptSubjectId;
+    } else if (programKind == 'subject') {
+      _keptSubjectId = subjectId;
+      subjectId = null;
+    }
     programKind = k;
     _setupTouch();
   }

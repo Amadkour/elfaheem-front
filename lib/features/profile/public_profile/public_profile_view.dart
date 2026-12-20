@@ -157,7 +157,7 @@ class _ProfileBody extends StatelessWidget {
                     ),
                   ]),
                 )
-              : _CourseGrid(courses: p.courses, onOpen: onOpenCourse),
+              : PublicCourseGrid(courses: p.courses, onOpen: onOpenCourse),
         ),
       if (p.isStudent && learning != null) _LearningSection(learning: learning),
       if (p.isStudent && p.completedCourses.isNotEmpty)
@@ -533,8 +533,8 @@ class _LearningSection extends StatelessWidget {
   }
 }
 
-class _CourseGrid extends StatelessWidget {
-  const _CourseGrid({required this.courses, required this.onOpen});
+class PublicCourseGrid extends StatelessWidget {
+  const PublicCourseGrid({required this.courses, required this.onOpen});
 
   final List<CourseModel> courses;
   final void Function(CourseModel course) onOpen;

@@ -105,6 +105,22 @@ class CourseFormDraft extends ChangeNotifier {
   List<TextEditingController> get _listened =>
       [titleAr, titleEn, descAr, descEn, price, priceMonthly, priceSixMonths, hours, discountPercent, discountDays];
 
+  String _filledAr = '', _filledEn = '';
+
+  /// A subject was chosen: its name starts both titles. A title the teacher wrote is never replaced, only an empty one
+  /// or the name of the subject chosen before.
+  void fillTitles(String ar, String en) {
+    void put(TextEditingController c, String before, String name) {
+      final now = c.text.trim();
+      if (now.isEmpty || now == before) c.text = name;
+    }
+
+    put(titleAr, _filledAr, ar);
+    put(titleEn, _filledEn, en);
+    _filledAr = ar;
+    _filledEn = en;
+  }
+
   bool get hasBasics => titleAr.text.trim().isNotEmpty || titleEn.text.trim().isNotEmpty;
 
   /// Rebuild the screen after a flag changed.

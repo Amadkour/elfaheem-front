@@ -12,7 +12,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart' show PackageSeatRule, packageModeLabel, packagePlaceLabel;
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
-import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseModel;
 import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageArea, PackageHubInfo, TeacherFromPrice, packageHubBody, packagesPhoneOff, teacherFromPrice;
 import 'anon_reviews.dart';
 
@@ -221,6 +221,8 @@ class TeacherProfile {
     this.reviews = const [],
     this.verified = const [],
     this.documentsMissing = const [],
+    this.teaches = const [],
+    this.courses = const [],
   });
 
   /// No profile yet (GET /me/teacher-profile answered 404 `no_profile`): a fresh draft.
@@ -264,14 +266,41 @@ class TeacherProfile {
       from: teacherFromPrice(j),
       verified: verified,
       documentsMissing: [for (final m in _maps(j['documents_missing'])) TeacherMissingDoc.fromJson(m)],
+      teaches: [
+        for (final x in _maps(j['teaches']))
+          if (_str(x['name_ar']).isNotEmpty || _str(x['name_en']).isNotEmpty) (ar: _str(x['name_ar']), en: _str(x['name_en'])),
+      ],
+      courses: [for (final c in _maps(j['courses'])) ?_courseCard(c)],
     );
+  }
+
+  /// A catalogue card of the teacher's own course; one that does not parse is skipped, never failing the page.
+  static CourseModel? _courseCard(Map<String, dynamic> j) {
+    try {
+      return CourseModel.fromJson({...j}..remove('teacher'));
+    } catch (_) {
+      return null;
+    }
   }
 
   final int userId;
   final String name;
   final String? avatarUrl;
   final String? gender;
+
+  /// The specialties the platform verifies (Quran, grammar, ...); what the teacher teaches is [taughtNames].
   final List<String> subjects;
+
+  /// The subjects of the teacher's published courses, as the server reads them (empty from an older server).
+  final List<({String ar, String en})> teaches;
+
+  /// The teacher's published courses (only on GET /teachers/{id}).
+  final List<CourseModel> courses;
+
+  /// What this teacher teaches, in words: their courses' subjects, else the verified specialties.
+  List<String> get taughtNames => teaches.isEmpty
+      ? [for (final s in subjects) teacherSubjectLabel(s)]
+      : [for (final x in teaches) AppConfig.lang == 'ar' ? (x.ar.isEmpty ? x.en : x.ar) : (x.en.isEmpty ? x.ar : x.en)];
   final String bio, qualifications;
   final List<String> languages;
   final int yearsExperience;
@@ -403,14 +432,14 @@ class TeacherProfileDraft {
       p.approved &&
       (gender != p.gender ||
           qualifications.trim() != p.qualifications.trim() ||
-          ({...subjects}.length != {...p.subjects}.length || !subjects.every(p.subjects.contains)));
+          !subjects.every(p.subjects.contains)); // a dropped specialty claims nothing new: no review
 }
 
 /// The onboarding wizard's steps.
 enum TeacherStep { profile, subjects, documents, review }
 
 /// The first problem of one wizard step (null = the step may be left). Mirrors the server's `profile_incomplete`
-/// (name, gender, ≥ 1 subject, bio, ≥ 1 document) plus the ranges the fields allow.
+/// (name, gender, bio, ≥ 1 document) plus the ranges the fields allow.
 String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents = 0, List<TeacherMissingDoc> missing = const []}) {
   switch (step) {
     case TeacherStep.profile:
@@ -422,7 +451,6 @@ String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents
       if (d.yearsExperience < 0 || d.yearsExperience > 70) return _t('سنوات الخبرة من 0 إلى 70', 'Years of experience run from 0 to 70');
       return null;
     case TeacherStep.subjects:
-      if (d.subjects.isEmpty) return _t('اختر مادة واحدة على الأقل', 'Choose at least one subject');
       if (d.qualifications.trim().length > 2000) return _t('المؤهلات أطول من 2000 حرف', 'The qualifications are longer than 2000 characters');
       return null;
     case TeacherStep.documents:

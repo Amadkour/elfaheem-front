@@ -117,7 +117,7 @@ import 'package:flutter_education_app/features/courses/student/list/courses_list
 import 'package:flutter_education_app/features/home/student/all_teachers_page.dart';
 import 'package:flutter_education_app/features/home/student/dashboard/dashboard_screen.dart' show CalendarIcon, NotificationIcon, UserChipButton;
 import 'package:flutter_education_app/features/home/student/models.dart';
-import 'package:flutter_education_app/features/profile/course_instractor_profile.dart' show InstructorProfileScreen;
+import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show openPersonProfile;
 import 'package:flutter_education_app/features/home/student/component/search_bar_icon.dart';
 import 'package:flutter_education_app/design/quick_meeting_entry.dart';
 
@@ -1187,7 +1187,7 @@ class _MarketingFeeds extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(inset, AppSpace.md, inset, 0),
             child: HomeTeachersStrip(
               teachers: provider.instructors,
-              onOpen: (x) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InstructorProfileScreen(teacher: x.teacher!))),
+              onOpen: (x) => openPersonProfile(context, x.teacher!),
               onMore: () => Navigator.of(context)
                   .push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/teachers'), builder: (_) => const AllTeachersPage())),
             ),

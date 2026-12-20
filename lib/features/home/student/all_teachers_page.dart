@@ -12,7 +12,7 @@ import 'package:flutter_education_app/features/courses/category/subject_tiles.da
 import 'package:flutter_education_app/features/guest/guest_state.dart';
 import 'package:flutter_education_app/features/home/student/home_market.dart';
 import 'package:flutter_education_app/features/home/student/home_provider.dart' show InstructorData;
-import 'package:flutter_education_app/features/profile/course_instractor_profile.dart' show InstructorProfileScreen;
+import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show openPersonProfile;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -53,7 +53,7 @@ class _AllTeachersPageState extends State<AllTeachersPage> {
             }
             return AllTeachersView(
               teachers: snap.data ?? const [],
-              onOpen: (x) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InstructorProfileScreen(teacher: x.teacher!))),
+              onOpen: (x) => openPersonProfile(context, x.teacher!),
             );
           },
         ),

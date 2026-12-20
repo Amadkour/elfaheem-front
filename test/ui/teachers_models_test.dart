@@ -151,7 +151,9 @@ void main() {
       expect(d.reReviewsAgainst(p), isFalse);
       d.bio = 'changed';
       expect(d.reReviewsAgainst(p), isFalse);
-      d.subjects = ['quran'];
+      d.subjects = [];
+      expect(d.reReviewsAgainst(p), isFalse, reason: 'a dropped specialty claims nothing new');
+      d.subjects = [...p.subjects, 'new_one'];
       expect(d.reReviewsAgainst(p), isTrue);
       expect(TeacherProfileDraft.of(p).reReviewsAgainst(TeacherProfile.fromJson(profileJson(status: 'draft'))), isFalse);
     });
@@ -229,7 +231,7 @@ void main() {
     });
 
     test('subjects and documents, then the first bad step', () {
-      expect(teacherStepError(TeacherStep.subjects, good()..subjects = []), isNotNull);
+      expect(teacherStepError(TeacherStep.subjects, good()..subjects = []), isNull, reason: 'specialties are optional');
       expect(teacherStepError(TeacherStep.documents, good()), isNotNull);
       expect(teacherStepError(TeacherStep.documents, good(), documents: 1), isNull);
       expect(teacherFirstBadStep(good()), TeacherStep.documents);
