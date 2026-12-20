@@ -9,7 +9,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart' show PackageSeatRule;
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart' show PackageSeatRule, packageModeLabel, packagePlaceLabel;
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
@@ -81,6 +81,19 @@ String packageDeliveryLabel(String d) => switch (d) {
       'both' => _t('أونلاين وحضوري', 'Online and in person'),
       _ => _t('أونلاين', 'Online'),
     };
+
+/// What a package says about its subject, in order: a package linked to a course reads its COURSE's subject (none = no
+/// subject line at all, never a default), an old one its own subject and level.
+List<String> packageSubjectParts(TeacherPackage p, {bool level = true}) => p.isLinked
+    ? [if ((p.course?.subject ?? '').isNotEmpty) p.course!.subject]
+    : [teacherSubjectLabel(p.subject), if (level) packageLevelLabel(p.level)];
+
+/// How a package is taught: a linked one by its mode (and place when in person), an old one by its delivery.
+String packageHowLabel(TeacherPackage p) {
+  final m = p.mode;
+  if (!p.isLinked || m == null) return packageDeliveryLabel(p.delivery);
+  return [packageModeLabel(m), if (m == 'in_person' && p.place != null) packagePlaceLabel(p.place!)].join(' · ');
+}
 
 String packageStatusLabel(String s) => switch (s) {
       'published' => _t('منشورة', 'Published'),

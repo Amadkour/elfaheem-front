@@ -989,7 +989,7 @@ class TeacherProfileView extends StatelessWidget {
       sessions: appDigits('${pk.sessionsCount}'),
       sessionsWord: countText(pk.sessionsCount, ar1: 'حصة', ar2: 'حصتان', arFew: 'حصص', arMany: 'حصة', en1: 'class', en: 'classes'),
       title: pk.title,
-      meta: [minutesText(pk.sessionMinutes), packageDeliveryLabel(pk.delivery)].join(' · '),
+      meta: [minutesText(pk.sessionMinutes), packageHowLabel(pk)].join(' · '),
       seatsTaken: packageSeatsShown(pk),
       seatsMax: pk.maxStudents,
       leftLabel: label,
@@ -1401,8 +1401,8 @@ class PackageView extends StatelessWidget {
           : Text(t('باقة مع $teacher', 'A package with $teacher'), style: AppType.label(context).copyWith(color: c.onHeroMuted)),
       title: p.title,
       subtitle: [
-        teacherSubjectLabel(p.subject),
-        packageLevelLabel(p.level),
+        if (p.isLinked && (p.course?.name ?? '').isNotEmpty) p.course!.name,
+        ...packageSubjectParts(p),
         if (first != null) packageStartsText(first),
       ].join(AppConfig.lang == 'ar' ? '، ' : ', '),
       icon: Icons.inventory_2_outlined,
@@ -1414,20 +1414,23 @@ class PackageView extends StatelessWidget {
     final table = PackageFactsTable(
       rows: [
         if (teacher.isNotEmpty) (t('المعلم', 'Teacher'), teacher),
-        (t('المادة', 'Subject'), '${teacherSubjectLabel(p.subject)}${AppConfig.lang == 'ar' ? '، ' : ', '}${packageLevelLabel(p.level)}'),
-        (
-          t('نوع الحصص', 'Class type'),
-          p.maxStudents <= 1 ? t('فردي', 'One to one') : t('مجموعة طلاب، حتى ${appDigits('${p.maxStudents}')}', 'A group, up to ${p.maxStudents}'),
-        ),
-        (t('طريقة الدراسة', 'How'), packageDeliveryLabel(p.delivery)),
+        if (p.isLinked && (p.course?.name ?? '').isNotEmpty) (t('الدورة', 'Course'), p.course!.name),
+        if (packageSubjectParts(p).isNotEmpty) (t('المادة', 'Subject'), packageSubjectParts(p).join(AppConfig.lang == 'ar' ? '، ' : ', ')),
+        if (!p.isLinked)
+          (
+            t('نوع الحصص', 'Class type'),
+            p.maxStudents <= 1 ? t('فردي', 'One to one') : t('مجموعة طلاب، حتى ${appDigits('${p.maxStudents}')}', 'A group, up to ${p.maxStudents}'),
+          ),
+        (t('طريقة الدراسة', 'How'), packageHowLabel(p)),
         if (place != null) ('u6_place'.tr, place),
         (t('الحصص', 'Classes'), '${sessionsText(p.sessionsCount)} × ${minutesText(p.sessionMinutes)}'),
-        if (p.waitlistCount > 0) (t('قائمة الانتظار', 'Waiting list'), waitingText(p.waitlistCount)),
+        if (p.waitlistCount > 0 && !p.isRecorded) (t('قائمة الانتظار', 'Waiting list'), waitingText(p.waitlistCount)),
       ],
-      scheduleTitle: t('المواعيد', 'Schedule'),
+      // a recorded package has no times to agree: no schedule block at all
+      scheduleTitle: p.isRecorded ? null : t('المواعيد', 'Schedule'),
       scheduleNote: p.schedule == null ? null : t('ثابتة طوال الباقة', 'Fixed for the whole package'),
-      classes: classes,
-      schedule: classes.isNotEmpty
+      classes: p.isRecorded ? const [] : classes,
+      schedule: p.isRecorded || classes.isNotEmpty
           ? null
           : packageScheduleText(p.schedule, p.sessionsCount) ?? t('المواعيد يتفق عليها المعلم مع الطلاب', 'The teacher agrees the times with the students'),
     );
@@ -1477,7 +1480,11 @@ class PackageView extends StatelessWidget {
           t('أنت مشترك', 'You are in'),
           Icons.check_circle_rounded,
           k.ok.ink,
-          p.seriesId != null ? t('تجد الحصص في جدولك.', 'The classes are in your schedule.') : t('يتفق معك المعلم على مواعيد الحصص.', 'The teacher agrees the class times with you.'),
+          p.isRecorded
+              ? t('تجد الدروس في صفحة الدورة.', 'Find the lessons on the course page.')
+              : p.seriesId != null
+                  ? t('تجد الحصص في جدولك.', 'The classes are in your schedule.')
+                  : t('يتفق معك المعلم على مواعيد الحصص.', 'The teacher agrees the class times with you.'),
         ),
       PackageJoinState.waitlisted => (
           PackageBoxTone.wait,
