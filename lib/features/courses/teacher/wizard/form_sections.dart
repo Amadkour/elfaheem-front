@@ -6,7 +6,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduGeoLabels;
+import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduGeoLabels, EduSubject;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/edu_pickers.dart' show EduAreaPicker;
 import 'package:flutter_education_app/features/courses/course_setup_views.dart';
@@ -162,7 +162,12 @@ class CfKindFields extends StatelessWidget {
           title: wizardKindLabel(k),
           subtitle: sub.tr,
           selected: v == k,
-          onTap: closed(k) ? null : () => p.setProgramKind(k),
+          onTap: closed(k)
+              ? null
+              : () {
+                  p.setProgramKind(k);
+                  CfSubjectField.fill(draft, p);
+                },
         );
     final cards = [
       card('subject', Icons.menu_book_rounded, 'r2_wz_kind_subject_sub'),
@@ -175,6 +180,44 @@ class CfKindFields extends StatelessWidget {
         const SizedBox(height: AppSpace.xs),
         Text('th_wz_kind_locked'.tr, style: AppType.meta(context)),
       ],
+    ]);
+  }
+}
+
+/// Under "a study subject": which one. Its name starts both titles, and the teacher may change them.
+class CfSubjectField extends StatelessWidget {
+  const CfSubjectField({super.key, required this.draft});
+
+  final CourseFormDraft draft;
+
+  /// The titles follow the chosen subject; with none (or a course) the name written for them is taken back.
+  static void fill(CourseFormDraft draft, CourseFormProvider p) {
+    final s = (p.eduCatalog?.subjects ?? const <EduSubject>[]).where((x) => x.id == p.subjectId).firstOrNull;
+    draft.fillTitles(s?.nameAr ?? '', s?.nameEn ?? '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<CourseFormProvider>();
+    final ar = AppConfig.lang == 'ar';
+    final subjects = p.eduCatalog?.subjects ?? const [];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      CourseSubjectField(
+        key: const ValueKey('wizard.subject'),
+        subjects: subjects,
+        subjectId: p.subjectId,
+        none: ar ? 'اختر المادة' : 'Choose the subject',
+        onSubject: (id) {
+          p.setSubject(id);
+          fill(draft, p);
+        },
+      ),
+      const SizedBox(height: AppSpace.xs),
+      Text(
+          ar
+              ? 'نكتب اسم المادة في العنوان بالعربي والإنجليزي، وتقدر تعدّله مثل ما تبي. إذا ما لقيت مادتك اكتب اسمها في العنوان.'
+              : 'We write the subject\'s name in both titles, and you can change it as you like. If yours is not listed, write its name in the title.',
+          style: AppType.meta(context)),
     ]);
   }
 }
@@ -428,6 +471,7 @@ class CfAudienceFields extends StatelessWidget {
           areaMissing: provider.areaMissing,
           subjectTargetMissing: provider.subjectTargetMissing,
           part: part,
+          showSubject: showKind,
         ),
     ]);
   }

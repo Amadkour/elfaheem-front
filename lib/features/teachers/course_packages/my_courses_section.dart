@@ -73,7 +73,6 @@ class MyCoursesSectionState extends State<MyCoursesSection> {
       setState(() {
         _items = r;
         _loading = false;
-        if (_open.isEmpty && r.isNotEmpty) _open.add(r.first.course.id);
       });
       widget.onLoaded?.call(r);
     } catch (e) {
@@ -302,7 +301,14 @@ class CourseWithPackagesCard extends StatelessWidget {
     ].join(' · ');
     final empty = data.packages.isEmpty;
     final draft = !course.isPublished && course.state == 'draft';
-    return AppCard(
+    return AnimatedContainer(
+      duration: AppMotion.of(context).fast,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        border: Border.all(color: expanded ? AppAreaScope.of(context).a.withValues(alpha: .45) : c.kit.line, width: AppBorder.strong),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         InkWell(
           key: ValueKey('mycourses.head.${course.id}'),
@@ -317,6 +323,7 @@ class CourseWithPackagesCard extends StatelessWidget {
                   if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                   AppSpace.gapXs,
                   Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    if (!draft && course.isClosed) AppStatusBadge(key: ValueKey('mycourses.closed.${course.id}'), label: _t('الحجز مغلق', 'Booking closed'), tone: AppTone.neutral),
                     if (draft) AppStatusBadge(key: ValueKey('mycourses.draft.${course.id}'), label: _t('مسودة', 'Draft'), tone: AppTone.warning),
                     for (final m in course.modes) AppStatusBadge(label: packageModeLabel(m), tone: AppTone.info),
                     Text(packagesCountText(data.packagesTotal, data.packagesOpen), style: AppType.meta(context)),
@@ -328,9 +335,11 @@ class CourseWithPackagesCard extends StatelessWidget {
             ]),
           ),
         ),
-        AppSpace.gapSm,
-        if (draft)
-          Row(children: [
+        // folded, every course is the same one row; its booking switch, edit and packages open under it
+        if (expanded) ...[
+          AppSpace.gapSm,
+          if (draft)
+            Row(children: [
             Expanded(child: Text(_t('الدورة مسودة: لا تظهر للطلاب بعد.', 'The course is a draft: students do not see it yet.'), style: AppType.label(context))),
             AppSpace.gapSm,
             AppButton.hot(key: ValueKey('mycourses.continue.${course.id}'), label: _t('أكمل المسودة', 'Continue the draft'), icon: Icons.edit_note_rounded, size: AppButtonSize.sm, onPressed: onEditCourse == null ? null : () async => onEditCourse!()),
@@ -352,7 +361,6 @@ class CourseWithPackagesCard extends StatelessWidget {
             AppSpace.gapXs,
             AppIconButton(icon: Icons.edit_outlined, tooltip: _t('تعديل الدورة', 'Edit the course'), onPressed: onEditCourse),
           ]),
-          if (expanded) ...[
           AppSpace.gapSm,
           if (empty)
             _NoPackages(sellsByPackage: course.sellsByPackage, onAdd: onAdd)

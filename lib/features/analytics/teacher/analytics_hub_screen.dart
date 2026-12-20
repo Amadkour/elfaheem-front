@@ -370,9 +370,11 @@ class _TeacherAnalyticsHubScreenState extends State<TeacherAnalyticsHubScreen> w
       T2Columns(
         startFlex: 2,
         endFlex: 1,
-        start: [?classes, _AllCoursesCard(store: _store, courses: all)],
+        start: [?classes],
         end: [?attention],
       ),
+      // the courses under both columns, at their full width
+      _AllCoursesCard(store: _store, courses: all),
     ];
   }
 
@@ -732,7 +734,7 @@ class _AllCoursesCardState extends State<_AllCoursesCard> {
         if (list.isEmpty)
           AppEmpty(icon: Icons.search_off_rounded, title: 'no_search_results'.tr)
         else
-          T2TileGrid(maxColumns: 2, minTile: 260, children: [
+          T2TileGrid(maxColumns: 3, minTile: 260, children: [
             for (final x in shown)
               CourseAnalyticsCard(course: x, snapshot: store.byCourse[x.id], loading: store.loading && store.byCourse.isEmpty),
           ]),

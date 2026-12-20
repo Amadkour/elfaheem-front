@@ -6657,3 +6657,17 @@ The server's decisions are `../back/docs/DECISIONS.md` D-2760 – D-2779; the fu
 ## D-2852 (2026-12-19) — "Printed" is a fact the server keeps · accepted
 
 - Printing, making the answer sheets and e-mailing them from the deliver screen or the paper sheet post `POST /exams/{id}/printed`; the stepper and the paper "now" card read `settings.paper_printed`. A failed post never blocks the print.
+
+## D-2853 (2026-12-20) — A teacher has one profile · accepted
+
+- «الملف» and «صفحتي» are one thing: the teacher's hub holds the courses, the card, its visibility and link; the student sees one page (`TeacherProfilePage`) from every door, with the courses first, then packages. `GET /teachers/{id}` returns `courses`, `courses_count` and `teaches` (subjects of the teacher's published personal courses).
+- «تخصصات توثّقها المنصة» (quran, nahw, tajweed, fiqh) is optional: it was mandatory, so an AI teacher had to pick «القرآن الكريم». Removing one needs no new review, adding one does. Stored cards were not touched.
+- Every course in «دوراتي» starts folded; packages, booking and editing show once it is opened.
+
+## D-2854 (2026-12-20) — A study subject starts from the subject; a course has none · accepted
+
+- «مادة دراسية»: the subject is asked first and fills the empty (or still untouched) Arabic and English titles, which stay editable. «دورة»: no subject field, and changing the kind drops the subject.
+
+## D-2855 (2026-12-20) — Mailed links come from one helper · accepted
+
+- Back `helpers/web_links.py` builds every web-app link in e-mails and notifications. Without `FLUTTER_APP_URL` it uses `PUBLIC_WEB_URL` + `/app`, never localhost (NextBrain's server has no `FLUTTER_APP_URL`, so answer keys were mailed with a localhost link).

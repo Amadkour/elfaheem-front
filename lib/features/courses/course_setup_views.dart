@@ -157,7 +157,11 @@ class CourseSetupSection extends StatefulWidget {
     this.areaMissing = false,
     this.subjectTargetMissing = false,
     this.part = CourseSetupPart.all,
+    this.showSubject = true,
   });
+
+  /// Draw the subject under the stages; the wizard asks it first, beside the type ([CourseSubjectField]).
+  final bool showSubject;
 
   /// The half drawn (the wizard puts the two halves in two sections).
   final CourseSetupPart part;
@@ -267,25 +271,17 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
               child: Text(courseSubjectTargetRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
             ),
           ),
-        const SizedBox(height: AppSpace.lg),
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.xs),
-          child: Text.rich(
-            TextSpan(text: _t('المادة', 'Subject'), children: [TextSpan(text: '  ${_t('اختياري', 'optional')}', style: AppType.meta(context))]),
-            style: AppType.label(context).copyWith(fontWeight: FontWeight.w700),
+        if (widget.showSubject) ...[
+          const SizedBox(height: AppSpace.lg),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: Text.rich(
+              TextSpan(text: _t('المادة', 'Subject'), children: [TextSpan(text: '  ${_t('اختياري', 'optional')}', style: AppType.meta(context))]),
+              style: AppType.label(context).copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
-        ),
-        if (widget.subjects.isEmpty)
-          Text(_t('المواد غير متاحة الآن', 'Subjects are not available right now'), style: AppType.meta(context))
-        else
-          AppDropdown<int?>(
-            value: widget.subjects.any((s) => s.id == widget.subjectId) ? widget.subjectId : null,
-            items: [
-              DropdownMenuItem<int?>(value: null, child: Text(_t('بدون مادة', 'No subject'))),
-              for (final s in widget.subjects) DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
-            ],
-            onChanged: widget.onSubject,
-          ),
+          CourseSubjectField(subjects: widget.subjects, subjectId: widget.subjectId, onSubject: widget.onSubject),
+        ],
       ];
 
   List<Widget> _where(BuildContext context) {
@@ -342,6 +338,30 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
       ],
     );
   }
+}
+
+/// The study subject of a course, from the catalogue.
+class CourseSubjectField extends StatelessWidget {
+  const CourseSubjectField({super.key, required this.subjects, required this.subjectId, required this.onSubject, this.none});
+
+  final List<EduSubject> subjects;
+  final int? subjectId;
+  final ValueChanged<int?> onSubject;
+
+  /// The words of the empty choice ("No subject").
+  final String? none;
+
+  @override
+  Widget build(BuildContext context) => subjects.isEmpty
+      ? Text(_t('المواد مو متاحة الحين', 'Subjects are not available right now'), style: AppType.meta(context))
+      : AppDropdown<int?>(
+          value: subjects.any((s) => s.id == subjectId) ? subjectId : null,
+          items: [
+            DropdownMenuItem<int?>(value: null, child: Text(none ?? _t('بدون مادة', 'No subject'))),
+            for (final s in subjects) DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
+          ],
+          onChanged: onSubject,
+        );
 }
 
 /// A delivery mode as a radio card: the radio at the start, the name and one line; the chosen one on the area tint.

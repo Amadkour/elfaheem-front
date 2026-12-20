@@ -56,6 +56,9 @@ import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'anon_reviews.dart';
+import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel;
+import 'package:flutter_education_app/features/profile/public_profile/public_profile_view.dart' show PublicCourseGrid;
+import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 
@@ -633,8 +636,8 @@ class TeacherListCard extends StatelessWidget {
               UserText(block: false, p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
               if (p.gender != null)
                 Text(teacherGenderLabel(p.gender), style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
-              if (p.subjects.isNotEmpty)
-                Text(teachersJoin(p.subjects.map(teacherSubjectLabel)),
+              if (p.taughtNames.isNotEmpty)
+                Text(teachersJoin(p.taughtNames),
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
             ]),
           ),
@@ -684,7 +687,10 @@ class TeacherListCard extends StatelessWidget {
 // ── a teacher's page ─────────────────────────────────────────────────────────
 
 class TeacherProfilePage extends StatefulWidget {
-  const TeacherProfilePage({super.key, required this.teacherId, this.initial, this.api});
+  const TeacherProfilePage({super.key, required this.teacherId, this.initial, this.api, this.fallback});
+
+  /// Shown instead of an error when this teacher has no page here (no approved card, or the teachers part is off).
+  final Widget? fallback;
 
   final int teacherId;
   final TeacherProfile? initial;
@@ -697,7 +703,7 @@ class TeacherProfilePage extends StatefulWidget {
 class _TeacherProfilePageState extends State<TeacherProfilePage> {
   late final TeachersApi _api = widget.api ?? TeachersApi();
   late TeacherProfile? _p = widget.initial;
-  bool _loading = true;
+  bool _loading = true, _fellBack = false;
   String? _error;
 
   @override
@@ -723,6 +729,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
       setState(() {
         _loading = false;
         if (_p == null) {
+          _fellBack = widget.fallback != null;
           _error = teachersErrorText(e);
         } else {
           showAppNotice(teachersErrorText(e), error: true);
@@ -762,6 +769,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
   @override
   Widget build(BuildContext context) {
     final p = _p;
+    if (_fellBack) return widget.fallback!;
     final student = context.select<MyAuthProvider?, bool>((a) => a?.currentUser?.role == 'student');
     return SdArea(area: AppArea.learn, child: BasePage(
       width: AppWidth.content,
@@ -769,7 +777,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
       child: SafeArea(
         child: p == null
             ? (_loading ? const AppListSkeleton(items: 4) : AppErrorState(message: _error, onRetry: _load))
-            : TeacherProfileView(teacher: p, packagesLoading: _loading && p.packages.isEmpty, onPackage: _openPackage, onRefresh: _load, onMessage: () => openChatWith(context, peerId: p.userId),
+            : TeacherProfileView(teacher: p, packagesLoading: _loading && p.packages.isEmpty, onPackage: _openPackage, onCourse: (c) { if (int.tryParse(c.id) case final id?) AppNavigator.openCourse(id); }, onRefresh: _load, onMessage: () => openChatWith(context, peerId: p.userId),
                 favorite: _fav ?? p.isFavorite, onFavorite: student && p.isFavorite != null ? _toggleFavorite : null),
       ),
     ));
@@ -781,7 +789,7 @@ class _TeacherProfilePageState extends State<TeacherProfilePage> {
 /// the qualifications at the end (one column on a phone).
 class TeacherProfileView extends StatelessWidget {
   const TeacherProfileView(
-      {super.key, required this.teacher, this.onPackage, this.onRefresh, this.onMessage, this.packagesLoading = false, this.favorite, this.onFavorite});
+      {super.key, required this.teacher, this.onPackage, this.onCourse, this.onRefresh, this.onMessage, this.packagesLoading = false, this.favorite, this.onFavorite});
 
   /// The heart beside "Message": in my favorites or not; null [onFavorite] = no heart (not a student).
   final bool? favorite;
@@ -789,6 +797,7 @@ class TeacherProfileView extends StatelessWidget {
 
   final TeacherProfile teacher;
   final ValueChanged<TeacherPackage>? onPackage;
+  final ValueChanged<CourseModel>? onCourse;
   final Future<void> Function()? onRefresh;
   final VoidCallback? onMessage;
   final bool packagesLoading;
@@ -805,7 +814,7 @@ class TeacherProfileView extends StatelessWidget {
       kicker: p.status == 'approved' ? teacherG(p.gender, 'معلم موثّق', 'معلمة موثّقة', 'sd_teacher_verified'.tr) : null,
       kickerPill: true,
       title: p.name,
-      subtitle: p.subjects.isEmpty ? teacherGenderLabel(p.gender) : teachersJoin(p.subjects.map(teacherSubjectLabel)),
+      subtitle: p.taughtNames.isEmpty ? teacherGenderLabel(p.gender) : teachersJoin(p.taughtNames),
       leading: p.avatarUrl != null && p.avatarUrl!.isNotEmpty
           ? AppAvatar(name: initial, url: p.avatarUrl, size: AppHero.leadingSize(false))
           : Container(
@@ -872,6 +881,14 @@ class TeacherProfileView extends StatelessWidget {
                   ],
                 ]),
     );
+    final courses = p.courses.isEmpty
+        ? null
+        : AppCard(
+            key: const ValueKey('teacher.courses'),
+            title: t('الدورات', 'Courses'),
+            action: Align(alignment: AlignmentDirectional.centerEnd, child: AppCountBadge(count: p.courses.length, tone: AppTone.info)),
+            child: PublicCourseGrid(courses: p.courses, onOpen: (c) => onCourse?.call(c)),
+          );
     final reviews = p.reviews.isEmpty
         ? null
         : AppCard(
@@ -914,17 +931,25 @@ class TeacherProfileView extends StatelessWidget {
         if (p.inpersonPlace.isNotEmpty && p.delivery.contains('offline')) AppInfoRow(Icons.place_outlined, p.inpersonPlace),
       ]),
     );
+    // the courses first, then the ways to book; "no packages" is only said when there is nothing else to show
+    final lead = <Widget>[
+      ?courses,
+      if (courses == null || packagesLoading || p.packages.isNotEmpty) packages,
+      ?reviews,
+    ];
+    final leadColumn = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (i, w) in lead.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.md), w],
+    ]);
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= Breakpoints.desktop;
       final Widget content = wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [packages, if (reviews != null) ...[const SizedBox(height: AppSpace.md), reviews]])),
+              Expanded(child: leadColumn),
               const SizedBox(width: AppSpace.md),
               SizedBox(width: kStuSide, child: about),
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              packages,
-              if (reviews != null) ...[const SizedBox(height: AppSpace.md), reviews],
+              leadColumn,
               const SizedBox(height: AppSpace.md),
               about,
             ]);
@@ -933,7 +958,7 @@ class TeacherProfileView extends StatelessWidget {
         if (ways.length > 1) ...[
           TeacherStudyChooser(
             title: t('كيف تريد أن تدرس معه؟', 'How would you like to study?'),
-            subject: p.subjects.isEmpty ? null : teacherSubjectLabel(p.subjects.first),
+            subject: p.taughtNames.firstOrNull,
             bookLabel: teacherG(p.gender, 'احجز معه', 'احجز معها', 'Book'),
             options: [for (final w in ways) w.$1],
             onBook: (i) => onPackage!(ways[i].$2),
@@ -1705,7 +1730,7 @@ class MyTeachersView extends StatelessWidget {
               key: ValueKey('myteacher.${m.teacher.userId}'),
               initial: teacherInitialName(m.teacher.name).trim().isEmpty ? '؟' : teacherInitialName(m.teacher.name).trim().characters.first,
               name: m.teacher.name,
-              subject: teachersJoin(m.teacher.subjects.map(teacherSubjectLabel)),
+              subject: teachersJoin(m.teacher.taughtNames),
               tone: k.subject(teacherKitSubject(m.teacher.subjects.isEmpty ? '' : m.teacher.subjects.first)).tone,
               packageTitle: m.activePackages.isEmpty
                   ? t('بلا باقة فعّالة', 'No active package')

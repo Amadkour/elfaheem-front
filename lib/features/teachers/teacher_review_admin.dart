@@ -866,7 +866,7 @@ class _TeacherApproveFormState extends State<TeacherApproveForm> {
           key: const ValueKey('teacher.approve.send'),
           label: t('اعتمد', 'Approve'),
           icon: Icons.verified_rounded,
-          onPressed: _on.isEmpty ? null : () => Navigator.of(context).pop([for (final k in widget.subjects) if (_on.contains(k)) k]),
+          onPressed: _on.isEmpty && widget.subjects.isNotEmpty ? null : () => Navigator.of(context).pop([for (final k in widget.subjects) if (_on.contains(k)) k]),
         ),
         secondary: [AppButton.ghost(label: t('إلغاء', 'Cancel'), onPressed: () => Navigator.of(context).pop())],
       ),

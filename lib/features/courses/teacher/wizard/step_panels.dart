@@ -133,6 +133,11 @@ class WizardStepBody extends StatelessWidget {
             featureKey: 'course_form.audience',
             child: _card(WzHead(icon: Icons.category_outlined, title: 'r2_wz_kind_q'.tr), [CfKindFields(draft: draft)]),
           ),
+          if (context.read<CourseFormProvider>().programKind == 'subject')
+            ParentComponent(
+              featureKey: 'course_form.audience',
+              child: _card(WzHead(icon: Icons.menu_book_outlined, title: AppConfig.lang == 'ar' ? 'وش المادة؟' : 'Which subject?'), [CfSubjectField(draft: draft)]),
+            ),
           if (flow == null) ...[
             ParentComponent(
               featureKey: 'course_form.audience',
@@ -147,6 +152,10 @@ class WizardStepBody extends StatelessWidget {
         ],
         ParentComponent(
           featureKey: 'course_form.basic_info',
+          child: _card(WzHead(icon: Icons.notes_rounded, title: 't1_wz_basics'.tr), [CfBasicsFields(draft: draft)]),
+        ),
+        ParentComponent(
+          featureKey: 'course_form.basic_info',
           child: _card(WzHead(icon: Icons.image_outlined, title: 't1_wz_cover'.tr), [
             WzCoverField(
               subjectKey: wizardSubjectKey(draft, context.read<CourseFormProvider>()),
@@ -159,10 +168,6 @@ class WizardStepBody extends StatelessWidget {
             const SizedBox(height: AppSpace.sm),
             Text('t1_wz_cover_hint'.tr, style: AppType.meta(context)),
           ]),
-        ),
-        ParentComponent(
-          featureKey: 'course_form.basic_info',
-          child: _card(WzHead(icon: Icons.notes_rounded, title: 't1_wz_basics'.tr), [CfBasicsFields(draft: draft)]),
         ),
         // no "live / recorded / both" question any more (D-2470): it gated nothing, the teacher goes live and records
         // freely; the card keeps the specialization

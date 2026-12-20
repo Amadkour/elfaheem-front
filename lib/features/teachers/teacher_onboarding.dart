@@ -26,6 +26,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorDetail;
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/personal_access.dart' show PersonalAccess;
 import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -35,7 +36,8 @@ import 'package:flutter_education_app/features/quran/quran_api.dart' show kQuran
 import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart' show QuranTeacherHubPage;
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox;
-import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show MyProfileScreen;
+import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show TeacherVisibilityCard;
+import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart' show kMyProfileFeatureKey;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/my_courses_section.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
@@ -158,7 +160,8 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
               ),
           ],
           aside: [
-            if (p.exists) TeacherHubCard(profile: p),
+            if (p.exists) TeacherHubCard(profile: p, onPreview: p.userId > 0 ? _preview : null),
+            if (PersonalAccess.enabled && !AppConfig.disableList.contains(kMyProfileFeatureKey)) const TeacherVisibilityCard(),
             AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _links(p))),
           ],
         ),
@@ -190,6 +193,9 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
       children: body,
     );
   }
+
+  /// The page students get, from the Teachers list, a course or the shared link.
+  void _preview() => unawaited(_push('/teachers/${_profile!.userId}', TeacherProfilePage(teacherId: _profile!.userId)));
 
   Future<void> _push(String name, Widget page) =>
       Navigator.of(context).push(MaterialPageRoute<void>(settings: RouteSettings(name: name), builder: (_) => page));
@@ -238,28 +244,10 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
             title: 't2_slots_title'.tr,
             subtitle: 't2_slots_entry_sub'.tr,
             trailing: go,
+            last: true,
             onTap: () => _push('/teacher/booking-slots', const TeacherBookingSlotsPage()),
           ),
         ),
-      if (p.approved && p.userId > 0)
-        TeaRow(
-          key: const ValueKey('teacher.hub.preview'),
-          icon: Icons.visibility_outlined,
-          tone: AppAreaScope.of(context).tone,
-          title: t('شاهد ملفي كما يراه الطالب', 'See my profile as a student does'),
-          trailing: go,
-          onTap: () => _push('/teachers/${p.userId}', TeacherProfilePage(teacherId: p.userId)),
-        ),
-      TeaRow(
-        key: const ValueKey('teacher.hub.mypage'),
-        icon: Icons.person_outline_rounded,
-        tone: AppAreaScope.of(context).tone,
-        title: t('صفحتي كما يراها الطلاب', 'My page as students see it'),
-        subtitle: t('نبذتك وصورتك وما تعرضه', 'Your bio, photo and what you show'),
-        trailing: go,
-        last: true,
-        onTap: () => _push('/profile/me', const MyProfileScreen()),
-      ),
     ];
   }
 }
@@ -267,8 +255,11 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
 /// Who I am on the platform (Tea2Teach hub, the side card): the photo, the facts, the subjects, the qualifications and
 /// documents with what the review said of each.
 class TeacherHubCard extends StatelessWidget {
-  const TeacherHubCard({super.key, required this.profile});
+  const TeacherHubCard({super.key, required this.profile, this.onPreview});
   final TeacherProfile profile;
+
+  /// Open my page as a student sees it.
+  final VoidCallback? onPreview;
 
   static const double _photo = 64;
 
@@ -305,8 +296,13 @@ class TeacherHubCard extends StatelessWidget {
           AppSpace.gapSm,
           UserText(p.bio.trim(), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w400, height: 1.7)),
         ],
+        head(t('المواد التي تدرّسها', 'What you teach')),
+        if (p.teaches.isEmpty)
+          Text(t('تطلع هنا لحالها من دوراتك المنشورة.', 'They appear here by themselves, from your published courses.'), style: AppType.meta(context))
+        else
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [for (final s in p.taughtNames) _SubjectPill(label: s)]),
         if (p.subjects.isNotEmpty) ...[
-          head(t('المواد', 'Subjects')),
+          head(t('تخصصات توثّقها المنصة', 'Specialties the platform verifies')),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             for (final s in p.subjects)
               _SubjectPill(
@@ -317,7 +313,7 @@ class TeacherHubCard extends StatelessWidget {
           ]),
         ],
         if (quals.isNotEmpty || p.documents.isNotEmpty) ...[
-          head(t('المؤهلات', 'Qualifications')),
+          head(t('مؤهلاتك وشهاداتك', 'Your qualifications and certificates')),
           for (final (i, q) in quals.indexed) ...[
             if (i > 0) AppSpace.gapXs,
             TeaLine(icon: Icons.school_outlined, title: q),
@@ -335,6 +331,10 @@ class TeacherHubCard extends StatelessWidget {
               },
             ),
           ],
+        ],
+        if (onPreview != null) ...[
+          AppSpace.gapMd,
+          AppButton.secondary(key: const ValueKey('teacher.hub.preview'), label: t('شوف ملفي مثل ما يشوفه الطالب', 'See my profile as a student does'), icon: Icons.visibility_outlined, size: AppButtonSize.sm, onPressed: onPreview),
         ],
       ]),
     );
@@ -427,10 +427,10 @@ class TeacherStatusCard extends StatelessWidget {
       _ => (
           t('ملفك معتمد', 'Your profile is approved'),
           p.reviewedAt == null
-              ? t('يراك الطلاب في قائمة المعلمين. إن غيّرت الجنس أو المواد أو المؤهلات عاد إلى المراجعة.',
-                  'Students see you in the teachers list. Changing your gender, subjects or qualifications sends it back to review.')
-              : t('اعتمدته الإدارة في ${AppTime.date(p.reviewedAt!)}. إن غيّرت الجنس أو المواد أو المؤهلات عاد إلى المراجعة.',
-                  'Approved on ${AppTime.date(p.reviewedAt!)}. Changing your gender, subjects or qualifications sends it back to review.'),
+              ? t('يشوفونك الطلاب في قائمة المعلمين. إذا غيّرت الجنس أو المؤهلات أو أضفت تخصص يرجع للمراجعة.',
+                  'Students see you in the teachers list. Changing your gender or qualifications, or adding a specialty, sends it back to review.')
+              : t('اعتمدته الإدارة في ${AppTime.date(p.reviewedAt!)}. إن غيّرت الجنس أو المؤهلات أو أضفت تخصصًا عاد إلى المراجعة.',
+                  'Approved on ${AppTime.date(p.reviewedAt!)}. Changing your gender or qualifications, or adding a specialty, sends it back to review.'),
           t('عدّل ملفي', 'Edit my profile'),
           onStart,
         ),
@@ -535,7 +535,7 @@ class _StatusPath extends StatelessWidget {
 
 String teacherStepTitle(TeacherStep s) => switch (s) {
       TeacherStep.profile => t('الملف', 'Profile'),
-      TeacherStep.subjects => t('المواد والمؤهلات', 'Subjects and qualifications'),
+      TeacherStep.subjects => t('التخصص والمؤهلات', 'Specialty and qualifications'),
       TeacherStep.documents => t('المستندات', 'Documents'),
       TeacherStep.review => t('المراجعة', 'Review'),
     };
@@ -708,8 +708,8 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
     }
     if (_d.reReviewsAgainst(_saved)) {
       final ok = await appConfirm(context,
-          message: t('تغيير الجنس أو المواد أو المؤهلات يعيد ملفك للمراجعة، فتختفي من قائمة المعلمين حتى يُعتمد من جديد. أتابع؟',
-              'Changing your gender, subjects or qualifications sends your profile back to review, and you leave the teachers list until it is approved again. Go on?'),
+          message: t('تغيير الجنس أو المؤهلات أو إضافة تخصص يرجّع ملفك للمراجعة، وتختفي من قائمة المعلمين لين يُعتمد من جديد. نكمل؟',
+              'Changing your gender or qualifications, or adding a specialty, sends your profile back to review, and you leave the teachers list until it is approved again. Go on?'),
           confirmLabel: t('أرسل للمراجعة', 'Send for review'));
       if (ok != true || !mounted) return;
     }
@@ -966,8 +966,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
           const AppListSkeleton(items: 1, withAvatar: false, padding: EdgeInsets.zero)
         else
           TeachersChoiceRow(
-            label: t('المواد التي تدرّسها', 'The subjects you teach'),
-            required: true,
+            label: t('تخصصات تحتاج توثيقًا (اختياري)', 'Specialties that need verifying (optional)'),
             keyPrefix: 'teacher.wizard.subject',
             // the enabled specialties, plus one the card already holds (switching a specialty off never drops it)
             values: [
@@ -979,8 +978,8 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
             enabled: !_locked,
             helper: _saved.approved
                 ? null
-                : t('لكل تخصص مستندات تطلبها المنصة في الخطوة التالية، ويحصل كل تخصص معتمد على شارة «موثّق».',
-                    'Each specialty asks for its own documents in the next step, and each approved one gets a "Verified" badge.'),
+                : t('اختر منها بس اللي تدرّسه فعلًا، أو خلّها فاضية: باقي موادك تطلع لحالها من دوراتك. لكل تخصص مستندات تطلبها المنصة في الخطوة الجاية، وكل تخصص معتمد ياخذ شارة «موثّق».',
+                    'Pick only what you really teach, or none: your other subjects appear by themselves from your courses. Each specialty asks for its own documents in the next step, and each approved one gets a "Verified" badge.'),
             onTap: (v) => setState(() {
               _d.subjects = _d.subjects.contains(v) ? [for (final x in _d.subjects) if (x != v) x] : [..._d.subjects, v];
               _serverMissing = null;
@@ -992,7 +991,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
               key: const ValueKey('teacher.wizard.rereview'),
               icon: Icons.warning_amber_rounded,
               tone: context.colors.kit.warn,
-              text: t('تغيير المواد يعيد ملفك للمراجعة، وتتوقف باقاتك الجديدة حتى يُعتمد.', 'Changing the subjects sends your profile back to review, and new packages wait until it is approved.')),
+              text: t('إذا أضفت تخصص يرجع ملفك للمراجعة، وتتوقف باقاتك الجديدة لين يُعتمد. إزالة تخصص ما تحتاج مراجعة.', 'Adding a specialty sends your profile back to review, and new packages wait until it is approved. Removing one needs no review.')),
         ],
         if (_catalogueFailed) ...[
           const SizedBox(height: AppSpace.xs),
@@ -1280,7 +1279,7 @@ class TeacherReviewSummary extends StatelessWidget {
         UserText(d.bio.trim(), maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w400, height: 1.7)),
       ],
       AppSpace.gapSm,
-      row(TeacherStep.subjects, t('المواد', 'Subjects'), d.subjects.map(teacherSubjectLabel).join(t('، ', ', '))),
+      row(TeacherStep.subjects, t('تخصصات التوثيق', 'Specialties'), d.subjects.map(teacherSubjectLabel).join(t('، ', ', '))),
       row(TeacherStep.subjects, t('المؤهلات', 'Qualifications'), d.qualifications.trim().split('\n').where((x) => x.trim().isNotEmpty).join(t('، ', ', '))),
       if (where.isNotEmpty) row(TeacherStep.subjects, t('الجلسات', 'Sessions'), where.join(t('، ', ', '))),
       row(

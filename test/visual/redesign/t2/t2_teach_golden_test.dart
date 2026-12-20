@@ -18,10 +18,12 @@ import 'package:flutter_education_app/design/app_kit.dart' show AppButton;
 import 'package:flutter_education_app/features/quran/quran_teacher_hub.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart';
+import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show TeacherProfilePage;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_api.dart';
+import '../../../support/redesign/t1_wizard_fakes.dart' show t1WizardCourseJson;
 import '../../../support/redesign/t2_fakes.dart';
 import '../../../ui/teachers_layout_test.dart' show specialtiesFixture;
 import '../../../ui/teachers_models_test.dart' show packageJson, profileJson;
@@ -33,6 +35,10 @@ Map<String, dynamic> _profile({String status = 'approved'}) => {
       'avatar_url': null,
       'gender': 'male',
       'subjects': ['quran', 'nahw'],
+      'teaches': [
+        {'name_ar': 'الرياضيات', 'name_en': 'Maths'},
+        {'name_ar': 'الذكاء الاصطناعي', 'name_en': 'Artificial intelligence'},
+      ],
       'bio': 'معلم خبرته ١٢ سنة، أشرح الفكرة قبل القاعدة وأتابع كل طالب أسبوعيًا.',
       'qualifications': 'بكالوريوس تربية، إجازة برواية حفص عن عاصم',
       'years_experience': 12,
@@ -53,6 +59,25 @@ Map<String, dynamic> _pkg(int id, String title, {String subject = 'quran', int t
 
 Map<String, FakeHandler> _routes({String status = 'approved'}) => {
       'GET /api/v1/me/teacher-profile': (_) => _profile(status: status),
+      'GET /api/v1/me/public-profile': (_) => {
+            'settings': {'is_public': true, 'fields': {'bio': true, 'stats': true, 'courses': true, 'growth': false, 'reviews': true}, 'landing_card': false},
+            'available': ['bio', 'stats', 'courses', 'growth', 'reviews'], 'username': 'karim', 'username_confirmed': true, 'live': true,
+            'link': 'https://alfheemacademy.com/@karim',
+          },
+      'GET /api/v1/me/courses-packages': (_) => {
+            'items': [
+              for (final (i, n) in const ['الرياضيات للصف الثالث', 'مقدمة في الذكاء الاصطناعي', 'الفيزياء الحديثة'].indexed)
+                {
+                  'course': {'id': 60 + i, 'name_ar': n, 'is_published': i != 2, 'state': i == 2 ? 'draft' : (i == 1 ? 'closed' : 'open'), 'booking_closed': i == 1, 'modes': ['online'], 'sells_by_package': true},
+                  'packages': [if (i == 0) _pkg(11, 'باقة الشهر')], //
+                },
+            ],
+          },
+      'GET /api/v1/teachers/7': (_) => {
+            ..._profile(status: status),
+            'courses': [for (final (i, n) in const ['الرياضيات للصف الثالث', 'مقدمة في الذكاء الاصطناعي', 'الفيزياء الحديثة'].indexed) {...t1WizardCourseJson(), 'id': 60 + i, 'name_ar': n, 'is_enrolled': false, 'is_published': true}],
+            'packages': [_pkg(11, 'باقة الشهر')],
+          },
       'GET /api/v1/me/packages': (_) => [
             _pkg(11, 'تثبيت جزء عم', taken: 6),
             _pkg(12, 'أحكام النون الساكنة', taken: 10, overbook: 'none', price: 450),
@@ -118,6 +143,7 @@ void main() {
   }
 
   testWidgets('teach hub', (t) => render(t, 'teach_hub', () => const TeacherHubPage()));
+  testWidgets('teacher page', (t) => render(t, 'teacher_page', () => const TeacherProfilePage(teacherId: 7)));
   testWidgets('teach rejected', (t) => render(t, 'teach_rejected', () => const TeacherHubPage(), status: 'rejected'));
   for (final s in TeacherStep.values) {
     testWidgets('teach profile ${s.name}', (t) => render(t, 'teach_profile_${s.name}',
