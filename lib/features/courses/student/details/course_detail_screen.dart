@@ -104,6 +104,11 @@ void _openRecommendedCourse(BuildContext context, CourseSummary summary) {
 /// course details (enrolled state, price, etc). Shared by the enroll button
 /// and by the payment-status banner's "send it again" action.
 Future<void> _openEnrollment(BuildContext context, CourseModel course) async {
+  // booking shut by the teacher: no way into the checkout (an enrolled student never gets here)
+  if (!course.isEnrolled && courseBookingNote(course) != null) {
+    showAppNotice(courseBookingNote(course)!);
+    return;
+  }
   // a course sold by package is never paid for directly: its packages are the way in (existing package booking flow)
   if (course.sellsByPackage) {
     await openCoursePackages(context, course, title: AppConfig.lang == 'ar' ? (course.titleAr ?? course.titleEn) : (course.titleEn ?? course.titleAr));
@@ -586,7 +591,7 @@ class _CoursePageState extends State<_CoursePage> {
     // ── spotlight ──────────────────────────────────────────────────────────
     final spotlight = <Widget>[
       // a course with packages shows them (the way in for one sold by package); the section hides when it has none
-      if (!c.isEnrolled && !archived && courseId != null && !packagesOff()) CoursePackagesSection(key: ValueKey('course.packages.$courseId'), courseId: courseId),
+      if (!c.isEnrolled && !archived && courseId != null && !packagesOff()) CoursePackagesSection(key: ValueKey('course.packages.$courseId'), courseId: courseId, showNote: courseBookingNote(c) == null),
       // the plan ends within a week, or has ended: one calm line (D-210)
       if (accessBannerText(c.access) != null) CourseAccessBanner(access: c.access),
       CourseArchiveSpot(hub: _hub, onOpenTab: (id) => _openTab(p, id)),
@@ -987,8 +992,8 @@ class _CoursePageState extends State<_CoursePage> {
       if (_quranRefusal != null) CourseBookingRefusal(text: _quranRefusal!),
       if (mode == EnrollBarMode.pending || mode == EnrollBarMode.support) CourseAccessNote(mode: mode, access: c.access),
       // the course's own subscription stays one tap away when the subject is booked by month
-      if (c.sellsByPackage && courseBookingNote(c) != null) CourseBookingRefusal(text: courseBookingNote(c)!),
-      if (bookable && canEnroll && !free && !c.sellsByPackage)
+      if (courseBookingNote(c) != null) CourseBookingRefusal(text: courseBookingNote(c)!),
+      if (bookable && canEnroll && !free && !c.sellsByPackage && courseBookingNote(c) == null)
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: AppButton.ghost(label: 'bk_join_course_instead'.tr, onPressed: () => _openEnrollment(context, c)),
@@ -1000,7 +1005,7 @@ class _CoursePageState extends State<_CoursePage> {
     if (mine == null && bookable) {
       primary = 'bk_book_cta'.tr;
       onPrimary = () => _openBooking(c, title);
-    } else if (mine == null && canEnroll && entry == null && c.sellsByPackage) {
+    } else if (mine == null && canEnroll && entry == null && (c.sellsByPackage || courseBookingNote(c) != null)) {
       if (courseBookingNote(c) == null) {
         primary = gt('اختر باقة', 'Choose a package');
         onPrimary = () => _openEnrollment(context, c);
@@ -1041,7 +1046,7 @@ class _CoursePageState extends State<_CoursePage> {
       steps: steps,
       price: bookable ? bkMoney(from, _bkOptions?.currency) : null,
       priceNote: bookable ? 'bk_per_month'.tr : null,
-      priceBlock: bookable || (free && !c.sellsByPackage) || !canEnroll ? null : CoursePriceBlock(course: c),
+      priceBlock: bookable || (free && !c.sellsByPackage) || !canEnroll || courseBookingNote(c) != null ? null : CoursePriceBlock(course: c),
       primaryLabel: primary,
       onPrimary: onPrimary,
       notes: notes,

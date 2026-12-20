@@ -22,11 +22,12 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 /// What the booking says when the course cannot be booked right now: null = it can.
-String? courseBookingNote(CourseModel c) => !c.sellsByPackage || c.bookingState == 'open'
-    ? null
-    : c.bookingState == 'closed'
-        ? _t('الحجز مغلق', 'Booking is closed')
-        : _t('غير متاحة للحجز الآن', 'Not available for booking right now');
+String? courseBookingNote(CourseModel c) {
+  final closed = c.bookingClosed || c.bookingState == 'closed';
+  if (closed) return _t('الحجز مغلق', 'Booking is closed');
+  if (c.sellsByPackage && c.bookingState != 'open') return _t('غير متاحة للحجز الآن', 'Not available for booking right now');
+  return null;
+}
 
 /// Opens the package list of [course] on its own page (the enrol button of a course sold by package leads here).
 Future<void> openCoursePackages(BuildContext context, CourseModel course, {String? title}) => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -58,7 +59,10 @@ class CoursePackagesPage extends StatelessWidget {
 /// The section: loads the course's packages once; draws nothing when there are none (and the course is not sold by
 /// package) or while the kill switch is off.
 class CoursePackagesSection extends StatefulWidget {
-  const CoursePackagesSection({super.key, required this.courseId, this.api, this.heading = true, this.onBook});
+  const CoursePackagesSection({super.key, required this.courseId, this.api, this.heading = true, this.showNote = true, this.onBook});
+
+  /// false: the page already says why booking is shut (its call to action carries the note).
+  final bool showNote;
 
   final int courseId;
   final TeachersApi? api;
@@ -119,13 +123,15 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
       return AppCard(child: AppErrorState(message: _error, onRetry: _load));
     }
     if (l.items.isEmpty && !l.sellsByPackage) return const SizedBox.shrink();
-    return CoursePackagesView(list: l, heading: widget.heading, onBook: _book);
+    return CoursePackagesView(list: l, heading: widget.heading, showNote: widget.showNote, onBook: _book);
   }
 }
 
 /// Plain values: the list and what a tap does (the layout test's subject).
 class CoursePackagesView extends StatelessWidget {
-  const CoursePackagesView({super.key, required this.list, this.heading = true, this.onBook});
+  const CoursePackagesView({super.key, required this.list, this.heading = true, this.showNote = true, this.onBook});
+
+  final bool showNote;
 
   final CoursePackagesList list;
   final bool heading;
@@ -149,7 +155,7 @@ class CoursePackagesView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (heading) ...[Text(_t('الباقات', 'Packages'), style: AppType.section(context)), AppSpace.gapSm],
-        if (note != null) ...[
+        if (note != null && showNote) ...[
           Semantics(
             container: true,
             child: Container(
@@ -166,7 +172,7 @@ class CoursePackagesView extends StatelessWidget {
           if (list.items.isNotEmpty) AppSpace.gapSm,
         ],
         for (final p in list.items) ...[
-          CoursePackageCard(package: p, canBook: bookable(p, closed), onBook: onBook == null ? null : () => onBook!(p)),
+          CoursePackageCard(package: p, canBook: bookable(p, closed), closed: closed, onBook: onBook == null ? null : () => onBook!(p)),
           AppSpace.gapSm,
         ],
       ],
@@ -176,7 +182,10 @@ class CoursePackagesView extends StatelessWidget {
 
 /// One package for a student.
 class CoursePackageCard extends StatelessWidget {
-  const CoursePackageCard({super.key, required this.package, this.canBook = true, this.onBook});
+  const CoursePackageCard({super.key, required this.package, this.canBook = true, this.closed = false, this.onBook});
+
+  /// The course is closed: no booking button (a package the student already holds still opens).
+  final bool closed;
 
   final TeacherPackage package;
   final bool canBook;
@@ -227,7 +236,7 @@ class CoursePackageCard extends StatelessWidget {
           AppSpace.gapSm,
           if (mine || held)
             AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: mine ? _t('عرض', 'View') : _t('أكمل الحجز', 'Continue'), onPressed: onBook == null ? null : () async => onBook!())
-          else
+          else if (!closed)
             AppButton.primary(
               key: ValueKey('course.package.book.${p.id}'),
               label: full && p.overbook == 'waitlist' ? _t('قائمة الانتظار', 'Waiting list') : full ? _t('عرض', 'View') : _t('احجز', 'Book'),

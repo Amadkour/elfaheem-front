@@ -301,6 +301,7 @@ class CourseWithPackagesCard extends StatelessWidget {
       if (course.grade.isNotEmpty) course.grade,
     ].join(' · ');
     final empty = data.packages.isEmpty;
+    final draft = !course.isPublished && course.state == 'draft';
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         InkWell(
@@ -316,6 +317,7 @@ class CourseWithPackagesCard extends StatelessWidget {
                   if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
                   AppSpace.gapXs,
                   Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    if (draft) AppStatusBadge(key: ValueKey('mycourses.draft.${course.id}'), label: _t('مسودة', 'Draft'), tone: AppTone.warning),
                     for (final m in course.modes) AppStatusBadge(label: packageModeLabel(m), tone: AppTone.info),
                     Text(packagesCountText(data.packagesTotal, data.packagesOpen), style: AppType.meta(context)),
                   ]),
@@ -327,23 +329,30 @@ class CourseWithPackagesCard extends StatelessWidget {
           ),
         ),
         AppSpace.gapSm,
-        Row(children: [
-          Expanded(
-            child: Text(
-              course.isClosed ? _t('الحجز مغلق في الدورة', 'Booking is closed') : _t('الحجز مفتوح في الدورة', 'Booking is open'),
-              style: AppType.label(context),
+        if (draft)
+          Row(children: [
+            Expanded(child: Text(_t('الدورة مسودة: لا تظهر للطلاب بعد.', 'The course is a draft: students do not see it yet.'), style: AppType.label(context))),
+            AppSpace.gapSm,
+            AppButton.hot(key: ValueKey('mycourses.continue.${course.id}'), label: _t('أكمل المسودة', 'Continue the draft'), icon: Icons.edit_note_rounded, size: AppButtonSize.sm, onPressed: onEditCourse == null ? null : () async => onEditCourse!()),
+          ])
+        else
+          Row(children: [
+            Expanded(
+              child: Text(
+                course.isClosed ? _t('الحجز مغلق في الدورة', 'Booking is closed') : _t('الحجز مفتوح في الدورة', 'Booking is open'),
+                style: AppType.label(context),
+              ),
             ),
-          ),
-          AppSwitch(
-            key: ValueKey('mycourses.booking.${course.id}'),
-            semanticLabel: _t('الحجز في الدورة', 'Course booking'),
-            value: !course.isClosed,
-            onChanged: busyCourse || onBooking == null ? null : onBooking,
-          ),
-          AppSpace.gapXs,
-          AppIconButton(icon: Icons.edit_outlined, tooltip: _t('تعديل الدورة', 'Edit the course'), onPressed: onEditCourse),
-        ]),
-        if (expanded) ...[
+            AppSwitch(
+              key: ValueKey('mycourses.booking.${course.id}'),
+              semanticLabel: _t('الحجز في الدورة', 'Course booking'),
+              value: !course.isClosed,
+              onChanged: busyCourse || onBooking == null ? null : onBooking,
+            ),
+            AppSpace.gapXs,
+            AppIconButton(icon: Icons.edit_outlined, tooltip: _t('تعديل الدورة', 'Edit the course'), onPressed: onEditCourse),
+          ]),
+          if (expanded) ...[
           AppSpace.gapSm,
           if (empty)
             _NoPackages(sellsByPackage: course.sellsByPackage, onAdd: onAdd)
