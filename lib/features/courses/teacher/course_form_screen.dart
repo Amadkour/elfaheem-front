@@ -1,8 +1,16 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorDetail, apiErrorText;
+import 'package:flutter_education_app/features/courses/teacher/wizard/package_flow.dart';
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
+import 'package:flutter_education_app/features/teachers/package_wizard.dart' show openPackageForm;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show TeachersApi, packagesOff;
+import 'package:flutter_education_app/features/teachers/teachers_models.dart' show TeacherPackage;
 import 'package:flutter_education_app/design/app_errors.dart' show appSharedFix, showAppError;
 import 'package:flutter_education_app/design/app_image_cropper.dart' show CropShape, showAppImageCropper;
 import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppHeader, AppHero, AppStatusBadge, AppTone, appConfirm, showAppSheet;
@@ -22,7 +30,7 @@ import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_ste
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/weekly_slot_sheet.dart';
 import 'package:flutter_education_app/features/help/help_info_button.dart' show HelpInfoButton;
-import 'package:flutter_education_app/features/home/student/models.dart' show CourseStatus;
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseStatus;
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/core/plural.dart' show countText;
@@ -36,6 +44,8 @@ import 'package:flutter_education_app/features/courses/seats/seat_plan_section.d
 // ─────────────────────────────────────────────────────────────────────────────
 // Public entry point  — wraps the inner screen in a scoped provider
 // ─────────────────────────────────────────────────────────────────────────────
+
+String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 class CourseFormScreen extends StatelessWidget {
   /// null → CREATE mode,  non-null → EDIT mode
@@ -78,6 +88,15 @@ class _CourseFormInnerState extends State<_CourseFormInner>
 
   bool get _isEdit => widget.course != null;
 
+  // ── the courses -> packages flow (PLAN §2): a personal course sold by package ─────────────────────────────────────
+  bool _pk = false;
+
+  /// The course as saved on the server (the packages flow saves a draft after "how I teach"); null = not yet.
+  late TeacherCourse? _saved = widget.course;
+  List<TeacherPackage> _packages = const [];
+  bool _pkLoading = false, _leaving = false, _pkBusy = false;
+  final _pkApi = TeachersApi();
+
   /// The course's Path editor, from the form (edit mode, personal course).
   Future<void> _openPathEditor() async {
     final id = widget.course!.id;
@@ -105,6 +124,12 @@ class _CourseFormInnerState extends State<_CourseFormInner>
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final p = context.read<CourseFormProvider>();
+      // a new personal course, or one already sold by package: the flow with the packages step
+      final pk = !packagesOff() && (_isEdit ? widget.course!.sellsByPackage : roadmapAllowedHere(context));
+      if (pk && mounted) {
+        CourseWizardStep.packagesFlow = true;
+        setState(() => _pk = true);
+      }
       if (_isEdit) {
         // a personal course of a personal account: next courses are edited in its Path tab (D-120)
         p.nextCoursesInPath = widget.course!.org == null && roadmapAllowedHere(context) && !roadmapOff(kRoadmapPathKey);
@@ -119,13 +144,33 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       // the weekly times open on the review of a remote or mixed course (their recurring meetings are offered there)
       if (p.deliveryMode != 'in_person') _draft.openMore.add(WizardMore.schedule);
       _fadeCtrl.forward();
+      if (pk && _isEdit) unawaited(_loadPackages());
     });
+  }
+
+  /// This course's packages (the teacher's own list carries them for every course).
+  Future<void> _loadPackages() async {
+    final id = _saved?.id;
+    if (id == null) return;
+    setState(() => _pkLoading = true);
+    try {
+      final all = await _pkApi.coursesPackages();
+      if (!mounted) return;
+      final mine = all.where((c) => c.course.id == id).firstOrNull;
+      setState(() {
+        _pkLoading = false;
+        if (mine != null) _packages = mine.packages;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _pkLoading = false);
+    }
   }
 
   void _rebuild() => setState(() {});
 
   @override
   void dispose() {
+    if (_pk) CourseWizardStep.packagesFlow = false;
     _draft.removeListener(_rebuild);
     _draft.dispose();
     _fadeCtrl.dispose();
@@ -416,16 +461,199 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final fieldsOk = s != _step || (_formKey.currentState?.validate() ?? true);
     final issue = wizardStepIssue(s, _draft, p);
     if (issue != null) {
-      if (s == CourseWizardStep.audience) p.markAudienceMissing();
-      if (s == CourseWizardStep.basics) p.markAreaMissing();
-      if (s == CourseWizardStep.basics && p.seatsInPersonMissing) p.markSeatsMissing();
+      if (s == (_pk ? CourseWizardStep.basics : CourseWizardStep.audience)) p.markAudienceMissing();
+      if (s == (_pk ? CourseWizardStep.audience : CourseWizardStep.basics)) p.markAreaMissing();
+      if (!_pk && s == CourseWizardStep.basics && p.seatsInPersonMissing) p.markSeatsMissing();
       _openMoreIssue(s);
       if (s != _step || fieldsOk) _showSnack(issue, context.colors.danger);
     }
     return fieldsOk && issue == null;
   }
 
-  void _setStep(CourseWizardStep s) => setState(() => _step = s);
+  void _setStep(CourseWizardStep s) {
+    // the packages need the course on the server: leaving "how I teach" forward saves it first
+    if (_pk && s.index >= CourseWizardStep.pricing.index && _step.index < CourseWizardStep.pricing.index) {
+      unawaited(_saveThenEnter(s));
+      return;
+    }
+    setState(() => _step = s);
+  }
+
+  Future<void> _saveThenEnter(CourseWizardStep s) async {
+    if (_pkBusy) return;
+    final saved = await _persistPk();
+    if (saved == null || !mounted) return;
+    setState(() => _step = s);
+    if (_packages.isEmpty || _saved?.id != saved.id) unawaited(_loadPackages());
+  }
+
+  /// Creates the course as a server draft (sold by package), or updates it; the one place that saves in the flow.
+  /// A removed mode that open packages use asks first (409 `modes_in_use`), then saves with `close_packages`.
+  /// Null = not saved (the notice says why).
+  Future<TeacherCourse?> _persistPk({bool closePackages = false, bool quiet = false}) async {
+    final list = context.read<TeacherCoursesProvider>();
+    final fp = context.read<CourseFormProvider>();
+    final d = _draft;
+    final type = fp.teachingType;
+    setState(() => _pkBusy = true);
+    TeacherCourse? r;
+    try {
+      if (_saved == null) {
+        r = await fp.submitCreate(
+          titleAr: d.titleAr.text,
+          titleEn: d.titleEn.text,
+          descriptionAr: d.descAr.text,
+          descriptionEn: d.descEn.text,
+          type: type,
+          isPrivate: d.isPrivate,
+          accessCode: d.accessCode.text,
+          fees: 0,
+          totalHours: double.tryParse(d.hours.text),
+          logoFile: d.logoFile,
+          showPriceHome: d.showPriceHome,
+          sellsByPackage: true,
+        );
+        if (r != null) {
+          list.onCourseCreated(r);
+          _saved = r;
+          d.adopt(r);
+          await fp.initUpdate(context, r);
+        }
+      } else {
+        r = await fp.submitUpdate(
+          _saved!,
+          titleAr: d.titleAr.text,
+          titleEn: d.titleEn.text,
+          descriptionAr: d.descAr.text,
+          descriptionEn: d.descEn.text,
+          type: type,
+          isPrivate: d.isPrivate,
+          accessCode: d.accessCode.text,
+          totalHours: double.tryParse(d.hours.text),
+          logoFile: d.logoFile,
+          showPriceHome: d.showPriceHome,
+          closePackages: closePackages,
+        );
+        if (r != null) {
+          list.onCourseUpdated(r);
+          _saved = r;
+          d.adopt(r);
+        }
+      }
+      if (r == null && !closePackages && fp.lastApiError?.code == 'modes_in_use' && !quiet) {
+        final n = int.tryParse('${apiErrorDetail(fp.lastApiError!)['packages'] ?? ''}');
+        if (!mounted) return null;
+        final ok = await appConfirm(
+          context,
+          message: n == null
+              ? _t('بعض الباقات المفتوحة تستخدم طريقة تدريس شلتها. نغلق هذي الباقات ونحفظ التعديل؟', 'Some open packages use a way of teaching you removed. Close them and save the change?')
+              : _t('$n باقة مفتوحة تستخدم طريقة تدريس شلتها. نغلق هذي الباقات ونحفظ التعديل؟', '$n open packages use a way of teaching you removed. Close them and save the change?'),
+          confirmLabel: _t('أغلق الباقات واحفظ', 'Close them and save'),
+        );
+        if (!ok || !mounted) return null;
+        return await _persistPk(closePackages: true);
+      }
+      if (r == null && !quiet && mounted) {
+        final e = fp.lastApiError;
+        _showSnack(e == null ? (fp.errorMessage ?? 'error_please_retry'.tr) : apiErrorText(e), context.colors.danger);
+      }
+      return r;
+    } finally {
+      if (mounted) setState(() => _pkBusy = false);
+    }
+  }
+
+  /// The course as the package form needs it (what the draft holds now: the modes follow "how I teach").
+  CourseWithPackages _courseForPackages() {
+    final fp = context.read<CourseFormProvider>();
+    final c = _saved!;
+    return CourseWithPackages(
+      course: CourseBrief(
+        id: c.id,
+        nameAr: _draft.titleAr.text.trim(),
+        nameEn: _draft.titleEn.text.trim(),
+        subjectAr: '${fp.selectedSpecialization?['text'] ?? ''}',
+        subjectEn: '${fp.selectedSpecialization?['text'] ?? ''}',
+        modes: fp.packageModes,
+        places: fp.packagePlaces,
+        state: c.isPublished ? 'open' : 'draft',
+        isPublished: c.isPublished,
+        sellsByPackage: true,
+        currency: fp.selectedCurrency.code,
+      ),
+      packages: _packages,
+    );
+  }
+
+  Future<void> _addPackage() async {
+    if (_saved == null) return;
+    final p = await openPackageForm(context, course: _courseForPackages());
+    if (p == null || !mounted) return;
+    setState(() => _packages = [..._packages.where((x) => x.id != p.id), p]..sort((a, b) => a.id.compareTo(b.id)));
+  }
+
+  Future<void> _editPackage(TeacherPackage pkg) async {
+    final p = await openPackageForm(context, course: _courseForPackages(), package: pkg);
+    if (p == null || !mounted) return;
+    setState(() => _packages = [for (final x in _packages) x.id == p.id ? p : x]);
+  }
+
+  /// "Publish the course": save everything, then publish. The server's reason for a refusal is shown in words
+  /// (`package_required` also takes the teacher to the packages step).
+  Future<void> _publishPk() async {
+    if (_pkBusy) return;
+    final list = context.read<TeacherCoursesProvider>();
+    final saved = await _persistPk();
+    if (saved == null || !mounted) return;
+    final reelOk = await _draft.reelCtrl.commit(saved.id);
+    if (!mounted) return;
+    if (!reelOk) _showSnack(_draft.reelCtrl.error ?? 'course_reel_upload_failed'.tr, context.colors.danger);
+    if (!saved.isPublished) {
+      setState(() => _pkBusy = true);
+      final ok = await list.publishCourse(saved.id);
+      if (!mounted) return;
+      setState(() => _pkBusy = false);
+      if (!ok) {
+        final e = list.lastApiError;
+        _showSnack(e == null ? 'error_please_retry'.tr : apiErrorText(e), context.colors.danger);
+        if (e?.code == 'package_required') setState(() => _step = CourseWizardStep.pricing);
+        return;
+      }
+      _showSnack(list.isUnderReview(saved.id) ? _t('الدورة قيد المراجعة وتُنشر بعد الموافقة عليها', 'The course is in review and is published once approved') : 'course_published_success'.tr, context.colors.success);
+    } else {
+      _showSnack('course_updated_success'.tr, context.colors.success);
+    }
+    if (mounted) Navigator.of(context).pop(_saved);
+  }
+
+  /// "Save as a draft": the course stays on the server as a draft; the teacher leaves.
+  Future<void> _saveDraftPk() async {
+    if (_pkBusy) return;
+    final saved = await _persistPk();
+    if (saved == null || !mounted) return;
+    await _draft.reelCtrl.commit(saved.id);
+    if (!mounted) return;
+    _showSnack(_t('انحفظت الدورة كمسودة. تلقاها في قائمة دوراتك.', 'The course is saved as a draft. Find it in your courses.'), context.colors.success);
+    Navigator.of(context).pop(_saved);
+  }
+
+  /// Leaving midway: a draft is kept on the server once the name and the subject exist; a published course is left
+  /// as it is. The notice says what was kept.
+  Future<void> _leave() async {
+    if (_leaving || _pkBusy) return;
+    _leaving = true;
+    try {
+      final fp = context.read<CourseFormProvider>();
+      final worth = _saved != null ? !_saved!.isPublished : (_draft.hasBasics && fp.subjectId != null);
+      TeacherCourse? kept;
+      if (worth) kept = await _persistPk(quiet: true);
+      if (!mounted) return;
+      if (kept != null) _showSnack(_t('انحفظت الدورة كمسودة. تلقاها في قائمة دوراتك.', 'The course is saved as a draft. Find it in your courses.'), context.colors.success);
+      Navigator.of(context).pop(_saved);
+    } finally {
+      _leaving = false;
+    }
+  }
 
   /// A tap on a step or an "Edit" of the review: any step when editing a course; when creating, backwards freely and
   /// forwards through the steps in between (each must pass).
@@ -481,7 +709,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     final hero = AppHero(
       aboveTitle: WzCrumb(
         here: _isEdit ? (title.isEmpty ? 'edit_course_title'.tr : title) : 't1_wz_new'.tr,
-        onCourses: () => Navigator.pop(context),
+        onCourses: () => Navigator.maybePop(context),
       ),
       title: _isEdit ? 't1_wz_hero_edit'.tr : 't1_wz_hero_new'.tr,
       subtitle: _isEdit ? 't1_wz_hero_sub_edit2'.tr : 'th_wz_hero_sub'.tr,
@@ -547,6 +775,28 @@ class _CourseFormInnerState extends State<_CourseFormInner>
             onPressed: ready ? () => save(publish: false) : null,
           );
 
+    final pkBusy = busy || _pkBusy;
+    final published = _saved?.isPublished ?? false;
+    final Widget pkPrimary = _step == CourseWizardStep.review
+        ? AppButton.primary(
+            key: const ValueKey('wizard.publish'),
+            label: published ? 'btn_save_edits'.tr : (phone ? _t('نشر الدورة', 'Publish') : _t('نشر الدورة الآن', 'Publish the course now')),
+            expand: phone,
+            busy: pkBusy,
+            onPressed: pkBusy || !_draft.hasBasics ? null : _publishPk,
+          )
+        : (_step == CourseWizardStep.pricing && _packages.isEmpty && !_pkLoading)
+            ? AppButton.primary(key: const ValueKey('wizard.next'), label: _t('أضف الباقة الأولى', 'Add the first package'), expand: phone, busy: pkBusy, onPressed: _saved == null ? null : _addPackage)
+            : AppButton.primary(key: const ValueKey('wizard.next'), label: nextLabel, expand: phone, busy: pkBusy, onPressed: pkBusy ? null : _next);
+    final Widget? pkSecondary = published
+        ? null
+        : AppButton.secondary(
+            key: const ValueKey('wizard.save_draft'),
+            label: phone ? 't1_wz_draft_short'.tr : 't1_wz_save_draft'.tr,
+            icon: Icons.description_outlined,
+            onPressed: pkBusy || !_draft.hasBasics ? null : _saveDraftPk,
+          );
+
     final (price, oldPrice, discount) = wizardPreviewPrice(_draft, provider);
     final grade = provider.targets.isEmpty ? '' : provider.targets.first.label;
     final teacherName = Provider.of<MyAuthProvider?>(context)?.currentUser?.name ?? '';
@@ -570,9 +820,14 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     return T2Scope(
       child: PopScope(
         // on a phone the footer has no Back: the system back walks the steps first
-        canPop: !phone || _step.index == 0,
+        canPop: !_pk && (!phone || _step.index == 0),
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _back();
+          if (didPop) return;
+          if (_pk && !(phone && _step.index > 0)) {
+            unawaited(_leave());
+          } else {
+            _back();
+          }
         },
         child: BasePage(
           key: const ValueKey('course_form'),
@@ -599,7 +854,16 @@ class _CourseFormInnerState extends State<_CourseFormInner>
                       T2Columns(
                         startFlex: 2,
                         endFlex: 1,
-                        start: [WizardStepBody(step: _step, draft: _draft, actions: actions)],
+                        start: [
+                          WizardStepBody(
+                            step: _step,
+                            draft: _draft,
+                            actions: actions,
+                            flow: _pk
+                                ? PackagesFlow(packages: _packages, loading: _pkLoading, onAdd: _saved == null ? null : _addPackage, onEdit: _editPackage)
+                                : null,
+                          ),
+                        ],
                         end: side,
                       ),
                     ],
@@ -607,12 +871,12 @@ class _CourseFormInnerState extends State<_CourseFormInner>
                 ),
               ),
               WzFoot(
-                save: secondary,
+                save: _pk ? pkSecondary : secondary,
                 back: _step.index > 0
                     ? AppButton.secondary(key: const ValueKey('wizard.back'), label: 't1_wz_back'.tr, icon: Icons.arrow_back_rounded, onPressed: _back)
                     : null,
                 hint: _isEdit ? null : (last && publish ? 't1_wz_or_draft'.tr : null),
-                primary: primary,
+                primary: _pk ? pkPrimary : primary,
               ),
             ]),
           ),

@@ -39,14 +39,18 @@ String seatsLeftText(int n) => countText(n,
     en: '{n} seats left');
 
 /// The seats of a package for a learner: "3 seats left" when the server says the number, "" when it does not.
-String packageSeatsText(TeacherPackage p) => p.isClosedFull
+String packageSeatsText(TeacherPackage p) => p.isRecorded
+    ? ''
+    : p.isClosedFull
     ? 'u6_full'.tr
     : p.seatsLeft == null || p.seatsLeft! <= 0
         ? ''
         : seatsLeftText(p.seatsLeft!);
 
 /// The taken seats for the seat squares, from the server's own words only; null = not said, draw no squares.
-int? packageSeatsShown(TeacherPackage p) => p.isClosedFull
+int? packageSeatsShown(TeacherPackage p) => p.isRecorded
+    ? null
+    : p.isClosedFull
     ? p.maxStudents
     : p.seatsLeft == null
         ? null
@@ -424,9 +428,9 @@ class PackageCard extends StatelessWidget {
               const SizedBox(height: AppSpace.xxs),
               Text(
                 [
-                  teacherSubjectLabel(p.subject),
-                  packageLevelLabel(p.level),
-                  packageDeliveryLabel(p.delivery),
+                  if (p.isLinked && (p.course?.name ?? '').isNotEmpty) p.course!.name,
+                  ...packageSubjectParts(p),
+                  packageHowLabel(p),
                   if (showTeacher && (p.teacher?.name ?? '').isNotEmpty) p.teacher!.name,
                 ].join(' · '),
                 maxLines: 2,

@@ -168,6 +168,8 @@ class StudentProfileView extends StatelessWidget {
     this.footer,
     this.extra,
     this.exitBox,
+    this.primary,
+    this.sections,
   });
 
   final Widget hero;
@@ -194,6 +196,10 @@ class StudentProfileView extends StatelessWidget {
   /// D-2326, while `moreTilesOn`: Sign out as the grid's last box (the [exits] row is not drawn then).
   final AppMoreBox? exitBox;
 
+  /// PK, while `moreTilesOn` and [sections] is set: the wide primary card, then [sections] (the open sections of the
+  /// More page) instead of the shortcut tiles and the category boxes; Sign out and the shelf are inside them.
+  final Widget? primary, sections;
+
   /// A shortcut as a filled box of the More grid.
   static AppMoreBox boxOf(SdShortcut s) => AppMoreBox(
         id: s.id,
@@ -209,7 +215,17 @@ class StudentProfileView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = moreTilesOn;
+    final open = tiles ? sections : null;
     final shown = [for (final s in shortcuts) if (s.featureKey == null || !AppConfig.disableList.contains(s.featureKey)) s];
+    if (open != null) {
+      return SdHeroList(hero: hero, width: AppWidth.content, children: [
+        if (org != null && orgProminent) ...[org!, const SizedBox(height: AppSpace.md)],
+        if (primary != null) ...[primary!, const SizedBox(height: AppSpace.md)],
+        if (org != null && !orgProminent) ...[org!, const SizedBox(height: AppSpace.md)],
+        open,
+        if (footer != null) ...[const SizedBox(height: AppSpace.lg), footer!],
+      ]);
+    }
     return SdHeroList(hero: hero, width: AppWidth.content, children: [
       if (org != null && orgProminent) ...[org!, const SizedBox(height: AppSpace.md)],
       if (shown.isNotEmpty && !tiles) _ShortcutGrid(items: shown),

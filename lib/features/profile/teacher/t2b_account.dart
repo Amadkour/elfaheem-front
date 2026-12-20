@@ -17,7 +17,7 @@ import 'package:flutter_education_app/design/listenable_selector.dart';
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/kit_line_icons.dart';
-import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/app_responsive.dart' show AppWidthBox, Breakpoints;
 import 'package:flutter_education_app/design/app_settings_drill.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
@@ -350,6 +350,8 @@ class T2bAccountPage extends StatelessWidget {
     this.title,
     this.onRefresh,
     this.exitBox,
+    this.primary,
+    this.sections,
   });
 
   final Widget hero;
@@ -366,6 +368,10 @@ class T2bAccountPage extends StatelessWidget {
 
   /// D-2326, while `moreTilesOn`: Sign out as the grid's last box (the old [exits] row is not drawn then).
   final AppMoreBox? exitBox;
+
+  /// PK, while `moreTilesOn` and [sections] is set: the wide primary card under the hero, then [sections] (the open
+  /// sections of the More page) instead of the shortcut tiles and the category boxes; the exits are inside them.
+  final Widget? primary, sections;
 
   /// A shortcut as a box of the More grid's «الأكثر استخدامًا» part (the same id, icon, title, meta, badge and kill
   /// switches; drawn as paper like every box, R2-E).
@@ -405,7 +411,8 @@ class T2bAccountPage extends StatelessWidget {
       ]);
     });
     final tiles = moreTilesOn;
-    final body = Builder(
+    final open = tiles ? sections : null;
+    final body = open ?? Builder(
       builder: (context) => AppSettingsCategoryList(
         groups: categories,
         onOpen: onOpenCategory ?? (g) => openSettingsCategory(context, g),
@@ -421,9 +428,20 @@ class T2bAccountPage extends StatelessWidget {
       onRefresh: onRefresh,
       hero: hero,
       children: [
-        if (shortcuts.isNotEmpty && !tiles) cards,
-        body,
-        if (!tiles || exitBox == null) ?exits,
+        if (open != null)
+          AppWidthBox(
+            width: AppWidth.content,
+            gutters: false,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (primary != null) ...[primary!, const SizedBox(height: AppSpace.md)],
+              open,
+            ]),
+          )
+        else ...[
+          if (shortcuts.isNotEmpty && !tiles) cards,
+          body,
+        ],
+        if (open == null && (!tiles || exitBox == null)) ?exits,
         ?footer,
       ],
     );

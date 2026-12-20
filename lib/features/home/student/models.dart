@@ -601,7 +601,14 @@ class CourseModel with DiscountInfo {
   /// A class of the course is on today (course lists only).
   final bool liveToday;
 
+  /// Courses → packages: a course sold only through its packages; its booking switch; open | closed | unavailable.
+  final bool sellsByPackage, bookingClosed;
+  final String bookingState;
+
   CourseModel({
+    this.sellsByPackage = false,
+    this.bookingClosed = false,
+    this.bookingState = 'open',
     this.billingPeriod,
     this.liveToday = false,
     this.org,
@@ -717,6 +724,9 @@ class CourseModel with DiscountInfo {
     prerequisites: (j['prerequisites'] as List? ?? [])
         .map((e) => CoursePrerequisite.fromJson(e as Map<String, dynamic>))
         .toList(),
+    sellsByPackage: j['sells_by_package'] == true,
+    bookingClosed: j['booking_closed'] == true,
+    bookingState: (j['booking_state'] as String?) ?? (j['booking_closed'] == true ? 'closed' : 'open'),
     isEnrolled: j['is_enrolled'],
     access: CourseAccess.tryParse(j['access']),
     accessExpired: j['access_expired'] == true || (j['access'] is Map && (j['access'] as Map)['reason'] == 'expired'),
@@ -849,6 +859,9 @@ class CourseModel with DiscountInfo {
     org: org,
     setup: setup,
     entryExam: entryExam,
+    sellsByPackage: sellsByPackage,
+    bookingClosed: bookingClosed,
+    bookingState: bookingState,
   );
 }
 

@@ -206,9 +206,12 @@ class CfDeliveryFields extends StatelessWidget {
 /// I go to the student (home visits) or both; then the area, and the centre's private address for the centre / both.
 /// Home visits hide while their kill switch (or seats by request) is off; a course already on one keeps its card.
 class CfPlaceFields extends StatelessWidget {
-  const CfPlaceFields({super.key, required this.draft});
+  const CfPlaceFields({super.key, required this.draft, this.showSeats = true});
 
   final CourseFormDraft draft;
+
+  /// The course's own seats question; a course sold by package leaves it to its packages.
+  final bool showSeats;
 
   @override
   Widget build(BuildContext context) {
@@ -250,15 +253,17 @@ class CfPlaceFields extends StatelessWidget {
           padding: const EdgeInsets.only(top: AppSpace.xs),
           child: Text(courseAreaRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
         ),
-      const SizedBox(height: AppSpace.lg),
-      CfInPersonSeats(
-        modes: [for (final m in p.offeredSeatModes) if (m != 'online') m],
-        both: p.offersCenter && p.offersHome,
-        capacityInPerson: p.capacityInPerson,
-        capacityHome: p.capacityHome,
-        missing: p.seatsMissing,
-        onCapacity: p.setSeatCapacity,
-      ),
+      if (showSeats) ...[
+        const SizedBox(height: AppSpace.lg),
+        CfInPersonSeats(
+          modes: [for (final m in p.offeredSeatModes) if (m != 'online') m],
+          both: p.offersCenter && p.offersHome,
+          capacityInPerson: p.capacityInPerson,
+          capacityHome: p.capacityHome,
+          missing: p.seatsMissing,
+          onCapacity: p.setSeatCapacity,
+        ),
+      ],
     ]);
   }
 }

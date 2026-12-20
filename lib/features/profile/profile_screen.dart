@@ -63,6 +63,7 @@ import 'package:flutter_education_app/features/profile/profile_provider.dart' sh
 import 'package:flutter_education_app/features/profile/private/quran_settings_page.dart' show QuranSettingsTile;
 import 'package:flutter_education_app/features/profile/private/religion_field.dart' show ReligionWithdrawTile;
 import 'package:flutter_education_app/features/profile/profile_hero.dart';
+import 'package:flutter_education_app/features/profile/more_page.dart';
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_pages.dart' show StudyProfilePage, StudyProfileTile;
 import 'package:flutter_education_app/utils/helpers.dart';
@@ -638,9 +639,13 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       final subject = me?.teacherProfile?.specialization;
       final subjectName = subject == null ? '' : (AppConfig.lang == 'ar' ? subject.nameAr : subject.nameEn);
       final verified = me?.isVerified ?? false;
-      return AppMoreCategoryHost(
-        groups: () => categories,
-        child: T2bAccountPage(
+      // PK: the sections page (the kill switch `more.tiles` off keeps the category boxes below)
+      final sectionsOn = moreTilesOn;
+      final teacherPage = T2bAccountPage(
+        primary: sectionsOn ? teacherPrimaryCard(context, push: _push) : null,
+        sections: sectionsOn
+            ? MoreSectionsBody(teacher: true, role: auth.currentUser?.role, push: _push, logoutBox: exitBox, deleteRow: deleteRow)
+            : null,
         title: isWide ? (moreTilesOn ? 'more'.tr : 'account'.tr) : null,
         exitBox: exitBox,
         hero: T2bAccountHero(
@@ -727,7 +732,8 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           onDelete: exitsOn && !off.contains('profile.delete_account') ? deleteAccount : null,
         ),
         footer: const AppVersionLine(),
-      ));
+      );
+      return sectionsOn ? teacherPage : AppMoreCategoryHost(groups: () => categories, child: teacherPage);
     }
 
     // Recommended for you (students of personal accounts, D-120; draws nothing — not even its padding — otherwise)
@@ -821,7 +827,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         accent: AppAccent.pink,
         icon: Icons.favorite_border_rounded,
         title: 'sd_profile_favourites'.tr,
-        meta: 'sd_profile_favourites_meta'.tr,
+        meta: t('دوراتك المفضلة', 'Your favourite courses'),
         onTap: () => _push(const FavouriteCoursesScreen()),
       ),
     ];
@@ -1074,10 +1080,13 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         ),
     ];
     Widget inMe(Widget page) => SdArea(area: AppArea.me, child: page);
-    return AppMoreCategoryHost(
-      groups: () => categories,
-      wrap: inMe,
-      child: SdArea(
+    final sectionsOn = moreTilesOn;
+    final extra = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // V5 B3: the course books shelf (hidden while empty)
+      const ProfileCourseBookShelf(padding: EdgeInsets.only(top: AppSpace.lg)),
+      ProfileRecommendations(role: auth.currentUser?.role, padding: const EdgeInsets.only(top: AppSpace.lg)),
+    ]);
+    final studentPage = SdArea(
       area: AppArea.me,
       child: BasePage(
         key: const ValueKey('profile'),
@@ -1088,19 +1097,28 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
           shortcuts: shortcuts,
           org: orgCard,
           orgProminent: orgProminent,
-          categories: categories,
+          categories: sectionsOn ? const [] : categories,
           onOpenCategory: (g) => openSettingsCategory(context, g, wrap: inMe),
           exits: moreTilesOn ? const [] : exits,
           exitBox: exitBox,
-          extra: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // V5 B3: the course books shelf (hidden while empty)
-            const ProfileCourseBookShelf(padding: EdgeInsets.only(top: AppSpace.lg)),
-            ProfileRecommendations(role: auth.currentUser?.role, padding: const EdgeInsets.only(top: AppSpace.lg)),
-          ]),
+          extra: sectionsOn ? null : extra,
+          primary: sectionsOn ? studentPrimaryCard(context, push: _push) : null,
+          sections: sectionsOn
+              ? MoreSectionsBody(
+                  teacher: false,
+                  role: auth.currentUser?.role,
+                  push: _push,
+                  logoutBox: exitBox,
+                  deleteRow: deleteRow,
+                  between: extra,
+                  wrap: inMe,
+                )
+              : null,
           footer: const AppVersionLine(),
         ),
       ),
-    ));
+    );
+    return sectionsOn ? studentPage : AppMoreCategoryHost(groups: () => categories, wrap: inMe, child: studentPage);
   }
 }
 

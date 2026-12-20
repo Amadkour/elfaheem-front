@@ -10,6 +10,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teacher_dashboard.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,8 @@ TeacherDashboard _multiCurrency(int n) => TeacherDashboard.fromJson({
       },
     });
 
+const _course = CourseBrief(id: 1, nameAr: 'دورة', nameEn: 'Course', modes: ['live', 'recorded', 'in_person'], places: ['center', 'home']);
+
 void main() {
   setUp(() => AppConfig.lang = 'ar');
 
@@ -120,7 +123,7 @@ void main() {
         final d = PackageDraft.of(_pkg())..coverBytes = bytes;
         await expectNoLayoutErrors(
           tester,
-          () => PackageWizardForm(draft: d, package: _pkg(), onSave: ({required bool publish}) {}, initialStep: PackageStep.cover),
+          () => PackageWizardForm(draft: d, package: _pkg(), course: _course, moreOpen: true, onSave: () {}),
         );
       }
     });
@@ -129,7 +132,7 @@ void main() {
       final d = PackageDraft.of(_pkg())..outline.add(PackageOutlinePart(points: ['نقطة بلا عنوان للجزء']));
       await expectNoLayoutErrors(
         tester,
-        () => PackageWizardForm(draft: d, onSave: ({required bool publish}) {}, initialStep: PackageStep.outline, error: packageOutlineError(d.outline)),
+        () => PackageWizardForm(draft: d, course: _course, moreOpen: true, onSave: () {}, error: packageOutlineError(d.outline)),
       );
     });
 
@@ -145,11 +148,11 @@ void main() {
       for (final p in states) {
         await expectNoLayoutErrors(
           tester,
-          () => PackageWizardForm(draft: PackageDraft.of(p), package: p, subjects: const ['tajweed'], onSave: ({required bool publish}) {}, initialStep: PackageStep.price),
+          () => PackageWizardForm(draft: PackageDraft.of(p), package: p, course: _course, onSave: () {}),
         );
       }
-      // no verified specialty: the picker says so
-      await expectNoLayoutErrors(tester, () => PackageWizardForm(draft: PackageDraft(), subjects: const [], onSave: ({required bool publish}) {}));
+      // no course chosen yet
+      await expectNoLayoutErrors(tester, () => PackageWizardForm(draft: PackageDraft(), courses: [_course], onSave: () {}));
     });
 
     testWidgets('dashboard: loading, empty, error and data', (tester) async {
@@ -223,20 +226,15 @@ void main() {
       expect(find.byKey(const ValueKey('package.review.changes_waiting')), findsOneWidget);
     });
 
-    testWidgets('the wizard\'s primary button follows the review state', (tester) async {
-      Future<String> label(TeacherPackage? p, {bool reviewOn = true}) async {
-        await pump(
-          tester,
-          PackageWizardForm(draft: p == null ? PackageDraft.defaults(subjects: ['quran']) : PackageDraft.of(p), package: p, reviewOn: reviewOn, onSave: ({required bool publish}) {}, initialStep: PackageStep.price),
-        );
-        final b = find.descendant(of: find.byKey(const ValueKey('package.publish')), matching: find.byType(Text));
+    testWidgets('the form\'s one button says create for a new package and save for an existing one', (tester) async {
+      Future<String> label(TeacherPackage? p) async {
+        await pump(tester, PackageWizardForm(draft: p == null ? PackageDraft() : PackageDraft.of(p), package: p, course: _course, onSave: () {}));
+        final b = find.descendant(of: find.byKey(const ValueKey('package.save')), matching: find.byType(Text));
         return tester.widget<Text>(b.first).data!;
       }
 
-      expect(await label(null), 'Save and send for review');
-      expect(await label(_pkg(review: 'rejected', reason: 'x')), 'Save and resubmit for review');
-      expect(await label(_pkg(status: 'published', review: 'approved')), 'Save the changes for approval');
-      expect(await label(null, reviewOn: false), 'Save and publish');
+      expect(await label(null), 'Create the package');
+      expect(await label(_pkg(review: 'rejected', reason: 'x')), 'Save the package');
     });
   });
 

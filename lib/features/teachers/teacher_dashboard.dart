@@ -299,7 +299,7 @@ class TeacherDashboardCard extends StatelessWidget {
       style: AppType.section(context).copyWith(color: c.textDark),
     );
     final meta = [
-      teacherSubjectLabel(p.subject),
+      ...packageSubjectParts(p, level: false),
       if (p.startDate case final s?) packageStartsText(s),
     ].join(' · ');
     final head = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

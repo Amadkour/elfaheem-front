@@ -123,10 +123,8 @@ void main() {
     testWidgets('teach profile ${s.name}', (t) => render(t, 'teach_profile_${s.name}',
         () => TeacherOnboardingWizard(initial: TeacherProfile.fromJson(_profile(status: 'draft')), startAt: s, specialties: specialtiesFixture())));
   }
-  for (final s in PackageStep.values) {
-    testWidgets('teach package ${s.name}', (t) => render(t, 'teach_package_${s.name}',
-        () => PackageWizardPage(initial: TeacherPackage.fromJson(_pkg(11, 'تثبيت جزء عم', status: 'draft')), subjects: const ['quran', 'nahw'], initialStep: s)));
-  }
+  testWidgets('teach package', (t) => render(t, 'teach_package',
+      () => PackageWizardPage(initial: TeacherPackage.fromJson(_pkg(11, 'تثبيت جزء عم', status: 'draft')))));
   testWidgets('teach quran', (t) => render(t, 'quran', () => const QuranTeacherHubPage()));
   testWidgets('teach record', (t) async {
     final was = offlineReadsOnline;

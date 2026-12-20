@@ -744,5 +744,8 @@ Widget deferredQuranTab() => DeferredPage(id: 'quran_tab', load: quran_tab.loadL
 Widget deferredNahwTab() => DeferredPage(id: 'nahw_tab', load: nahw_tab.loadLibrary, builder: (_) => nahw_tab.NahwTab());
 Widget deferredTeachersTab() =>
     DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.TeachersTab());
+/// A package's page: what the student sees before booking it, and its booking flow (join, hold, pay).
+Widget deferredPackagePage(int packageId) =>
+    DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.PackagePage(packageId: packageId));
 Widget deferredStudentAnalytics() =>
     DeferredPage(id: 'student_analytics', load: student_analytics.loadLibrary, builder: (_) => student_analytics.StudentAnalyticsScreen());

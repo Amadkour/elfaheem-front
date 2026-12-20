@@ -26,6 +26,7 @@ import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/features/courses/course_price_tag.dart';
 import 'package:flutter_education_app/features/courses/course_price_seal.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_space.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_packages_section.dart' show courseBookingNote;
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/courses/student/details/growth_tr.dart';
 import 'package:flutter_education_app/core/course_access.dart';
@@ -44,6 +45,8 @@ class CoursePriceBlock extends StatelessWidget {
     final discount = course.discountActive ?? false;
     final c = context.colors;
     final free = (course.finalPrice ?? 0) == 0;
+    // a course sold by package starts from its cheapest open package; with none open there is no price to show
+    if (courseBookingNote(course) != null) return const SizedBox.shrink();
     // the price is the page's key figure: the figure roles, tabular digits
     final figure = compact ? AppType.figure(context) : AppType.figureLarge(context);
     final priceRow = free
@@ -71,6 +74,7 @@ class CoursePriceBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (course.sellsByPackage) Text(gt('تبدأ من', 'Starts from'), key: const ValueKey('course.price.from'), style: AppType.meta(context)),
         FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: priceRow),
         if (!free && discount && course.discountEndsAt != null) ...[
           const SizedBox(height: AppSpace.xs),
@@ -153,6 +157,8 @@ class CourseIncludedList extends StatelessWidget {
 /// D-2311: the price rides on the cover as a round seal (and leaves the call to action and the phone bar, so it shows
 /// once) for a visitor to a course whose teacher turned "show the price" on, when the page has a cover to carry it.
 bool courseShowsSeal(CourseModel c, {bool archived = false}) =>
+    !c.sellsByPackage &&
+    courseBookingNote(c) == null &&
     c.showPriceHome &&
     !c.isEnrolled &&
     !archived &&
@@ -195,6 +201,18 @@ CourseSpaceCta courseBuyCta(CourseModel course,
       secondary: mode == EnrollBarMode.support && onSupport != null
           ? CourseSpaceButton(label: 'course_access_support_btn'.tr, onTap: onSupport)
           : null,
+    );
+  }
+  if (course.sellsByPackage || courseBookingNote(course) != null) {
+    final blocked = courseBookingNote(course);
+    return CourseSpaceCta(
+      price: withPrice ? CoursePriceBlock(course: course) : null,
+      note: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [?status, if (blocked != null) CourseBookingRefusal(text: blocked)],
+      ),
+      primary: blocked != null ? null : CourseSpaceButton(label: gt('اختر باقة', 'Choose a package'), onTap: onEnroll),
     );
   }
   final free = (course.finalPrice ?? 0) == 0;
@@ -317,6 +335,12 @@ class CourseEnrolledCard extends StatelessWidget {
 
 /// The enroll button, or "Renew" when the plan ended (with the end date under it).
 Widget _renewOrEnrollButton(CourseModel course, VoidCallback onEnroll) {
+  if (course.sellsByPackage || courseBookingNote(course) != null) {
+    final blocked = courseBookingNote(course);
+    return blocked != null
+        ? CourseBookingRefusal(text: blocked)
+        : CourseEnrollButton(free: false, label: gt('اختر باقة', 'Choose a package'), onTap: onEnroll);
+  }
   final mode = enrollBarMode(enrolled: course.isEnrolled, access: course.access);
   final free = (course.finalPrice ?? 0) == 0;
   if (course.access?.reason == kOrgSubscriptionRequired) {
@@ -427,6 +451,8 @@ class CourseBuyBar extends StatelessWidget {
               (enrollBarMode(enrolled: course.isEnrolled, access: course.access) == EnrollBarMode.subscribe ||
                   enrollBarMode(enrolled: course.isEnrolled, access: course.access) == EnrollBarMode.renew))
             CourseBookingRefusal(text: refusal!)
+          else if (courseBookingNote(course) != null)
+            CourseBookingRefusal(text: courseBookingNote(course)!)
           else if (enrollBarMode(enrolled: course.isEnrolled, access: course.access) == EnrollBarMode.subscribe ||
               enrollBarMode(enrolled: course.isEnrolled, access: course.access) == EnrollBarMode.renew)
             Row(

@@ -9,6 +9,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart' show PackageSeatRule, packageModeLabel, packagePlaceLabel;
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
@@ -80,6 +81,19 @@ String packageDeliveryLabel(String d) => switch (d) {
       'both' => _t('أونلاين وحضوري', 'Online and in person'),
       _ => _t('أونلاين', 'Online'),
     };
+
+/// What a package says about its subject, in order: a package linked to a course reads its COURSE's subject (none = no
+/// subject line at all, never a default), an old one its own subject and level.
+List<String> packageSubjectParts(TeacherPackage p, {bool level = true}) => p.isLinked
+    ? [if ((p.course?.subject ?? '').isNotEmpty) p.course!.subject]
+    : [teacherSubjectLabel(p.subject), if (level) packageLevelLabel(p.level)];
+
+/// How a package is taught: a linked one by its mode (and place when in person), an old one by its delivery.
+String packageHowLabel(TeacherPackage p) {
+  final m = p.mode;
+  if (!p.isLinked || m == null) return packageDeliveryLabel(p.delivery);
+  return [packageModeLabel(m), if (m == 'in_person' && p.place != null) packagePlaceLabel(p.place!)].join(' · ');
+}
 
 String packageStatusLabel(String s) => switch (s) {
       'published' => _t('منشورة', 'Published'),
@@ -772,6 +786,36 @@ class PackageEnrollment {
   bool get live => const {'pending_payment', 'active', 'waitlisted', 'offered'}.contains(status);
 }
 
+/// The course a package belongs to, as the package view carries it.
+class PackageCourseRef {
+  const PackageCourseRef({required this.id, this.nameAr = '', this.nameEn = '', this.subjectAr = '', this.subjectEn = '', this.bookingClosed = false, this.isPublished = false});
+
+  factory PackageCourseRef.fromJson(Object? raw) {
+    final j = _map(raw);
+    return PackageCourseRef(
+      id: _int(j['id']),
+      nameAr: _str(j['name_ar']),
+      nameEn: _str(j['name_en']),
+      subjectAr: _str(j['subject_ar']),
+      subjectEn: _str(j['subject_en']),
+      bookingClosed: j['booking_closed'] == true,
+      isPublished: j['is_published'] == true,
+    );
+  }
+
+  final int id;
+  final String nameAr, nameEn, subjectAr, subjectEn;
+  final bool bookingClosed, isPublished;
+
+  String get name => _pick(nameAr, nameEn);
+  String get subject => _pick(subjectAr, subjectEn);
+
+  static String _pick(String ar, String en) {
+    final first = _t(ar, en);
+    return first.isNotEmpty ? first : (ar.isNotEmpty ? ar : en);
+  }
+}
+
 class TeacherPackage {
   const TeacherPackage({
     required this.id,
@@ -812,7 +856,18 @@ class TeacherPackage {
     this.hasPendingChanges = false,
     this.pendingChanges = const {},
     this.hub = const PackageHubInfo(),
-  })  : _approved = approved,
+    this.courseId,
+    this.course,
+    this.mode,
+    this.place,
+    this.seatsTotal,
+    String? state,
+    bool? isOpen,
+    this.courseClosed = false,
+    this.deletable = false,
+  })  : _state = state,
+        _isOpen = isOpen,
+        _approved = approved,
         _seatsTaken = seatsTaken;
 
   /// The area, the shared phone, the honest seat count … (hubs B3).
@@ -862,8 +917,55 @@ class TeacherPackage {
       hasPendingChanges: j['has_pending_changes'] == true || _map(j['pending_changes']).isNotEmpty,
       pendingChanges: _map(j['pending_changes']),
       hub: PackageHubInfo.fromJson(j),
+      courseId: _intOrNull(j['course_id']),
+      course: j['course'] is Map ? PackageCourseRef.fromJson(j['course']) : null,
+      mode: _strOrNull(j['mode']),
+      place: _strOrNull(j['place']),
+      seatsTotal: _intOrNull(j['seats_total']),
+      state: _strOrNull(j['state']),
+      isOpen: j['is_open'] is bool ? j['is_open'] as bool : null,
+      courseClosed: j['course_closed'] == true,
+      deletable: j['deletable'] == true,
     );
   }
+
+  /// Courses → packages (PLAN §1): the course it belongs to (null = an old package), how it is taught and where.
+  final int? courseId;
+  final PackageCourseRef? course;
+
+  /// live | recorded | in_person, and for in person center | home.
+  final String? mode, place;
+
+  /// The seats of the package (null = recorded: none).
+  final int? seatsTotal;
+  final String? _state;
+  final bool? _isOpen;
+
+  /// The course is closed for booking: the package shows dimmed whatever its own switch says.
+  final bool courseClosed;
+
+  /// No subscriber ever: the owner may delete it.
+  final bool deletable;
+
+  bool get isLinked => courseId != null;
+  bool get isRecorded => mode == 'recorded';
+
+  /// open | closed | full | in_review | rejected (the server's word; an older server's is worked out).
+  String get state =>
+      _state ??
+      (reviewStatus == 'pending'
+          ? 'in_review'
+          : reviewStatus == 'rejected'
+              ? 'rejected'
+              : status == 'published'
+                  ? (isFull ? 'full' : 'open')
+                  : 'closed');
+
+  /// The teacher's own switch: published, or waiting for review to open.
+  bool get isOpenNow => _isOpen ?? (status == 'published' || state == 'in_review');
+
+  /// The seats of the package: [seatsTotal], else [maxStudents]; null for recorded.
+  int? get seats => isRecorded ? null : (seatsTotal ?? maxStudents);
 
   final int id, teacherId;
   final PackageTeacher? teacher;
@@ -1409,6 +1511,11 @@ class PackageDraft {
     this.area,
     this.arrangeWithStudent = false,
     this.showPhone = false,
+    this.courseId,
+    this.mode,
+    this.place,
+    this.open = true,
+    this.seats,
   }) : outline = outline ?? [];
 
   /// Sensible defaults: the teacher's first subject, 8 sessions of an hour from next week, 10 seats with a waiting
@@ -1484,7 +1591,19 @@ class PackageDraft {
         area: TeacherArea.of(p.hub),
         arrangeWithStudent: p.hub.arrangeWithStudent,
         showPhone: p.hub.showPhone,
+        courseId: p.courseId,
+        mode: p.mode,
+        place: p.place,
+        open: p.isOpenNow,
+        seats: p.isRecorded ? null : p.maxStudents,
       );
+
+  /// Courses → packages: the course (never changes after the first save), how it is taught, where (in person only),
+  /// the "open now" switch (create only), and the seats (null = recorded: none).
+  int? courseId;
+  String? mode, place;
+  bool open;
+  int? seats;
 
   String? subject;
   String title, description, goal, level, delivery, location;
@@ -1519,6 +1638,30 @@ class PackageDraft {
 
   bool get needsLocation => delivery != 'online';
   double get finalPrice => packageFinalPrice(price, discountPercent);
+
+  /// The body of a package linked to a course (POST / PUT): no subject, the course gives it. [create] adds the course
+  /// and the open switch (a PUT never changes the course).
+  Map<String, dynamic> toLinkedJson({bool create = true}) {
+    delivery = mode == 'in_person' ? 'offline' : 'online';
+    final j = toJson()..remove('subject');
+    j['mode'] = mode;
+    j['place'] = mode == 'in_person' ? place : null;
+    if (mode != 'in_person') {
+      for (final k in ['location', 'area_id', 'arrange_with_student']) {
+        j.remove(k);
+      }
+    }
+    if (PackageSeatRule.usesSeats(mode)) {
+      j['max_students'] = seats ?? maxStudents;
+    } else {
+      j.remove('max_students');
+    }
+    if (create) {
+      j['course_id'] = courseId;
+      j['open'] = open;
+    }
+    return j;
+  }
 
   Map<String, dynamic> toJson() => {
         'subject': subject,

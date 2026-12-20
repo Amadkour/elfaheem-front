@@ -31,6 +31,7 @@ import 'dart:typed_data';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 
 const String kTeacherOnboardingFeature = 'teacher_onboarding';
@@ -183,10 +184,29 @@ class TeachersApi {
 
   Future<List<TeacherPackage>> myPackages() async => packagesFromJson(await _api.get('/api/v1/me/packages'));
 
-  Future<TeacherPackage> createPackage(PackageDraft d) async => TeacherPackage.fromJson(await _api.post('/api/v1/packages', body: d.toJson()));
+  Future<TeacherPackage> createPackage(PackageDraft d) async =>
+      TeacherPackage.fromJson(await _api.post('/api/v1/packages', body: d.courseId == null ? d.toJson() : d.toLinkedJson()));
 
   Future<TeacherPackage> updatePackage(int id, PackageDraft d) async =>
-      TeacherPackage.fromJson(await _api.put('/api/v1/packages/$id', body: d.toJson()));
+      TeacherPackage.fromJson(await _api.put('/api/v1/packages/$id', body: d.courseId == null ? d.toJson() : d.toLinkedJson(create: false)));
+
+  /// One quick change that applies at once: any of [price], [maxStudents], [open] (PATCH /packages/{id}/quick).
+  /// 409 `seats_below_booked`, 422 `seats_not_used`, 409 `course_closed`.
+  Future<TeacherPackage> quickPackage(int id, {double? price, int? maxStudents, bool? open}) async => TeacherPackage.fromJson(
+      await _api.patch('/api/v1/packages/$id/quick', body: {'price': ?price, 'max_students': ?maxStudents, 'open': ?open}));
+
+  /// 204; 409 `package_has_subscribers`.
+  Future<void> deletePackage(int id) => _api.delete('/api/v1/packages/$id');
+
+  /// The teacher's own personal courses with their packages (GET /me/courses-packages).
+  Future<List<CourseWithPackages>> coursesPackages() async => coursesPackagesFromJson(await _api.get('/api/v1/me/courses-packages'));
+
+  /// Close or reopen a whole course for booking (PUT /courses/{id}/booking).
+  Future<CourseBookingResult> setCourseBooking(int courseId, {required bool open}) async =>
+      CourseBookingResult.fromJson(await _api.put('/api/v1/courses/$courseId/booking', body: {'open': open}));
+
+  /// A course's packages for its page (GET /courses/{id}/packages).
+  Future<CoursePackagesList> coursePackages(int courseId) async => CoursePackagesList.fromJson(await _api.get('/api/v1/courses/$courseId/packages'));
 
   Future<TeacherPackage> duplicatePackage(int id) async => TeacherPackage.fromJson(await _api.post('/api/v1/packages/$id/duplicate'));
 

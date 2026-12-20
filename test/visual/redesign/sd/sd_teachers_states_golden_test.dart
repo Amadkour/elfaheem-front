@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/features/hubs/packages_hub.dart';
+import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
 import 'package:flutter_education_app/features/teachers/teachers_hub_parts.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
@@ -276,6 +277,6 @@ void main() {
                 teacher: sdT('أ. ماجد الشهري', 'Mr Majed Alshehri'), contact: const PackageContact(teacherId: 1, conversationId: 3, chat: 'open', phone: '+20 100 000 0000'), onChat: () {})),
             child: const SizedBox(height: 40, width: 40))), act: (t) async => t.tap(find.byKey(const ValueKey('go'))));
     await render('u6_wizard', both: true, () => PackageWizardForm(
-        draft: PackageDraft.of(pk(more: person))..area = const TeacherArea(id: 11, name: 'مدينة نصر', parentId: 1, parentName: 'القاهرة'), areas: _areas, onSave: ({required bool publish}) {}));
+        draft: PackageDraft.of(pk(more: person))..area = const TeacherArea(id: 11, name: 'مدينة نصر', parentId: 1, parentName: 'القاهرة'), areas: _areas, onSave: () {}, course: const CourseBrief(id: 1, nameAr: 'دورة', nameEn: 'Course', modes: ['in_person'], places: ['center', 'home'])));
   });
 }

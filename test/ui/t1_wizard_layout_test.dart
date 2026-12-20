@@ -15,6 +15,7 @@ import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_fra
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency;
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart' show TeacherCourse;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kPackagesFeature;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/redesign/t1_wizard_fakes.dart';
@@ -65,6 +66,7 @@ Future<void> _next(WidgetTester t, int n) async {
 
 void main() {
   setUp(() async {
+    AppConfig.disableList = [kPackagesFeature];
     _loadStrings();
     await t1WizardSetUp(t1WizardApi());
   });
@@ -206,7 +208,8 @@ void main() {
     await _next(t, CourseWizardStep.pricing.index);
     expect(find.byKey(const ValueKey('wizard.home_seal')), findsOneWidget, reason: 'the course says show_price_home');
     final sw = find.byKey(const ValueKey('wizard.price_home'));
-    await t.ensureVisible(sw);
+    await Scrollable.ensureVisible(t.element(sw), alignment: 0.5);
+    await t.pump(const Duration(milliseconds: 300));
     await t.tap(sw);
     await _settle(t, 4);
     final save = find.byKey(const ValueKey('wizard.save_edits'));

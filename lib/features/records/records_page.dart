@@ -33,7 +33,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
-import 'package:flutter_education_app/features/live/meeting_recording_sheets.dart' show openExternalUrl;
+import 'package:flutter_education_app/features/live/meeting_recording_sheets.dart' show CloudDrivesPage, openExternalUrl;
 import 'package:flutter_education_app/features/sessions/video/vod_player_parts.dart' show VodAction;
 import 'package:flutter_education_app/features/records/records_api.dart';
 import 'package:flutter_education_app/features/records/records_parts.dart';
@@ -107,6 +107,9 @@ class _RecordsPageState extends State<RecordsPage> {
   bool _loading = true;
   String? _error;
   final Set<int> _selected = {};
+
+  /// The visible "Select" button turned selecting on (a long press still does too).
+  bool _pick = false;
   EventOrPoll? _watch;
   late int _tab = widget.shared && _sharing ? 1 : 0;
   List<SharedRecord> _shared = const [];
@@ -262,7 +265,7 @@ class _RecordsPageState extends State<RecordsPage> {
   // ── taps ──
 
   void _tap(RecordItem r) {
-    if (_selected.isNotEmpty) return _toggle(r);
+    if (_pick || _selected.isNotEmpty) return _toggle(r);
     if (r.canPlay) {
       _openPlayer(r);
     } else {
@@ -469,6 +472,7 @@ class _RecordsPageState extends State<RecordsPage> {
     setState(() {
       _items = withoutRecords(_items, gone);
       _selected.removeAll(gone);
+      _pick = false;
     });
     if (gone.isNotEmpty) showAppNotice(t('تم الحذف', 'Deleted'));
   }
@@ -481,7 +485,10 @@ class _RecordsPageState extends State<RecordsPage> {
     if (picked.length < 2) return;
     final made = await showAppSheet<List<RecordItem>>(context, (_) => _MergeSheet(items: picked, api: _api));
     if (!mounted || made == null) return;
-    setState(_selected.clear);
+    setState(() {
+      _selected.clear();
+      _pick = false;
+    });
     _put(made);
     showAppNotice(t('جارٍ الدمج — يظهر التسجيل الجديد أعلى القائمة', 'Merging — the new recording is at the top of the list'));
   }
@@ -571,12 +578,17 @@ class _RecordsPageState extends State<RecordsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final selecting = _selected.isNotEmpty;
+    final selecting = _selected.isNotEmpty || _pick;
     final mergeable = _items.where((r) => _selected.contains(r.id) && r.mergeable).length;
     return PopScope(
       canPop: !selecting,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && selecting) setState(_selected.clear);
+        if (!didPop && selecting) {
+          setState(() {
+            _selected.clear();
+            _pick = false;
+          });
+        }
       },
       child: BasePage(
         key: const ValueKey('profile.records'),
@@ -584,6 +596,23 @@ class _RecordsPageState extends State<RecordsPage> {
         useWebCard: !_student(context),
         width: AppWidth.wide,
         appBar: ScreenAppBar(title: _student(context) ? 'sb_learn_rec_title'.tr : t('التسجيلات', 'Records'), actions: [
+          if (_items.isNotEmpty && !selecting && _tab == 0)
+            AppIconButton(
+              key: const ValueKey('records.select'),
+              icon: Icons.checklist_rounded,
+              tooltip: t('تحديد', 'Select'),
+              onPressed: () => setState(() => _pick = true),
+            ),
+          if (!GuestState.active && !ViewAsState.active)
+            ParentComponent(
+              featureKey: 'profile.cloud_drives',
+              child: AppIconButton(
+                key: const ValueKey('cloud_drives.entry'),
+                icon: Icons.cloud_sync_rounded,
+                tooltip: t('السحابات المتصلة', 'Connected drives'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CloudDrivesPage())),
+              ),
+            ),
           AppRefreshAction(onRefresh: () => _tab == 1 ? _loadShared() : _load()),
         ]),
         bottomNavigationBar: selecting
@@ -592,7 +621,10 @@ class _RecordsPageState extends State<RecordsPage> {
                 canMerge: mergeable >= 2 && mergeable == _selected.length && mergeable <= recordMaxMerge,
                 onMerge: _merge,
                 onDelete: () => _delete([for (final r in _items) if (_selected.contains(r.id)) r]),
-                onCancel: () => setState(_selected.clear),
+                onCancel: () => setState(() {
+                  _selected.clear();
+                  _pick = false;
+                }),
               )
             : null,
         child: _student(context) ? _studentBody(selecting) : Column(children: [

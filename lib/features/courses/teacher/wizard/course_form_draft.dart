@@ -46,8 +46,19 @@ class CourseFormDraft extends ChangeNotifier {
   }
 
   /// null → CREATE mode, non-null → EDIT mode.
-  final TeacherCourse? course;
+  TeacherCourse? course;
   bool get isEdit => course != null;
+
+  /// A course created from this form (the packages flow saves a server draft midway): from now on the form edits it.
+  /// The picked cover went up with the creation, so it is dropped here (the stored one shows).
+  void adopt(TeacherCourse saved) {
+    course = saved;
+    logoFile = null;
+    logoBytes = null;
+    coverRemoved = false;
+    isPublished = saved.isPublished;
+    notifyListeners();
+  }
 
   late bool isPrivate;
 

@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/courses/teacher/wizard/step_panel
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart' show TeacherCourse;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kPackagesFeature;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/redesign/t1_wizard_fakes.dart';
@@ -54,7 +55,7 @@ void _bigView(WidgetTester t) {
 void main() {
   setUp(() async {
     translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
-    AppConfig.disableList = [];
+    AppConfig.disableList = [kPackagesFeature];
     await t1WizardSetUp(t1WizardApi());
   });
 
@@ -112,9 +113,9 @@ void main() {
 
     test('the home-visit kill switch: home visits are off', () {
       expect(homeVisitsOff(), isFalse);
-      AppConfig.disableList = [kHomeVisitsFeature];
+      AppConfig.disableList = [kHomeVisitsFeature, kPackagesFeature];
       expect(homeVisitsOff(), isTrue);
-      AppConfig.disableList = [];
+      AppConfig.disableList = [kPackagesFeature];
     });
 
     test('the first step asks the place, its area and its available seats (D-2470)', () {
@@ -137,10 +138,10 @@ void main() {
       }
       p.setSeatCapacity('home', 3);
       expect(wizardStepIssue(CourseWizardStep.basics, d, p), isNull);
-      AppConfig.disableList = [kSeatRequestsFeature];
+      AppConfig.disableList = [kSeatRequestsFeature, kPackagesFeature];
       expect(p.setupBodyForTest()['capacity_in_person'], 20, reason: 'stored with the seat requests switched off too');
       expect(p.setupBodyForTest()['capacity_home'], 3);
-      AppConfig.disableList = [];
+      AppConfig.disableList = [kPackagesFeature];
       d.dispose();
     });
 
@@ -202,7 +203,7 @@ void main() {
 
     testWidgets('the home-visit kill switch hides the home places', (t) async {
       AppConfig.lang = 'en';
-      AppConfig.disableList = [kHomeVisitsFeature];
+      AppConfig.disableList = [kHomeVisitsFeature, kPackagesFeature];
       addTearDown(() => AppConfig.disableList = []);
       _bigView(t);
       await t.pumpWidget(layoutHost(t1WizardForm(), scale: 1, scaffold: false));
