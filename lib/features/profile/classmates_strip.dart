@@ -43,6 +43,12 @@ class Classmate {
     return t == null || t.isEmpty ? null : t;
   }
 
+  static String? _courseName(Map c) {
+    final ar = _s(c['name_ar']), en = _s(c['name_en']);
+    final own = AppConfig.lang == 'en' ? (en ?? ar) : (ar ?? en);
+    return own ?? _s(c['name']) ?? _s(c['title']);
+  }
+
   static Classmate? fromJson(Object? j) {
     if (j is! Map) return null;
     final id = j['id'] is num ? (j['id'] as num).toInt() : int.tryParse('${j['id']}');
@@ -58,21 +64,34 @@ class Classmate {
         for (final c in (j['courses'] is List ? j['courses'] as List : const []))
           if (c is String && c.trim().isNotEmpty)
             c.trim()
-          else if (c is Map && _s(c['name'] ?? c['title'] ?? c['name_ar']) != null)
-            _s(c['name'] ?? c['title'] ?? c['name_ar'])!,
+          else if (c is Map && _courseName(c) != null)
+            _courseName(c)!,
       ],
     );
   }
 }
 
+/// One page of `GET /courses/{id}/classmates`: the cards, whether more follow, and whether the viewer is listed himself.
+class ClassmatesPage {
+  const ClassmatesPage(this.items, {this.hasMore = false, this.meVisible});
+
+  final List<Classmate> items;
+  final bool hasMore;
+
+  /// The viewer's own `classmates.visible` (null: the server did not say).
+  final bool? meVisible;
+}
+
 abstract final class ClassmatesApi {
   /// The listed classmates; null when the course gives none to this viewer (403 / 404: an organization course, not a
   /// student of it, the switch off, an older server).
-  static Future<List<Classmate>?> ofCourse(int courseId, {ApiClient? api}) async {
+  static Future<ClassmatesPage?> ofCourse(int courseId, {int page = 1, ApiClient? api}) async {
     try {
-      final j = await (api ?? ApiClient()).get('/api/v1/courses/$courseId/classmates');
+      final j = await (api ?? ApiClient()).get('/api/v1/courses/$courseId/classmates', queryParams: {'page': page, 'size': 50});
       final raw = j is List ? j : (j is Map ? (j['items'] ?? j['classmates'] ?? j['data']) : null);
-      return [for (final e in (raw is List ? raw : const [])) ?Classmate.fromJson(e)];
+      final items = [for (final e in (raw is List ? raw : const [])) ?Classmate.fromJson(e)];
+      return ClassmatesPage(items,
+          hasMore: j is Map && j['has_more'] == true, meVisible: j is Map && j['me_visible'] is bool ? j['me_visible'] as bool : null);
     } on ApiException catch (e) {
       if (e.statusCode == 404 || e.statusCode == 403) return null;
       rethrow;
@@ -251,9 +270,11 @@ class _ClassmatesStripState extends State<ClassmatesStrip> {
 
   Future<void> _load() async {
     try {
-      final list = await ClassmatesApi.ofCourse(widget.courseId, api: widget.api);
-      var visible = true;
-      if (list != null) {
+      final res = await ClassmatesApi.ofCourse(widget.courseId, api: widget.api);
+      final list = res?.items;
+      var visible = res?.meVisible ?? true;
+      if (res != null && res.meVisible == null) {
+        // an older answer: ask the settings
         final mine = await ProfileAudienceApi.load(api: widget.api).catchError((_) => null);
         visible = mine?.visible ?? true;
       }

@@ -44,17 +44,18 @@ class AppCopyable extends StatelessWidget {
     final c = context.colors;
     final tip = label == null ? 'sr_copy'.tr : '${'sr_copy'.tr} · $label';
     return Semantics(
-      container: true,
-      onLongPressHint: tip,
       customSemanticsActions: {CustomSemanticsAction(label: tip): () => copyValue(v)},
       child: GestureDetector(
         behavior: HitTestBehavior.deferToChild,
+        excludeFromSemantics: true,
         onLongPress: () => copyValue(v),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: child),
           if (showMark)
-            Tooltip(
+            ExcludeSemantics(
+              child: Tooltip(
               message: tip,
+              excludeFromSemantics: true,
               child: InkResponse(
                 key: const ValueKey('sr.copy'),
                 onTap: () => copyValue(v),
@@ -64,7 +65,7 @@ class AppCopyable extends StatelessWidget {
                   child: ExcludeSemantics(child: Icon(Icons.copy_rounded, size: 16, color: c.textMedium)),
                 ),
               ),
-            ),
+            )),
         ]),
       ),
     );

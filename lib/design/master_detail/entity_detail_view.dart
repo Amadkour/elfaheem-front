@@ -522,7 +522,7 @@ class EntityHeader extends StatelessWidget {
             meta.add(s.text('phone')!);
             copyable.add(s.text('phone')!);
           }
-          hiddenNote = _hiddenByStudent(s.header['audience']);
+          hiddenNote = _hiddenByStudent(s.audience);
           // stage / grade / track and school (D-795): who the teacher is teaching
           final study = StudyProfile.fromJson(entityMap(s.header['study']));
           if (study.summary.isNotEmpty) {
