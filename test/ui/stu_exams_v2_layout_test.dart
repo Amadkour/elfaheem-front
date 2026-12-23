@@ -46,8 +46,6 @@ void main() {
           courses: {for (final e in stuCourses.entries) e.key: (title: '${e.value.title} $_long', teacher: e.value.teacher)},
           waiting: const [(examId: 20, title: _long, finished: true), (examId: 21, title: '', finished: false)],
           saved: const {2},
-          headline: true,
-          kicker: 'Good luck, Mariam',
           onOpen: (e) => on?.call('open', e),
           onResult: (e) => on?.call('result', e),
           onCheck: (e) => on?.call('check', e),
@@ -64,6 +62,14 @@ void main() {
       await t.tap(all);
     });
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: StuExamsView(exams: const [], now: stuNow)));
+  });
+
+  testWidgets('the page hero (D-2860): loading, a long kicker and the sentence of the day never overflow', (tester) async {
+    for (final exams in [null, const <StuExam>[], _exams()]) {
+      await expectNoLayoutErrors(tester, () => SingleChildScrollView(
+            child: StuExamsHero(exams: exams, now: stuNow, kicker: 'Good luck, $_long', headAction: const Icon(Icons.refresh_rounded)),
+          ));
+    }
   });
 
   testWidgets('each card does its one thing', (tester) async {
@@ -141,6 +147,8 @@ void main() {
     final asked = [for (final c in api.calls) if (c.path.contains('exam')) c.key];
     expect(asked, hasLength(1), reason: '$asked');
     expect(find.byType(StuExamsView), findsOneWidget);
+    // the tab opens on the home's hero (D-2860), on phones and wide windows alike
+    expect(find.byKey(const ValueKey('stu.exams.hero')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   });
