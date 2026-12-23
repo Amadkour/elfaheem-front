@@ -527,7 +527,7 @@ class _StudentPaperPageState extends State<StudentPaperPage> {
           width: AppWidth.content,
           useWebCard: false,
           enableFooterWidget: false,
-          appBar: AppHeader(title: p == null && _name == null ? xw('xw_p6_paper_title_short') : xwFill('xw_p6_paper_title', {'name': _shownName}), actions: [log]),
+          appBar: AppHeader(onRefresh: _load, title: p == null && _name == null ? xw('xw_p6_paper_title_short') : xwFill('xw_p6_paper_title', {'name': _shownName}), actions: [log]),
           child: ListView(
             padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter(MediaQuery.sizeOf(context).width), vertical: AppSpace.md),
             children: [

@@ -241,7 +241,7 @@ class _StoreTabState extends State<StoreTab> {
       area: AppArea.store,
       child: BasePage(
         width: AppWidth.wide,
-        appBar: ScreenAppBar(
+        appBar: ScreenAppBar(onRefresh: _load, 
           title: t('المتجر', 'Store'),
           showBack: false,
           // on a wide window the shell's bar holds the title and the hero the help: no second band

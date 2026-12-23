@@ -179,7 +179,7 @@ class _ExamsListScreenState extends State<ExamsListScreen> {
         key: const ValueKey('teacher_exams_tab'),
         width: AppWidth.wide,
         enableFooterWidget: false,
-        appBar: ScreenAppBar(title: xw('xw_p2_tab_title'), subtitle: widget.orgName, showBack: !widget.asTab || !kIsWeb),
+        appBar: ScreenAppBar(onRefresh: _load, title: xw('xw_p2_tab_title'), subtitle: widget.orgName, showBack: !widget.asTab || !kIsWeb),
         child: RefreshIndicator(
           onRefresh: _load,
           child: ExamsListView(

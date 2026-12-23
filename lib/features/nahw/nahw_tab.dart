@@ -198,7 +198,7 @@ class _NahwTabState extends State<NahwTab> {
       area: AppArea.nahw,
       child: BasePage(
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: t('النحو', 'Arabic grammar'), showBack: LearningPushed.of(context), actions: [if (!LearningPushed.of(context) && StuPhoneTools.on(context)) const StuPhoneTools()]),
+        appBar: ScreenAppBar(onRefresh: _load, title: t('النحو', 'Arabic grammar'), showBack: LearningPushed.of(context), actions: [if (!LearningPushed.of(context) && StuPhoneTools.on(context)) const StuPhoneTools()]),
         child: SafeArea(child: body),
       ),
     );

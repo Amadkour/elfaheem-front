@@ -272,7 +272,7 @@ class _GamesTabState extends State<GamesTab> {
         : null;
     return SdArea(area: AppArea.games, child: BasePage(
       width: AppWidth.wide,
-      appBar: ScreenAppBar(
+      appBar: ScreenAppBar(onRefresh: _load, 
         title: t('الألعاب', 'Games'),
         // Stu2Games: on a wide window the shell's bar holds the title and the hub's hero the help, so the page adds
         // no band of its own; the phone bar has the shell's student tools (messages, the bell, the menu with help)

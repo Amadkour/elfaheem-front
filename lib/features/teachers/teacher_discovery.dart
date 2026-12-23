@@ -210,7 +210,7 @@ class _TeachersTabState extends State<TeachersTab> {
         area: AppArea.learn,
         child: BasePage(
           width: AppWidth.wide,
-          appBar: ScreenAppBar(
+          appBar: ScreenAppBar(onRefresh: _load, 
             title: 'sd_teachers_title'.tr,
             showBack: widget.pushed,
           ),

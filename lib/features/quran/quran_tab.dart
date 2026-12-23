@@ -277,7 +277,7 @@ class _QuranTabState extends State<QuranTab> {
       area: AppArea.quran,
       child: BasePage(
         width: AppWidth.wide,
-        appBar: ScreenAppBar(
+        appBar: ScreenAppBar(onRefresh: _refresh, 
           title: 'sd_quran_title'.tr,
           showBack: LearningPushed.of(context),
           actions: [

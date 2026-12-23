@@ -228,7 +228,7 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
       useWebCard: true,
       width: AppWidth.wide,
       enableFooterWidget: false,
-      appBar: ScreenAppBar(
+      appBar: ScreenAppBar(onRefresh: refresh, 
         title: mine ? 'sv_my_courses'.tr : (widget.openSearch ? 'search'.tr : 's7d_explore_title'.tr),
       ),
       child: SafeArea(
