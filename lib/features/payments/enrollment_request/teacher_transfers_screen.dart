@@ -38,6 +38,7 @@ import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' sho
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_inbox.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart' show StudentTap;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 
 class TeacherTransfersScreen extends StatefulWidget {
@@ -66,7 +67,6 @@ class _TeacherTransfersScreenState extends State<TeacherTransfersScreen> {
 
   @override
   Widget build(BuildContext context) => _staff(context) ? const AdminTransferReview() : const _TransfersView();
-  // TODO(sr-profile): wrap the avatar and the name of _TransferCard.whoRow in StudentTap / openStudentProfile
   // (features/profile/student_open.dart, X1) once that helper is merged; it is not on this branch yet.
 }
 
@@ -317,13 +317,13 @@ class _TransferCard extends StatelessWidget {
 
     final badge = AppStatusBadge(label: method, tone: x.isBankTransfer ? AppTone.info : AppTone.brand);
     Widget whoRow(bool narrow) => Row(children: [
-      RequestAvatar(name: x.studentName),
+      StudentTap(id: x.studentId, name: x.studentName, child: RequestAvatar(name: x.studentName)),
       AppSpace.gapSm,
       Expanded(
         // D-290: a teacher and an admin both read this queue, so the server says per mention whether the record opens
         // (POST /entities/access, one request for the whole list)
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(x.studentName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700)),
+          StudentTap(id: x.studentId, name: x.studentName, child: Text(x.studentName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context).copyWith(fontWeight: FontWeight.w700))),
           Wrap(spacing: AppSpace.xs, children: [
             EntityGuardedChip(EntityRef(EntityKind.course, x.courseId, label: x.courseName), maxWidth: AppWidth.chip),
             EntityGuardedChip(EntityRef(EntityKind.student, x.studentId, label: 'left_dev_student'.tr), maxWidth: AppWidth.chip),
