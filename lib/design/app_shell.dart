@@ -84,6 +84,7 @@ import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
 import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppEllipseTransform;
 import 'app_hero.dart' show AppHeroBarFill, AppHeroBarInfo, appHeroBarOf;
 import 'app_refresh.dart' show refreshInk;
+import 'app_reload.dart' show AppReloadBody, AppReloadScope;
 import 'app_area.dart';
 import 'app_contrast.dart' show ensureContrast, contrastRatio;
 import 'app_gradients.dart' show AppBrandLayer, BrandInk;
@@ -934,6 +935,7 @@ class WideShell extends StatelessWidget {
                         onCustomize: onCustomize)
                     : null,
                 body: body ?? LazyTabStack(index: current, items: dashboardItems),
+                epoch: current,
               ),
             ),
           ]),
@@ -945,16 +947,24 @@ class WideShell extends StatelessWidget {
 
 /// The page column of the wide shells: the top bar over the tab bodies, which then pad for no status bar.
 class _ShellPage extends StatelessWidget {
-  const _ShellPage({required this.bar, required this.body});
+  const _ShellPage({required this.bar, required this.body, this.epoch});
 
   final Widget? bar;
   final Widget body;
 
+  /// The open tab: a reload still showing is dropped when it changes.
+  final Object? epoch;
+
+  // the bar's refresh shows the tab's loading look over the body (D-2862, app_reload.dart)
   @override
-  Widget build(BuildContext context) => Column(children: [
-        ?bar,
-        Expanded(child: MediaQuery.removePadding(context: context, removeTop: bar != null, child: body)),
-      ]);
+  Widget build(BuildContext context) => AppReloadScope(
+        epoch: epoch,
+        child: Column(children: [
+          ?bar,
+          Expanded(
+              child: MediaQuery.removePadding(context: context, removeTop: bar != null, child: AppReloadBody(child: body))),
+        ]),
+      );
 }
 
 /// The sidebar / rail surface (KIT_SPEC §6.2): flush to the window's start edge, full height, the radial brand fill
@@ -2910,7 +2920,7 @@ class _ChromeRefreshState extends State<_ChromeRefresh> {
   Future<void> _run() async {
     setState(() => _busy = true);
     try {
-      await widget.onRefresh();
+      await AppReloadScope.run(context, widget.onRefresh);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -3016,6 +3026,7 @@ class RailShell extends StatelessWidget {
                       onCustomize: onCustomize)
                   : null,
               body: body ?? LazyTabStack(index: current, items: dashboardItems),
+              epoch: current,
             ),
           ),
         ]),

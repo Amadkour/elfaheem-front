@@ -155,6 +155,8 @@ class StudentAttendView extends StatelessWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               AppHeroOverlap(
+                // no open-attendance card: the hero reserves no room for one, so the body must not ride over its title
+                overlap: open != null ? null : 0,
                 hero: AppHero(
                   kicker: kicker,
                   title: 'sb_att_title'.tr,

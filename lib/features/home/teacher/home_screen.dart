@@ -962,19 +962,35 @@ class TeacherHomeBody extends StatelessWidget {
         ),
       ];
     } else {
+      // phone: every tile is two lines — the label with its small mark (stars, the day's count), the figure under it
+      final hasRating = s.overallRating > 0;
+      final dayLead = firstTime || day.count == 0
+          ? null
+          : Text(
+              countText(day.count, ar1: 'موعد', ar2: 'موعدان', arFew: '{n} مواعيد', arMany: '{n} موعدًا', en1: '1 slot', en: '{n} slots').replaceAll('{n}', appDigits('${day.count}')),
+              maxLines: 1,
+              style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700),
+            );
       figures = [
         T1Figure(value: firstTime && s.totalStudents == 0 ? '•' : teacherFigure(s.totalStudents), label: 'home_students'.tr, onTap: toAnalysis),
-        T1Figure(value: s.overallRating > 0 ? appNumber(s.overallRating, decimals: 1) : '–', label: 'home_rating'.tr, onTap: toAnalysis),
+        T1Figure(
+          label: 'home_rating'.tr,
+          lead: hasRating ? T1Stars(rating: s.overallRating) : null,
+          detail: hasRating ? 'th_rating_of_scale'.tr.replaceAll('{n}', appNumber(s.overallRating, decimals: 1)) : 'th_rating_none'.tr,
+          a11y: hasRating ? '${'home_rating'.tr}: ${'th_rating_of_scale'.tr.replaceAll('{n}', appNumber(s.overallRating, decimals: 1))}' : '${'home_rating'.tr}: ${'th_rating_none'.tr}',
+          onTap: toAnalysis,
+        ),
         T1Figure(
           value: earnings != null ? teacherFigure(earnings) : (firstTime ? '•' : appDigits('$published')),
+          unit: earnings != null ? currency : null,
           label: earnings != null ? 't1_hm_earnings_month'.tr : 'home_t_published'.tr,
           onTap: toAnalysis,
         ),
         T1Figure(
           key: const ValueKey('teacher_home.today_card'),
-          value: dayValue,
           label: 'r2_today_label'.tr,
-          sub: day.first == null ? null : '${AppTime.time(day.first!)} – ${AppTime.time(day.last!)}',
+          lead: dayLead,
+          detail: daySpan,
           a11y: dayA11y,
           onTap: () => openToday(),
         ),

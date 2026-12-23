@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 /// What a row's menu asked for.
 enum TodoMenu { done, snooze1, snooze3, snooze7, dismiss }
@@ -76,7 +77,8 @@ class TodoItem {
   final bool returned;
 
   String get title => AppConfig.lang == 'ar' ? (titleAr.isEmpty ? titleEn : titleAr) : (titleEn.isEmpty ? titleAr : titleEn);
-  String get why => AppConfig.lang == 'ar' ? (whyAr.isEmpty ? whyEn : whyAr) : (whyEn.isEmpty ? whyAr : whyEn);
+  // the server writes its counts in Latin digits ("لا جديد منذ 25 يومًا"): drawn in the person's digits (D-2020)
+  String get why => appDigits(AppConfig.lang == 'ar' ? (whyAr.isEmpty ? whyEn : whyAr) : (whyEn.isEmpty ? whyAr : whyEn));
   String get actionType => '${action['type'] ?? ''}';
   bool get isHigh => priority == 'high';
 

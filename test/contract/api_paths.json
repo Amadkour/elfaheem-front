@@ -3010,6 +3010,7 @@
   "PUT /api/v1/org/public/{org_id:int}/showcase/projects/{pid:int}/like",
   "PUT /api/v1/org/public/{org_id:int}/showcase/projects/{pid:int}/save",
   "PUT /api/v1/packages/{package_id:int}",
+  "PUT /api/v1/packages/{package_id:int}/enrollment/contact",
   "PUT /api/v1/questions/{question_id:int}",
   "PUT /api/v1/roadmap/courses/{course_id:int}",
   "PUT /api/v1/schedules/{schedule_id:int}",

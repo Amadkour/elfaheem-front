@@ -563,6 +563,10 @@ String? teacherCourseRibbon(TeacherCourse c) => c.underReview
             ? null
             : 'status_draft'.tr;
 
+/// The glyph beside the course's status: an hourglass in review, a mark when rejected, a pencil for a draft.
+IconData teacherCourseStatusIcon(TeacherCourse c) =>
+    c.underReview ? Icons.hourglass_top_rounded : (c.reviewRejected ? Icons.error_outline_rounded : Icons.edit_rounded);
+
 /// [c] as a cover of the library: a tap opens the course (X3), the ⋮ the old card's menu, whose first entry is the quick-look panel (each entry behind its switch).
 StudentShelfBook teacherCourseBook(BuildContext context, TeacherCourse c) {
   final ar = AppConfig.lang == 'ar';
@@ -574,6 +578,7 @@ StudentShelfBook teacherCourseBook(BuildContext context, TeacherCourse c) {
     footIcon: Icons.people_alt_rounded,
     footLabel: teacherShelfStudents(c.studentsCount),
     ribbon: teacherCourseRibbon(c),
+    statusIcon: teacherCourseStatusIcon(c),
     kindAtFoot: true,
     kindLabel: c.type == 'live' ? 'cd_kind_live'.tr : 'cd_kind_recorded'.tr,
     imageUrl: c.imageUrl.isEmpty ? null : c.imageUrl,

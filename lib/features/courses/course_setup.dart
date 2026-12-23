@@ -93,6 +93,7 @@ class CourseSetup {
     this.joinByRequest = false,
     this.capacityOnline,
     this.capacityInPerson,
+    this.inPersonPlace,
   });
 
   factory CourseSetup.fromJson(Map<String, dynamic> j) {
@@ -111,6 +112,7 @@ class CourseSetup {
       joinByRequest: j['join_by_request'] == true,
       capacityOnline: _seats(j['capacity_online']),
       capacityInPerson: _seats(j['capacity_in_person']),
+      inPersonPlace: const {'center', 'home', 'both'}.contains(j['in_person_place']) ? '${j['in_person_place']}' : null,
     );
   }
 
@@ -136,6 +138,18 @@ class CourseSetup {
   final List<CourseTarget> targets;
 
   bool get inPerson => deliveryMode != 'online';
+
+  /// Where the in-person class happens: `center`, `home` or `both` (null = not said: the centre). For a course sold by
+  /// package the server derives it from the open packages (D-2480).
+  final String? inPersonPlace;
+
+  /// The short place names of the badge, only the places that exist: «في المركز», «في المنزل» (none for a remote course).
+  List<String> get placeBits => !inPerson
+      ? const []
+      : [
+          if (inPersonPlace != 'home') 'ip_at_center'.tr,
+          if (inPersonPlace == 'home' || inPersonPlace == 'both') 'ip_badge_home_short'.tr,
+        ];
 
   /// Nothing to show: an older server, or a course that has none of it.
   bool get isEmpty => targets.isEmpty && subject == null && area == null && !inPerson;

@@ -6695,6 +6695,21 @@ its `VoidCallback? onRefresh`. The bar draws the button first among the actions;
 two inline actions and never folds into "more". `DashboardItem.onRefresh` is now a visible bar button (wide) and
 `ShellPhoneTools(onRefresh:)` (phone) instead of a menu entry; `ChromeIconButton(tone:)` colours an icon on its plate.
 
+**D-2862 (visible reload, 2026-12-23).** The owner: every refresh loads the page as on first open, so the person sees it
+load. `design/app_reload.dart`: `BasePage` and the wide shells' page column hold an `AppReloadScope` around the header
+AND the body, and wrap the body in `AppReloadBody`; `AppRefreshAction`, the shell's chrome refresh and `AppRefresh`'s
+pull all go through `AppReloadScope.run`, so every existing `onRefresh:` joined without a page edit. While a run is on,
+the body stays mounted but hidden (`Visibility` with state, size and animation kept) under the loading look: the page's
+own (`BasePage(reloadLoading:)` / `AppReloadBody(loading:)`) or the kit's `AppListSkeleton` at the content width. It
+goes once the callback returned, `AppMotion.reloadMin` (400 ms) passed, and every API request started since the tap is
+answered (`core/net_activity.dart`, counted in `ApiClient._execute`; capped at 8 s): that last rule covers the
+callbacks that only start their load (a `VoidCallback`, a fire-and-forget `provider.load()`) with no per-page fix.
+Chosen over remounting the body with a new key: a remount would run every initState load again (double requests
+against the home budgets, the page's provider reloads twice when the callback also loads), lose scroll, tab and form
+state, and still not show a skeleton on pages that keep old data while loading. Without a scope (a page on its own
+`Scaffold`) the button only waits for the same requests, spinning. Reduce motion: the bones stand still
+(`AppShimmer` → `syncMotionLoop`).
+
 
 ### D-2860 — every student tab opens on the home's hero (S1, pages part)
 
@@ -6717,6 +6732,13 @@ colour (v11 P5). Now:
   branch is the read-only view with no hero by design.
 
 Narrowing of D-2041 for student tabs (the shell's safety net for a tab with no hero) is the `sr-chrome` package's.
+
+- **Colours (fx-colours).** `KitColors.area(x)` is the home set for every `AppArea` in every kit, flat too (it was
+  only under a gradient kit with `kKitOneBrandHero`), so no page under `AppAreaScope` can draw the server's pink /
+  magenta / maroon area sets (`areas.chat` / `learn` / `games` / `store`); the scope API and `playful` motion are
+  unchanged, role sets untouched. `kit.accent(AppAccent.pink)` is the home set's tone, and any accent or hero ink
+  the server sends in the pink band (`kitOffBrandHue`: hue 255°-350°, or a light pink just past it) gives way to the
+  warm accent / `warmOnDark`, and a forward-button deep stop (`hotB`) that is not an orange (Alfaheem's coral pink #F2545B) is the warm accent. Live red and error stay. Test: `test/ui/redesign/kit_one_student_set_test.dart`.
 
 
 # D-2861: media transports are LTR in every language

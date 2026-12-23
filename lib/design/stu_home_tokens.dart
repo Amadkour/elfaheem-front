@@ -153,6 +153,14 @@ abstract final class StuHome {
   static const kindRibbonCoverW = 26.0, kindRibbonCoverL = 72.0, kindRibbonCoverWPhone = 22.0, kindRibbonCoverLPhone = 60.0;
   static const kindRibbonNotch = 8.0, kindRibbonNotchPhone = 6.0, kindRibbonCoverEnd = 14.0, kindRibbonFold = 1.0;
 
+  /// The teacher's upright spine: the kind runs down a cloth strip at the spine's physical left edge, [flagStripW]
+  /// wide, so the title takes the rest of the spine's whole height. An unpublished book's status takes the strip's
+  /// head on a soft paper with its glyph, and the book wears faint pencil hatching ([draftHatchGap] apart, the ink at
+  /// [draftHatchAlpha]); a face-out cover carries the status as a flat paper tab ([statusTabH]) at its head.
+  static const flagStripW = 16.0, flagStripWPhone = 14.0, flagStripWLarge = 18.0;
+  static const draftHatchGap = 7.0, draftHatchAlpha = .12, draftPaperTint = .2;
+  static const statusTabH = 22.0, statusTabHPhone = 20.0;
+
   /// The grand cabinet (the teacher's library page): the books stand face-out, the cover to the reader and the
   /// title horizontal. A shelf holds as many covers as fit at [grandCoverMin] and stretches them to fill it, never
   /// past [grandCoverMax]; the height is the width over [grandCoverAspect]. A status rides a band across the head

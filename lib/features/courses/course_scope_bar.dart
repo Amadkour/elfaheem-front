@@ -17,6 +17,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
@@ -162,7 +163,7 @@ class CourseScopeBanner extends StatelessWidget {
     final sub = scope.isOrg ? 'course_scope_org_sub'.tr : 'course_scope_personal_sub'.tr;
     final hint = elsewhere <= 0
         ? null
-        : (scope.isOrg ? 'course_scope_elsewhere_personal' : 'course_scope_elsewhere_orgs').tr.replaceAll('{n}', '$elsewhere');
+        : (scope.isOrg ? 'course_scope_elsewhere_personal' : 'course_scope_elsewhere_orgs').tr.replaceAll('{n}', appNumber(elsewhere));
     final show = hint == null ? null : onShowElsewhere;
     final action = show ?? onSwitch;
     return Container(

@@ -206,6 +206,9 @@ class AppHeaderRule extends StatelessWidget {
 }
 
 /// The unified header. Goes in `BasePage.appBar` / `Scaffold.appBar`.
+/// A title this short shrinks (FittedBox) rather than ellipsises beside the phone bar's tools.
+const int _shortTitle = 14;
+
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   const AppHeader({
     super.key,
@@ -480,11 +483,19 @@ extension on AppHeader {
                             children: [
                               Semantics(
                                 header: true,
-                                child: Text(title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppType.section(context)
-                                        .copyWith(color: c.onHero, fontFamilyFallback: AppFonts.fallback)),
+                                // a short title (a tab's word) shrinks to stay whole beside the page's tools; a long
+                                // one (a course name) keeps its ellipsis
+                                child: Builder(builder: (context) {
+                                  final text = Text(title,
+                                      maxLines: 1,
+                                      overflow: title.trim().length <= _shortTitle ? TextOverflow.visible : TextOverflow.ellipsis,
+                                      softWrap: false,
+                                      style: AppType.section(context)
+                                          .copyWith(color: c.onHero, fontFamilyFallback: AppFonts.fallback));
+                                  return title.trim().length <= _shortTitle
+                                      ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: text)
+                                      : text;
+                                }),
                               ),
                               if (hasSub)
                                 Text(sub,

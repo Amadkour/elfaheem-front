@@ -1132,9 +1132,16 @@ class _CoursePageState extends State<_CoursePage> {
       s,
       number: number,
       onOpenExam: (id) => _openSubjectExam(p, id),
-      onNext: after == null || !p.isSessionUnlockedById(after.id) || after.isLiveActive
+      // decided on the tap, not when the panel opened: the videos watched in the panel open the next lesson, and a
+      // completion still being saved is waited for (the panel used to keep the lock it saw on opening)
+      onNext: after == null || after.isLiveActive
           ? null
-          : () => _openSubjectLesson(p, after, number + 1),
+          : () async {
+              await p.whenProgressSaved();
+              if (!mounted) return;
+              final fresh = p.sessions.where((x) => x.id == after.id).firstOrNull ?? after;
+              _openSubjectLesson(p, fresh, number + 1);
+            },
       initialTab: initialTab,
     );
   }

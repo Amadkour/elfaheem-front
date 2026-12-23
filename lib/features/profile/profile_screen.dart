@@ -642,9 +642,17 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       // PK: the sections page (the kill switch `more.tiles` off keeps the category boxes below)
       final sectionsOn = moreTilesOn;
       final teacherPage = T2bAccountPage(
-        primary: sectionsOn ? teacherPrimaryCard(context, push: _push) : null,
+        // the profile is the first box of «عملي», not a wide card of its own (owner, 2026-12-23)
         sections: sectionsOn
-            ? MoreSectionsBody(teacher: true, role: auth.currentUser?.role, push: _push, logoutBox: exitBox, deleteRow: deleteRow)
+            ? MoreSectionsBody(
+                teacher: true,
+                role: auth.currentUser?.role,
+                push: _push,
+                logoutBox: exitBox,
+                profileBox: teacherProfileBox(context, push: _push),
+                firstOnHero: true,
+                deleteRow: deleteRow,
+              )
             : null,
         title: isWide ? (moreTilesOn ? 'more'.tr : 'account'.tr) : null,
         exitBox: exitBox,

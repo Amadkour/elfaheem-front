@@ -128,6 +128,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       final pk = !packagesOff() && (_isEdit ? widget.course!.sellsByPackage : roadmapAllowedHere(context));
       if (pk && mounted) {
         CourseWizardStep.packagesFlow = true;
+        p.soldByPackage = true;
         setState(() => _pk = true);
       }
       if (_isEdit) {

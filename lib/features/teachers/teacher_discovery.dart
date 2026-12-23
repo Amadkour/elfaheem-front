@@ -43,6 +43,9 @@ import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponQuote, CouponTarget, couponsOff;
 import 'package:flutter_education_app/features/store/store_models.dart' show StoreCheckout;
 import 'package:flutter_education_app/features/courses/student/list/stu_hero_search.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_contact_form.dart' show showSeatContactForm;
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
+import 'package:flutter_education_app/features/teachers/package_address_box.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
@@ -1014,7 +1017,7 @@ class TeacherProfileView extends StatelessWidget {
       sessions: appDigits('${pk.sessionsCount}'),
       sessionsWord: countText(pk.sessionsCount, ar1: 'حصة', ar2: 'حصتان', arFew: 'حصص', arMany: 'حصة', en1: 'class', en: 'classes'),
       title: pk.title,
-      meta: [minutesText(pk.sessionMinutes), packageHowLabel(pk)].join(' · '),
+      meta: [minutesText(pk.sessionMinutes), packageHowLabel(pk, forStudent: true)].join(' · '),
       seatsTaken: packageSeatsShown(pk),
       seatsMax: pk.maxStudents,
       leftLabel: label,
@@ -1125,9 +1128,15 @@ class _PackagePageState extends State<PackagePage> {
       if (go == null || !mounted) return;
       coupon = go.couponCode;
     }
+    // a home visit package: the student's address goes with the booking (a seat held already has it)
+    SeatContact? address;
+    if (p.asksAddress && !(p.myEnrollment?.live ?? false)) {
+      address = await _askAddress();
+      if (address == null || !mounted) return;
+    }
     setState(() => _busy = true);
     try {
-      final r = await _api.enroll(p.id, couponCode: coupon);
+      final r = await _api.enroll(p.id, couponCode: coupon, contact: address);
       if (!mounted) return;
       if (r.needsPayment) {
         await _pay(r);
@@ -1155,6 +1164,45 @@ class _PackagePageState extends State<PackagePage> {
       }
       showAppNotice(teachersErrorText(e), error: true);
       if (code == 'package_full' || code == 'already_enrolled' || code == 'package_closed') unawaited(_load());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The account's own name and phone prefill the address form (nothing without a signed-in user).
+  Future<SeatContact?> _askAddress({SeatContact? initial, bool editing = false}) {
+    String name = '', phone = '';
+    String? country;
+    try {
+      final u = Provider.of<MyAuthProvider>(context, listen: false).currentUser;
+      name = u?.name ?? '';
+      phone = u?.phone ?? '';
+      country = u?.country;
+    } catch (_) {}
+    return showSeatContactForm(context,
+        initial: initial,
+        prefillName: name,
+        prefillPhone: phone,
+        country: country,
+        title: 'ip_address_step'.tr,
+        subtitle: 'ip_address_hint'.tr,
+        submitLabel: (editing ? 'r2_seat_contact_save' : 'continue').tr,
+        editing: editing);
+  }
+
+  /// "My address": the student gives or changes the address of their home visit seat.
+  Future<void> _editAddress() async {
+    final p = _p;
+    if (p == null) return;
+    final next = await _askAddress(initial: p.myEnrollment?.contact, editing: true);
+    if (next == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await _api.updateEnrollmentContact(p.id, next);
+      showAppNotice('r2_seat_contact_saved'.tr);
+      await _load();
+    } catch (e) {
+      showAppNotice(teachersErrorText(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1226,6 +1274,7 @@ class _PackagePageState extends State<PackagePage> {
                 busy: _busy,
                 joinOff: packagesOff(),
                 onJoin: _join,
+                onAddress: _editAddress,
                 onLeave: _leave,
                 onRefresh: () async {
                   if (_holdUntil != null && !_holdUntil!.isAfter(AppTime.now())) _holdUntil = null;
@@ -1342,6 +1391,7 @@ class PackageView extends StatelessWidget {
       required this.package,
       this.onJoin,
       this.onLeave,
+      this.onAddress,
       this.onRefresh,
       this.busy = false,
       this.joinOff = false,
@@ -1366,6 +1416,9 @@ class PackageView extends StatelessWidget {
 
   final TeacherPackage package;
   final VoidCallback? onJoin, onLeave;
+
+  /// "My address" on a home visit package I hold (give or change it); null = not offered.
+  final VoidCallback? onAddress;
   final Future<void> Function()? onRefresh;
   final bool busy, joinOff;
 
@@ -1446,7 +1499,7 @@ class PackageView extends StatelessWidget {
             t('نوع الحصص', 'Class type'),
             p.maxStudents <= 1 ? t('فردي', 'One to one') : t('مجموعة طلاب، حتى ${appDigits('${p.maxStudents}')}', 'A group, up to ${p.maxStudents}'),
           ),
-        (t('طريقة الدراسة', 'How'), packageHowLabel(p)),
+        (t('طريقة الدراسة', 'How'), packageHowLabel(p, forStudent: true)),
         if (place != null) ('u6_place'.tr, place),
         (t('الحصص', 'Classes'), '${sessionsText(p.sessionsCount)} × ${minutesText(p.sessionMinutes)}'),
         if (p.waitlistCount > 0 && !p.isRecorded) (t('قائمة الانتظار', 'Waiting list'), waitingText(p.waitlistCount)),
@@ -1573,9 +1626,17 @@ class PackageView extends StatelessWidget {
         primary: bar ? null : primary,
         link: payAgain == null ? leave : Wrap(spacing: AppSpace.xs, children: [payAgain, ?leave]),
       );
-      final side = contact == null
+      // a home visit seat I hold: the address I gave (or the ask for it, for a seat booked before it was asked)
+      final address = onAddress != null && seated && p.asksAddress && p.myEnrollment?.status != 'waitlisted'
+          ? PackageAddressBox(contact: p.myEnrollment?.contact, onEdit: onAddress!, busy: busy)
+          : null;
+      final side = contact == null && address == null
           ? stateBox
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [stateBox, const SizedBox(height: AppSpace.md), contact]);
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              stateBox,
+              if (address != null) ...[const SizedBox(height: AppSpace.md), address],
+              if (contact != null) ...[const SizedBox(height: AppSpace.md), contact],
+            ]);
       final joinOffBanner = joinOff && !mine
           ? AppBanner(icon: Icons.lock_outline_rounded, color: c.warning, text: t('الانضمام للباقات متوقف الآن من إدارة المنصة.', 'Joining packages is switched off by the platform right now.'))
           : null;

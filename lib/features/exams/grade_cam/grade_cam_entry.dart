@@ -182,9 +182,10 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
       final unfinished = list.where((s) => !s.finished).firstOrNull;
       final past = [for (final s in list) if (s != unfinished) s].take(20);
       body = Column(children: [
+        const SizedBox(height: AppSpace.md), // the first note clears the header (it sat under it)
         if (a.offlineNote)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.md, bottom: AppSpace.xs),
             child: Text(
               'gc_entry_you_are_offline_your_access'.tr,
               key: const ValueKey('gc.home.offlinenote'),
@@ -193,7 +194,7 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
           ),
         if (kIsWeb)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.md, bottom: AppSpace.xs),
             child: Text(
               'gc_entry_on_the_web_the_session'.tr,
               key: const ValueKey('gc.home.webnote'),
@@ -202,7 +203,7 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
           ),
         if (!gcReaderSupported)
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            padding: const EdgeInsetsDirectional.only(start: AppSpace.md, end: AppSpace.md, bottom: AppSpace.xs),
             child: Text(
               'gc_entry_reading_the_marks_automatically_needs'.tr,
               key: const ValueKey('gc.home.readnote'),

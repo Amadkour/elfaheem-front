@@ -11,6 +11,7 @@ import 'package:flutter_education_app/features/help/help_info_button.dart' show 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
 import 'package:flutter/services.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:floating/floating.dart';
 import 'package:flutter_education_app/core/offline/offline_video_service.dart';
 import 'package:flutter_education_app/core/course_access.dart';
@@ -403,7 +404,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     // (legacy callers). context.read would throw there, so guard it.
     if (_progressProvider == null) {
       try {
-        _progressProvider = context.read<CourseDetailProvider>();
+        _progressProvider = context.read<CourseDetailProvider>()..addListener(_onCourseProgress);
       } catch (_) {}
     }
     // Fires on every orientation change (MediaQuery dependency).
@@ -591,6 +592,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _pipSub?.cancel();
     _floating.cancelOnLeavePiP();
     _pulseCtrl.dispose();
+    _progressProvider?.removeListener(_onCourseProgress);
     _vc?.removeListener(_onVcUpdate);
     _vc?.dispose();
     WakelockPlus.disable().ignore();
@@ -977,6 +979,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       _pulseCtrl.repeat(reverse: true);
     } else if (!shouldRun && _pulseCtrl.isAnimating) {
       _pulseCtrl.stop();
+    }
+  }
+
+  /// The course's sessions were re-read (a lecture just completed): the lessons list shows the next lesson open at
+  /// once, without waiting for the next video tick (a paused or finished video sends none).
+  void _onCourseProgress() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() {}) : null);
+    } else {
+      setState(() {});
     }
   }
 

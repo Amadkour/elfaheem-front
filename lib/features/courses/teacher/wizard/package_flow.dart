@@ -97,6 +97,7 @@ class PackageMiniRow extends StatelessWidget {
     final seats = package.seats;
     final sub = [
       if (package.mode != null) packageModeLabel(package.mode!),
+      if (package.mode == 'in_person' && package.place != null) packagePlaceLabel(package.place!, forStudent: true),
       packagePriceLabel(package.finalPrice, package.currency),
       if (seats != null) _t('$seats مقعداً', '$seats seats'),
     ].join(' · ');

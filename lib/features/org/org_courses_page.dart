@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'org_institutions.dart' show orgCourseDeptOptions;
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_navigator.dart';
 import 'package:flutter_education_app/design/master_detail/entity_panel_controller.dart';
@@ -181,7 +182,7 @@ class _CourseTile extends StatelessWidget {
               const SizedBox(height: AppSpace.sm),
               // the facts as quiet ink, the states as badges: no row of identical grey pills
               Wrap(spacing: AppSpace.md, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                _Fact(Icons.groups_rounded, t('${row['students']} طالب', '${row['students']} students')),
+                _Fact(Icons.groups_rounded, orgStudentsCountText(asInt(row['students']))),
                 _Fact(Icons.payments_rounded, fees == 0 ? t('مجاني', 'Free') : money(fees)),
                 if (code.isNotEmpty) _Fact(Icons.tag_rounded, code),
                 _Fact(Icons.account_tree_rounded, row['scope'] == 'department' ? t('مقرر قسم', 'Department course') : t('مقرر عام', 'General course')),

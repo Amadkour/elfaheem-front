@@ -1494,7 +1494,7 @@
     "ar": "التقييم"
   },
   "update_account": {
-    "en": "Update Account",
+    "en": "Update account",
     "ar": "تعديل الحساب"
   },
   "current_password": {
@@ -32162,6 +32162,17 @@
   "ip_seats_avail_center": {"en": "Available seats when students come to you", "ar": "العدد المتاح لما يجون الطلاب عندك"},
   "ip_seats_avail_home": {"en": "Available seats for home visits", "ar": "العدد المتاح للزيارات المنزلية"},
   "ip_seats_avail_sub": {"en": "How many students you can take in person. When the seats are full, new students wait for a free one.", "ar": "عدد الطلاب اللي تقدر تستقبلهم حضوريًا. إذا اكتملت المقاعد ينتظر الطالب الجديد لين يفضى مقعد."},
+  "ip_place_in_packages": {"en": "You choose the place in each package: at the centre or at the student's home", "ar": "تحدّد مكان الحضور في كل باقة: في المركز أو في بيت الطالب"},
+  "ip_at_center": {"en": "At the centre", "ar": "في المركز"},
+  "ip_at_home": {"en": "At the student's home", "ar": "في منزل الطالب"},
+  "ip_badge_home_short": {"en": "At home", "ar": "في البيت"},
+  "ip_visit_area": {"en": "The area you visit", "ar": "المنطقة اللي تزورها"},
+  "ip_address_step": {"en": "Home visit address", "ar": "عنوان الزيارة المنزلية"},
+  "ip_address_hint": {"en": "Only the teacher sees it, after you book", "ar": "ما يشوفه إلا المعلم بعد الحجز"},
+  "ip_outside_area": {"en": "This package does not cover your area", "ar": "هذي الباقة ما تشمل منطقتك"},
+  "ip_no_address_yet": {"en": "The student has not entered the address yet", "ar": "الطالب ما دخّل العنوان للحين"},
+  "ip_add_address": {"en": "Add your address so the teacher can reach you", "ar": "ضيف عنوانك عشان يوصلك المعلم"},
+  "ip_my_address": {"en": "My address", "ar": "عنواني"},
   "ip_seats_required": {"en": "Enter the number of available seats", "ar": "اكتب العدد المتاح من المقاعد"},
   "ip_seat_forced_center": {"en": "Always on for in-person courses: a student joins on a free seat of the available number.", "ar": "مفعّل دايمًا للدورات الحضورية: الطالب ينضم على مقعد فاضي من العدد المتاح."},
   "r2_seat_forced_home": {"en": "Always on for home visits: you read the student's address before you agree.", "ar": "مفعّل دايمًا للزيارات المنزلية: تشوف عنوان الطالب قبل ما توافق."},
@@ -32207,6 +32218,8 @@
   "r2_seat_open_maps": {"en": "Open in maps", "ar": "افتح في الخرايط"},
   "r2_seat_cant_open": {"en": "Could not open it on this device", "ar": "ما قدرنا نفتحه على هذا الجهاز"},
   "r2_today_label": {"en": "Today's appointments", "ar": "مواعيد اليوم"},
+  "th_rating_of_scale": {"en": "{n} out of 5", "ar": "{n} من ٥"},
+  "th_rating_none": {"en": "No ratings yet", "ar": "ما فيه تقييم للحين"},
   "r2_today_span": {"en": "From {a} to {b}", "ar": "من {a} إلى {b}"},
   "r2_today_none": {"en": "No appointments today", "ar": "ما فيه مواعيد اليوم"},
   "r2_coming_up": {"en": "Coming up", "ar": "القادم"},

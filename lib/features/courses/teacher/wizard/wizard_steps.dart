@@ -223,7 +223,8 @@ String wizardSummary(CourseWizardStep step, CourseFormDraft d, CourseFormProvide
 
 /// How the course is attended, in words: "Remote", "In person at the centre", "Remote and home visits", …
 String wizardPlaceText(CourseFormProvider p) {
-  final inPerson = switch (p.inPersonPlace) {
+  // sold by package: the course says only "in person"; each package says where (D-2480)
+  final inPerson = p.soldByPackage ? 'r2_wz_mode_in_person'.tr : switch (p.inPersonPlace) {
     'home' => 'r2_wz_line_home'.tr,
     'both' => 'r2_wz_line_center_home'.tr,
     _ => 'r2_wz_line_center'.tr,

@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/token_storage.dart';
 import 'package:flutter_education_app/core/cert_pin.dart';
+import 'package:flutter_education_app/core/net_activity.dart';
 import 'enc_x25519_io.dart' if (dart.library.js_interop) 'enc_x25519_web.dart';
 import 'package:flutter_education_app/core/offline/app_connectivity.dart' show ReachabilityInterceptor;
 import 'package:flutter_education_app/core/attention/decision_refresh.dart';
@@ -1378,7 +1379,8 @@ class ApiClient {
   /// is an [ApiException]. Successful responses are unwrapped.
   Future<dynamic> _execute(Future<Response> Function() call) async {
     try {
-      final res = await call();
+      // tracked: a refresh keeps the page's loading look until its requests are answered (net_activity.dart)
+      final res = await NetActivity.track(call);
       return _unwrap(res);
     } on ApiException {
       rethrow;

@@ -16,6 +16,8 @@
 //       to a small spinner. `always: false` hides it where the touch pull is enough.
 //   AppHeader / ScreenAppBar / AppPageHeader (onRefresh: provider.load)
 //       the page's bar draws that button first among its actions; a page passes `onRefresh:` and nothing else.
+//   Every one of them (button, chrome button, pull) runs through AppReloadScope.run: inside a BasePage or a shell the
+//   page's loading look stands over the body until the reload's requests are answered (app_reload.dart, D-2862).
 //
 // Layout test: test/ui/app_refresh_layout_test.dart.
 library;
@@ -26,6 +28,7 @@ import 'package:flutter/material.dart';
 import '../config/app_config.dart';
 import '../config/theme/theme_config_provider.dart';
 import 'app_contrast.dart';
+import 'app_reload.dart' show AppReloadScope;
 import 'app_tokens.dart';
 import 'chrome_button.dart' show ChromeBar;
 
@@ -70,7 +73,8 @@ class AppRefresh extends StatelessWidget {
       backgroundColor: c.cardBg,
       strokeWidth: AppBorder.focus,
       edgeOffset: edgeOffset,
-      onRefresh: onRefresh,
+      // the page's loading look comes on while it reloads (app_reload.dart)
+      onRefresh: () => AppReloadScope.run(context, onRefresh),
       notificationPredicate: enabled ? defaultScrollNotificationPredicate : _never,
       child: ScrollConfiguration(behavior: base.copyWith(physics: physics), child: body),
     );
@@ -114,7 +118,7 @@ class _AppRefreshActionState extends State<AppRefreshAction> {
   Future<void> _run() async {
     setState(() => _busy = true);
     try {
-      await widget.onRefresh();
+      await AppReloadScope.run(context, widget.onRefresh);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

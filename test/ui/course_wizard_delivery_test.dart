@@ -238,6 +238,41 @@ void main() {
     });
   });
 
+  group('sold by package (D-2480)', () {
+    testWidgets('in person says only how: no place cards, the area stays, no place in the body', (t) async {
+      AppConfig.lang = 'en';
+      AppConfig.disableList = [];
+      _bigView(t);
+      final json = {
+        ...t1WizardCourseJson(),
+        'sells_by_package': true,
+        'delivery_mode': 'in_person',
+        'in_person_place': 'both',
+        'capacity_home': 3,
+        'mode_prices': {
+          'home': {'fees': 900.0, 'price_monthly': null, 'price_six_months': null}
+        },
+      };
+      await t1WizardSetUp(t1WizardApi(extra: {'GET /api/v1/courses/41': (_) => json}));
+      await t.pumpWidget(layoutHost(t1WizardForm(course: TeacherCourse.fromJson(json)), scale: 1, scaffold: false));
+      await _settle(t, 8);
+      await _next(t, 1); // the "how do I teach" step
+      for (final k in ['center', 'home', 'both']) {
+        expect(find.byKey(ValueKey('wizard.place.$k')), findsNothing, reason: k);
+      }
+      expect(find.byKey(const ValueKey('wizard.place.in_packages')), findsOneWidget);
+      expect(find.byKey(const ValueKey('wizard.place.area')), findsOneWidget, reason: 'the area stays');
+      final p = _provider(t);
+      expect(p.soldByPackage, isTrue);
+      final b = p.setupBodyForTest(update: true);
+      for (final k in ['in_person_place', 'mode_prices', 'capacity_home']) {
+        expect(b.containsKey(k), isFalse, reason: k);
+      }
+      expect(b['delivery_mode'], 'in_person');
+      expect(wizardPlaceText(p), 'In person');
+    });
+  });
+
   group('layout', () {
     for (final (delivery, place) in const [('online', 'center'), ('in_person', 'center'), ('in_person', 'home'), ('both', 'both')]) {
       testWidgets('seats block $delivery / $place', (t) => expectNoLayoutErrors(

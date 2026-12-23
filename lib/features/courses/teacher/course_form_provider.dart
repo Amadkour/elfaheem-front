@@ -239,6 +239,11 @@ class CourseFormProvider extends BaseProvider {
   String inPersonPlace = 'center';
   int? capacityHome;
 
+  /// The course is sold by package (the wizard's packages flow): "in person" says only HOW, each package says WHERE
+  /// (centre or the student's home) with its own price, so the form neither asks for nor sends a place, a place
+  /// price or home seats (D-2480; the server derives `in_person_place` from the packages).
+  bool soldByPackage = false;
+
   /// A request takes a free seat at once (a booking) instead of waiting for the teacher; never for a home visit.
   bool seatAutoAccept = false;
 
@@ -505,7 +510,7 @@ class CourseFormProvider extends BaseProvider {
       if (update || addr != null) 'address': addr,
       'targets': [for (final t in targets) t.toJson()],
       // where an in-person class happens and each place's own price (null = the base price; the server drops a row)
-      if (inPerson) ...{
+      if (inPerson && !soldByPackage) ...{
         'in_person_place': inPersonPlace,
         // the available seats of each in-person place, always sent (D-2470; stored with the kill switch off too)
         'capacity_in_person': offersCenter ? capacityInPerson : null,

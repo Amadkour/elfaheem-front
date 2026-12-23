@@ -16,6 +16,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppFill;
@@ -25,7 +26,7 @@ import 'package:flutter_education_app/features/home/teacher/teacher_models.dart'
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
-String courseHoursLabel(double h) => h.toStringAsFixed(h % 1 == 0 ? 0 : 1);
+String courseHoursLabel(double h) => appDigits(h.toStringAsFixed(h % 1 == 0 ? 0 : 1));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Details tab
