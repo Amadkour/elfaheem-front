@@ -265,7 +265,7 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
       return paRole(Builder(
         builder: (context) => BasePage(
           key: const ValueKey('complaints'),
-          appBar: ScreenAppBar(title: 'chub_title'.tr, actions: [AppRefreshAction(onRefresh: _ctl.refresh)]),
+          appBar: ScreenAppBar(title: 'chub_title'.tr, onRefresh: _ctl.refresh),
           child: PaComplaintsView(
             rows: _ctl.mine,
             loading: _ctl.loadingMine,
@@ -286,8 +286,8 @@ class _ComplaintsHubPageState extends State<ComplaintsHubPage> {
       useWebCard: !student && !teacher,
       width: AppWidth.content,
       appBar: student || teacher
-          ? AppHeader(title: 'chub_title'.tr, actions: [AppRefreshAction(onRefresh: _ctl.refresh)])
-          : ScreenAppBar(title: 'chub_title'.tr, actions: [AppRefreshAction(onRefresh: _ctl.refresh)]),
+          ? AppHeader(title: 'chub_title'.tr, onRefresh: _ctl.refresh)
+          : ScreenAppBar(title: 'chub_title'.tr, onRefresh: _ctl.refresh),
       child: SafeArea(
         child: Column(children: [
           Expanded(

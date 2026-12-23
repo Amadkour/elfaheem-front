@@ -144,7 +144,7 @@ class _ParentChildPageState extends State<ParentChildPage> {
             : AppEmpty(icon: Icons.person_off_outlined, title: 'pl_no_children'.tr))
         : _page(context, row, p!.profiles[widget.childId], p.profiles.containsKey(widget.childId), _overview(context, widget.childId));
     return BasePage(
-      appBar: ScreenAppBar(title: name.split(' ').first, actions: paBarTools(context)),
+      appBar: ScreenAppBar(title: name.split(' ').first, actions: paBarTools(context), onRefresh: _loadActivity),
       child: Column(children: [
         PaSwitcherBand(showAll: false, selectedId: widget.childId, onSelect: _switch),
         Expanded(child: body),
@@ -790,7 +790,7 @@ class _ParentChildCoursePageState extends State<ParentChildCoursePage> {
           )
         : null;
     return BasePage(
-      appBar: ScreenAppBar(title: 'pa_course'.tr, actions: paBarTools(context)),
+      appBar: ScreenAppBar(title: 'pa_course'.tr, actions: paBarTools(context), onRefresh: _load),
       child: Column(children: [
         PaSwitcherBand(showAll: false, selectedId: widget.childId, onSelect: _switch),
         Expanded(

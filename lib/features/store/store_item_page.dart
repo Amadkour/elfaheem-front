@@ -194,7 +194,7 @@ class _StoreItemPageState extends State<StoreItemPage> {
     return SdArea(area: AppArea.store, child: BasePage(
       width: AppWidth.content,
       // the item's title is the page's headline; the header names the place (a long title broke it in two, D-1339)
-      appBar: ScreenAppBar(title: it == null ? t('المتجر', 'Store') : storeKindLabel(it.kind), helpPageId: 'store.item'),
+      appBar: ScreenAppBar(title: it == null ? t('المتجر', 'Store') : storeKindLabel(it.kind), helpPageId: 'store.item', onRefresh: _load),
       child: SafeArea(
         child: it == null
             ? (_loading

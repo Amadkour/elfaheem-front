@@ -71,7 +71,7 @@ class _BodyState extends State<_Body> {
     return SdArea(
       area: AppArea.me,
       child: BasePage(
-        appBar: ScreenAppBar(title: 'sd_profile_parent_link'.tr),
+        appBar: ScreenAppBar(title: 'sd_profile_parent_link'.tr, onRefresh: p.load),
         child: AppRefresh(
           onRefresh: p.load,
           child: StudentLinkCodeView(

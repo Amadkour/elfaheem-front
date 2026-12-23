@@ -65,7 +65,7 @@ class PaChildTabPage extends StatelessWidget {
     return paRole(Builder(builder: (context) {
       final wide = paWide(context);
       return BasePage(
-        appBar: ScreenAppBar(title: tab, actions: paBarTools(context)),
+        appBar: ScreenAppBar(title: tab, actions: paBarTools(context), onRefresh: onRefresh),
         child: Column(children: [
           if (other != null)
             PaSwitcherBand(

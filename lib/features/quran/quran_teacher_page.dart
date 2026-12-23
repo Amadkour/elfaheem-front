@@ -86,7 +86,7 @@ class _QuranTeacherPageState extends State<QuranTeacherPage> {
     final tr = _teacher;
     return SdArea(area: AppArea.quran, child: BasePage(
       width: AppWidth.wide,
-      appBar: ScreenAppBar(title: t('ملف المعلم', 'Teacher profile')),
+      appBar: ScreenAppBar(title: t('ملف المعلم', 'Teacher profile'), onRefresh: _load),
       child: SafeArea(
         child: tr == null
             ? (_loading ? const AppListSkeleton(items: 4) : AppErrorState(message: _error, onRetry: _load))

@@ -117,7 +117,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       key: const ValueKey(kPublicLinkFeatureKey),
       enableFooterWidget: false,
       appBar: ScreenAppBar(
-        title: p == null ? t('الملف الشخصي', 'Profile') : p.name,
+        title: p == null ? t('الملف الشخصي', 'Profile') : p.name, onRefresh: _load,
         actions: [
           if (p != null)
             IconButton(
@@ -283,7 +283,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         child: BasePage(
           key: const ValueKey(kMyProfileFeatureKey),
           enableFooterWidget: false,
-          appBar: AppHeader(title: 't2_pub_title'.tr),
+          appBar: AppHeader(title: 't2_pub_title'.tr, onRefresh: _load),
           child: T2HeroScroll(
             hero: AppHero(
                   wipe: false,

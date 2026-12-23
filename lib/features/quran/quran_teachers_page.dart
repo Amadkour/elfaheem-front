@@ -293,7 +293,7 @@ class _QuranTeachersPageState extends State<QuranTeachersPage> {
         child: BasePage(
           width: AppWidth.wide,
           appBar: ScreenAppBar(
-            title: 'sd_quran_teachers'.tr,
+            title: 'sd_quran_teachers'.tr, onRefresh: _load,
             actions: [
               if (!teacherDiscoveryOff())
                 AppIconButton(
