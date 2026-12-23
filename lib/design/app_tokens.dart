@@ -135,6 +135,10 @@ class AppMotion {
   static const Curve curve = Curves.easeOutCubic;
   static const Curve emphasized = Curves.easeInOutCubic;
 
+  /// The shortest a refresh shows the page's loading look (D-2862), so a fast answer reads as a reload and not a
+  /// flicker. The same under Reduce motion: the bones stand still there, and still say the page is loading.
+  static const Duration reloadMin = Duration(milliseconds: 400);
+
   Duration get fast => _off ? Duration.zero : const Duration(milliseconds: 180);
   Duration get base => _off ? Duration.zero : const Duration(milliseconds: 220);
   Duration get slow => _off ? Duration.zero : const Duration(milliseconds: 300);
