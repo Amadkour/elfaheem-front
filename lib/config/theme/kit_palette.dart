@@ -662,6 +662,36 @@ bool _deepEq(Map<String, dynamic> a, Map<String, dynamic> b) {
 
 enum AppAccent { sun, mint, grape, pink, lime, sky }
 
+/// D-2860: a colour in the band neither product draws: purple, magenta, pink and maroon (hue 255°-350°, any lightness),
+/// and the light pinks just past it (hue 350°-10° at HSL lightness .72 and up). A strong red (a live dot, an error)
+/// and the oranges stay out of it. Greys (saturation under .2) never count.
+bool kitOffBrandHue(Color c) => _hue(c).off;
+
+/// An orange or amber (hue 12°-50°): the forward button's stops.
+bool kitOrangeHue(Color c) {
+  final h = _hue(c);
+  return h.s >= .2 && h.h >= 12 && h.h <= 50;
+}
+
+({double h, double s, bool off}) _hue(Color c) {
+  final r = c.r, g = c.g, b = c.b;
+  final mx = [r, g, b].reduce((x, y) => x > y ? x : y), mn = [r, g, b].reduce((x, y) => x < y ? x : y);
+  final d = mx - mn, l = (mx + mn) / 2;
+  if (d == 0) return (h: 0, s: 0, off: false);
+  final s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+  if (s < .2) return (h: 0, s: s, off: false);
+  double h;
+  if (mx == r) {
+    h = ((g - b) / d) % 6;
+  } else if (mx == g) {
+    h = (b - r) / d + 2;
+  } else {
+    h = (r - g) / d + 4;
+  }
+  h = (h * 60 + 360) % 360;
+  return (h: h, s: s, off: (h >= 255 && h <= 350) || ((h > 350 || h < 10) && l >= .72));
+}
+
 enum AppArea { home, learn, exam, games, store, quran, nahw, sched, chat, money, me }
 
 /// JSON keys: teacher parent admin super.
@@ -773,7 +803,9 @@ class KitColors {
   /// The assistant face's two colours (palette `bot_a` / `bot_b`; else primary and hotA).
   Color get botA => _b.botA ?? _b.primary;
   Color get botB => _b.botB ?? _b.hotA;
-  Color get hotB => _b.hotB;
+  /// The forward colour's deep stop; one that is not an orange (Alfaheem's coral pink #F2545B made the forward button
+  /// orange-to-pink) gives way to the warm accent (D-2860).
+  Color get hotB => kitOrangeHue(_b.hotB) ? _b.hotB : _b.warm;
   Color get hotFg => _b.hotFg;
 
   // ── D-1935: orange on the petrol (optional keys; null = the look of before) ──
@@ -850,7 +882,7 @@ class KitColors {
   LinearGradient get avatar => LinearGradient(
         begin: const Alignment(-0.5, -0.87),
         end: const Alignment(0.5, 0.87),
-        colors: [_b.avatarA ?? _b.hotA, _b.hotB],
+        colors: [_b.avatarA ?? _b.hotA, hotB],
       );
 
   /// The live banner, 120 deg over three stops; null without the three live keys.
@@ -869,7 +901,8 @@ class KitColors {
       'progress' => 'sun',
       _ => 'lime',
     };
-    return palette.heroInks[key] ?? palette.accents[fb]!.c;
+    final ink = palette.heroInks[key] ?? palette.accents[fb]!.c;
+    return kitOffBrandHue(ink) ? _b.warmOnDark : ink;
   }
 
   /// The library shelf: the board's two stops and its bottom edge.
@@ -911,7 +944,7 @@ class KitColors {
 
   /// The forward button, 120°: hotA -> hotB -> hotA under a gradient kit (D-2029); flat hotB otherwise (D-1920).
   LinearGradient get hotButton => LinearGradient(
-      begin: _from120, end: _to120, colors: gradient ? [_b.hotA, _b.hotB, _b.hotA] : [_b.hotB, _b.hotB]);
+      begin: _from120, end: _to120, colors: gradient ? [_b.hotA, hotB, _b.hotA] : [hotB, hotB]);
 
   // surfaces of the new widgets
   Color get well => dark && surfaces != null ? surfaces!.inputBg : _b.well;
@@ -920,8 +953,13 @@ class KitColors {
   Color get fieldEdge => dark && surfaces != null ? surfaces!.fieldEdge : _b.fieldEdge;
 
   // functional
+  ///
+  /// D-2860: neither product draws pink, magenta, purple or maroon. The pink accent is the home set's tone (the brand
+  /// primary), and any other accent the server sends in that band ([kitOffBrandHue]) is the warm accent.
   KitTone accent(AppAccent a) {
+    if (a == AppAccent.pink) return area(AppArea.home).tone;
     final t = palette.accents[a.name]!;
+    if (kitOffBrandHue(t.c)) return warmTone;
     return dark ? KitTone(t.c, t.tintDark, t.inkDark) : KitTone(t.c, t.tint, t.ink);
   }
 
@@ -955,12 +993,14 @@ class KitColors {
     );
   }
 
-  /// The product draws every hero in the brand field ([kKitOneBrandHero], the owner, D-2210): each student area wears
-  /// the home's set (the palette keeps its own set per area, unused there) and a role keeps its accent and buttons under
-  /// the home's hero. Off = the design's own hero per area and role.
+  /// The product draws every hero in the brand field ([kKitOneBrandHero], the owner, D-2210): a role keeps its accent
+  /// and buttons under the home's hero. Off = the design's own hero per role.
   bool get _oneHero => gradient && kKitOneBrandHero;
 
-  KitSet area(AppArea a) => _set(palette.areas[(_oneHero ? AppArea.home : a).name]!);
+  /// Every student area wears the home's set, in a flat kit too (D-2860: every student page wears the home's theme;
+  /// the server's per-area sets were pink / magenta / maroon). [a] is kept so a call names its area; the palette keeps
+  /// its sets per area, unused.
+  KitSet area(AppArea a) => _set(palette.areas[AppArea.home.name]!);
 
   KitSet role(AppRoleAccent r) =>
       _set(palette.roles[r.key]!, role: true, hero: _oneHero ? palette.areas[AppArea.home.name] : null);
