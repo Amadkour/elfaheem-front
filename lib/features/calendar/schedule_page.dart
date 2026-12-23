@@ -925,9 +925,10 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           const SizedBox(height: AppSpace.xs),
           Wrap(alignment: WrapAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
             if (_agendaDays < 56)
-              AppButton.ghost(
+              AppButton.tonal(
                 key: const ValueKey('cal.agenda.more'),
                 label: 'sc2_more_weeks'.tr,
+                icon: Icons.expand_more_rounded,
                 size: AppButtonSize.sm,
                 expand: false,
                 onPressed: () {
@@ -935,9 +936,10 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
                   _load();
                 },
               ),
-            AppButton.ghost(
+            AppButton.tonal(
               key: const ValueKey('cal.past.toggle'),
               label: 'p5s_past'.tr,
+              icon: Icons.history_rounded,
               size: AppButtonSize.sm,
               expand: false,
               onPressed: _togglePast,
