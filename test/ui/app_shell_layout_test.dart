@@ -83,6 +83,7 @@ void main() {
     await tester.pumpWidget(layoutHost(shell(1400), scaffold: false));
     await tester.pump();
     expect(find.byType(WideShell), findsOneWidget);
+    expect(find.byTooltip('refresh'.tr), findsOneWidget, reason: 'the tab\'s onRefresh is a visible bar button (D-2862)');
     expect(find.text('3'), findsOneWidget, reason: 'home = feed 3');
     expect(find.text('99+'), findsWidgets, reason: 'analysis 120 → 99+');
     final builds = shellBuilds;

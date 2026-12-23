@@ -83,6 +83,7 @@ import '../utils/widget/base_page.dart';
 import 'app_focus_mode.dart' show AppFocusMode, AppFocusToggle;
 import 'app_fold_head.dart' show AppFieldScope, AppFieldPaint, AppEllipseTransform;
 import 'app_hero.dart' show AppHeroBarFill, AppHeroBarInfo, appHeroBarOf;
+import 'app_refresh.dart' show refreshInk;
 import 'app_area.dart';
 import 'app_contrast.dart' show ensureContrast, contrastRatio;
 import 'app_gradients.dart' show AppBrandLayer, BrandInk;
@@ -2314,8 +2315,17 @@ class _TopBar extends StatelessWidget {
   }
 
   /// The bar itself; [hero] non-null = over that hero, in its colour with the on-hero inks and glass controls.
-  Widget _bar(BuildContext context, AppHeroBarInfo? hero) {
+  Widget _bar(BuildContext context, AppHeroBarInfo? claim) {
     final c = context.colors;
+    // S1 safety net (D-2860): a STUDENT tab whose first page claims no hero (loading, empty, a plain list) still wears
+    // the home's hero bar, so the bar never flips from petrol to paper between tabs; this narrows D-2041 for students
+    final hero = claim ??
+        (c.kit.gradient && _shellRole(user) == 'student'
+            ? AppHeroBarInfo(
+                set: c.kit.area(AppArea.home),
+                height: AppDashSize.topBarWide + MediaQuery.paddingOf(context).top,
+                width: MediaQuery.sizeOf(context).width)
+            : null);
     final onHero = hero != null;
     final palette = AppCommandPaletteScope.openerOf(context);
     final top = MediaQuery.paddingOf(context).top;
@@ -2396,6 +2406,11 @@ class _TopBar extends StatelessWidget {
                     // offline / syncing / waiting writes (D-1351); draws nothing while online with nothing waiting
                     if (!GuestState.active) const SyncStatusChip(),
                     if (GuestState.active) const _GuestSignInPill(),
+                    // the page's reload, in its own colour and visible (D-2862)
+                    if (onRefresh != null) ...[
+                      _ChromeRefresh(onRefresh: onRefresh!),
+                      if (c.kit.gradient) const SizedBox(width: 8),
+                    ],
                     for (var i = 0; i < onBar.length; i++) ...[
 
                       // 42 px plates 14 apart: 8 between the 48 targets (3 + 8 + 3)
@@ -2408,7 +2423,6 @@ class _TopBar extends StatelessWidget {
                         user: user!,
                         exclude: onBar.toSet(),
                         helpPageId: helpPageId,
-                        onRefresh: onRefresh,
                         onCustomize: onCustomize,
                       ),
                     ],
@@ -2617,6 +2631,8 @@ class ShellPhoneTools extends StatelessWidget {
     // a student's search stands right before the messages (else it leads, as it does for an admin)
     final besideChat = role == 'student' && tools.contains(_ShellTool.chat);
     return Row(mainAxisSize: MainAxisSize.min, children: [
+      // the page's reload, in its own colour, first and never folded (D-2862)
+      if (onRefresh != null) _ChromeRefresh(onRefresh: onRefresh!),
       if (search != null && !besideChat) search,
       for (final t in tools) ...[
         if (search != null && besideChat && t == _ShellTool.chat) search,
@@ -2644,7 +2660,6 @@ class ShellPhoneTools extends StatelessWidget {
           user: user,
           exclude: tools.toSet(),
           helpPageId: helpPageId,
-          onRefresh: onRefresh,
           size: _ShellMetrics.logo,
           phone: true,
         ),
@@ -2905,7 +2920,8 @@ class _ChromeRefreshState extends State<_ChromeRefresh> {
   }
 
   @override
-  Widget build(BuildContext context) => ChromeIconButton(icon: Icons.refresh_rounded, label: 'refresh'.tr, busy: _busy, onTap: _run);
+  Widget build(BuildContext context) => ChromeIconButton(
+      icon: Icons.refresh_rounded, label: 'refresh'.tr, busy: _busy, onTap: _run, tone: refreshInk(context));
 }
 
 /// Opens the personal overall calendar ('/calendar' with no org/dept = every source the user belongs to).
