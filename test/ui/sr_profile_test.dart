@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/design/app_copyable.dart';
 import 'package:flutter_education_app/design/app_switch.dart' show AppSwitch;
+import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/profile/classmates_strip.dart';
 import 'package:flutter_education_app/features/profile/public_profile/profile_audience.dart';
+import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart';
+import 'package:flutter_education_app/features/profile/public_profile/public_profile_view.dart';
+import '../auth/profile_link_test.dart' show teacherJson;
 import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_enrolled_card.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +19,7 @@ import 'layout_harness.dart';
 const longName = 'عبد الرحمن محمد عبد العزيز الشريف Abdulrahman Mohammed Abdulaziz Alsharif';
 
 void main() {
+  _barClearanceTest();
   testWidgets('audience card: off, and all on', (tester) async {
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: ProfileAudienceView(value: const ProfileAudience(), onChanged: (_) {})));
     await expectNoLayoutErrors(
@@ -119,5 +124,40 @@ void main() {
     ])));
     expect(find.byKey(const ValueKey('sr.student.5')), findsOneWidget);
     expect(find.byType(InkWell), findsOneWidget);
+  });
+}
+
+// The student's own profile page runs under the phone's floating nav bar: its last switch must scroll clear of it.
+void _barClearanceTest() {
+  testWidgets('profile page 390x844: the last audience switch scrolls clear of the nav bar and can be tapped', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    ProfileAudience? got;
+    const bar = 90.0;
+    await tester.pumpWidget(layoutHost(
+      MediaQuery(
+        data: MediaQueryData(size: const Size(390, 844), padding: const EdgeInsets.only(bottom: bar)),
+        child: PublicProfileView(
+          result: PublicProfileResult(PublicProfileStatus.found, profile: PublicProfile.fromJson(teacherJson())),
+          onOpenCourse: (_) {},
+          ownerPanel: Column(children: [
+            const SizedBox(height: 1200),
+            ProfileAudienceView(value: const ProfileAudience(visible: true), onChanged: (v) => got = v),
+          ]),
+        ),
+      ),
+      scale: 1,
+      scaffold: false,
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -5000));
+    await tester.pump(const Duration(milliseconds: 300));
+    final last = find.byType(AppSwitch).last;
+    final content = find.byWidgetPredicate((w) => w is ConstrainedBox && w.constraints.maxWidth == Breakpoints.contentMax).first;
+    expect(tester.getRect(content).bottom, lessThanOrEqualTo(844 - bar));
+    await tester.tap(last);
+    await tester.pump();
+    expect(got, isNotNull);
   });
 }
