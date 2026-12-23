@@ -14,7 +14,7 @@
 //   phone    masthead → box [ the closed cover centred (AppBookBox.phoneCover), opening one page as an overlay card
 //            → badges · draft line · title · teacher → New session (full width) → Edit · Share ]
 //   wide     masthead → box [ badges · draft line · title · teacher · New session · Edit · Share
-//            | book at the END (kSubjectBookWide); open, the spread is an overlay over the text, nothing moves ]
+//            | book at the END (AppBookBox.wideMax); open, the spread is an overlay over the text, nothing moves ]
 //
 // No book (the fallback): the plain cover stands where the book was and the figures are the pills row under the
 // teacher line. The subtitle and the ghost buttons are no longer drawn (the «About» box holds the description, the
@@ -35,7 +35,7 @@ import 'package:flutter_education_app/features/courses/course_space/course_space
     show CourseSpaceBadge, CourseSpaceButton, CourseSpaceTopAction, CourseCover, kCourseGutter;
 import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart'
-    show kSubjectBookInfoMin, kSubjectBookSheet, kSubjectBookWide;
+    show kSubjectBookInfoMin, kSubjectBookSheet;
 
 /// One figure of the bookless fallback's pills row ("8 students", "24 sessions").
 class CourseTeacherPill {
@@ -255,7 +255,7 @@ class CourseTeacherHero extends StatelessWidget {
   /// its minimum beside it, smaller (never under the sheet's book) when it would not. The open spread is an overlay,
   /// so it takes no room of its own.
   static double wideBookW(double inner) =>
-      (inner - AppSpace.lg - kSubjectBookInfoMin).clamp(kSubjectBookSheet.width, kSubjectBookWide.width).toDouble();
+      (inner - AppSpace.lg - kSubjectBookInfoMin).clamp(kSubjectBookSheet.width, AppBookBox.wideMax).toDouble();
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {

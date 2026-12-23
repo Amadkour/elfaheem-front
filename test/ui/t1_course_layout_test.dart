@@ -10,7 +10,6 @@ import 'package:flutter_education_app/features/courses/course_space/course_sessi
 import 'package:flutter_education_app/features/courses/course_space/course_staff_book.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_hero.dart';
 import 'package:flutter_education_app/features/courses/course_space/course_teacher_sessions.dart';
-import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart' show kSubjectBookWide;
 import 'package:flutter_education_app/design/app_kit.dart' show AppBookBox, AppSpace;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/features/sessions/material/material_guest_links_sheet.dart';
@@ -147,7 +146,7 @@ void main() {
     t.view.physicalSize = const Size(1400, 900);
     await t.pumpWidget(layoutHost(SingleChildScrollView(child: T2Scope(child: CourseTeacherHero(data: _data(book: true)))), scale: 1));
     await t.pump();
-    expect(t.getSize(find.byType(CourseStaffBook)).width, kSubjectBookWide.width);
+    expect(t.getSize(find.byType(CourseStaffBook)).width, AppBookBox.wideMax);
   });
 
   testWidgets('without a book the figures are the pills (the fallback)', (t) async {
