@@ -380,13 +380,18 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
           final slotW = phone ? StuHome.spineWPhone : StuHome.spineW;
           // the game keeps a spine's width; an add place is a book's size, so it takes a cover's room in the fit below
           final slots = widget.onGame != null ? 1 : 0;
-          final ({int fit, double width})? cover = lying
-              ? studentGrandFit(
-                  box.maxWidth - 2 * _CaseGeom.grandSide(phone) - 2 * _CaseGeom.grandInnerPad(phone) - slots * (slotW + _CaseGeom.grandGap(phone)),
+          final coverRoom =
+              box.maxWidth - 2 * _CaseGeom.grandSide(phone) - 2 * _CaseGeom.grandInnerPad(phone) - slots * (slotW + _CaseGeom.grandGap(phone));
+          final coverGap = _CaseGeom.grandGap(phone);
+          var cover = lying
+              ? studentGrandFit(coverRoom,
                   min: phone ? StuHome.grandCoverMinPhone : StuHome.grandCoverMin,
                   max: phone ? StuHome.grandCoverMaxPhone : StuHome.grandCoverMax,
-                  gap: _CaseGeom.grandGap(phone))
+                  gap: coverGap)
               : null;
+          // a shelf's first place is the add slot (a cover's size): when only one cover would fit, the book vanished
+          // behind it. Two covers always stand, a little narrower than the usual minimum.
+          if (cover != null && cover.fit < 2) cover = (fit: 2, width: (coverRoom - coverGap) / 2);
           final g = cover != null ? _CaseGeom.grand(phone: phone, cover: cover.width) : _CaseGeom(phone: phone, large: large);
           final inner = box.maxWidth - 2 * g.side - 2 * g.innerPad;
           // a leaning book needs room for its head: every book keeps it, so the fit never depends on which ones lean
