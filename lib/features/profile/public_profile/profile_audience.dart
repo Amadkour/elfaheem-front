@@ -144,7 +144,7 @@ class ProfileAudienceView extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('sr_aud_basics'.tr, style: AppType.row(context)),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.hair),
                 Text('sr_aud_basics_list'.tr, style: AppType.meta(context)),
               ]),
             ),

@@ -2409,7 +2409,7 @@ class _TopBar extends StatelessWidget {
                     // the page's reload, in its own colour and visible (D-2862)
                     if (onRefresh != null) ...[
                       _ChromeRefresh(onRefresh: onRefresh!),
-                      if (c.kit.gradient) const SizedBox(width: 8),
+                      if (c.kit.gradient) const SizedBox(width: AppSpace.xs),
                     ],
                     for (var i = 0; i < onBar.length; i++) ...[
 

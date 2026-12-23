@@ -52,7 +52,7 @@ class CourseEnrolledCardView extends StatelessWidget {
                     name: p.name,
                     imageUrl: p.imageUrl,
                     courseId: courseId,
-                    child: Padding(padding: const EdgeInsets.all(2), child: AppAvatar(name: p.name, url: p.imageUrl, size: 32)),
+                    child: Padding(padding: const EdgeInsets.all(AppSpace.hair), child: AppAvatar(name: p.name, url: p.imageUrl, size: 32)),
                   ),
               ]),
             ],

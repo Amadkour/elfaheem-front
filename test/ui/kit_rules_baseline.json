@@ -1,6 +1,6 @@
 {
   "_about": "Raw spacing / radius numbers per file (tool/kit_rules.dart). Regenerate with `dart run tool/kit_rules.dart --write` after lowering a count; never raise one.",
-  "total": 2906,
+  "total": 2904,
   "files": {
     "lib/config/theme/app_theme.dart": 5,
     "lib/config/theme/theme_config_provider.dart": 13,
@@ -33,7 +33,7 @@
     "lib/design/export_layout/layout_start.dart": 5,
     "lib/design/export_layout/layout_steps.dart": 8,
     "lib/design/home_kit.dart": 28,
-    "lib/design/master_detail/entity_detail_view.dart": 4,
+    "lib/design/master_detail/entity_detail_view.dart": 2,
     "lib/design/master_detail/entity_panel.dart": 1,
     "lib/design/master_detail/entity_specs.dart": 4,
     "lib/design/stu_home_tokens.dart": 29,

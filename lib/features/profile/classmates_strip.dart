@@ -137,7 +137,7 @@ class ClassmatesStripView extends StatelessWidget {
         if (classmates.isNotEmpty) ...[
           const SizedBox(height: AppSpace.sm),
           SizedBox(
-            height: 56 + MediaQuery.textScalerOf(context).scale(38),
+            height: AppDashSize.avatarSm + MediaQuery.textScalerOf(context).scale(38),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: classmates.length,
@@ -151,7 +151,7 @@ class ClassmatesStripView extends StatelessWidget {
                     borderRadius: AppRadius.chipAll,
                     onTap: onOpen == null ? null : () => onOpen!(m),
                     child: SizedBox(
-                      width: 72,
+                      width: AppDashSize.avatar,
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         AppAvatar(name: m.name, url: m.imageUrl, size: 48),
                         const SizedBox(height: AppSpace.xxs),

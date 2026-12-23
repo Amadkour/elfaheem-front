@@ -606,7 +606,7 @@ class EntityHeader extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(entityKindLabel(entity.kind).toUpperCase(), style: AppType.overline(context)),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpace.hair),
               Semantics(header: true, child: title),
               if (username != null)
                 AppCopyable(
@@ -644,7 +644,7 @@ class EntityHeader extends StatelessWidget {
           const SizedBox(height: AppSpace.xs),
           for (final m in meta)
             Padding(
-              padding: const EdgeInsets.only(bottom: 2),
+              padding: const EdgeInsets.only(bottom: AppSpace.hair),
               child: copyable.contains(m)
                   ? AppCopyable(
                       value: m.startsWith('ID ') ? m.substring(3) : m,
@@ -654,7 +654,7 @@ class EntityHeader extends StatelessWidget {
         ],
         if (hiddenNote != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 2),
+            padding: const EdgeInsets.only(bottom: AppSpace.hair),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(Icons.visibility_off_outlined, size: 14, color: c.textMedium),
               AppSpace.gapXs,
