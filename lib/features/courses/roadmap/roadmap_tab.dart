@@ -14,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_share_sheet.dart';
@@ -44,6 +45,7 @@ CourseSpaceTab? courseRoadmapTab({
   VoidCallback? onEnrollAll,
   List<CourseSummary> teacherPicks = const [],
   ValueChanged<CourseSummary>? onOpenPick,
+  RoadmapLesson? nextLesson,
 }) {
   if (roadmapOff(kRoadmapPathKey)) return null;
   return CourseSpaceTab(
@@ -57,6 +59,7 @@ CourseSpaceTab? courseRoadmapTab({
       onEnrollAll: onEnrollAll,
       teacherPicks: teacherPicks,
       onOpenPick: onOpenPick,
+      nextLesson: nextLesson,
     ),
   );
 }
@@ -70,8 +73,12 @@ class CourseRoadmapBody extends StatefulWidget {
     this.onEnrollAll,
     this.teacherPicks = const [],
     this.onOpenPick,
+    this.nextLesson,
     this.api = const RoadmapApi(),
   });
+
+  /// The course's next lesson (the page already loaded its sessions), drawn under "You are here".
+  final RoadmapLesson? nextLesson;
 
   final int courseId;
   final bool staff;
@@ -150,6 +157,7 @@ class _CourseRoadmapBodyState extends State<CourseRoadmapBody> {
         onEnrollAll: widget.onEnrollAll,
         teacherPicks: widget.teacherPicks,
         onOpenPick: widget.onOpenPick,
+        nextLesson: widget.nextLesson,
       );
     } else if (_error != null) {
       child = AppEmpty(icon: Icons.cloud_off_rounded, title: _error!, actionLabel: t('إعادة المحاولة', 'Retry'), onAction: _load);
@@ -172,8 +180,10 @@ class RoadmapTabContent extends StatelessWidget {
     this.onEnrollAll,
     this.teacherPicks = const [],
     this.onOpenPick,
+    this.nextLesson,
   });
 
+  final RoadmapLesson? nextLesson;
   final Roadmap roadmap;
   final bool staff;
   final VoidCallback? onEdit;
@@ -234,7 +244,7 @@ class RoadmapTabContent extends StatelessWidget {
           style: AppType.body(context),
         ),
         const SizedBox(height: AppSpace.lg),
-        RoadmapPathView(stops: roadmapStops(r), staff: staff, onTap: onOpenCourse),
+        RoadmapPathView(stops: roadmapStops(r), staff: staff, onTap: onOpenCourse, lesson: staff ? null : nextLesson),
         if (empty) ...[
           const SizedBox(height: AppSpace.sm),
           if (staff)
@@ -265,16 +275,44 @@ class RoadmapTabContent extends StatelessWidget {
           ),
         ],
         if (picks.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xl),
+          // S3: ONE suggested course, set apart by a wider gap and a dashed rail
+          const SizedBox(height: AppSpace.xxl),
           Semantics(
             header: true,
-            child: Text(t('اختيارات المدرّس', 'Picked by your instructor'), style: AppType.section(context)),
+            child: Text('sr_road_suggested'.tr, style: AppType.section(context)),
           ),
           const SizedBox(height: AppSpace.sm),
-          for (final p in picks.take(4)) _PickRow(course: p, onTap: onOpenPick == null ? null : () => onOpenPick!(p)),
+          _DashedRail(child: _PickRow(course: picks.first, onTap: onOpenPick == null ? null : () => onOpenPick!(picks.first))),
         ],
       ],
     );
+  }
+}
+
+/// A dashed rail beside [child]: the road to a course that is only a suggestion.
+class _DashedRail extends StatelessWidget {
+  const _DashedRail({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      ExcludeSemantics(
+        child: SizedBox(
+          width: AppSpace.sm,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < 4; i++) ...[
+              Container(width: AppBorder.focus, height: AppSpace.xs, color: c.divider),
+              const SizedBox(height: AppSpace.xxs),
+            ],
+          ]),
+        ),
+      ),
+      const SizedBox(width: AppSpace.xs),
+      Expanded(child: child),
+    ]);
   }
 }
 
