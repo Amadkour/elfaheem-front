@@ -111,6 +111,17 @@ Widget _homePage({bool quick = false}) => SdArea(
       ),
     );
 
+/// The classic list (a guest; the hub off): the hub's hero over the list (D-2860).
+Widget _classic() => SdArea(
+      area: AppArea.games,
+      child: GamesBrowseView(filters: CourseFilters.empty, onFilters: (_) {}, onDifficulty: (_) {}, hero: gamesClassicHero(guest: true), items: [
+        _game(1, 'quiz', 'سباق الجداول', 'easy', 3),
+        _game(2, 'match', 'صيد الإعراب', 'medium', 2),
+        _game(3, 'memory', 'ذاكرة العناصر', 'medium', 0),
+        _game(4, 'order', 'رتّب الآيات', 'easy', 3),
+      ]),
+    );
+
 ChampionHistory _past() {
   final day = DateTime.now().toUtc();
   return ChampionHistory(items: [
@@ -232,10 +243,12 @@ void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
 
-  Future<void> render(WidgetTester t, String name, Widget Function() build, {Future<void> Function(WidgetTester)? act}) =>
-      kitRender(t, name, build, storage: storage, modes: const [false], langs: const ['ar'], act: act);
+  Future<void> render(WidgetTester t, String name, Widget Function() build,
+          {Future<void> Function(WidgetTester)? act, List<String> langs = const ['ar'], List<bool> modes = const [false]}) =>
+      kitRender(t, name, build, storage: storage, modes: modes, langs: langs, act: act);
 
-  testWidgets('home', (t) => render(t, 'gm_home', _homePage));
+  testWidgets('home', (t) => render(t, 'gm_home', _homePage, langs: const ['ar', 'en'], modes: const [false, true]));
+  testWidgets('classic', (t) => render(t, 'gm_classic', _classic, langs: const ['ar', 'en']));
   testWidgets('home quick', (t) => render(t, 'gm_home_quick', () => _homePage(quick: true)));
   testWidgets('age', (t) => render(t, 'gm_age', () => _sheet('كم عمرك؟', AgeAskBody(value: '14-17', onChanged: (_) {}), footer: AppButton.primary(label: 'لنبدأ', expand: true, onPressed: () {}))));
   testWidgets(
