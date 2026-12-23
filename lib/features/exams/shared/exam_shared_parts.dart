@@ -88,10 +88,15 @@ class SharedCoursesPicker extends StatefulWidget {
     required this.selected,
     required this.onChanged,
     this.max = kExamSharedMaxCourses,
+    this.lockHome = true,
   });
 
   final List<SharedCourse> courses;
   final int homeId;
+
+  /// The wizard keeps the course it was opened on ticked; an existing exam's drawer does not (no course is special,
+  /// any one may be taken off while one stays, owner 2026-12-23).
+  final bool lockHome;
 
   /// The ticked ids (the home course counts as ticked either way).
   final Set<int> selected;
@@ -114,8 +119,8 @@ class _SharedCoursesPickerState extends State<SharedCoursesPicker> {
       ...w.courses.where((x) => x.id != w.homeId),
     ];
     final q = _q.trim().toLowerCase();
-    final shown = q.isEmpty ? all : all.where((x) => x.id == w.homeId || x.title.toLowerCase().contains(q)).toList();
-    final ticked = {...w.selected, w.homeId};
+    final shown = q.isEmpty ? all : all.where((x) => (w.lockHome && x.id == w.homeId) || x.title.toLowerCase().contains(q)).toList();
+    final ticked = w.lockHome ? {...w.selected, w.homeId} : {...w.selected};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -124,9 +129,9 @@ class _SharedCoursesPickerState extends State<SharedCoursesPicker> {
         for (final course in shown)
           _PickRow(
             course: course,
-            home: course.id == w.homeId,
+            home: w.lockHome && course.id == w.homeId,
             checked: ticked.contains(course.id),
-            onTap: () => w.onChanged(toggleSharedCourse(ticked, w.homeId, course.id, max: w.max).ids),
+            onTap: () => w.onChanged(toggleSharedCourse(ticked, w.homeId, course.id, max: w.max, lockHome: w.lockHome).ids),
           ),
         const SizedBox(height: AppSpace.xs),
         Text(

@@ -117,10 +117,12 @@ Map<String, dynamic> sharedCoursesBody({
 }
 
 /// The new selection after a tick: the home course never leaves, and the cap holds (false = at the cap, refused).
-({Set<int> ids, bool atCap}) toggleSharedCourse(Set<int> current, int homeId, int id, {int max = kExamSharedMaxCourses}) {
-  if (id == homeId) return (ids: {...current, homeId}, atCap: false);
-  final next = {...current, homeId};
+({Set<int> ids, bool atCap}) toggleSharedCourse(Set<int> current, int homeId, int id,
+    {int max = kExamSharedMaxCourses, bool lockHome = true}) {
+  if (lockHome && id == homeId) return (ids: {...current, homeId}, atCap: false);
+  final next = lockHome ? {...current, homeId} : {...current};
   if (next.contains(id)) {
+    if (next.length == 1) return (ids: next, atCap: false);     // an exam keeps one course at least
     next.remove(id);
     return (ids: next, atCap: false);
   }
@@ -131,7 +133,7 @@ Map<String, dynamic> sharedCoursesBody({
 
 /// Words of every refusal of the shared-exam routes (ar + en); null for a code this feature does not own.
 String? examSharedCodeText(String? code) => switch (code) {
-  'bad_course_ids' => t('قائمة الدورات غير صحيحة: تبدأ بالدورة الأساسية للاختبار', 'The course list is not valid: it starts with the exam\'s home course'),
+  'bad_course_ids' => t('قائمة الدورات غير صحيحة', 'The course list is not valid'),
   'shared_needs_course' => t('الاختبار المشترك يحتاج دورة أساسية', 'A shared exam needs a home course'),
   'too_many_courses' => t('الحد الأقصى $kExamSharedMaxCourses دورة لكل اختبار', 'An exam can be on $kExamSharedMaxCourses courses at most'),
   'shared_no_entry' => t('اختبار القبول لا يكون مشتركًا بين دورات.', 'An entry exam cannot be shared between courses.'),   // older servers
