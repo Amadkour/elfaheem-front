@@ -501,6 +501,7 @@ class EntityHeader extends StatelessWidget {
     String? hiddenNote;
     final links = <EntityRef>[];
     String? body;
+    final achievements = <String, List<String>>{};
     if (s != null) {
       switch (s.kind) {
         case EntityKind.student:
@@ -523,6 +524,9 @@ class EntityHeader extends StatelessWidget {
             copyable.add(s.text('phone')!);
           }
           hiddenNote = _hiddenByStudent(s.audience);
+          // what the student chose to show his teacher (S4): a short bio and his certificates / finished courses
+          body = s.text('bio');
+          achievements.addAll(_achievementLines(s.header['achievements']));
           // stage / grade / track and school (D-795): who the teacher is teaching
           final study = StudyProfile.fromJson(entityMap(s.header['study']));
           if (study.summary.isNotEmpty) {
@@ -624,8 +628,18 @@ class EntityHeader extends StatelessWidget {
         ],
         if (body != null) ...[
           const SizedBox(height: AppSpace.xs),
-          Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
+          s != null && s.kind == EntityKind.student
+              ? AppCopyable(value: body, child: Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.body(context)))
+              : Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
         ],
+        for (final e in achievements.entries)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xxs),
+            child: AppCopyable(
+              value: e.value.join('\n'),
+              child: Text('${e.key}: ${e.value.join(' · ')}', maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ),
+          ),
         if (meta.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xs),
           for (final m in meta)
@@ -687,6 +701,25 @@ class EntityHeader extends StatelessWidget {
       if (s.text('email') != null) s.text('email')!,
       if (s.text('phone') != null) s.text('phone')!,
     ].join('\n');
+  }
+
+  /// The student's `header.achievements` as {heading: names}; empty when the server sent none (tolerant of any shape).
+  static Map<String, List<String>> _achievementLines(Object? raw) {
+    final j = entityMap(raw);
+    if (j == null) return const {};
+    List<String> names(Object? list, {bool course = false}) {
+      final out = <String>[];
+      for (final m in entityMaps(list)) {
+        final c = course ? m : (entityMap(m['course']) ?? m);
+        final n = (AppConfig.lang == 'ar' ? entityString(c['name_ar']) : entityString(c['name_en'])) ??
+            entityString(c['name_ar']) ?? entityString(c['name_en']);
+        if (n != null) out.add(n);
+      }
+      return out;
+    }
+
+    final certs = names(j['certificates']), done = names(j['completed_courses'], course: true);
+    return {if (certs.isNotEmpty) 'sr_ach_certs'.tr: certs, if (done.isNotEmpty) 'sr_ach_done'.tr: done};
   }
 
   /// «The student chose not to show …» when the server's `audience` says an extra is off (S4); null when it sent none.
