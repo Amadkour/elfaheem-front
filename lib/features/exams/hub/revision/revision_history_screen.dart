@@ -86,7 +86,6 @@ class _RevisionHistoryScreenState extends State<_RevisionHistoryPage> {
   Widget build(BuildContext context) {
     return TeaPage(
       bar: t('سجل القرارات', 'Decision history'),
-      barActions: [AppRefreshAction(onRefresh: _load)],
       title: t('سجل القرارات', 'Decision history'),
       subtitle: t('كل قرار في هذه المراجعة مع صاحبه ووقته', 'Every decision of this revision, with who and when'),
       width: AppWidth.reading,

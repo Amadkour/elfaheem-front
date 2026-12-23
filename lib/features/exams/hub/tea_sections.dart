@@ -88,7 +88,7 @@ class TeaPage extends StatelessWidget {
   Widget build(BuildContext context) => T2Scope(
         child: BasePage(
           key: pageKey,
-          appBar: AppHeader(title: bar, actions: barActions),
+          appBar: AppHeader(title: bar, actions: barActions, onRefresh: onRefresh),
           child: Column(children: [
             if (fill == null)
               Expanded(child: _refresh(T2HeroScroll(width: width, hero: _hero(), children: children)))

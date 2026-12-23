@@ -108,7 +108,6 @@ class _MarkTemplatesPageState extends State<_MarkTemplatesView> {
     return TeaPage(
       pageKey: const ValueKey(kMarkTemplatesFeatureKey),
       bar: widget.page.pick ? t('اختيار قالب ورقة', 'Choose a sheet template') : t('قوالب أوراقي', 'My sheet templates'),
-      barActions: [AppRefreshAction(onRefresh: _load)],
       kicker: t('أوراقي', 'My sheets'),
       title: widget.page.pick ? t('اختيار قالب ورقة', 'Choose a sheet template') : t('قوالب أوراقي', 'My sheet templates'),
       subtitle: widget.page.orgId == null
