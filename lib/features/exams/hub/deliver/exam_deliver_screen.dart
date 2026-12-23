@@ -430,7 +430,7 @@ class _ExamDeliverScreenState extends State<_ExamDeliverPage> {
   Widget build(BuildContext context) {
     return T2Scope(
       child: BasePage(
-        appBar: AppHeader(title: t('تجهيز الاختبار وتسليمه', 'Print and deliver')),
+        appBar: AppHeader(onRefresh: _reloadAll, title: t('تجهيز الاختبار وتسليمه', 'Print and deliver')),
         child: _body(context),
       ),
     );

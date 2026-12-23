@@ -36,6 +36,7 @@ import 'package:flutter_education_app/features/courses/course_space/course_bookm
 import 'package:flutter_education_app/features/courses/course_space/course_material_open.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_lesson_panel.dart' show SubjectLessonTab;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show kRoadmapTab;
+import 'package:flutter_education_app/features/courses/roadmap/roadmap_path.dart' show RoadmapLesson;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_tab.dart';
 import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
 import 'package:flutter_education_app/features/guest/guest_state.dart';
@@ -67,6 +68,7 @@ import 'package:flutter_education_app/features/courses/student/details/growth_tr
 import 'package:flutter_education_app/features/courses/student/details/subject_page_glue.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_panel.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_space.dart';
+import 'package:flutter_education_app/features/profile/classmates_strip.dart';
 import 'package:flutter_education_app/features/notebook/notebook_dock.dart';
 import 'package:flutter_education_app/features/notebook/notebook_panel.dart';
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
@@ -707,7 +709,7 @@ class _CoursePageState extends State<_CoursePage> {
       // lists for an organization account)
       if (courseId != null &&
           c.org == null &&
-          (c.nextCourses.isNotEmpty || c.recentCompletedCourses.isNotEmpty || c.recommendedCourses.isNotEmpty) &&
+          (c.nextCourses.isNotEmpty || c.recentCompletedCourses.isNotEmpty || c.recommendedCourses.isNotEmpty || _roadLesson(p, c.isEnrolled) != null) &&
           roadmapAllowedHere(context))
         ?courseRoadmapTab(
           courseId: courseId,
@@ -718,6 +720,7 @@ class _CoursePageState extends State<_CoursePage> {
           ),
           teacherPicks: c.recommendedCourses,
           onOpenPick: (s) => _openRecommendedCourse(context, s),
+          nextLesson: _roadLesson(p, c.isEnrolled),
         ),
       CourseSpaceTab(
         id: 'about',
@@ -730,6 +733,8 @@ class _CoursePageState extends State<_CoursePage> {
             const AboutTab(),
             // the teaching team (assistants) of an enrolled student's course, from the profile
             if (c.isEnrolled && courseId != null) CourseTeamBlock(hub: _hub),
+            // the classmates who chose to be seen (draws nothing for a non-student, D-2865)
+            if (c.isEnrolled && courseId != null) Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: ClassmatesStrip(courseId: courseId)),
             // a visitor meets the teacher's books here (an enrolled student has them on the overview, D-1925)
             if ((!c.isEnrolled || archived) && courseId != null)
               CourseBookShelf(courseId: courseId, padding: const EdgeInsets.only(top: AppSpace.md)),
@@ -1089,6 +1094,16 @@ class _CoursePageState extends State<_CoursePage> {
   bool _subjectOpened = false;
 
   /// The old tabs the subject page itself stands for.
+  /// The enrolled student's next scheduled lesson for the Path tab (S3): no request, from the sessions already loaded.
+  static RoadmapLesson? _roadLesson(CourseDetailProvider p, bool enrolled) {
+    if (!enrolled) return null;
+    final now = DateTime.now().toUtc();
+    final next = p.sessions
+        .where((s) => !s.isLiveActive && s.scheduledAt != null && s.scheduledAt!.toUtc().isAfter(now))
+        .fold<dynamic>(null, (best, s) => best == null || s.scheduledAt!.isBefore(best.scheduledAt!) ? s : best);
+    return next == null ? null : RoadmapLesson(name: next.name, at: next.scheduledAt!.toUtc());
+  }
+
   static const _subjectOwnTabs = {'live', 'lessons', 'sessions', 'overview'};
 
   final Map<String, CourseSpaceTab> _subjectTabs = {};

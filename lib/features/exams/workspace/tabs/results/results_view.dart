@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/features/exams/exam_rounds.dart' show periodLabel;
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_widgets.dart' show resultCommonMax, resultMarkOf;
@@ -352,7 +353,7 @@ class _Who extends StatelessWidget {
   Widget build(BuildContext context) {
     final under = [for (final v in entry.info.values) if (v.trim().isNotEmpty) v.trim(), if (entry.repeated) xw('xw_p6_repeated')].join(' · ');
     return Row(children: [
-      AppAvatar(name: entry.name, size: AppSpace.xl + AppSpace.xxs),
+      StudentTap(id: entry.studentId, name: entry.name, child: AppAvatar(name: entry.name, size: AppSpace.xl + AppSpace.xxs)),
       AppSpace.gapSm,
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

@@ -584,7 +584,7 @@ class _SharedRecordPageState extends State<SharedRecordPage> {
     final c = context.colors;
     return Scaffold(
       backgroundColor: c.background,
-      appBar: AppHeader(title: t('تسجيل', 'Recording'), showBack: Navigator.of(context).canPop()),
+      appBar: AppHeader(title: t('تسجيل', 'Recording'), showBack: Navigator.of(context).canPop(), onRefresh: _load),
       body: _error == null
           ? const AppListSkeleton(items: 2)
           : AppEmpty(

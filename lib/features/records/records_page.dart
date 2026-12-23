@@ -595,7 +595,7 @@ class _RecordsPageState extends State<RecordsPage> {
         // the student's page runs edge to edge on the web: the hero is full-bleed, as in the design (055)
         useWebCard: !_student(context),
         width: AppWidth.wide,
-        appBar: ScreenAppBar(title: _student(context) ? 'sb_learn_rec_title'.tr : t('التسجيلات', 'Records'), actions: [
+        appBar: ScreenAppBar(onRefresh: () async { await (_tab == 1 ? _loadShared() : _load()); }, title: _student(context) ? 'sb_learn_rec_title'.tr : t('التسجيلات', 'Records'), actions: [
           if (_items.isNotEmpty && !selecting && _tab == 0)
             AppIconButton(
               key: const ValueKey('records.select'),
@@ -613,7 +613,6 @@ class _RecordsPageState extends State<RecordsPage> {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CloudDrivesPage())),
               ),
             ),
-          AppRefreshAction(onRefresh: () => _tab == 1 ? _loadShared() : _load()),
         ]),
         bottomNavigationBar: selecting
             ? RecordsSelectionBar(

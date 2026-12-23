@@ -257,7 +257,7 @@ Widget _home({bool free = false}) {
               goLive: GoLiveButton(block: true, onTap: () {}),
               helpPageId: null,
             ),
-            onOpenStore: () {},
+            onNewBook: () {},
             onOpenBook: (_) {},
             liveNow: free ? const [] : _live(),
             now: _now,

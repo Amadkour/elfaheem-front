@@ -1,12 +1,12 @@
-id: 773d9f59-09c0-48ae-bf22-bd9ba4c4af44
-event: project_updated
-data: {"id": "773d9f59-09c0-48ae-bf22-bd9ba4c4af44", "event": "project_updated", "data": {"course_id": 1, "project_id": 1}, "ts": "2026-12-17T20:34:50.990"}
-
-id: c0a28e25-fac2-4004-9971-f1cc10544c56
+id: 56875898-e5bc-43cf-b36a-0d582473e306
 event: attention_changed
-data: {"id": "c0a28e25-fac2-4004-9971-f1cc10544c56", "event": "attention_changed", "data": {"tab": null}, "ts": "2026-12-17T20:34:51.001"}
+data: {"id": "56875898-e5bc-43cf-b36a-0d582473e306", "event": "attention_changed", "data": {"tab": "home", "org_id": null, "related_type": "org_invitation", "related_id": 1}, "ts": "2026-12-23T07:19:36.956"}
 
-id: 7384b4c7-b330-4e19-b430-5b5a170af0b5
-event: project_submission
-data: {"id": "7384b4c7-b330-4e19-b430-5b5a170af0b5", "event": "project_submission", "data": {"project_id": 1, "team_id": 1, "status": "submitted"}, "ts": "2026-12-17T20:34:56.712"}
+id: 064655f8-8e50-4e1a-bb63-ae8a62e240be
+event: org_invitation
+data: {"id": "064655f8-8e50-4e1a-bb63-ae8a62e240be", "event": "org_invitation", "data": {"invitation_id": 1, "org_id": 1}, "ts": "2026-12-23T07:19:36.978"}
+
+id: 0899142f-8e5d-4935-9af5-d1abe3228ba6
+event: org_access_changed
+data: {"id": "0899142f-8e5d-4935-9af5-d1abe3228ba6", "event": "org_access_changed", "data": {"org_id": 1}, "ts": "2026-12-23T07:19:37.049"}
 

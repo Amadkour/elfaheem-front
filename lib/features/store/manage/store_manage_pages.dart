@@ -279,18 +279,26 @@ class StoreItemsPaneState extends State<StoreItemsPane> {
   }
 }
 
-class StoreManagePage extends StatelessWidget {
+class StoreManagePage extends StatefulWidget {
   const StoreManagePage({super.key});
+
+  @override
+  State<StoreManagePage> createState() => _StoreManagePageState();
+}
+
+class _StoreManagePageState extends State<StoreManagePage> {
+  final _pane = GlobalKey<StoreItemsPaneState>();
 
   @override
   Widget build(BuildContext context) => T2Scope(
         child: BasePage(
           enableFooterWidget: false,
           appBar: AppHeader(
-            title: t('عناصري في المتجر', 'My store items'),
+            title: t('متجر الكتب', 'Book store'),
+            onRefresh: () async => _pane.currentState?.load(),
             actions: const [HelpInfoButton(pageId: 'store.manage')],
           ),
-          child: const StoreItemsPane(teacherHero: true),
+          child: StoreItemsPane(key: _pane, teacherHero: true),
         ),
       );
 }

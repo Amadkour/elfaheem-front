@@ -172,7 +172,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     return BasePage(
       useWebCard: true,
       width: AppWidth.wide,
-      appBar: ScreenAppBar(title: cat == null ? 'categories'.tr : _nameOf(cat)),
+      appBar: ScreenAppBar(onRefresh: p.refresh, title: cat == null ? 'categories'.tr : _nameOf(cat)),
       child: SafeArea(
         child: AppAreaScope(
           area: AppArea.learn,

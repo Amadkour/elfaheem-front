@@ -118,7 +118,7 @@ void main() {
     final shelf = TeacherShelf.fromJson(teacherShelfJson(courses: 8, books: 5))!;
     await expectNoLayoutErrors(
       tester,
-      () => SingleChildScrollView(child: TeacherShelfSection(shelf: shelf, onOpenCourse: (_) {}, onNewCourse: () {}, onStore: () {})),
+      () => SingleChildScrollView(child: TeacherShelfSection(shelf: shelf, onOpenCourse: (_) {}, onNewCourse: () {}, onNewBook: () {})),
     );
     // long names everywhere
     final long = TeacherShelf.fromJson({
@@ -127,15 +127,44 @@ void main() {
     })!;
     await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: TeacherShelfSection(shelf: long, onOpenCourse: (_) {}, onNewCourse: () {})));
     final off = TeacherShelf.fromJson(teacherShelfJson(storeEnabled: false))!;
-    await tester.pumpWidget(layoutHost(SingleChildScrollView(child: TeacherShelfSection(shelf: off, onOpenCourse: (_) {}, onStore: () {}))));
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(child: TeacherShelfSection(shelf: off, onOpenCourse: (_) {}, onNewBook: () {}))));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('th_c1_my_store'.tr), findsNothing);
+    expect(find.byKey(const ValueKey('home.library.add_book')), findsNothing);
     expect(find.byKey(const ValueKey('home.library.game')), findsNothing, reason: 'the teacher shelf has no game');
     await tester.tap(find.byKey(const ValueKey('home.library.all')));
     await tester.pumpAndSettle();
     expect(find.byType(TeacherLibraryView), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final lying in [false, true]) {
+    testWidgets('X12: both add places are labelled and a book\'s size (${lying ? 'lying' : 'upright'}), no store link', (tester) async {
+      final shelf = TeacherShelf.fromJson(teacherShelfJson(courses: 3, books: 3))!;
+      for (final w in [390.0, 1360.0]) {
+        tester.view.physicalSize = Size(w, 900);
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(layoutHost(SingleChildScrollView(
+          child: StudentShelfCard(
+            large: true,
+            horizontal: lying,
+            courses: teacherShelfCourses(shelf, onOpen: (_) {}),
+            books: teacherShelfBooks(shelf, onOpen: (_) {}),
+            onAdd: () {},
+            onAddBook: () {},
+          ),
+        )));
+        await tester.pump(const Duration(milliseconds: 300));
+        final course = tester.getSize(find.byKey(const ValueKey('home.library.add')));
+        final book = tester.getSize(find.byKey(const ValueKey('home.library.add_book')));
+        expect(book, course, reason: 'the two add places match at $w');
+        expect(find.text('th_c1_add_book'.tr), findsOneWidget);
+        expect(find.byIcon(Icons.storefront_rounded), findsNothing);
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('library page: layout, with the store link (no All my courses: My courses is the library)', (tester) async {
     final s = TeacherShelf.fromJson(teacherShelfJson(courses: 8, books: 5))!;
@@ -147,7 +176,7 @@ void main() {
         coursesTotal: 120,
         booksTotal: 45,
         onNewCourse: () {},
-        onStore: () {},
+        onNewBook: () {},
       ),
     );
   });
@@ -212,7 +241,7 @@ void main() {
         coursesTotal: 120,
         booksTotal: 45,
         onNewCourse: () {},
-        onStore: () {},
+        onNewBook: () {},
       ),
     );
   });
@@ -258,7 +287,7 @@ void main() {
             onOpenCourse: (_) {},
             onOpenCourseId: (_) {},
             onNewCourse: () {},
-            onOpenStore: () {},
+            onNewBook: () {},
             showFeeds: false,
           ),
         );

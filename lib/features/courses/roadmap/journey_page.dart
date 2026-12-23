@@ -99,7 +99,7 @@ class _JourneyPageState extends State<JourneyPage> {
     final recsOn = !roadmapOff(kRoadmapRecsKey);
     return BasePage(
       key: const ValueKey(kRoadmapJourneyKey),
-      appBar: ScreenAppBar(title: t('مساري التعليمي', 'My learning path')),
+      appBar: ScreenAppBar(onRefresh: _load, title: t('مساري التعليمي', 'My learning path')),
       child: AppAreaScope(
         area: AppArea.learn,
         child: LayoutBuilder(builder: (context, box) {

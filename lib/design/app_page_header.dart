@@ -34,6 +34,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 
 import 'app_kit.dart';
+import 'app_refresh.dart' show AppRefreshAction;
 import 'app_responsive.dart' show Breakpoints;
 import 'app_shell_nav.dart' show ShellChrome;
 import 'shell_pins.dart' show ShellPinButton;
@@ -194,16 +195,10 @@ class AppPageHeader extends StatelessWidget {
 
   /// The kit bar's end (K8): refresh, the actions, the primary action, the app-wide tools, the pin and focus.
   Widget _kitTrail(BuildContext context) {
-    final c = context.colors;
     final global = MediaQuery.sizeOf(context).width >= Breakpoints.desktop ? ShellChrome.toolsOf(context) : null;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (onRefresh != null)
-        IconButton(
-          tooltip: 'refresh'.tr,
-          constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-          onPressed: onRefresh,
-          icon: Icon(Icons.refresh_rounded, size: AppIconSize.lg, color: c.textMedium),
-        ),
+        AppRefreshAction(onRefresh: () async => onRefresh!()),
       ...actions,
       if (primaryAction != null) ...[AppSpace.gapXs, primaryAction!],
       if (global != null) ...[AppSpace.gapXs, global(context)],
@@ -215,7 +210,6 @@ class AppPageHeader extends StatelessWidget {
 
   /// Under the shell's bar the title is already above: what remains is the page's own actions, on the canvas.
   Widget? _foldedRow(BuildContext context, double gutter) {
-    final c = context.colors;
     final hasUpdated = updatedAt != null;
     if (primaryAction == null && actions.isEmpty && onRefresh == null && !hasUpdated) return null;
     return Padding(
@@ -223,12 +217,7 @@ class AppPageHeader extends StatelessWidget {
       child: Row(children: [
         Expanded(child: hasUpdated ? _UpdatedText(at: updatedAt!) : const SizedBox.shrink()),
         if (onRefresh != null)
-          IconButton(
-            tooltip: 'refresh'.tr,
-            constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-            onPressed: onRefresh,
-            icon: Icon(Icons.refresh_rounded, size: AppIconSize.lg, color: c.textMedium),
-          ),
+          AppRefreshAction(onRefresh: () async => onRefresh!()),
         ...actions,
         if (primaryAction != null) ...[AppSpace.gapXs, primaryAction!],
       ]),
@@ -239,12 +228,7 @@ class AppPageHeader extends StatelessWidget {
     final c = context.colors;
     final refresh = onRefresh == null
         ? null
-        : IconButton(
-            tooltip: 'refresh'.tr,
-            constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
-            onPressed: onRefresh,
-            icon: Icon(Icons.refresh_rounded, size: AppIconSize.lg, color: c.textMedium),
-          );
+        : AppRefreshAction(onRefresh: () async => onRefresh!());
     final global = MediaQuery.sizeOf(context).width >= Breakpoints.desktop ? ShellChrome.toolsOf(context) : null;
     return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       if (onBack != null) ...[

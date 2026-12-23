@@ -42,6 +42,7 @@ import 'package:flutter_education_app/design/app_share_sheet.dart' show showAppS
 import 'package:flutter_education_app/features/profile/course_instractor_profile.dart' show InstructorProfileScreen;
 import 'package:flutter_education_app/features/profile/update_account_widget.dart' show EditAccountScreen;
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart';
+import 'package:flutter_education_app/features/profile/public_profile/profile_audience.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_view.dart';
 import 'package:flutter_education_app/design/app_header.dart' show AppHeader;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2HeroScroll, T2Scope;
@@ -116,7 +117,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       key: const ValueKey(kPublicLinkFeatureKey),
       enableFooterWidget: false,
       appBar: ScreenAppBar(
-        title: p == null ? t('الملف الشخصي', 'Profile') : p.name,
+        title: p == null ? t('الملف الشخصي', 'Profile') : p.name, onRefresh: _load,
         actions: [
           if (p != null)
             IconButton(
@@ -234,16 +235,23 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       onOpenCourseId: (id) => AppNavigator.openCourse(id),
       ownerPanel: m == null
           ? null
-          : ProfileOwnerPanel(
-              mine: m,
-              busy: _busy,
-              onPublic: (v) => _save(isPublic: v),
-              onField: (k, v) => _save(fields: {k: v}),
-              onEdit: _edit,
-              onShare: share,
-              onAccount: _edit,
-              onDocuments: _documents(),
-            ),
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              ProfileOwnerPanel(
+                mine: m,
+                busy: _busy,
+                onPublic: (v) => _save(isPublic: v),
+                onField: (k, v) => _save(fields: {k: v}),
+                onEdit: _edit,
+                onShare: share,
+                onAccount: _edit,
+                onDocuments: _documents(),
+              ),
+              // a student's own who-sees-what (S4): teachers and classmates, saved on change
+              if (context.read<MyAuthProvider>().isStudent) ...[
+                AppSpace.gapMd,
+                const ProfileAudienceCard(),
+              ],
+            ]),
     );
     // a teacher's own page (redesign T2b, Tea2Account public): the teacher hero says what this page is, with Edit
     // profile and Share on it; the page as visitors see it scrolls under it
@@ -275,7 +283,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         child: BasePage(
           key: const ValueKey(kMyProfileFeatureKey),
           enableFooterWidget: false,
-          appBar: AppHeader(title: 't2_pub_title'.tr),
+          appBar: AppHeader(title: 't2_pub_title'.tr, onRefresh: _load),
           child: T2HeroScroll(
             hero: AppHero(
                   wipe: false,

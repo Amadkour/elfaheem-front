@@ -6680,3 +6680,149 @@ The server's decisions are `../back/docs/DECISIONS.md` D-2760 – D-2779; the fu
 ## D-2857 (2026-12-20) — The landing writes the product's digits · accepted
 
 - The persona pages format every number, in the page and in the browser script, with `personas.ts` `locale` (and `moneyLocale` for prices), passed as `data-locale` / `data-money-locale`. NextBrain keeps Latin digits (`ar-u-nu-latn`, `ar-EG-u-nu-latn`); Alfaheem writes Arabic-Indic digits like its design.
+
+### D-2860 (S1 shell net) and D-2862 (X8 refresh kit)
+
+**D-2860 (shell part).** On a student tab whose first page claims no full-bleed hero (loading, empty, a plain list) the
+wide top bar wears the home's hero bar (`AppHeroBarFill`, `kit.area(AppArea.home)`) instead of the light `ChromeGhost`
+bar, so the bar never flips petrol / paper between tabs. This narrows D-2041 for student tabs only; other roles keep it.
+
+**D-2862 (refresh kit).** One colour role `refreshInk(context)` (`design/app_refresh.dart`): `accent2` on paper, the warm
+on-hero ink (`kit.warmOnDark`) inside a `ChromeBar`, each through `ensureContrast(min: 3)`. UPDATE: the hero branch is `accent2` too (the warm ink looked like every other icon). `AppRefreshAction` uses it and
+is visible on phones (`always` now defaults to true; `always: false` hides it). A page passes ONE parameter:
+`onRefresh: Future<void> Function()` to `AppHeader`, `ScreenAppBar` (and `T2HeroPage`'s header); `AppPageHeader` keeps
+its `VoidCallback? onRefresh`. The bar draws the button first among the actions; on the phone bar it is the first of the
+two inline actions and never folds into "more". `DashboardItem.onRefresh` is now a visible bar button (wide) and
+`ShellPhoneTools(onRefresh:)` (phone) instead of a menu entry; `ChromeIconButton(tone:)` colours an icon on its plate.
+
+
+### D-2860 — every student tab opens on the home's hero (S1, pages part)
+
+The owner (2026-12-23): "every page has the same head as the home". The colour was already one (D-2210); what
+differed was whether a tab's first block is a full-bleed `AppHero`, which is what makes the bar above wear the hero's
+colour (v11 P5). Now:
+
+- **My courses** keeps its hero in every state: while loading and with no course it is the hero with the page's
+  name (a glass bone under it while loading); once the list scrolls it shrinks to the hero's title row
+  (`MyCoursesHead(compact: true)`) instead of folding to nothing, so the bar never flips back to the light one.
+- **Exams** draws `StuExamsHero` (kicker «بالتوفيق يا …», the sentence of the day, the refresh at the end of the title
+  row, the page's name while loading) on phones and wide windows alike; the light headline inside `StuExamsView`
+  (`headline` / `kicker` / `headAction`) is gone. The Upcoming / Finished tabs stay in the body, under the hero.
+- **Games, classic list** (a guest, the hub off or refused) opens on `gamesClassicHero`: the hub's title «العب وتعلّم»
+  under the Learn switch, the list under it.
+- **Games hub (v4)** wears no grape or pink chrome: the continue card is the page's ONE hot card (the forward
+  button's gradient, `kit.hotButton` / `hotFg`); the champions band is the page's hero colours; the board's "me" row
+  and the map wash use the area's tint; the wardrobe shortcut is mint. In-game art is untouched.
+- **Nahw** already opened on its hero in every state (`NahwLevelsView(hero: true)` is the only call); its plain
+  branch is the read-only view with no hero by design.
+
+Narrowing of D-2041 for student tabs (the shell's safety net for a tab with no hero) is the `sr-chrome` package's.
+
+
+# D-2861: media transports are LTR in every language
+
+Media transports (previous, play, next, plus or minus 10 s, next surah) are laid out LTR with unmirrored icons in every
+language: previous on the left, next on the right, like the video player (D-312). Page pagers keep the reading
+direction; the Next arrow sits on its outer edge (trailing icon). `DirIcons.skipNext` / `skipPrevious` are deleted.
+
+
+# D-2863 — More: every group as boxes, each group its own calm tone (X10); X6, X9
+
+- `AppMoreSection` gains `tone` (a place in `AppMoreSection.tones`: petrol, sun, mint, sky, lime; null = the section's
+  order on the page) and `AppMoreSection.tiles(...)`. The box's icon well, a faint wash of its card and a dot before the
+  group title take the tone (via `context.colors.kit.accent`, so Alfaheem keeps its palette); never grape or pink.
+- `AppSettingsBoxScope` (app_settings.dart): inside it `AppSettingsTile` and `AppSwitchTile` (with an icon) draw a box
+  instead of a row; the whole box toggles a switch. Search and the old page (`more.tiles` off) keep rows.
+- Student / teacher More: settings, account and help are tiles sections with their own tones; the admin's account part is
+  boxes (`rows: false`). Sign out stays the one danger row.
+- `SwitchAccountTile` and `PersonalAccountTile` say when they draw nothing (`AppSettingsVisibility`), so no box-sized hole.
+- X6: «متجر الكتب» / "Book store" in the three inline places; the key `th_c1_my_store` changes value
+  (`tool/sr_strings/overrides.json`, the lead's merge must apply it).
+- X9: the info sheet has no «اسأل عن هذه الصفحة»; the tour is its one button.
+
+
+## D-2864 — The student road: never empty, next lesson then a suggested course (S3) and the large bookcase (S2)
+
+- The home road is `homeRoadFor(home, journey)` (pure, `home_roadmap.dart`): real stations only (server journey steps, else
+  the enrolled courses). Two or more: the road as before, the current course tagged "Next lesson" when it has one.
+  ONE course: a road only with a `next_lecture`: course (here) > next lesson > a wider gap > `road_suggest` (when sent).
+  One course without a next lesson, or none: no road card. The made-up stations («أضف دورتك التالية», «واصل») are gone.
+- `/me/home` `road_suggest` (one course brief, server: sr-back) is parsed tolerantly (`MeHome.roadSuggest`, absent = none).
+- Path tab: the next-lesson stop under "You are here" (`RoadmapLesson`, plain value from the sessions the page loaded,
+  no request); the teacher's picks stop shows the first pick only, titled `sr_road_suggested`, wider gap, dashed rail.
+  The tab also exists when the course has a next lesson.
+- S2: the student's home bookcase is `large: true` (as the teacher's); the cabinet page is always `grand`.
+
+
+## D-2865 — The student's profile: fixed basics, their own switches, classmates; staff open any student (S4 front, X1, X2)
+
+- A student's own profile page (MyProfileScreen, student branch) gains «من يرى ملفي» (`ProfileAudienceCard`, `GET/PUT /api/v1/me/profile-audience`, kill switch `profile.audience`): a locked list of what teachers always see (name, photo, stage, email, their courses with that teacher), then switches for teachers (other courses, phone, bio, achievements) and for classmates (visible, courses, bio). Saved on change; a failed save puts the switch back. The card draws nothing when the server has no such route.
+- «زملاء الدورة» (`ClassmatesStrip(courseId:)`, kill switch `profile.classmates`): opted-in classmates of a course as avatars; a tap opens the server's card in a sheet; an invite line opens the audience card when the viewer is not listed. It loads when it comes near the viewport, so the course page gains no request at open.
+- X1: `StudentTap` (student_open.dart) wraps avatar and/or name in the staff-facing student rows and opens `/view/student/<id>`; inert for student / parent / guest. The course Students tab opens the profile on a tap; the old details dialog (progress, certificates, nudge) is the card's ⋮. `AppCopyable` (app_copyable.dart): a copy mark and a long press on name, @username, id, email, phone, study place and fact values; `SelectionArea` around the entity header; «نسخ كل البيانات» on a student's header. The header says «اختار الطالب عدم إظهار ذلك» for extras the server's `audience` marks off (header.audience, tolerated when absent).
+- X2: the Overview of a teacher's course page has «الطلاب المسجلون» (count, first five avatars when the Students tab already loaded the roster, «عرض الكل» opens the tab). The hero's students figure already opened the tab.
+
+
+## D-2866 — Grade Cam on the web with the phone as the camera (X4 front; server D-2881)
+
+A computer has no camera and no reader, so the Grade Cam home on the web (entry mode) gets a primary card «استخدم
+كاميرا هاتفك». The teacher sets the session up on the web; it is saved with `setup.linked = true`
+(`PUT /grade-cam/sessions/{client_id}`; a 409 `session_linked` there means "already linked", not an error), and
+`POST …/link {device: web, state: waiting}` asks the phone of the same account (push + `grade_cam_link` event).
+Same account on both devices is the trust: there is no code to type.
+
+- **Phone.** `GcLinkIncoming` (started in `main.dart`) shows «افتح الكاميرا لرصد الدرجات» on the `waiting` event; the
+  visible push opens `AppNavigator` module `grade_cam_link` / `grade_cam` with `client_id`; the phone's Grade Cam home
+  shows «جلسة مفتوحة على حاسوبك» for a linked session the web still holds. `GcLinkPhonePage` reads the session from the
+  server, keeps it on the phone like any other session, and opens the normal camera screen (keeps the screen awake;
+  a line under the counter says linked · sending · offline). `exams.grade_cam.link` (`/grade-cam/link/:clientId`,
+  QR `/s/page/exams.grade_cam.link?clientId=`, a path the apps claim) opens the camera in the app, the live sheet on a
+  computer, and «قراءة الأغلفة تحتاج إلى التطبيق» + Get the app in a phone's browser.
+- **One cover at a time, never lost, never doubled.** `GcLinkSync` diffs the session after every change and queues
+  the changed cover (or its removal) in `GcOutbox` with the next `rev`: kept in shared preferences (a killed app resends
+  it), one queued change per cover (the newer replaces it), sent in order, backoff 1 → 30 s while offline, retried at
+  once when the network is back; 422 / 409 drop the op and re-read the session; 404 without our code / 405 (an older
+  server), 403 and `session_not_found` stop the queue (kept on disk) and the page says why. A server cover replaces
+  the local one when its rev is not lower and no local change is queued; tombstones remove; applying never queues.
+  A linked session never runs the whole-document save (`GcSession.linked`).
+- **The web page** mirrors the session in the tab (the existing cover / finish / export pages work on it, so a wrong
+  mark is fixed on either device). It waits with `EventOrPoll` on `grade_cam_cover` (an event whose version is not above
+  the last seen one is a duplicate and reads nothing; a 5 s poll only while the stream is down, 20 s while it is up)
+  and re-reads on an ack that skips versions. States with their words and one action: waiting, connected, scanning,
+  lost (the phone went silent: «الهاتف غير متصل — ستصل الدرجات عند عودة الاتصال»), closed on the phone, unknown («تعذّر
+  معرفة حالة الهاتف», a Redis outage is never an error), this computer offline (banner, re-read on reconnect),
+  switched off (`exam.grade_cam.phone_link`), not on this server yet, another tab took it (each tab sends a `tab` id
+  with its link state; an event or reply naming another tab ends this one, «استخدمها هنا» takes it back), the session
+  is gone, idle 2 h (the link is closed, «اربط الهاتف مرة أخرى»). No phone answer 15 s after `waiting`: the QR becomes the
+  main card. A beat every 30 s renews the link (TTL 90 s on the server). Finishing on the web closes the link; the
+  phone says «أُنهيت الجلسة على حاسوبك».
+- **Scope.** Entry mode only: review mode needs the sheet file on the phone (a later round). The covers carry no photos
+  (they stay on the phone that took them).
+
+Contract (sr-back D-2881, FLUTTER_API_CHANGES 2026-12-23): cover bodies are the `CoverIn` fields + `rev` (+ `sheet_row`);
+`DELETE …/covers/{id}?rev=`; the upsert answer's `cover_rev` above ours (`applied: false`) re-reads the session; the
+link reply `{device, state, peer: {device, state|null|unknown}, linked, pushed}` (a null peer = not there, read as
+`waiting`; `pushed: false` on the web's `waiting` = no phone to push to → the QR at once); the server pushes only on the
+change to `waiting`, so «اطلب من الهاتف مرة أخرى» steps through `closed`; the list's `linked` flag drives the home
+cards; the push data `{module: grade_cam_link, client_id, mode, title}` opens the camera. The server does not echo the
+web's `tab` id, so the "another tab" state never triggers today; two tabs of one session both mirror it correctly
+(each follows the same events), the one cost is that a tab that closes sends `closed` and the other one's next
+`waiting` beat asks the phone again.
+
+
+# sr-teacher-home (X3, X5, X11 front, X12)
+
+**D-2867 (X12 + X5).** The home library has no link to the book store (it stays in More). Row 1 of `StudentShelfCard`
+always ends with a labelled place «كتاب جديد» (`onAddBook`), which opens the new-item form
+(`StoreItemEditorPage(item: null)`, behind `store.manage` and `shelf.storeEnabled`). The add places (course and book)
+are exactly a book's size: lying, a cover's width and height (the fit reserves a cover for them), upright, a spine's
+width and the median spine height; the label is horizontal on a cover-sized place, turned on a spine. The student's
+unlabelled browse place has the same size. The cabinet page's head button «متجر الكتب» became «كتاب جديد».
+
+**D-2868 (X3).** A cover in My courses opens the course; the old side panel is «نظرة سريعة», the first entry of the
+cover's ⋮ menu.
+
+**D-2869 (X11, front).** The teacher home has no transfers row, no chip count and no `TeacherTransfersScreen` entry
+(the payout row stays). `TeacherTransfersScreen` for a non-admin is the seat inbox alone, titled «طلبات المقاعد», and
+loads no transfers (the transfers tab code stays behind `_TransfersView.showTransfers`, false). The to-do action
+`transfers` still routes to this page (now seats only); the server stops emitting it.
+

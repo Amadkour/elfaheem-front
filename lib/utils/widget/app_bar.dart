@@ -25,7 +25,11 @@ class ScreenAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.helpPageId,
     this.compact = false,
     this.subtitle,
+    this.onRefresh,
   });
+
+  /// The page's reload: a refresh button in its own colour, first among the actions (D-2862).
+  final Future<void> Function()? onRefresh;
 
   /// One line under the title (a person's name, a context), so the title itself stays short on a phone.
   final String? subtitle;
@@ -38,6 +42,7 @@ class ScreenAppBar extends StatelessWidget implements PreferredSizeWidget {
         subtitle: subtitle,
         showBack: showBack,
         compact: compact,
+        onRefresh: onRefresh,
         actions: [...?actions, if (helpPageId != null) HelpInfoButton(pageId: helpPageId!)],
       );
 

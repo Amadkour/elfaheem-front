@@ -81,7 +81,7 @@ Widget _host(Widget child, {required bool dark}) {
   );
 }
 
-Future<void> _render(WidgetTester tester, String name, Widget Function() build) async {
+Future<void> _render(WidgetTester tester, String name, Widget Function() build, {Future<void> Function(WidgetTester t)? act}) async {
   final prevLang = AppConfig.lang;
   debugDisableShadows = false;
   try {
@@ -95,6 +95,12 @@ Future<void> _render(WidgetTester tester, String name, Widget Function() build) 
           await tester.pumpWidget(_host(build(), dark: dark));
           for (var i = 0; i < 10; i++) {
             await tester.pump(const Duration(milliseconds: 100));
+          }
+          if (act != null) {
+            await act(tester);
+            for (var i = 0; i < 6; i++) {
+              await tester.pump(const Duration(milliseconds: 100));
+            }
           }
           expect(tester.takeException(), isNull);
           await expectLater(
@@ -213,6 +219,9 @@ final _overview = {
 
 late StorageService _storage;
 
+/// The student has no course (D-2860: the head stays a hero).
+bool _noCourses = false;
+
 Widget _studentPage() => MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => MyAuthProvider(storage: _storage)..loadCachedUser()),
@@ -272,7 +281,7 @@ void main() {
     AppModeController.instance.debugSet(_overview, mode: AppMode.individual);
     fake = FakeApi({
       'GET /api/v1/my-enrolled-courses': (o) => {
-            'items': _onSide(_studentCourses, o),
+            'items': _noCourses ? const [] : _onSide(_studentCourses, o),
             'total': _onSide(_studentCourses, o).length,
             'scope': o.queryParameters['scope'] ?? 'all',
             'scopes': [
@@ -300,6 +309,14 @@ void main() {
   });
 
   testWidgets('course lists student', (t) => _render(t, 'course_lists_student', _studentPage));
+  // D-2860: the head shrinks to the hero's title row once the list scrolls, and stays a hero with no course
+  testWidgets('course lists student scrolled', (t) => _render(t, 'course_lists_student_scrolled', _studentPage,
+      act: (t) async => t.drag(find.byType(Scrollable).last, const Offset(0, -300))));
+  testWidgets('course lists student empty', (t) async {
+    _noCourses = true;
+    addTearDown(() => _noCourses = false);
+    await _render(t, 'course_lists_student_empty', _studentPage);
+  });
   testWidgets('course lists teacher', (t) => _render(t, 'course_lists_teacher', _teacherPage));
   testWidgets('course lists catalog', (t) => _render(t, 'course_lists_catalog', _catalogPage));
 }

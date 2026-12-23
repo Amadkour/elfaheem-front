@@ -4,8 +4,8 @@
   "uid": 5
  },
  "payload": {
-  "now": "2026-10-29T15:10:34.290486",
-  "today_date": "2026-10-29",
+  "now": "2026-12-23T07:19:41.305510",
+  "today_date": "2026-12-23",
   "timezone": "Africa/Cairo",
   "role": "student",
   "today": [],
@@ -26,7 +26,15 @@
     "org.academics",
     "org.timetable",
     "org.services",
-    "org.settings"
+    "org.settings",
+    "teacher.todo",
+    "chat",
+    "admin.users",
+    "org_onboarding",
+    "rewards",
+    "admin.approvals",
+    "admin.learning",
+    "exams"
    ]
   },
   "inbox_preview": [],
@@ -42,8 +50,26 @@
   "notifications_unread": 0,
   "org_overview": null,
   "orgs_enabled": true,
+  "scope": "personal",
   "live_now": [],
+  "onboarding": [],
+  "asks": [],
+  "my_status": [],
   "courses_progress": [],
-  "study_prompt": true
+  "journey": null,
+  "road_suggest": null,
+  "journey_hint": "pick_interests",
+  "study_prompt": true,
+  "champion": null,
+  "library": [],
+  "store_books": [],
+  "library_saved": [],
+  "reminder": null,
+  "planner": {
+   "daily_minutes": null,
+   "games_minutes_today": 0,
+   "courses": [],
+   "exams": []
+  }
  }
 }

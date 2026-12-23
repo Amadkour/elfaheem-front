@@ -9,6 +9,7 @@ import 'package:flutter_education_app/features/exams/exam_live_settings_screen.d
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asDouble, asInt, asMap, asMapList, t;
@@ -254,7 +255,7 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
     return T2Scope(
       child: BasePage(
       key: const ValueKey('exam.results'),
-      appBar: AppHeader(title: t('النتائج', 'Results'), actions: [
+      appBar: AppHeader(onRefresh: _load, title: t('النتائج', 'Results'), actions: [
         ExamSettingsButton(onPressed: () async {
           if (await openExamLiveSettings(context, examId: widget.page.examId, title: widget.page.examTitle)) _load();
         }),
@@ -349,7 +350,7 @@ class ResultRowCard extends StatelessWidget {
     return TeaBox(
       onTap: onTap,
       child: Row(children: [
-        AppAvatar(name: row.name, size: 38),
+        StudentTap(id: row.studentId, name: row.name, child: AppAvatar(name: row.name, size: 38)),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

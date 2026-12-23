@@ -82,8 +82,8 @@ void main() {
       expect(s.category!.name, 'Physics');
       expect(s.teacher!.name, 'Mr Teacher');
       expect(s.trend, hasLength(12));
-      expect(s.trend.first.weekStart, DateTime.utc(2026, 8, 17));
-      expect(s.trend[10].count, 3);
+      expect(s.trend.first.weekStart, DateTime.utc(2026, 10, 5));
+      expect(s.trend[9].count, 3);
       expect(s.withdrawalReasons.single, ('price', 1));
       expect(s.revenue.single.amount, 250.0);
       expect(s.revenue.single.currency, 'EGP');

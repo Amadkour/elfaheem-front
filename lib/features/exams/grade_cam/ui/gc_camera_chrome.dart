@@ -68,7 +68,11 @@ class GcCameraChrome extends StatefulWidget {
     this.onUndo,
     this.onOpenLast,
     this.onExit,
+    this.banner,
   });
+
+  /// A line under the counter (the phone link's state, D-2866); null draws nothing.
+  final Widget? banner;
 
   /// The camera picture (or any box in a test).
   final Widget preview;
@@ -128,6 +132,8 @@ class _GcCameraChromeState extends State<GcCameraChrome> with SingleTickerProvid
               child: Text(gcCounterText(widget.covers, widget.clean, widget.review), maxLines: 2, textAlign: TextAlign.center, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
             ),
           ),
+          if (widget.banner != null)
+            Padding(padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0), child: widget.banner),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(AppSpace.md),

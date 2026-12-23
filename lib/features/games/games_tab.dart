@@ -39,6 +39,7 @@ import 'package:flutter_education_app/features/games/games_models.dart';
 import 'package:flutter_education_app/features/games/games_progress.dart';
 import 'package:flutter_education_app/features/games/learner/games_home_v4.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
+import 'package:flutter_education_app/features/home/student/stu_learn_switch.dart' show StuLearnHero;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/learn_kit/learn_kit.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
@@ -233,6 +234,8 @@ class _GamesTabState extends State<GamesTab> {
         onOpen: _open,
         onRetry: _load,
         onRefresh: _load,
+        // the classic list (a guest, the hub off or refused) opens on the same hero as the hub (D-2860)
+        hero: gamesClassicHero(guest: GuestState.active),
       );
     // the Levels / Quick games pill (M13): on top of the levels card, or of the quick games list
     final viewSwitch = AppTabs(
@@ -269,7 +272,7 @@ class _GamesTabState extends State<GamesTab> {
         : null;
     return SdArea(area: AppArea.games, child: BasePage(
       width: AppWidth.wide,
-      appBar: ScreenAppBar(
+      appBar: ScreenAppBar(onRefresh: _load, 
         title: t('الألعاب', 'Games'),
         // Stu2Games: on a wide window the shell's bar holds the title and the hub's hero the help, so the page adds
         // no band of its own; the phone bar has the shell's student tools (messages, the bell, the menu with help)
@@ -302,6 +305,21 @@ class _GamesTabState extends State<GamesTab> {
   }
 }
 
+/// The classic list's hero (a guest, the hub off or refused): the hub's title under the Learn switch, so the tab opens
+/// on the home's hero like every student tab (D-2860).
+Widget gamesClassicHero({required bool guest}) => StuLearnHero(
+      current: 'games',
+      hero: AppHero(
+        surface: false,
+        overlap: false,
+        wipe: false,
+        title: t('العب وتعلّم', 'Play and learn'),
+        subtitle: guest
+            ? t('جرّب الألعاب الآن، وسجّل الدخول لتحفظ نجومك', 'Try the games now; sign in to keep your stars')
+            : t('ألعاب قصيرة تتعلّم بها', 'Short games to learn with'),
+      ),
+    );
+
 /// The browse body with plain values. [engine] filters the list on the device (null = every engine).
 class GamesBrowseView extends StatelessWidget {
   const GamesBrowseView({
@@ -326,7 +344,11 @@ class GamesBrowseView extends StatelessWidget {
     this.champions,
     this.onChampions,
     this.embedded = false,
+    this.hero,
   });
+
+  /// The page's full-bleed hero over the list (the tab passes it; null = the bare list, e.g. a test).
+  final Widget? hero;
 
   /// Inside the games hub's levels card (Stu2Games `view-classic`): no scroll view, no champions strip (the hub has
   /// its band), the difficulty as a row of chips and the games as cover tiles ([GameTile]) in a grid.
@@ -478,10 +500,26 @@ class GamesBrowseView extends StatelessWidget {
         children: [for (final g in shown) GameCard(game: g, rewards: rewards, onTap: () => onOpen?.call(g))],
       );
     }
-    final list = ListView(
-      padding: const EdgeInsets.all(AppSpace.md),
-      children: [...head, body, const SizedBox(height: AppSpace.lg)],
-    );
+    final content = [...head, body, const SizedBox(height: AppSpace.lg)];
+    final top = hero;
+    final list = top == null
+        ? ListView(padding: const EdgeInsets.all(AppSpace.md), children: content)
+        : LayoutBuilder(
+            builder: (context, box) => ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                top,
+                Padding(
+                  padding: EdgeInsets.fromLTRB(AppSpace.gutter(box.maxWidth), AppSpace.md, AppSpace.gutter(box.maxWidth), 0),
+                  child: AppWidthBox(
+                    width: AppWidth.wide,
+                    gutters: false,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: content),
+                  ),
+                ),
+              ],
+            ),
+          );
     return onRefresh == null ? list : AppRefresh(onRefresh: onRefresh!, child: list);
   }
 

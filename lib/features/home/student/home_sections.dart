@@ -257,10 +257,13 @@ class StudentShelfCard extends StatefulWidget {
     this.onStore,
     this.onAll,
     this.onAdd,
+    this.onAddBook,
     this.onGame,
     this.storeLabel,
     this.addLabel,
     this.addHint,
+    this.addBookLabel,
+    this.addBookHint,
     this.legend,
     this.emptyLine,
     this.large = false,
@@ -281,7 +284,7 @@ class StudentShelfCard extends StatefulWidget {
 
   /// The words of the head's link, the add slot, the legend under the case and the empty case; null = the
   /// student's (the teacher's shelf names its own).
-  final String? storeLabel, addLabel, addHint, emptyLine;
+  final String? storeLabel, addLabel, addHint, addBookLabel, addBookHint, emptyLine;
   final List<String>? legend;
 
   /// The store books (bottom shelf) and the courses (top shelf).
@@ -296,6 +299,9 @@ class StudentShelfCard extends StatefulWidget {
 
   /// The empty place after the last course: the courses suggested to add.
   final VoidCallback? onAdd;
+
+  /// The labelled place that ends the books' shelf (a new book, X12); it is a book's size and replaces the store link.
+  final VoidCallback? onAddBook;
 
   /// The game at the end of each shelf.
   final VoidCallback? onGame;
@@ -372,14 +378,20 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
           final large = widget.large && !lying;
           // lying books: the slots at a shelf's end keep a spine's width, the covers share the rest at one size
           final slotW = phone ? StuHome.spineWPhone : StuHome.spineW;
-          final slots = (widget.onAdd != null || widget.onStore != null ? 1 : 0) + (widget.onGame != null ? 1 : 0);
-          final ({int fit, double width})? cover = lying
-              ? studentGrandFit(
-                  box.maxWidth - 2 * _CaseGeom.grandSide(phone) - 2 * _CaseGeom.grandInnerPad(phone) - slots * (slotW + _CaseGeom.grandGap(phone)),
+          // the game keeps a spine's width; an add place is a book's size, so it takes a cover's room in the fit below
+          final slots = widget.onGame != null ? 1 : 0;
+          final coverRoom =
+              box.maxWidth - 2 * _CaseGeom.grandSide(phone) - 2 * _CaseGeom.grandInnerPad(phone) - slots * (slotW + _CaseGeom.grandGap(phone));
+          final coverGap = _CaseGeom.grandGap(phone);
+          var cover = lying
+              ? studentGrandFit(coverRoom,
                   min: phone ? StuHome.grandCoverMinPhone : StuHome.grandCoverMin,
                   max: phone ? StuHome.grandCoverMaxPhone : StuHome.grandCoverMax,
-                  gap: _CaseGeom.grandGap(phone))
+                  gap: coverGap)
               : null;
+          // a shelf's first place is the add slot (a cover's size): when only one cover would fit, the book vanished
+          // behind it. Two covers always stand, a little narrower than the usual minimum.
+          if (cover != null && cover.fit < 2) cover = (fit: 2, width: (coverRoom - coverGap) / 2);
           final g = cover != null ? _CaseGeom.grand(phone: phone, cover: cover.width) : _CaseGeom(phone: phone, large: large);
           final inner = box.maxWidth - 2 * g.side - 2 * g.innerPad;
           // a leaning book needs room for its head: every book keeps it, so the fit never depends on which ones lean
@@ -394,14 +406,23 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
             final list = r == 0 ? courses : books;
             final add = r == 0 && widget.onAdd != null;
             final game = widget.onGame != null;
-            final browse = !add && list.isEmpty && r == 1 && widget.onStore != null;
-            final fit = cover?.fit ??
-                studentShelfFit(inner - room * ((add || browse ? 1 : 0) + (game ? 1 : 0)),
-                    spine: g.spine + room, gap: g.gap, slots: (add || browse ? 1 : 0) + (game ? 1 : 0));
-            final n = list.length < fit ? list.length : fit;
+            final addBook = r == 1 && widget.onAddBook != null;
+            final browse = !add && !addBook && list.isEmpty && r == 1 && widget.onStore != null;
+            final place = add || addBook || browse ? 1 : 0;
+            final fit = cover != null
+                ? cover.fit - place
+                : studentShelfFit(inner - room * (place + (game ? 1 : 0)), spine: g.spine + room, gap: g.gap, slots: place + (game ? 1 : 0));
+            final n = list.length < fit ? list.length : (fit < 0 ? 0 : fit);
             double lean(int i) => large && studentShelfLeans(i, n, seed: r * 31) ? studentShelfLeanSide(i, seed: r * 31) * StuHome.leanTurn : 0;
-            final slotWidth = lying ? slotW : g.spine;
-            double slotH(int k) => lying ? g.rowH - g.headroom : spineH(k);
+            // the add place is exactly a book's size: the cover's, lying; a spine's width and the shelf's median height, upright
+            final slotWidth = g.spine;
+            final slotHeight = lying
+                ? g.rowH - g.headroom
+                : () {
+                    // one height for both shelves' places: the median of the spine heights that cycle through the case
+                    final hs = [for (var i = 0; i < StuHome.spineHeights.length; i++) spineH(i)]..sort();
+                    return hs[hs.length ~/ 2];
+                  }();
             return SizedBox(
               height: g.rowH + g.plank,
               child: Padding(
@@ -435,14 +456,25 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
                     _AddSlot(
                         gap: g.gap,
                         width: slotWidth,
-                        height: slotH(7),
+                        height: slotHeight,
+                        horizontal: lying,
                         onTap: widget.onAdd!,
                         label: widget.addLabel ?? 'hv2_add_course'.tr,
                         hint: widget.addHint ?? 'hv2_add_course_hint'.tr)
-                  else if (n == 0 && r == 1 && widget.onStore != null)
-                    _AddSlot(gap: g.gap, width: slotWidth, height: slotH(4), onTap: widget.onStore!, hint: 'sa_home_shelf_browse'.tr),
+                  else if (addBook)
+                    _AddSlot(
+                        gap: g.gap,
+                        width: slotWidth,
+                        height: slotHeight,
+                        horizontal: lying,
+                        slotKey: const ValueKey('home.library.add_book'),
+                        onTap: widget.onAddBook!,
+                        label: widget.addBookLabel ?? 'th_c1_add_book'.tr,
+                        hint: widget.addBookHint ?? 'th_c1_add_book_hint'.tr)
+                  else if (browse)
+                    _AddSlot(gap: g.gap, width: slotWidth, height: slotHeight, horizontal: lying, onTap: widget.onStore!, hint: 'sa_home_shelf_browse'.tr),
                   const Spacer(),
-                  if (game) _GameSlot(width: slotWidth, onTap: widget.onGame!),
+                  if (game) _GameSlot(width: lying ? slotW : g.spine, onTap: widget.onGame!),
                 ]),
               ),
             );
@@ -469,7 +501,15 @@ class _StudentShelfCardState extends State<StudentShelfCard> with SingleTickerPr
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: AppType.body(context).copyWith(color: wood.dark)),
-                          if (widget.onStore != null)
+                          if (widget.onAddBook != null)
+                            AppButton.secondary(
+                              key: const ValueKey('home.library.add_book_empty'),
+                              label: widget.addBookLabel ?? 'th_c1_add_book'.tr,
+                              icon: Icons.add_rounded,
+                              size: AppButtonSize.sm,
+                              onPressed: widget.onAddBook,
+                            )
+                          else if (widget.onStore != null)
                             AppButton.secondary(
                               key: const ValueKey('home.library.browse'),
                               label: 'sa_home_shelf_browse'.tr,
@@ -1336,12 +1376,16 @@ class _KindRibbon extends StatelessWidget {
 
 /// An empty place on a shelf: a dashed outline with a "+" (and, with [label], the words along the spine).
 class _AddSlot extends StatelessWidget {
-  const _AddSlot({required this.gap, required this.width, required this.height, required this.onTap, required this.hint, this.label});
+  const _AddSlot({required this.gap, required this.width, required this.height, required this.onTap, required this.hint, this.label, this.horizontal = false, this.slotKey});
 
   final double gap, width, height;
   final VoidCallback onTap;
   final String hint;
   final String? label;
+
+  /// A cover-sized place (the books lie face-out): the label reads along the cover, not turned like a spine's.
+  final bool horizontal;
+  final Key? slotKey;
 
   @override
   Widget build(BuildContext context) {
@@ -1355,7 +1399,7 @@ class _AddSlot extends StatelessWidget {
       child: _ShelfSlot(gap: gap, onTap: onTap, child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          key: label == null ? null : const ValueKey('home.library.add'),
+          key: slotKey ?? (label == null ? null : const ValueKey('home.library.add')),
           borderRadius: radius,
           onTap: onTap,
           child: AppDashedBox(
@@ -1378,13 +1422,18 @@ class _AddSlot extends StatelessWidget {
                     if (label != null) ...[
                       const SizedBox(height: AppSpace.xxs),
                       Flexible(
-                        child: RotatedBox(
-                          quarterTurns: 1,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(label!, maxLines: 1, style: StuHomeType.slotLabel(context).copyWith(color: wood.dark)),
-                          ),
-                        ),
+                        child: horizontal
+                            ? FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(label!, maxLines: 1, textAlign: TextAlign.center, style: StuHomeType.slotLabel(context).copyWith(color: wood.dark)),
+                              )
+                            : RotatedBox(
+                                quarterTurns: 1,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(label!, maxLines: 1, style: StuHomeType.slotLabel(context).copyWith(color: wood.dark)),
+                                ),
+                              ),
                       ),
                     ],
                   ]),

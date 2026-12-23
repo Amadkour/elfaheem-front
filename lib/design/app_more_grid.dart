@@ -27,6 +27,7 @@ import 'app_kit.dart';
 import 'app_motion_kit.dart' show AppPressScale, AppReveal;
 import 'app_contrast.dart' show ensureContrast;
 import 'kit_line_icons.dart' show kitIcon;
+import 'app_settings_drill.dart' show settingsRowVisible;
 import 'listenable_selector.dart';
 
 const kMoreTilesFeatureKey = 'more.tiles';
@@ -117,12 +118,28 @@ class AppMoreBox {
 class AppMoreSection {
   const AppMoreSection({
     this.title,
-    required this.boxes,
+    this.boxes = const [],
+    this.children = const [],
     this.rows = false,
     this.countLabel,
     this.titleOnHero = false,
+    this.tone,
     this.key,
   });
+
+  /// A section of settings tiles drawn as boxes (D-2863): each child is an `AppSettingsTile` (or a widget that builds
+  /// one) and wears the box layout through [AppSettingsBoxScope]; the columns are the boxes' columns.
+  const AppMoreSection.tiles({String? title, required List<Widget> children, int? tone, Key? key})
+      : this(title: title, children: children, tone: tone, key: key);
+
+  /// The tones of the groups, in order (D-2863): petrol first, then calm kit accents: never grape or pink.
+  static const List<AppAccent?> tones = [null, AppAccent.sun, AppAccent.mint, AppAccent.sky, AppAccent.lime];
+
+  /// The group's place in [tones]; null = the section's order on the page.
+  final int? tone;
+
+  /// Tiles instead of [boxes] (see [AppMoreSection.tiles]).
+  final List<Widget> children;
 
   /// The section's heading; null = none.
   final String? title;
@@ -165,8 +182,8 @@ class AppMoreGrid extends StatelessWidget {
           bool shown(AppMoreBox b) => !b.featureKeys.any(off.contains);
           final parts = [
             for (final s in [if (boxes.isNotEmpty) AppMoreSection(boxes: boxes), ...sections])
-              (s, [for (final b in s.boxes) if (shown(b)) b]),
-          ].where((p) => p.$2.isNotEmpty).toList();
+              (s, [for (final b in s.boxes) if (shown(b)) b], [for (final w in s.children) if (settingsRowVisible(w, off)) w]),
+          ].where((p) => p.$2.isNotEmpty || p.$3.isNotEmpty).toList();
           final ex = exit != null && shown(exit!) ? exit : null;
           if (parts.isEmpty && ex == null) return const SizedBox.shrink();
           return LayoutBuilder(builder: (context, box) {
@@ -174,18 +191,36 @@ class AppMoreGrid extends StatelessWidget {
             final cols = columnsFor(box.maxWidth / (scale <= 0 ? 1 : scale));
             final out = <Widget>[];
             var index = 0;
-            for (final (s, visible) in parts) {
+            for (final (slot, (s, visible, tiles)) in parts.indexed) {
               if (out.isNotEmpty) out.add(const SizedBox(height: AppSpace.sm));
               final title = s.title;
-              final body = s.rows ? _rows(visible, s.countLabel) : _grid(visible, cols, index, s.countLabel);
-              index += visible.length;
+              final tone = _toneOf(context, s.tone ?? slot);
+              final Widget body;
+              if (tiles.isNotEmpty) {
+                body = _grid([
+                  for (final (i, w) in tiles.indexed)
+                    AppReveal(index: index + i, group: 'more', child: AppSettingsBoxScope(color: tone, child: w)),
+                ], cols);
+              } else if (s.rows) {
+                body = _rows(visible, s.countLabel, tone);
+              } else {
+                body = _grid([
+                  for (final (i, b) in visible.indexed)
+                    AppReveal(
+                      index: index + i,
+                      group: 'more',
+                      child: _MoreBoxView(box: b, tone: tone, countLabel: s.countLabel),
+                    ),
+                ], cols);
+              }
+              index += tiles.isNotEmpty ? tiles.length : visible.length;
               out.add(Column(
                 key: s.key,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (title != null && title.isNotEmpty)
-                    s.titleOnHero ? _HeroTitle(title) : AppSectionTitle(title),
+                    s.titleOnHero ? _HeroTitle(title) : _ToneTitle(title: title, tone: tone),
                   body,
                 ],
               ));
@@ -199,21 +234,19 @@ class AppMoreGrid extends StatelessWidget {
         },
       );
 
-  Widget _grid(List<AppMoreBox> all, int cols, int first, String Function(int)? countLabel) {
+  /// The colour of the group at [slot] of [AppMoreSection.tones] (petrol first), resolved for the brightness.
+  static Color _toneOf(BuildContext context, int slot) {
+    final a = AppMoreSection.tones[slot % AppMoreSection.tones.length];
+    return a == null ? context.colors.primary : context.colors.kit.accent(a).color;
+  }
+
+  Widget _grid(List<Widget> all, int cols) {
     final rows = <Widget>[];
     for (var start = 0; start < all.length; start += cols) {
       final cells = <Widget>[];
       for (var i = start; i < start + cols; i++) {
         if (i > start) cells.add(const SizedBox(width: AppSpace.sm));
-        cells.add(Expanded(
-          child: i < all.length
-              ? AppReveal(
-                  index: first + i,
-                  group: 'more',
-                  child: _MoreBoxView(box: all[i], countLabel: countLabel),
-                )
-              : const SizedBox.shrink(),
-        ));
+        cells.add(Expanded(child: i < all.length ? all[i] : const SizedBox.shrink()));
       }
       if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpace.sm));
       rows.add(IntrinsicHeight(
@@ -223,13 +256,13 @@ class AppMoreGrid extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows);
   }
 
-  Widget _rows(List<AppMoreBox> all, String Function(int)? countLabel) => AppCard(
+  Widget _rows(List<AppMoreBox> all, String Function(int)? countLabel, Color tone) => AppCard(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final (i, b) in all.indexed)
             i == 0
-                ? _MoreRowView(box: b, countLabel: countLabel)
-                : AppSettingsRule(child: _MoreRowView(box: b, countLabel: countLabel)),
+                ? _MoreRowView(box: b, tone: tone, countLabel: countLabel)
+                : AppSettingsRule(child: _MoreRowView(box: b, tone: tone, countLabel: countLabel)),
         ]),
       );
 }
@@ -262,25 +295,58 @@ class _HeroTitle extends StatelessWidget {
       );
 }
 
-/// The one icon well of the More page: the brand petrol at 10 % over the card, the glyph in petrol.
-Widget _well(BuildContext context, IconData icon) {
+/// A group's title with a small dot of the group's tone before it.
+class _ToneTitle extends StatelessWidget {
+  const _ToneTitle({required this.title, required this.tone});
+
+  final String title;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: AppSpace.xxs),
+          child: ExcludeSemantics(
+            child: Container(
+              width: AppSpace.xs,
+              height: AppSpace.xs,
+              decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
+            ),
+          ),
+        ),
+        Expanded(child: AppSectionTitle(title)),
+      ]);
+}
+
+/// The icon well of the More page: the group's [tone] at 10 % (dark mode 18 %) over the card, the glyph in the tone
+/// darkened (or lifted) until it reads.
+Widget _well(BuildContext context, IconData icon, Color tone) {
   final c = context.colors;
   return Container(
     width: AppDashSize.glyph,
     height: AppDashSize.glyph,
     decoration: BoxDecoration(
-      color: Color.alphaBlend(c.primary.withValues(alpha: .10), c.cardBg),
+      color: Color.alphaBlend(tone.withValues(alpha: c.isDark ? .18 : .10), c.cardBg),
       borderRadius: BorderRadius.circular(AppRadius.glyph),
     ),
-    child: kitIcon(icon, size: AppIconSize.md, color: c.primary),
+    child: kitIcon(icon, size: AppIconSize.md, color: c.blockAccentInk(tone, c.cardBg)),
   );
+}
+
+/// A card of the group's tone for the More boxes: the card with a 5 % (dark 8 %) wash of [tone] in its far corner.
+KitTone moreBoxTone(BuildContext context, Color tone) {
+  final c = context.colors;
+  final wash = Color.alphaBlend(tone.withValues(alpha: c.isDark ? .10 : .07), c.cardBg);
+  // the card's hairline is the tone halfway to the card: a hint, not an outline
+  return KitTone(Color.lerp(c.cardBg, tone, .5)!, wash, c.blockAccentInk(tone, c.cardBg));
 }
 
 /// A box drawn as a row (a `rows: true` section): the same petrol well, the title, the meta, the pill, a chevron.
 class _MoreRowView extends StatelessWidget {
-  const _MoreRowView({required this.box, this.countLabel});
+  const _MoreRowView({required this.box, required this.tone, this.countLabel});
 
   final AppMoreBox box;
+  final Color tone;
   final String Function(int)? countLabel;
 
   @override
@@ -301,7 +367,7 @@ class _MoreRowView extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
                 child: Row(children: [
-                  _well(context, box.icon),
+                  _well(context, box.icon, tone),
                   const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -316,7 +382,7 @@ class _MoreRowView extends StatelessWidget {
                             style: AppType.meta(context).copyWith(color: c.textMedium)),
                     ]),
                   ),
-                  if (pill != null) ...[const SizedBox(width: AppSpace.xs), _Pill(text: pill)],
+                  if (pill != null) ...[const SizedBox(width: AppSpace.xs), AppMorePill(text: pill)],
                   const SizedBox(width: AppSpace.xs),
                   Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),
                 ]),
@@ -328,9 +394,12 @@ class _MoreRowView extends StatelessWidget {
 }
 
 class _MoreBoxView extends StatelessWidget {
-  const _MoreBoxView({required this.box, this.countLabel});
+  const _MoreBoxView({required this.box, this.tone, this.countLabel});
 
   final AppMoreBox box;
+
+  /// The group's colour; null only for the Sign out row.
+  final Color? tone;
   final String Function(int)? countLabel;
 
   @override
@@ -340,7 +409,7 @@ class _MoreBoxView extends StatelessWidget {
     final pill = box.badgeText ?? (count > 0 ? (countLabel?.call(count) ?? appCountText(count)) : null);
     final label = [box.title, ?box.meta, ?pill].join('، ');
     final key = box.key ?? ValueKey('more.box.${box.id}');
-    final body = box.danger ? _exitRow(context) : _paper(context, pill);
+    final body = box.danger ? _exitRow(context) : _paper(context, pill, tone ?? context.colors.primary);
     return Semantics(
       key: key,
       button: true,
@@ -350,11 +419,13 @@ class _MoreBoxView extends StatelessWidget {
     );
   }
 
-  Widget _paper(BuildContext context, String? pill) {
+  Widget _paper(BuildContext context, String? pill, Color tone) {
     final c = context.colors;
     final meta = box.meta;
-    final well = _well(context, box.icon);
+    final well = _well(context, box.icon, tone);
     return AppCard(
+      variant: AppCardVariant.tint,
+      tone: moreBoxTone(context, tone),
       onTap: box.onTap,
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -364,7 +435,7 @@ class _MoreBoxView extends StatelessWidget {
           Expanded(
             child: pill == null
                 ? const SizedBox.shrink()
-                : Align(alignment: AlignmentDirectional.topEnd, child: _Pill(text: pill)),
+                : Align(alignment: AlignmentDirectional.topEnd, child: AppMorePill(text: pill)),
           ),
         ]),
         const SizedBox(height: AppSpace.sm),
@@ -432,8 +503,8 @@ class _MoreBoxView extends StatelessWidget {
 }
 
 /// The count / word pill: the accent orange (`accent2`) with readable ink.
-class _Pill extends StatelessWidget {
-  const _Pill({required this.text});
+class AppMorePill extends StatelessWidget {
+  const AppMorePill({super.key, required this.text});
 
   final String text;
 

@@ -1,6 +1,5 @@
 // The cabinet behind the teacher bookcase's knob (teacher home v2): every course and book the home carried in ONE
-// case (StudentShelfWall), the courses first. It draws what the home already holds (no request); "My store items"
-// leads to the full store list. Opened through libraryCabinetRoute (the two wooden doors; under Reduce motion the
+// case (StudentShelfWall), the courses first. It draws what the home already holds (no request); "New book" opens the new-item form. Opened through libraryCabinetRoute (the two wooden doors; under Reduce motion the
 // page just appears) only when the My courses tab is switched off: with it on, the knob opens My courses, which IS
 // the library (D-2470), so the cabinet carries no "All my courses" button.
 import 'package:flutter/material.dart';
@@ -21,12 +20,12 @@ class TeacherLibraryPage extends StatelessWidget {
     this.coursesTotal,
     this.booksTotal,
     this.onNewCourse,
-    this.onStore,
+    this.onNewBook,
   });
 
   final List<StudentShelfBook> courses, books;
   final int? coursesTotal, booksTotal;
-  final VoidCallback? onNewCourse, onStore;
+  final VoidCallback? onNewCourse, onNewBook;
 
   @override
   Widget build(BuildContext context) => BasePage(
@@ -38,7 +37,7 @@ class TeacherLibraryPage extends StatelessWidget {
           coursesTotal: coursesTotal,
           booksTotal: booksTotal,
           onNewCourse: onNewCourse,
-          onStore: onStore,
+          onNewBook: onNewBook,
         ),
       );
 }
@@ -52,14 +51,14 @@ class TeacherLibraryView extends StatelessWidget {
     this.coursesTotal,
     this.booksTotal,
     this.onNewCourse,
-    this.onStore,
+    this.onNewBook,
   });
 
   final List<StudentShelfBook> courses, books;
 
   /// How many there are in all (the shelf carries at most 30 of each); null = the lists' length.
   final int? coursesTotal, booksTotal;
-  final VoidCallback? onNewCourse, onStore;
+  final VoidCallback? onNewCourse, onNewBook;
 
   @override
   Widget build(BuildContext context) {
@@ -96,13 +95,13 @@ class TeacherLibraryView extends StatelessWidget {
                     size: AppButtonSize.sm,
                     onPressed: onNewCourse,
                   ),
-                if (onStore != null)
+                if (onNewBook != null)
                   AppButton.secondary(
-                    key: const ValueKey('teacher_home.cabinet.store'),
-                    label: 'th_c1_my_store'.tr,
-                    icon: Icons.storefront_rounded,
+                    key: const ValueKey('teacher_home.cabinet.add_book'),
+                    label: 'th_c1_add_book'.tr,
+                    icon: Icons.add_rounded,
                     size: AppButtonSize.sm,
-                    onPressed: onStore,
+                    onPressed: onNewBook,
                   ),
               ]);
               if (box.maxWidth < 700) {

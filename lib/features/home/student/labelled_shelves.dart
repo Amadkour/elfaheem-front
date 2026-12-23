@@ -257,7 +257,7 @@ class _Plaque extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         height: height,
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: StuHome.plaquePad * 2),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: StuHome.plaquePad + StuHome.plaquePad),
         decoration: BoxDecoration(
           borderRadius: const BorderRadius.vertical(bottom: Radius.circular(StuHome.plaqueRadius)),
           // brass lit from the top, the same metal as the knob

@@ -234,6 +234,7 @@ class ChromeIconButton extends StatelessWidget {
     required this.onTap,
     this.badge = 0,
     this.busy = false,
+    this.tone,
   });
 
   final IconData icon;
@@ -245,6 +246,9 @@ class ChromeIconButton extends StatelessWidget {
 
   /// Shows a small spinner instead of the icon (and ignores taps).
   final bool busy;
+
+  /// The icon's own ink (the refresh button's orange, D-2862); null = the plate's ink.
+  final Color? tone;
 
   /// The kit line glyph the design draws for a top-bar icon (gradient kit only); null keeps the Material icon.
   static String? _glyphOf(ThemeConfigProvider c, IconData icon) {
@@ -302,14 +306,14 @@ class ChromeIconButton extends StatelessWidget {
           child: busy
               ? SizedBox.square(
                   dimension: AppIconSize.sm,
-                  child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: k.ink),
+                  child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: tone ?? k.ink),
                 )
               : _glyphOf(c, icon) == null
-                  ? Icon(icon)
+                  ? Icon(icon, color: onTap == null ? null : tone)
                   // the design draws these three as line icons (kit I map)
                   : Builder(builder: (context) {
                       final t = IconTheme.of(context);
-                      return KitLineIcon(_glyphOf(c, icon)!, size: t.size ?? AppIconSize.md, color: t.color ?? k.ink);
+                      return KitLineIcon(_glyphOf(c, icon)!, size: t.size ?? AppIconSize.md, color: (onTap == null ? null : tone) ?? t.color ?? k.ink);
                     }),
         ),
       ),

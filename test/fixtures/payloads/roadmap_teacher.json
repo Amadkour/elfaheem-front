@@ -86,7 +86,13 @@
     "price": 0.0,
     "currency": "EGP",
     "order": 2,
-    "prerequisites": []
+    "prerequisites": [
+     {
+      "id": 2,
+      "name_ar": "Py2",
+      "name_en": "Py2"
+     }
+    ]
    },
    {
     "id": 10,
@@ -113,6 +119,33 @@
     "price": 0.0,
     "currency": "EGP",
     "order": 3,
+    "prerequisites": []
+   },
+   {
+    "id": 12,
+    "name_ar": "MovedLater",
+    "name_en": "MovedLater",
+    "image_url": null,
+    "type": "recorded",
+    "level": null,
+    "tags": [],
+    "category": {
+     "id": 3,
+     "name_ar": "بايثون",
+     "name_en": "Python"
+    },
+    "teacher": {
+     "id": 1,
+     "name": "TeacherOne",
+     "image_url": null
+    },
+    "is_published": true,
+    "is_private": false,
+    "is_free": true,
+    "final_price": 0.0,
+    "price": 0.0,
+    "currency": "EGP",
+    "order": 4,
     "prerequisites": []
    }
   ],

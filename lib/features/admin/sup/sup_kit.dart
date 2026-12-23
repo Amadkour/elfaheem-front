@@ -275,7 +275,7 @@ class SupPage extends StatelessWidget {
             // with help and refresh); a wide one keeps refresh and help beside the title
             actions: wide
                 ? [
-                    if (refresh != null && AppRefreshAction.wanted) AppRefreshAction(onRefresh: refresh),
+                    if (refresh != null) AppRefreshAction(onRefresh: refresh),
                     if (helpPageId != null) HelpInfoButton(pageId: helpPageId!),
                   ]
                 : [ShellPhoneTools(helpPageId: helpPageId, onRefresh: refresh)],

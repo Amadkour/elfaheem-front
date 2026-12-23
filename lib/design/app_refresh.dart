@@ -11,9 +11,11 @@
 //       `enabled: false` keeps the same widget tree but ignores the pull, so a page whose refresh comes and goes
 //       keeps its scroll position and form state (no subtree is rebuilt from scratch when it switches).
 //   AppRefreshAction(onRefresh: provider.load)
-//       the small refresh IconButton for an app bar (ink on whatever it sits on, a 48 px target): mouse users
-//       cannot pull, so it shows on web and desktop (`always: true` shows it everywhere — for a section embedded in
-//       someone else's scroll view). While it runs, the icon gives way to a small spinner.
+//       the small refresh IconButton for an app bar, in its OWN colour ([refreshInk]: the brand orange, on paper and on a
+//       petrol bar alike), a 48 px target, on phones too (D-2862). While it runs, the icon gives way
+//       to a small spinner. `always: false` hides it where the touch pull is enough.
+//   AppHeader / ScreenAppBar / AppPageHeader (onRefresh: provider.load)
+//       the page's bar draws that button first among its actions; a page passes `onRefresh:` and nothing else.
 //
 // Layout test: test/ui/app_refresh_layout_test.dart.
 library;
@@ -23,7 +25,9 @@ import 'package:flutter/material.dart';
 
 import '../config/app_config.dart';
 import '../config/theme/theme_config_provider.dart';
+import 'app_contrast.dart';
 import 'app_tokens.dart';
+import 'chrome_button.dart' show ChromeBar;
 
 class AppRefresh extends StatelessWidget {
   const AppRefresh({
@@ -75,14 +79,24 @@ class AppRefresh extends StatelessWidget {
 
 bool _never(ScrollNotification _) => false;
 
-/// The app-bar refresh button for platforms without a touch pull (web, desktop); [always] shows it everywhere.
+/// The refresh button's own colour (D-2862): the brand orange (`accent2`) on paper, the brand orange on a hero /
+/// petrol bar too, each moved until it reads (3:1) on the surfaces it can sit on. [onHero] null reads the nearest
+/// [ChromeBar] (every hero bar and the phone bar are one).
+Color refreshInk(BuildContext context, {bool? onHero}) {
+  final c = context.colors;
+  final hero = onHero ?? ChromeBar.of(context);
+  if (hero) return ensureContrast(c.accent2, [c.kit.topBar, c.primary], min: 3);
+  return ensureContrast(c.accent2, [c.background, c.cardBg], min: 3);
+}
+
+/// The app-bar refresh button, in [refreshInk]; visible on every platform (the pull gesture stays too).
 class AppRefreshAction extends StatefulWidget {
-  const AppRefreshAction({super.key, required this.onRefresh, this.always = false, this.color, this.size = AppIconSize.lg});
+  const AppRefreshAction({super.key, required this.onRefresh, this.always = true, this.color, this.size = AppIconSize.lg});
 
   final Future<void> Function() onRefresh;
   final bool always;
 
-  /// The icon's ink; the medium ink by default (the chrome's), [onHero] on a hero surface.
+  /// The icon's ink; [refreshInk] by default.
   final Color? color;
   final double size;
 
@@ -109,8 +123,7 @@ class _AppRefreshActionState extends State<AppRefreshAction> {
   @override
   Widget build(BuildContext context) {
     if (!widget.always && !AppRefreshAction.wanted) return const SizedBox.shrink();
-    final c = context.colors;
-    final color = widget.color ?? c.textMedium;
+    final color = widget.color ?? refreshInk(context);
     return IconButton(
       tooltip: 'refresh'.tr,
       constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
@@ -123,7 +136,7 @@ class _AppRefreshActionState extends State<AppRefreshAction> {
             ? SizedBox.square(
                 key: const ValueKey('app.refresh.busy'),
                 dimension: AppIconSize.sm,
-                child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: c.primary),
+                child: CircularProgressIndicator(strokeWidth: AppBorder.focus, color: color),
               )
             : Icon(Icons.refresh_rounded, key: const ValueKey('app.refresh.icon'), size: widget.size, color: color),
       ),

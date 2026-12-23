@@ -802,7 +802,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
     return T2Scope(
       child: BasePage(
       key: const ValueKey('exam.hub.result'),
-      appBar: AppHeader(
+      appBar: AppHeader(onRefresh: _refresh, 
         title: t('النتائج', 'Results'),
         actions: [
           ?control,
@@ -822,7 +822,6 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
                 onPressed: () => openProctorReport(context, examId: widget.page.examId, examTitle: widget.page.title, currentRound: b?.currentRound),
                 icon: const Icon(Icons.shield_outlined),
                 label: Text(t('تقرير المراقبة', 'Proctoring report'), maxLines: 1, overflow: TextOverflow.ellipsis)),
-          AppRefreshAction(onRefresh: _refresh),
         ],
       ),
       child: LayoutBuilder(builder: (context, box) {

@@ -99,12 +99,19 @@ void main() {
     await t.pump();
     // round 6: a road with no real station (no journey, no course of mine) is not drawn at all
     expect(find.byType(HomeRoadmapCard), findsNothing);
-    final withCourse = MeHome.fromJson({..._home(), 'courses_progress': [{'course_id': 7, 'name_ar': 'جبر', 'name_en': 'Algebra', 'progress': 20}]}..remove('journey'));
+    // S3: one course and no next lesson is not a road either
+    final lone = MeHome.fromJson({..._home(), 'courses_progress': [{'course_id': 7, 'name_ar': 'جبر', 'name_en': 'Algebra', 'progress': 20}]}..remove('journey'));
+    await t.pumpWidget(layoutHost(SingleChildScrollView(
+      child: StudentHomeBody(data: StudentHomeData(home: lone, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}),
+    )));
+    await t.pump();
+    expect(find.byType(HomeRoadmapCard), findsNothing);
+    final withCourse = MeHome.fromJson({..._home(), 'courses_progress': [{'course_id': 7, 'name_ar': 'جبر', 'name_en': 'Algebra', 'progress': 20, 'next_lecture': {'id': 3, 'name': 'درس', 'scheduled_at': '2026-11-01T10:00:00Z'}}]}..remove('journey'));
     await t.pumpWidget(layoutHost(SingleChildScrollView(
       child: StudentHomeBody(data: StudentHomeData(home: withCourse, now: DateTime.utc(2026, 10, 31, 9)), onTab: (_) {}),
     )));
     await t.pump();
-    expect(find.byType(HomeRoadmapCard), findsOneWidget, reason: 'the road of the courses I study');
+    expect(find.byType(HomeRoadmapCard), findsOneWidget, reason: 'the road of the course I study with its next lesson');
   });
 
   test('an organization login or a switch off: no card', () {
@@ -170,10 +177,10 @@ void main() {
     expect((blank.steps.length, blank.next.id), (3, -1));
     final mine = homeStarterJourney(const [(7, 'أ', 'A', 100.0), (8, 'ب', 'B', 20.0), (9, 'ج', 'C', 0.0)]);
     expect((mine.next.id, mine.done, mine.steps.first.done), (8, 1, true));
-    // one course is not a road yet: two stations follow it; finished, the student stands on the first of them
+    // one course: one real station, nothing made up after it (homeRoadFor decides whether it is a road)
     final one = homeStarterJourney(const [(7, 'أ', 'A', 10.0)]);
-    expect((one.steps.length, one.next.id, one.steps.last.id), (3, 7, -2));
-    expect(homeStarterJourney(const [(7, 'أ', 'A', 100.0)]).next.id, -1);
+    expect((one.steps.length, one.next.id), (1, 7));
+    expect(homeStarterJourney(const [(7, 'أ', 'A', 100.0)]).next.id, 7);
     // recommendations off, Organization mode, or no hint: nothing
     AppConfig.disableList = [kRoadmapRecsKey];
     expect(homeJourneyInvite(home.journeyHint), isFalse);

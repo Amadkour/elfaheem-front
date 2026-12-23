@@ -21,7 +21,8 @@
    "website": null,
    "contact_email": null,
    "contact_phone": null,
-   "address": null
+   "address": null,
+   "gov_org": false
   },
   "my_role": "platform_admin",
   "kpis": {
@@ -51,210 +52,210 @@
   },
   "series": [
    {
-    "date": "2026-09-30",
+    "date": "2026-11-24",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-01",
+    "date": "2026-11-25",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-02",
+    "date": "2026-11-26",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-03",
+    "date": "2026-11-27",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-04",
+    "date": "2026-11-28",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-05",
+    "date": "2026-11-29",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-06",
+    "date": "2026-11-30",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-07",
+    "date": "2026-12-01",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-08",
+    "date": "2026-12-02",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-09",
+    "date": "2026-12-03",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-10",
+    "date": "2026-12-04",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-11",
+    "date": "2026-12-05",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-12",
+    "date": "2026-12-06",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-13",
+    "date": "2026-12-07",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-14",
+    "date": "2026-12-08",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-15",
+    "date": "2026-12-09",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-16",
+    "date": "2026-12-10",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-17",
+    "date": "2026-12-11",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-18",
+    "date": "2026-12-12",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-19",
+    "date": "2026-12-13",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-20",
+    "date": "2026-12-14",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-21",
+    "date": "2026-12-15",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-22",
+    "date": "2026-12-16",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-23",
+    "date": "2026-12-17",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-24",
+    "date": "2026-12-18",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-25",
+    "date": "2026-12-19",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-26",
+    "date": "2026-12-20",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-27",
+    "date": "2026-12-21",
     "joins": 0,
     "attendance": 0,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-28",
+    "date": "2026-12-22",
     "joins": 0,
     "attendance": 1,
     "complaints": 0,
     "work_items": 0
    },
    {
-    "date": "2026-10-29",
+    "date": "2026-12-23",
     "joins": 3,
     "attendance": 0,
     "complaints": 0,
@@ -265,24 +266,118 @@
   "programs": [],
   "recent_activity": [
    {
+    "id": 5,
+    "summary": "قبل st الدعوة وانضم بدور student",
+    "action": "org.invite_accept",
+    "created_at": "2026-12-23T07:19:37.189498"
+   },
+   {
+    "id": 4,
+    "summary": "دعا st للانضمام بدور student",
+    "action": "member.invite",
+    "created_at": "2026-12-23T07:19:37.151590"
+   },
+   {
     "id": 3,
-    "summary": "أضاف st بدور student",
-    "action": "member.add",
-    "created_at": "2026-10-29T15:10:32.201244"
+    "summary": "قبل te الدعوة وانضم بدور teacher",
+    "action": "org.invite_accept",
+    "created_at": "2026-12-23T07:19:37.044359"
    },
    {
     "id": 2,
-    "summary": "أضاف te بدور teacher",
-    "action": "member.add",
-    "created_at": "2026-10-29T15:10:32.132327"
+    "summary": "دعا te للانضمام بدور teacher",
+    "action": "member.invite",
+    "created_at": "2026-12-23T07:19:36.910194"
    },
    {
     "id": 1,
     "summary": "أنشأ المؤسسة «Agg U» (approved)",
     "action": "org.create",
-    "created_at": "2026-10-29T15:10:32.042063"
+    "created_at": "2026-12-23T07:19:36.756115"
    }
   ],
-  "generated_at": "2026-10-29T15:10:33.025007"
+  "generated_at": "2026-12-23T07:19:38.001486",
+  "home_stats": {
+   "votes_waiting": 0,
+   "requests_open": 1,
+   "requests_overdue": 0,
+   "members": 0,
+   "votes_weeks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "requests_weeks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "members_weeks": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "next_session": null
+  },
+  "access": "admin",
+  "member_role": null,
+  "layout": "insights_first",
+  "can_insights": true,
+  "tasks": [
+   {
+    "id": "org_join:3",
+    "kind": "org_join",
+    "title_ar": "طلب انضمام من st2",
+    "title_en": "st2 wants to join",
+    "subtitle_ar": "طالب",
+    "subtitle_en": "Student",
+    "person": {
+     "id": 5,
+     "name": "st2",
+     "avatar_url": null
+    },
+    "dept_id": null,
+    "created_at": "2026-12-23T07:19:37.219217",
+    "due_at": null,
+    "urgency": "low",
+    "actions": [
+     {
+      "id": "approve",
+      "style": "primary"
+     },
+     {
+      "id": "reject",
+      "style": "danger",
+      "reason": "optional"
+     }
+    ],
+    "version": null,
+    "link": {
+     "section": "people",
+     "sub": "join_requests",
+     "dept_id": null,
+     "kind": null,
+     "id": null
+    }
+   }
+  ],
+  "tasks_total": 1,
+  "head_unit_ids": [],
+  "can_faculty_overview": true
  }
 }

@@ -496,7 +496,7 @@ class _InboxPageState extends State<InboxPage> {
           width: AppWidth.wide,
           appBar: ScreenAppBar(helpPageId: 'inbox', 
             title: widget.title ?? 'inbox_title'.tr,
-            actions: [AppRefreshAction(onRefresh: () => _refresh(tab))],
+            onRefresh: () async { await _refresh(tab); },
           ),
           child: framed(Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

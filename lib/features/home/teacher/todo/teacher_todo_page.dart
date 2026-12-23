@@ -113,7 +113,7 @@ class _TeacherTodoPageState extends State<TeacherTodoPage> {
   Widget build(BuildContext context) => BasePage(
         key: const ValueKey(kTeacherTodoFeatureKey),
         enableFooterWidget: false,
-        appBar: AppHeader(title: 'todo_title'.tr),
+        appBar: AppHeader(onRefresh: _load, title: 'todo_title'.tr),
         child: T2Scope(
           child: TeacherTodoView(
             list: _list,

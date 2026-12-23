@@ -20,6 +20,8 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/config/app_config.dart' show Trans;
+import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
@@ -57,8 +59,19 @@ List<RoadmapStop> journeyStops(Journey j) {
   ];
 }
 
+/// The next lesson of the course, drawn under "You are here" (plain values: the course page already loaded its sessions).
+class RoadmapLesson {
+  const RoadmapLesson({required this.name, this.at});
+
+  final String name;
+  final DateTime? at; // UTC
+}
+
 class RoadmapPathView extends StatelessWidget {
-  const RoadmapPathView({super.key, required this.stops, this.onTap, this.staff = false, this.hereLabel});
+  const RoadmapPathView({super.key, required this.stops, this.onTap, this.staff = false, this.hereLabel, this.lesson});
+
+  /// The next lesson stop, set after the "here" stop (null = none).
+  final RoadmapLesson? lesson;
 
   final List<RoadmapStop> stops;
   final ValueChanged<RmCourse>? onTap;
@@ -75,23 +88,88 @@ class RoadmapPathView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < stops.length; i++)
+        for (var i = 0; i < stops.length; i++) ...[
           _StopRow(
             stop: stops[i],
             step: stops[i].role == RoadmapStopRole.next ? ++step : null,
             first: i == 0,
-            last: i == stops.length - 1,
+            last: i == stops.length - 1 && !(lesson != null && stops[i].role == RoadmapStopRole.here),
             lineInDone: i > 0 && _doneish(stops[i - 1]),
             lineOutDone: _doneish(stops[i]),
             staff: staff,
             hereLabel: hereLabel,
             onTap: onTap,
           ),
+          if (lesson != null && stops[i].role == RoadmapStopRole.here) _LessonRow(lesson: lesson!, last: i == stops.length - 1),
+        ],
       ],
     );
   }
 
   static bool _doneish(RoadmapStop s) => s.role == RoadmapStopRole.taken && s.course.done;
+}
+
+/// The next-lesson stop: a small card on the rail, a play node, "Next lesson" and the day and time (AppTime).
+class _LessonRow extends StatelessWidget {
+  const _LessonRow({required this.lesson, required this.last});
+
+  final RoadmapLesson lesson;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final at = lesson.at;
+    return Stack(
+      children: [
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: _StopRow._rail + AppSpace.xs, bottom: last ? 0 : AppSpace.sm),
+          child: Container(
+            key: const ValueKey('roadmap.next_lesson'),
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: c.divider, width: AppBorder.hairline),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('sr_road_next_lesson'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(fontWeight: FontWeight.w500, color: ensureContrast(c.textMedium, [c.cardBg]))),
+              const SizedBox(height: AppSpace.xxs),
+              Text(lesson.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+              if (at != null) ...[
+                const SizedBox(height: AppSpace.xxs / 2),
+                Text(AppTime.dateTime(at), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: ensureContrast(c.textMedium, [c.cardBg]))),
+              ],
+            ]),
+          ),
+        ),
+        PositionedDirectional(
+          start: 0,
+          top: 0,
+          bottom: 0,
+          width: _StopRow._rail,
+          child: Stack(children: [
+            PositionedDirectional(start: _StopRow._rail / 2 - 1, top: 0, height: _StopRow._nodeTop, child: const _Line(done: false)),
+            if (!last)
+              PositionedDirectional(start: _StopRow._rail / 2 - 1, top: _StopRow._nodeTop + _StopRow._node, bottom: 0, child: const _Line(done: false)),
+            PositionedDirectional(
+              start: (_StopRow._rail - _StopRow._node) / 2,
+              top: _StopRow._nodeTop,
+              child: ExcludeSemantics(
+                child: Container(
+                  width: _StopRow._node,
+                  height: _StopRow._node,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c.cardBg, shape: BoxShape.circle, border: Border.all(color: c.primary, width: AppBorder.strong)),
+                  child: Icon(Icons.play_arrow_rounded, size: AppIconSize.sm, color: appInk(context, c.primary)),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ],
+    );
+  }
 }
 
 class _StopRow extends StatelessWidget {

@@ -184,16 +184,12 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
       if (f.status == 0 && offlineExamsSupported) return const OfflineExamsList(shrinkWrap: true);
       return AppErrorState(message: f.unavailable ? xw('xw_p8_unavailable') : engineFailText(f), onRetry: _load);
     }
-    final name = SplashState.firstName(context.read<MyAuthProvider>().currentUser?.name ?? '');
     final list = StuExamsView(
       exams: exams,
       now: AppTime.now(),
       courses: stuCourseNames([...context.watch<HomeProvider>().myCourses, ...context.watch<MyCoursesProvider>().allCourses]),
       waiting: _waiting,
       saved: _saved,
-      headline: true,
-      kicker: name.isEmpty ? xw('xw_p8_kicker_plain') : xwFill('xw_p8_kicker', {'name': name}),
-      headAction: AppRefreshAction(onRefresh: _load),
       onOpen: _open,
       onResult: (e) => _open(e, result: true),
       onCheck: _check,
@@ -214,19 +210,38 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.mobile;
+    final name = SplashState.firstName(context.read<MyAuthProvider>().currentUser?.name ?? '');
+    // every student tab opens on the home's hero (D-2860): the kicker and the sentence of the day, the refresh at the
+    // end of its title row; the bar above wears its colour
+    final hero = StuExamsHero(
+      exams: _exams,
+      now: AppTime.now(),
+      kicker: name.isEmpty ? xw('xw_p8_kicker_plain') : xwFill('xw_p8_kicker', {'name': name}),
+      headAction: wide ? AppRefreshAction(onRefresh: _load, color: refreshInk(context, onHero: true)) : null,
+    );
     return AppAreaScope(
       area: AppArea.exam,
       child: BasePage(
-        width: AppWidth.content,
-        // a wide page opens with the sentence of the day instead of a bar
-        appBar: wide ? null : ScreenAppBar(title: xw('xw_p8_title'), showBack: false, actions: const [StuPhoneTools()]),
+        // a wide page: the shell's bar holds the title
+        appBar: wide ? null : ScreenAppBar(title: xw('xw_p8_title'), showBack: false, actions: [StuPhoneTools(onRefresh: _load)]),
         child: SafeArea(
           child: AppRefresh(
             onRefresh: _load,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: wide ? EdgeInsets.symmetric(horizontal: AppSpace.gutter(MediaQuery.sizeOf(context).width), vertical: AppSpace.lg) : const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl),
-              children: [_body(context)],
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final side = AppSpace.gutter(box.maxWidth);
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: AppSpace.xl),
+                  children: [
+                    hero,
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(side, wide ? AppSpace.lg : AppSpace.md, side, 0),
+                      child: AppWidthBox(width: AppWidth.content, gutters: false, child: _body(context)),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),

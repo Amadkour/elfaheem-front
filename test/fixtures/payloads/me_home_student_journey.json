@@ -4,8 +4,8 @@
   "uid": 6
  },
  "payload": {
-  "now": "2026-11-07T23:24:26.955511",
-  "today_date": "2026-11-08",
+  "now": "2026-12-23T07:20:32.719094",
+  "today_date": "2026-12-23",
   "timezone": "Africa/Cairo",
   "role": "student",
   "today": [],
@@ -26,7 +26,15 @@
     "org.academics",
     "org.timetable",
     "org.services",
-    "org.settings"
+    "org.settings",
+    "teacher.todo",
+    "chat",
+    "admin.users",
+    "org_onboarding",
+    "rewards",
+    "admin.approvals",
+    "admin.learning",
+    "exams"
    ]
   },
   "inbox_preview": [],
@@ -61,6 +69,7 @@
       "contact_email": null,
       "contact_phone": null,
       "address": null,
+      "gov_org": false,
       "review_note": null
      },
      "roles": [
@@ -100,11 +109,14 @@
    "suggested_mode": "organization",
    "independent_courses": 0,
    "pending_total": 0,
-   "now": "2026-11-07T23:24:27.145168"
+   "now": "2026-12-23T07:20:32.852886"
   },
   "orgs_enabled": true,
   "scope": "personal",
   "live_now": [],
+  "onboarding": [],
+  "asks": [],
+  "my_status": [],
   "courses_progress": [],
   "journey": {
    "source": "roadmap",
@@ -234,6 +246,45 @@
     }
    ]
   },
-  "journey_hint": null
+  "road_suggest": {
+   "id": 2,
+   "name_ar": "Py2",
+   "name_en": "Py2",
+   "image_url": null,
+   "type": "recorded",
+   "level": "intermediate",
+   "tags": [],
+   "category": {
+    "id": 3,
+    "name_ar": "بايثون",
+    "name_en": "Python"
+   },
+   "teacher": {
+    "id": 1,
+    "name": "TeacherOne",
+    "image_url": null
+   },
+   "is_published": true,
+   "is_private": false,
+   "is_free": true,
+   "final_price": 0.0,
+   "price": 0.0,
+   "currency": "EGP",
+   "source": "roadmap",
+   "after_course_id": 1
+  },
+  "journey_hint": null,
+  "study_prompt": true,
+  "champion": null,
+  "library": [],
+  "store_books": [],
+  "library_saved": [],
+  "reminder": null,
+  "planner": {
+   "daily_minutes": null,
+   "games_minutes_today": 0,
+   "courses": [],
+   "exams": []
+  }
  }
 }

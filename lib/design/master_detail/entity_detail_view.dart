@@ -28,6 +28,7 @@ import 'package:flutter_education_app/features/home/student/models.dart' show Ap
 import 'package:provider/provider.dart';
 
 import '../app_bidi.dart' show ltrIsolate;
+import '../app_copyable.dart';
 import '../app_kit.dart';
 import 'entity_chip.dart';
 import 'entity_learner.dart';
@@ -494,9 +495,13 @@ class EntityHeader extends StatelessWidget {
     final name = entity.name.isEmpty ? (s == null ? '' : '#${entity.id}') : entity.name;
     final username = s?.text('username');
     final meta = <String>[];
+    // what a tap copies (X1): the lines of `meta` that are values, not sentences
+    final copyable = <String>{};
     final pills = <Widget>[];
+    String? hiddenNote;
     final links = <EntityRef>[];
     String? body;
+    final achievements = <String, List<String>>{};
     if (s != null) {
       switch (s.kind) {
         case EntityKind.student:
@@ -508,14 +513,29 @@ class EntityHeader extends StatelessWidget {
                 dot: true,
                 dense: true));
           }
-          if (s.text('email') != null) meta.add(s.text('email')!);
-          if (s.text('phone') != null) meta.add(s.text('phone')!);
+          meta.add('ID ${entity.id}');
+          copyable.add('ID ${entity.id}');
+          if (s.text('email') != null) {
+            meta.add(s.text('email')!);
+            copyable.add(s.text('email')!);
+          }
+          if (s.text('phone') != null) {
+            meta.add(s.text('phone')!);
+            copyable.add(s.text('phone')!);
+          }
+          hiddenNote = _hiddenByStudent(s.audience);
+          // what the student chose to show his teacher (S4): a short bio and his certificates / finished courses
+          body = s.text('bio');
+          achievements.addAll(_achievementLines(s.header['achievements']));
           // stage / grade / track and school (D-795): who the teacher is teaching
           final study = StudyProfile.fromJson(entityMap(s.header['study']));
           if (study.summary.isNotEmpty) {
             pills.add(AppStatusBadge(label: study.summary, tone: AppTone.info, icon: Icons.school_rounded, dense: true));
           }
-          if (study.place.isNotEmpty) meta.add(study.place);
+          if (study.place.isNotEmpty) {
+            meta.add(study.place);
+            copyable.add(study.place);
+          }
           for (final o in s.organizations) {
             if (o.name.isNotEmpty) {
               pills.add(AppStatusBadge(label: o.name, tone: AppTone.neutral, icon: Icons.apartment_rounded, dense: true));
@@ -572,22 +592,29 @@ class EntityHeader extends StatelessWidget {
           if (s.children.length > 6) meta.add(mdText('md_p6_more_children', {'n': '${s.children.length - 6}'}));
       }
     }
-    final title = Text(name.isEmpty ? '—' : name,
-        maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context));
+    final title = AppCopyable(
+        value: name,
+        label: 'sr_copy_name'.tr,
+        child: Text(name.isEmpty ? '—' : name,
+            maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.pageTitle(context)));
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.xs),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: SelectionArea(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           EntityThumb(entity, size: 56),
           AppSpace.gapSm,
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(entityKindLabel(entity.kind).toUpperCase(), style: AppType.overline(context)),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpace.hair),
               Semantics(header: true, child: title),
               if (username != null)
-                Text('@$username',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
+                AppCopyable(
+                  value: username,
+                  label: 'sr_copy_username'.tr,
+                  child: Text('@$username',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
+                ),
               if (pills.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.xs),
                 Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: pills),
@@ -601,17 +628,40 @@ class EntityHeader extends StatelessWidget {
         ],
         if (body != null) ...[
           const SizedBox(height: AppSpace.xs),
-          Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
+          s != null && s.kind == EntityKind.student
+              ? AppCopyable(value: body, child: Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.body(context)))
+              : Text(body, maxLines: 4, overflow: TextOverflow.ellipsis, style: AppType.body(context)),
         ],
+        for (final e in achievements.entries)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xxs),
+            child: AppCopyable(
+              value: e.value.join('\n'),
+              child: Text('${e.key}: ${e.value.join(' · ')}', maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+            ),
+          ),
         if (meta.isNotEmpty) ...[
           const SizedBox(height: AppSpace.xs),
           for (final m in meta)
             Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text(m, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              padding: const EdgeInsets.only(bottom: AppSpace.hair),
+              child: copyable.contains(m)
+                  ? AppCopyable(
+                      value: m.startsWith('ID ') ? m.substring(3) : m,
+                      child: Text(m, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)))
+                  : Text(m, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
             ),
         ],
-        if (actions.isNotEmpty) ...[
+        if (hiddenNote != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.hair),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.visibility_off_outlined, size: 14, color: c.textMedium),
+              AppSpace.gapXs,
+              Expanded(child: Text(hiddenNote, style: AppType.meta(context))),
+            ]),
+          ),
+        if (actions.isNotEmpty || (s != null && s.kind == EntityKind.student)) ...[
           const SizedBox(height: AppSpace.sm),
           for (final a in actions.where((a) => a.primary)) ...[
             AppButton.primary(key: a.key, label: a.label, icon: a.icon, expand: true, onPressed: a.onPressed),
@@ -620,6 +670,14 @@ class EntityHeader extends StatelessWidget {
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             for (final a in actions.where((a) => !a.primary))
               AppButton.tonal(key: a.key, label: a.label, icon: a.icon, size: AppButtonSize.sm, onPressed: a.onPressed),
+            if (s != null && s.kind == EntityKind.student)
+              AppButton.tonal(
+                key: const ValueKey('sr.copy_all'),
+                label: 'sr_copy_all'.tr,
+                icon: Icons.copy_all_rounded,
+                size: AppButtonSize.sm,
+                onPressed: () => copyValue(studentCopyAll(entity, s)),
+              ),
           ]),
         ],
         if (manage != null) ...[
@@ -628,8 +686,53 @@ class EntityHeader extends StatelessWidget {
         ],
         const SizedBox(height: AppSpace.xxs),
         Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.divider),
-      ]),
+      ])),
     );
+  }
+
+  /// The lines «Copy all» puts on the clipboard: name, @username, id, email (X1).
+  static String studentCopyAll(EntityRef entity, EntitySummary s) {
+    final name = entity.name.isEmpty ? (s.text('name') ?? '') : entity.name;
+    final username = s.text('username');
+    return [
+      if (name.isNotEmpty) name,
+      if (username != null) '@$username',
+      'ID: ${entity.id}',
+      if (s.text('email') != null) s.text('email')!,
+      if (s.text('phone') != null) s.text('phone')!,
+    ].join('\n');
+  }
+
+  /// The student's `header.achievements` as {heading: names}; empty when the server sent none (tolerant of any shape).
+  static Map<String, List<String>> _achievementLines(Object? raw) {
+    final j = entityMap(raw);
+    if (j == null) return const {};
+    List<String> names(Object? list, {bool course = false}) {
+      final out = <String>[];
+      for (final m in entityMaps(list)) {
+        final c = course ? m : (entityMap(m['course']) ?? m);
+        final n = (AppConfig.lang == 'ar' ? entityString(c['name_ar']) : entityString(c['name_en'])) ??
+            entityString(c['name_ar']) ?? entityString(c['name_en']);
+        if (n != null) out.add(n);
+      }
+      return out;
+    }
+
+    final certs = names(j['certificates']), done = names(j['completed_courses'], course: true);
+    return {if (certs.isNotEmpty) 'sr_ach_certs'.tr: certs, if (done.isNotEmpty) 'sr_ach_done'.tr: done};
+  }
+
+  /// «The student chose not to show …» when the server's `audience` says an extra is off (S4); null when it sent none.
+  static String? _hiddenByStudent(Object? audience) {
+    if (audience is! Map) return null;
+    final off = <String>[
+      if (audience['other_courses'] == false) 'sr_aud_other_courses'.tr,
+      if (audience['phone'] == false) 'sr_aud_phone'.tr,
+      if (audience['bio'] == false) 'sr_aud_bio'.tr,
+      if (audience['achievements'] == false) 'sr_aud_achievements'.tr,
+    ];
+    if (off.isEmpty) return null;
+    return '${'sr_aud_hidden_by_student'.tr}: ${off.join(' · ')}';
   }
 
   static String? _priceText(Map<String, dynamic>? p) {

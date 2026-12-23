@@ -99,7 +99,7 @@ class _GamesProgressPageState extends State<GamesProgressPage> {
   @override
   Widget build(BuildContext context) => SdArea(area: AppArea.games, child: BasePage(
         width: AppWidth.wide,
-        appBar: ScreenAppBar(title: t('تقدّمي في الألعاب', 'My games progress')),
+        appBar: ScreenAppBar(title: t('تقدّمي في الألعاب', 'My games progress'), onRefresh: _load),
         child: SafeArea(
           top: false,
           child: GamesProgressView(report: _report, loading: _loading, error: _error, onRetry: _load, onRefresh: _load),

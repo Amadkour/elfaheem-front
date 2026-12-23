@@ -234,6 +234,29 @@ void _grandMain() {
               child: StudentShelfCard(large: true, horizontal: true, courses: _teacher(30, 0), books: _teacher(0, 30), onAll: () {}, onAdd: () {}, onStore: () {})));
     });
 
+    for (final w in [390.0, 360.0, 320.0]) {
+      testWidgets('the student home case (large, one course) lying at $w px still shows its book', (tester) async {
+        tester.view.physicalSize = Size(w, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(layoutHost(
+            SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: StudentShelfCard(
+                    large: true,
+                    horizontal: true,
+                    courses: [StudentShelfBook(title: 'دورة الفيزياء', course: true, onOpen: () {})],
+                    books: const [],
+                    onAll: () {},
+                    onAdd: () {},
+                    onGame: () {},
+                    onStore: () {})),
+            scale: 1));
+        await tester.pump();
+        expect(find.textContaining('دورة الفيزياء'), findsWidgets);
+      });
+    }
+
     testWidgets('the head switches the layout and keeps it for the person', (tester) async {
       await tester.pumpWidget(layoutHost(SingleChildScrollView(child: _case(courses: 3, books: 3))));
       await tester.pump();

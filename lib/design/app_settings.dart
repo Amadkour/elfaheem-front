@@ -38,7 +38,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/design/app_hero.dart' show AppHeroOverlap;
-import 'package:flutter_education_app/design/app_kit.dart' show AppCard;
+import 'package:flutter_education_app/design/app_kit.dart' show AppCard, AppCardVariant;
 import 'package:flutter_education_app/design/app_search_field.dart' show AppSearchField;
 import 'package:package_info_plus/package_info_plus.dart' show PackageInfo;
 
@@ -54,7 +54,8 @@ import 'kit_line_icons.dart';
 import 'app_responsive.dart';
 import 'app_tokens.dart';
 import 'app_settings_drill.dart';
-import 'app_more_grid.dart' show AppMoreBox, moreTilesOn;
+import 'app_more_grid.dart' show AppMoreBox, AppMorePill, moreBoxTone, moreTilesOn;
+import 'app_switch.dart' show AppSwitch;
 import 'app_names.dart';
 
 /// A row the settings search can read.
@@ -95,6 +96,20 @@ class AppSettingsAccent extends InheritedWidget {
 
   @override
   bool updateShouldNotify(AppSettingsAccent old) => old.color != color;
+}
+
+/// While a More section draws its tiles as boxes (D-2863), every [AppSettingsTile] (and [AppSwitchTile]) below it
+/// draws a box of the group's [color] instead of a row: icon well and the count / switch at the top, the label and a
+/// two-line subtitle under them. Search results and the old rows page never provide it.
+class AppSettingsBoxScope extends InheritedWidget {
+  const AppSettingsBoxScope({super.key, required this.color, required super.child});
+
+  final Color color;
+
+  static Color? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppSettingsBoxScope>()?.color;
+
+  @override
+  bool updateShouldNotify(AppSettingsBoxScope old) => old.color != color;
 }
 
 /// The hairline above a settings row, from where the row's text starts. Painted, not laid out: a row that draws
@@ -195,8 +210,60 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
   @override
   String get searchText => '$label ${subtitle ?? ''} ${keywords ?? ''}';
 
+  /// The box layout (see [AppSettingsBoxScope]): the whole box is the target, a switch in [trailing] is toggled by it.
+  Widget _box(BuildContext context, Color tone) {
+    final c = context.colors;
+    final sub = subtitle;
+    final n = badge ?? 0;
+    final sw = trailing;
+    final col = danger ? c.danger : tone;
+    final AppAsyncCallback? tap = onTap ?? (sw is AppSwitch && sw.onChanged != null ? () => sw.onChanged!(!sw.value) : null);
+    final ink = c.blockAccentInk(col, c.cardBg);
+    final Widget? end = sw ?? (n > 0 ? AppMorePill(text: n > 99 ? '99+' : '$n') : null);
+    final box = AppCard(
+      variant: AppCardVariant.tint,
+      tone: moreBoxTone(context, col),
+      onTap: tap,
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: AppDashSize.glyph,
+              height: AppDashSize.glyph,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Color.alphaBlend(col.withValues(alpha: c.isDark ? .18 : .10), c.cardBg),
+                borderRadius: BorderRadius.circular(AppRadius.glyph),
+              ),
+              child: _glyph() != null
+                  ? KitLineIcon(_glyph()!, size: AppIconSize.md, color: ink)
+                  : Icon(icon, size: AppIconSize.md, color: ink),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: end == null ? const SizedBox.shrink() : Align(alignment: AlignmentDirectional.topEnd, child: end)),
+          ]),
+          const SizedBox(height: AppSpace.sm),
+          Text(label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.tileTitle(context).copyWith(color: danger ? ink : c.textDark, fontWeight: FontWeight.w700)),
+          if (sub != null && sub.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xxs),
+            Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+          ],
+        ]),
+      ),
+    );
+    final out = MergeSemantics(child: Semantics(button: tap != null, child: box));
+    return featureKey == null ? out : ParentComponent(featureKey: featureKey, child: out);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final boxTone = AppSettingsBoxScope.of(context);
+    if (boxTone != null) return _box(context, boxTone);
     final c = context.colors;
     final section = AppSettingsAccent.of(context);
     final own = danger ? c.danger : (color == null || color == c.primary ? null : color);
