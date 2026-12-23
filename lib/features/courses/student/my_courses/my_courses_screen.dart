@@ -22,6 +22,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/base_provider.dart' show ProviderState;
 import 'package:flutter_education_app/core/entities/entity_models.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
 import 'package:flutter_education_app/design/master_detail/entity_detail_view.dart' show EntityPanelAction;
@@ -139,7 +140,8 @@ class MyCoursesBody extends StatefulWidget {
 }
 
 /// Redesign (Stu1Discover?screen=mycourses): the learn hero ("You have 4 courses going") and the course to pick up
-/// lead the page; they fold away once the list scrolls, so the cards get the whole height.
+/// lead the page; once the list scrolls the head shrinks to the hero's title row (D-2860: it never leaves, so the bar
+/// above keeps the hero's colour), and the cards get the rest of the height.
 class _MyCoursesBodyState extends State<MyCoursesBody> {
   bool _folded = false;
 
@@ -159,14 +161,13 @@ class _MyCoursesBodyState extends State<MyCoursesBody> {
           duration: AppMotion.of(context).base,
           curve: AppEase.out,
           alignment: Alignment.topCenter,
-          child: _folded
-              ? const SizedBox(width: double.infinity)
-              : MyCoursesHead(
-                  onContinue: widget.onContinue,
-                  onBrowse: () => _browseCourses(context),
-                  // the card itself opens the course, like a card of the list (D-1929)
-                  onOpen: (c) => _openCoursePage(context, c),
-                ),
+          child: MyCoursesHead(
+            compact: _folded,
+            onContinue: widget.onContinue,
+            onBrowse: () => _browseCourses(context),
+            // the card itself opens the course, like a card of the list (D-1929)
+            onOpen: (c) => _openCoursePage(context, c),
+          ),
         ),
         const _ScopeBar(),
         _Toolbar(controller: widget.controller),
@@ -182,9 +183,14 @@ class _MyCoursesBodyState extends State<MyCoursesBody> {
 }
 
 /// The head of My courses: the learn hero with how many courses are going, and the course to pick up (the most
-/// advanced one not finished) on a card riding over the hero with ONE forward button. Nothing while loading.
+/// advanced one not finished) on a card riding over the hero with ONE forward button. While loading, and with no
+/// course, the hero alone with the page's name (a bone under it while loading); [compact] (the list scrolled) the
+/// title row alone. The head is always a hero (D-2860).
 class MyCoursesHead extends StatelessWidget {
-  const MyCoursesHead({super.key, this.onContinue, this.onOpen, this.onBrowse});
+  const MyCoursesHead({super.key, this.onContinue, this.onOpen, this.onBrowse, this.compact = false});
+
+  /// The list has scrolled: the hero's title row only.
+  final bool compact;
 
   final ValueChanged<CourseModel>? onContinue;
   final ValueChanged<CourseModel>? onOpen;
@@ -195,7 +201,15 @@ class MyCoursesHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<MyCoursesProvider>();
-    if (p.allCourses.isEmpty) return const SizedBox(width: double.infinity);
+    if (p.allCourses.isEmpty) {
+      final loading = p.isLoading || p.state == ProviderState.idle;
+      return AppHero(
+        key: const ValueKey('my_courses.head.bare'),
+        title: 'sa_my_kicker'.tr,
+        wipe: false,
+        belowTitle: loading && !compact ? const _HeroBone() : null,
+      );
+    }
     final going = p.inProgressCount;
     // the course to pick up: the first one still going in the server's order (the one I touched last, as the home)
     final pick = p.allCourses.where((c) => c.progress < 100).firstOrNull;
@@ -213,6 +227,7 @@ class MyCoursesHead extends StatelessWidget {
     final avg = p.allCourses.isEmpty
         ? 0
         : (p.allCourses.fold<int>(0, (s, c) => s + c.progress.clamp(0, 100)) / p.allCourses.length).round();
+    if (compact) return AppHero(key: const ValueKey('my_courses.head.compact'), title: title, wipe: false);
     final hero = AppHero(
       kicker: 'sa_my_kicker'.tr,
       title: title,
@@ -242,6 +257,26 @@ class MyCoursesHead extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A loading line on the hero (the on-hero glass, so it reads on the gradient).
+class _HeroBone extends StatelessWidget {
+  const _HeroBone();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: AppSpace.xs),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FractionallySizedBox(
+            widthFactor: .5,
+            child: Container(
+              height: AppSpace.sm,
+              decoration: BoxDecoration(color: context.colors.heroGlass, borderRadius: BorderRadius.circular(AppRadius.pill)),
+            ),
+          ),
+        ),
+      );
 }
 
 /// "Pick up where you stopped": the subject glyph, the course and how far it is, and the forward button.

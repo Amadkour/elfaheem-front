@@ -1,6 +1,7 @@
 // The student's exams as a page body, plain values (exams redesign S01): what is open · Upcoming / Finished with the
 // course filter · the two latest results. My exams (my_exams_screen.dart) and a course's Exams tab
-// (engine_exams_section.dart) draw it. Tests: test/ui/stu_exams_v2_layout_test.dart.
+// (engine_exams_section.dart) draw it; My exams opens on [StuExamsHero], the page's full-bleed hero (D-2860).
+// Tests: test/ui/stu_exams_v2_layout_test.dart.
 library;
 
 import 'package:flutter/material.dart';
@@ -25,9 +26,6 @@ class StuExamsView extends StatefulWidget {
     this.waiting = const [],
     this.saved = const {},
     this.filter = true,
-    this.kicker,
-    this.headline = false,
-    this.headAction,
     this.onOpen,
     this.onResult,
     this.onCheck,
@@ -45,13 +43,6 @@ class StuExamsView extends StatefulWidget {
 
   /// The course filter (the whole list; one course's tab has none, and names no course).
   final bool filter;
-
-  /// Over the headline («بالتوفيق يا مريم»).
-  final String? kicker;
-
-  /// The sentence of the day on a wide page.
-  final bool headline;
-  final Widget? headAction;
 
   final ValueChanged<StuExam>? onOpen, onResult, onCheck;
 
@@ -174,7 +165,6 @@ class _StuExamsViewState extends State<StuExamsView> {
             ];
       final latest = tab == 0 ? g.withResults.take(2).toList() : const <StuExam>[];
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        if (widget.headline && wide) ...[_head(context, g), AppSpace.gapMd],
         ...spaced(cards),
         if (widget.exams.isEmpty && cards.isEmpty)
           AppEmpty(icon: Icons.assignment_outlined, title: xw('xw_p8_empty_title'), message: xw('xw_p8_empty_line'))
@@ -217,24 +207,43 @@ class _StuExamsViewState extends State<StuExamsView> {
       ]);
     });
   }
+}
 
-  Widget _head(BuildContext context, StuExamGroups g) {
-    final c = context.colors;
-    final week = g.withinWeek(widget.now);
-    final title = [
+/// My exams' head (S01, D-2860): the full-bleed hero with the kicker («بالتوفيق يا مريم») and the sentence of the day
+/// («لديك اختبار مفتوح الآن، و٢ هذا الأسبوع»); while [exams] is null (loading) the page's name. [headAction] sits at
+/// the end of the title row (the refresh).
+class StuExamsHero extends StatelessWidget {
+  const StuExamsHero({super.key, required this.exams, required this.now, this.kicker, this.headAction, this.overlap = false});
+
+  final List<StuExam>? exams;
+  final DateTime now;
+  final String? kicker;
+  final Widget? headAction;
+
+  /// Leave the bottom room a riding card needs (inside [AppHeroOverlap]).
+  final bool overlap;
+
+  /// The sentence of the day for [exams].
+  static String titleOf(List<StuExam> exams, DateTime now) {
+    final g = StuExamGroups.of(exams, now);
+    final week = g.withinWeek(now);
+    return [
       g.open.isEmpty ? xw('xw_p8_head_none') : xwCount(g.open.length, 'xw_p8_head_open'),
       if (week > 0) xwCount(week, 'xw_p8_head_week'),
     ].join(AppConfig.lang == 'ar' ? '، ' : ', ');
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          if ((widget.kicker ?? '').isNotEmpty)
-            Text(widget.kicker!, style: AppType.bodyStrong(context).copyWith(color: appInkOn(context, c.kit.warmTone.ink, c.background))),
-          Semantics(header: true, child: Text(title, style: AppType.display(context))),
-        ]),
-      ),
-      ?widget.headAction,
-    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = exams;
+    return AppHero(
+      key: const ValueKey('stu.exams.hero'),
+      kicker: (kicker ?? '').isEmpty ? null : kicker,
+      title: list == null ? xw('xw_p8_title') : titleOf(list, now),
+      headAction: headAction,
+      overlap: overlap,
+      wipe: false,
+    );
   }
 }
 

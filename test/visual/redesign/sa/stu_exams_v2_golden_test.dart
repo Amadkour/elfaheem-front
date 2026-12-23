@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/exam_page_width.dart';
@@ -82,32 +83,31 @@ void main() {
     loadXwSidecars();
   });
 
-  Future<void> shot(WidgetTester tester, String name, Widget Function() build, {bool grow = true}) => kitRender(tester, 'p8_$name',
-      () => AppAreaScope(area: AppArea.exam, child: build()), storage: storage, modes: const [false], langs: const ['ar'], grow: grow);
+  Future<void> shot(WidgetTester tester, String name, Widget Function() build, {bool grow = true, List<String> langs = const ['ar']}) =>
+      kitRender(tester, 'p8_$name', () => AppAreaScope(area: AppArea.exam, child: build()), storage: storage, modes: const [false], langs: langs, grow: grow);
 
-  Widget list({bool some = true}) => LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: AppWidth.content.max),
-              child: StuExamsView(
-                exams: some ? mergeStuExams(stuListItems(), ExamSlot.parse(stuSlots())) : const [],
-                now: stuNow,
-                courses: stuCourses,
-                headline: true,
-                kicker: 'بالتوفيق يا مريم',
-                onOpen: (_) {},
-                onResult: (_) {},
-                onCheck: (_) {},
+  Widget list({bool some = true}) {
+    final exams = some ? mergeStuExams(stuListItems(), ExamSlot.parse(stuSlots())) : const <StuExam>[];
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          StuExamsHero(exams: exams, now: stuNow, kicker: AppConfig.lang == 'ar' ? 'بالتوفيق يا مريم' : 'Good luck, Mariam'),
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.md),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: AppWidth.content.max),
+                child: StuExamsView(exams: exams, now: stuNow, courses: stuCourses, onOpen: (_) {}, onResult: (_) {}, onCheck: (_) {}),
               ),
             ),
           ),
-        ),
-      );
+        ]),
+      ),
+    );
+  }
 
-  testWidgets('s01 list', (tester) => shot(tester, 's01_list', list));
-  testWidgets('s01 empty', (tester) => shot(tester, 's01_empty', () => list(some: false)));
+  testWidgets('s01 list', (tester) => shot(tester, 's01_list', list, langs: const ['ar', 'en']));
+  testWidgets('s01 empty', (tester) => shot(tester, 's01_empty', () => list(some: false), langs: const ['ar', 'en']));
   testWidgets('s02 taking', (tester) => shot(tester, 's02_taking', () => const _Sitting(), grow: false));
   testWidgets('s02 hand in', (tester) => shot(tester, 's02_submit', () => Padding(
         padding: const EdgeInsets.all(AppSpace.md),
