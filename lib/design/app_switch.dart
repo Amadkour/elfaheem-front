@@ -18,6 +18,7 @@ import 'app_area.dart' show AppAreaScope;
 import 'app_buttons.dart' show appFocusRing, appKeyboardFocus;
 import 'app_contrast.dart' show ensureContrast;
 import 'app_motion_kit.dart' show AppEase;
+import 'app_settings.dart' show AppSettingsBoxScope, AppSettingsTile;
 import 'app_tokens.dart';
 import 'kit_line_icons.dart' show KitLineIcon;
 
@@ -198,6 +199,15 @@ class _AppSwitchTileState extends State<AppSwitchTile> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // inside a More section of boxes (D-2863) the tile is a box of the group's tone, the box toggles the switch
+    if (AppSettingsBoxScope.of(context) != null && widget.icon != null) {
+      return AppSettingsTile(
+        icon: widget.icon!,
+        label: widget.title,
+        subtitle: widget.subtitle,
+        trailing: AppSwitch(value: widget.value, onChanged: widget.onChanged, semanticLabel: widget.title),
+      );
+    }
     final accent = widget.iconColor ?? widget.activeColor ?? c.primary;
     final accentInk = ensureContrast(accent, [c.cardBg, c.background]);
     final enabled = widget.onChanged != null;

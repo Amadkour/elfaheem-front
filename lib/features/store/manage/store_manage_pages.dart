@@ -287,7 +287,7 @@ class StoreManagePage extends StatelessWidget {
         child: BasePage(
           enableFooterWidget: false,
           appBar: AppHeader(
-            title: t('عناصري في المتجر', 'My store items'),
+            title: t('متجر الكتب', 'Book store'),
             actions: const [HelpInfoButton(pageId: 'store.manage')],
           ),
           child: const StoreItemsPane(teacherHero: true),

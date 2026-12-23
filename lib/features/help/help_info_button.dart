@@ -1,5 +1,5 @@
 // HelpInfoButton (workstream f3): the "i" in a page header. It opens the page's help (a bottom sheet on phones, a side
-// panel on wide screens): title, summary, the sections with what each button does, "Ask about this page" and, when
+// panel on wide screens): title, summary, the sections with what each button does, and, when
 // the entry has one, "Take the tour".
 //
 //   HelpInfoButton(pageId: 'home.student')      // hidden when the page has no help (bundled index / cached catalogue)
@@ -350,14 +350,14 @@ class _HelpPageBodyState extends State<HelpPageBody> {
 
 /// The help content: pure over [entry] (the layout test pumps it directly).
 class HelpEntryView extends StatelessWidget {
-  const HelpEntryView({super.key, required this.entry, required this.onClose, this.host, this.onAsk, this.onTour});
+  const HelpEntryView({super.key, required this.entry, required this.onClose, this.host, this.onTour});
 
   final HelpEntry entry;
   final VoidCallback onClose;
 
   /// The page the sheet was opened from (the tour and the assistant start there); null in tests.
   final BuildContext? host;
-  final VoidCallback? onAsk, onTour;
+  final VoidCallback? onTour;
 
   bool get _ar => AppConfig.lang == 'ar';
 
@@ -366,9 +366,7 @@ class HelpEntryView extends StatelessWidget {
     final c = context.colors;
     final lang = AppConfig.lang;
     final title = entry.title.of(lang);
-    final askLabel = _ar ? 'اسأل عن هذه الصفحة' : 'Ask about this page';
     final tourLabel = _ar ? 'ابدأ الجولة' : 'Take the tour';
-    final ask = onAsk ?? () => _ask(context);
     final tour = onTour ?? () => _tour(context);
     final summary = entry.summary.of(lang);
     return AppSheetContent(
@@ -392,19 +390,10 @@ class HelpEntryView extends StatelessWidget {
           ],
         ],
         const SizedBox(height: AppSpace.xl),
-        AppButtonRow(
-          primary: AppButton.primary(label: askLabel, icon: Icons.auto_awesome_rounded, onPressed: ask),
-          secondary: [
-            if (entry.hasTour) AppButton.secondary(label: tourLabel, icon: Icons.tour_outlined, onPressed: tour),
-          ],
-        ),
+        if (entry.hasTour)
+          AppButtonRow(primary: AppButton.primary(label: tourLabel, icon: Icons.tour_outlined, onPressed: tour)),
       ],
     );
-  }
-
-  void _ask(BuildContext context) {
-    onClose();
-    helpAskAboutPage(host ?? context, entry);
   }
 
   void _tour(BuildContext context) {

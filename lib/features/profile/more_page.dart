@@ -344,7 +344,7 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
           keys: const ['profile.device_requests', acc], badge: pending),
       ..._gradeCamBoxes(widget.role).map((b) => _withKeys(b, const [acc])),
       ?_recordsBox(extra: const [acc]),
-      _box('store', Icons.storefront_rounded, t('عناصري في المتجر', 'My store items'), () => _push(const StoreManagePage()),
+      _box('store', Icons.storefront_rounded, t('متجر الكتب', 'Book store'), () => _push(const StoreManagePage()),
           keys: const [kStoreManageFeatureKey, acc]),
       _box('my_ads', Icons.campaign_rounded, 'my_ads'.tr, () => _push(const TeacherAdsPage()), keys: const ['profile.my_ads', acc]),
       // the profile hub is where the Quran teacher card lives; with the hub off it is a tile
@@ -497,8 +497,8 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
           label: dataExportEntryLabel(),
           onTap: () => _push(const DataExportPage()),
         ),
-        if (_student) const ReligionWithdrawTile(),
         ?widget.deleteRow,
+        if (_student) const ReligionWithdrawTile(), // last: it draws nothing until a choice is saved
       ];
 
   List<Widget> _helpRows() => [
@@ -535,12 +535,20 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
     void tiles(String id, String title, List<AppMoreBox> boxes, {String? gate}) {
       final shown = [for (final b in boxes) if (!b.featureKeys.any(off.contains)) b];
       if (shown.isEmpty || (gate != null && off.contains(gate))) return;
-      parts.add((id, true, AppMoreGrid(sections: [AppMoreSection(title: title, boxes: shown)])));
+      parts.add((id, true, AppMoreGrid(sections: [AppMoreSection(title: title, boxes: shown, tone: parts.length)])));
     }
 
     void rowsOf(String id, String title, List<Widget> rows, {String? gate}) {
       if (!MoreRowsSection.anyVisible(rows, off) || (gate != null && off.contains(gate))) return;
-      parts.add((id, true, MoreRowsSection(title: title, rows: rows)));
+      // D-2863: the settings, account and help parts are boxes too, each group in its own calm tone; the search and
+      // the old page (`more.tiles` off) keep the card of rows
+      parts.add((
+        id,
+        true,
+        moreTilesOn
+            ? AppMoreGrid(sections: [AppMoreSection.tiles(title: title, children: rows, tone: parts.length)])
+            : MoreRowsSection(title: title, rows: rows)
+      ));
     }
 
     if (teacher) {
