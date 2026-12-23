@@ -60,6 +60,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_async.dart' show AppAsyncCallback, AppAsyncTap, AppBusySpinner;
 import 'package:flutter_education_app/design/app_back_button.dart';
+import 'package:flutter_education_app/design/app_refresh.dart' show refreshInk;
 import 'package:flutter_education_app/config/app_config.dart' show AppConfig, translate;
 import 'package:flutter_education_app/design/app_focus_mode.dart' show AppFocusExitButton, AppFocusMode, AppFocusToggle;
 import 'package:flutter_education_app/design/shell_pins.dart' show ShellPinButton;
@@ -909,6 +910,7 @@ class _RefreshIcon extends StatelessWidget {
           label: _refreshLabel,
           busy: refresh.busy,
           onTap: refresh.refresh,
+          tone: refreshInk(context),
         ),
       );
 }
