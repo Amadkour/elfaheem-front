@@ -191,6 +191,9 @@ class LiveEvents {
   static const gradeCamCover = 'grade_cam_cover';
   static const gradeCamLink = 'grade_cam_link';
 
+  /// Sent to a person invited to an organization `{invitation_id, org_id}`.
+  static const orgInvitation = 'org_invitation';
+
   /// The legacy silent pushes, sent with `type` (older server) as well as `event`.
   static const silentTypes = {complaints, transfers, payments, payouts};
 
@@ -231,6 +234,7 @@ class LiveEvents {
     showcaseUpdated,
     gradeCamCover,
     gradeCamLink,
+    orgInvitation,
   };
 
   /// The VISIBLE notifications of the same features (data["type"]) also nudge
