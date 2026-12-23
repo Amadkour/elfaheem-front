@@ -4,6 +4,7 @@
 // book keeps its four facts. C2 (the course desk): the book draws its own figures page (footer, bars, a tappable
 // students tile of a full touch size), a draft wears the cover ribbon, and the phone's book opens in place.
 
+import 'package:flutter_education_app/design/app_kit.dart' show AppBookBox;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -212,7 +213,7 @@ void main() {
         } else {
           expect(book.left, greaterThanOrEqualTo(text.right), reason: 'book $book is not at the end of $text');
         }
-        expect(book.width, kSubjectBookWide.width, reason: 'the wide book is the full reference book');
+        expect(book.width, AppBookBox.wideMax, reason: 'the wide book is the bigger course book');
         final title0 = t.getRect(titleKey), edit0 = t.getRect(edit);
         await t.tap(_stageLabel);
         await _settle(t);
@@ -338,7 +339,8 @@ void main() {
     await t.pumpWidget(layoutHost(_phone()));
     await t.pump();
     expect(find.byKey(const ValueKey('course_book.closed')), findsOneWidget);
-    expect(find.byType(SubjectBookStage), findsNothing, reason: 'the phone book never opens in a sheet');
+    expect(find.byType(SubjectBookStage), findsOneWidget, reason: 'the closed phone cover is the same tilted stage');
+    expect(find.byType(BottomSheet), findsNothing);
     final cover0 = t.getRect(find.byKey(const ValueKey('course_book.closed')));
     await t.tap(_coverButton);
     await _settle(t);
@@ -347,8 +349,9 @@ void main() {
     expect(find.byKey(const ValueKey('course_book.closed')), findsOneWidget);
     expect(t.getRect(find.byKey(const ValueKey('course_book.closed'))), cover0);
     final page = t.getRect(find.byKey(const ValueKey('course_book.open')));
-    expect(page.width, moreOrLessEquals(cover0.width), reason: 'the page is as wide as the box');
-    expect(page.height, lessThanOrEqualTo(640 * .8 + .5), reason: 'the page is at most 80 % of the screen');
+    expect(page.width, greaterThanOrEqualTo(cover0.width), reason: 'the page grew from the cover');
+    expect(page.width, lessThanOrEqualTo(320 - 16 * 2 + .5), reason: 'the page fits the screen');
+    expect(page.height, lessThanOrEqualTo(640 + .5), reason: 'the page fits the screen');
     expect(find.byType(BottomSheet), findsNothing);
     for (var i = 0; i < 6; i++) {
       final s = t.getSize(find.byKey(ValueKey('course_book.stat.$i')));
