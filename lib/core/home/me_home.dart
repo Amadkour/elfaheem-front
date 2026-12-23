@@ -357,6 +357,10 @@ class MeHome {
   /// invites them to); null otherwise or from an older server.
   String? get journeyHint => journey == null && raw['journey_hint'] is String ? raw['journey_hint'] as String : null;
 
+  /// Students: the course suggested after the one course they study (`road_suggest`, S3: one course brief); null =
+  /// none, an older server, an organization account.
+  Map<String, dynamic>? get roadSuggest => raw['road_suggest'] is Map ? meHomeMap(raw['road_suggest']) : null;
+
   /// Students: show the dismissible "Complete your study profile" card (D-793: personal scope, the super admin's
   /// switch on, stage / grade or a required field missing, not dismissed in 30 days); false from an older server.
   bool get studyPrompt => raw['study_prompt'] == true;
