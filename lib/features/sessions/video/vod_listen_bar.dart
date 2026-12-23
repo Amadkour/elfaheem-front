@@ -108,6 +108,8 @@ class _VodListenBarState extends State<VodListenBar> {
                         child: Padding(
                           padding: const EdgeInsetsDirectional.fromSTEB(4, 2, 4, 0),
                           child: Row(children: [
+                            // media buttons: LTR in every language (D-2861)
+                            Directionality(textDirection: TextDirection.ltr, child: Row(mainAxisSize: MainAxisSize.min, children: [
                             if (wide)
                               _BarButton(
                                   icon: Icons.replay_10_rounded, label: 'vod_back10'.tr, onTap: () => w.onSeekBy(-10)),
@@ -120,6 +122,7 @@ class _VodListenBarState extends State<VodListenBar> {
                             if (wide)
                               _BarButton(
                                   icon: Icons.forward_10_rounded, label: 'vod_fwd10'.tr, onTap: () => w.onSeekBy(10)),
+                            ])),
                             const SizedBox(width: 4),
                             // The title and time: a tap goes back to the video (like tapping WhatsApp's bar).
                             Expanded(

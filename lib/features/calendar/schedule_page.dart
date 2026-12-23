@@ -1884,7 +1884,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       switchInCurve: AppMotion.curve,
       switchOutCurve: AppMotion.curve,
       transitionBuilder: (w, anim) {
-        final dx = _slide == 0 ? 0.0 : 0.06 * _slide;
+        final dx = _slide == 0 ? 0.0 : 0.06 * _slide * (Directionality.of(context) == TextDirection.rtl ? -1 : 1);
         return FadeTransition(
           opacity: anim,
           child: SlideTransition(position: Tween(begin: Offset(dx, _slide == 0 ? 0.015 : 0), end: Offset.zero).animate(anim), child: w),

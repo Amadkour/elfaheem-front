@@ -18,7 +18,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
-import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranFontGate;
 import 'package:flutter_education_app/features/games/core/game_audio.dart';
@@ -337,7 +336,8 @@ class _MemorizeViewState extends State<MemorizeView> {
                 AppButton.primary(
                   key: const ValueKey('v5.path.memorized'),
                   label: widget.doneLabel ?? translate('v5_path_memorized'),
-                  icon: widget.doneIcon,
+                  icon: widget.doneIcon == Icons.arrow_forward_rounded ? null : widget.doneIcon,
+                  trailingIcon: widget.doneIcon == Icons.arrow_forward_rounded ? widget.doneIcon : null,
                   expand: true,
                   busy: widget.saving,
                   onPressed: widget.onDone,
@@ -489,10 +489,11 @@ class _PlayerBar extends StatelessWidget {
       ),
     ];
     final brand = appKitTone(context, AppTone.brand);
-    final transport = Row(mainAxisSize: MainAxisSize.min, children: [
+    // media transport: LTR in every language, icons unmirrored, D-2861
+    final transport = Directionality(textDirection: TextDirection.ltr, child: Row(mainAxisSize: MainAxisSize.min, children: [
       AppIconButton(
         key: const ValueKey('v5.path.prev'),
-        icon: DirIcons.skipPrevious,
+        icon: Icons.skip_previous_rounded,
         tooltip: translate('v5_path_prev'),
         onPressed: has ? () => p.step(-1) : null,
       ),
@@ -522,12 +523,11 @@ class _PlayerBar extends StatelessWidget {
       const SizedBox(width: AppSpace.xs),
       AppIconButton(
         key: const ValueKey('v5.path.next'),
-        icon: DirIcons.skipNext,
+        icon: Icons.skip_next_rounded,
         tooltip: translate('v5_path_next_ayah'),
         onPressed: has ? () => p.step(1) : null,
       ),
-    ]);
-    // the order follows the reading direction: in Arabic the next ayah is on the left
+    ]));
     final controls = transport;
     return Container(
       decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
