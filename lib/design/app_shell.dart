@@ -2494,7 +2494,6 @@ class _ShellMenu extends StatelessWidget {
     required this.user,
     this.exclude = const {},
     this.helpPageId,
-    this.onRefresh,
     this.onCustomize,
     this.size = _ShellMetrics.control,
     this.phone = false,
@@ -2503,7 +2502,6 @@ class _ShellMenu extends StatelessWidget {
   final UserModel user;
   final Set<_ShellTool> exclude;
   final String? helpPageId;
-  final Future<void> Function()? onRefresh;
   final VoidCallback? onCustomize;
 
   /// The avatar's size.
@@ -2547,7 +2545,6 @@ class _ShellMenu extends StatelessWidget {
         if (offers(_ShellTool.assistant))
           entry('assistant', Icons.auto_awesome_outlined, 'assistant_entry_title'.tr, AppAssistant.openPanel),
         if (offers(_ShellTool.help)) entry('help', Icons.help_outline_rounded, 'help'.tr, () => showHelpForPage(context, helpPageId!)),
-        if (onRefresh != null) entry('refresh', Icons.refresh_rounded, 'refresh'.tr, () => onRefresh!()),
         if (!phone) entry('focus', Icons.fullscreen_rounded, 'ds_focus_enter'.tr, AppFocusMode.instance.toggle),
         if (onCustomize != null) entry('customize', Icons.palette_outlined, 'shell_customize'.tr, onCustomize!),
         if (wide)

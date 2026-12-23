@@ -1,7 +1,6 @@
 // AppRefresh / AppRefreshAction (lib/design/app_refresh.dart) and the calendar entry (lib/design/calendar_entry.dart)
 // at 320x640 and 1400x900, Arabic + English, textScaler 1.3 — plus the behaviour: a pull calls onRefresh even when
 // the content is shorter than the screen, and the entry opens '/calendar'.
-import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';

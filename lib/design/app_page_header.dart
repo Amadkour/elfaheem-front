@@ -195,7 +195,6 @@ class AppPageHeader extends StatelessWidget {
 
   /// The kit bar's end (K8): refresh, the actions, the primary action, the app-wide tools, the pin and focus.
   Widget _kitTrail(BuildContext context) {
-    final c = context.colors;
     final global = MediaQuery.sizeOf(context).width >= Breakpoints.desktop ? ShellChrome.toolsOf(context) : null;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (onRefresh != null)
@@ -211,7 +210,6 @@ class AppPageHeader extends StatelessWidget {
 
   /// Under the shell's bar the title is already above: what remains is the page's own actions, on the canvas.
   Widget? _foldedRow(BuildContext context, double gutter) {
-    final c = context.colors;
     final hasUpdated = updatedAt != null;
     if (primaryAction == null && actions.isEmpty && onRefresh == null && !hasUpdated) return null;
     return Padding(

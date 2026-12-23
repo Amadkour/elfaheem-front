@@ -85,7 +85,7 @@ bool _never(ScrollNotification _) => false;
 Color refreshInk(BuildContext context, {bool? onHero}) {
   final c = context.colors;
   final hero = onHero ?? ChromeBar.of(context);
-  if (hero) return ensureContrast(c.kit.warmOnDark, [c.kit.topBar, c.kit.heroFlat], min: 3);
+  if (hero) return ensureContrast(c.kit.warmOnDark, [c.kit.topBar, c.primary], min: 3);
   return ensureContrast(c.accent2, [c.background, c.cardBg], min: 3);
 }
 
@@ -123,7 +123,6 @@ class _AppRefreshActionState extends State<AppRefreshAction> {
   @override
   Widget build(BuildContext context) {
     if (!widget.always && !AppRefreshAction.wanted) return const SizedBox.shrink();
-    final c = context.colors;
     final color = widget.color ?? refreshInk(context);
     return IconButton(
       tooltip: 'refresh'.tr,
