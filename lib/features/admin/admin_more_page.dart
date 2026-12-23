@@ -89,7 +89,7 @@ class _AdminMorePageState extends State<AdminMorePage> {
                 title: 'r2_more_services'.tr,
                 countLabel: (n) => 'r2_more_waiting'.tr.replaceAll('{n}', '$n'),
               ),
-              1: AppMoreCategorySection(title: 'r2_more_account_settings'.tr, rows: true),
+              1: AppMoreCategorySection(title: 'r2_more_account_settings'.tr),
             }
           : null,
       header: widget.showServices
