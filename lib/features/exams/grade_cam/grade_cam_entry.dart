@@ -3,6 +3,8 @@
 // unfinished session, start a new one, the past ones. The scanning itself is grade_cam_screens.dart.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -18,6 +20,10 @@ import 'grade_cam_deps.dart';
 import 'grade_cam_reader.dart' show gcReaderSupported;
 import 'grade_cam_screens.dart';
 import 'grade_cam_session.dart';
+import 'link/gc_link_api.dart';
+import 'link/gc_link_phone.dart';
+import 'link/gc_link_web_page.dart';
+import 'link/gc_link_web_view.dart';
 import 'ui/gc_home.dart';
 
 /// The kill switch (and the per-user access key the super admin can set).
@@ -60,6 +66,12 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
   GcAccessResult? _access;
   List<GcSession>? _sessions;
 
+  /// Sessions linked to the phone that are still open (D-2866): the phone's «جلسة مفتوحة على حاسوبك», the web's
+  /// way back to its live sheet.
+  List<GcRemoteSession> _linked = const [];
+
+  bool get _linkOffered => _mode == GcMode.entry && !gcLinkSwitchedOff;
+
   GcMode get _mode => widget.mode == GcEntryMode.entry ? GcMode.entry : GcMode.review;
 
   @override
@@ -86,6 +98,31 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
       _access = a;
       _sessions = [for (final s in all) if (s.mode == _mode) s];
     });
+    unawaited(_loadLinked());
+  }
+
+  Future<void> _loadLinked() async {
+    final api = _deps.linkApi();
+    if (api == null || !_linkOffered) return;
+    try {
+      final now = DateTime.now().toUtc();
+      final open = [
+        for (final s in await api.linkedSessions())
+          if (gcLinkStillOpen(s, now)) s,
+      ];
+      if (mounted) setState(() => _linked = open.take(1).toList());
+    } catch (_) {
+      // an older server, no network: no card, nothing else changes
+    }
+  }
+
+  Future<void> _openLinked(GcRemoteSession s) async {
+    if (kIsWeb) {
+      await _go(GcLinkWebPage(clientId: s.clientId, deps: _deps, api: _deps.linkApi()));
+    } else {
+      await openGcLinkPhone(Navigator.of(context), s.clientId);
+      if (mounted) _load();
+    }
   }
 
   /// The server's answer, or - when it cannot be reached - the offline rule: never a student, and only if the last
@@ -170,6 +207,26 @@ class _GradeCamEntryScreenState extends State<GradeCamEntryScreen> {
               'gc_entry_reading_the_marks_automatically_needs'.tr,
               key: const ValueKey('gc.home.readnote'),
               style: AppType.meta(context).copyWith(color: context.colors.textMedium),
+            ),
+          ),
+        if (_linkOffered && (kIsWeb || _linked.isNotEmpty))
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: AppWidthBox(
+              width: AppWidth.form,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final s in _linked)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                    child: GcLinkResumeCard(
+                      title: s.title.isEmpty ? gradeCamEntryTitle(widget.mode) : s.title,
+                      covers: s.covers.isEmpty ? (s.coversCount ?? 0) : s.covers.length,
+                      onPhone: !kIsWeb,
+                      onOpen: () => _openLinked(s),
+                    ),
+                  ),
+                if (kIsWeb) GcLinkStartCard(onStart: () => _go(GcLinkWebPage(deps: _deps, api: _deps.linkApi()))),
+              ]),
             ),
           ),
         Expanded(

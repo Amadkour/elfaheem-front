@@ -238,6 +238,10 @@ class GcSession extends ChangeNotifier {
   /// Who the next operations are recorded as (the signed-in user).
   GcUser actor;
 
+  /// Linked to another device (D-2866): its covers travel one by one (link/gc_link_controller.dart), so the
+  /// whole-document background save stays off. Not saved: the page that links it sets it.
+  bool linked = false;
+
   final GcStore _store;
   final DateTime Function() _clock;
   final List<GcUndo> _undo;
@@ -428,6 +432,31 @@ class GcSession extends ChangeNotifier {
     }
     _log('undo', cover: u.coverId, field: u.action);
     _commit();
+  }
+
+  /// A linked session (D-2866): a cover as the other device saved it. Replaces the local one (its photo and crops
+  /// stay: they never leave the device that took them) or adds it. No undo step and no audit line: the device
+  /// that made the change logged it, and an undo here must never take back the other device's work.
+  void applyRemoteCover(GcCover incoming) {
+    final i = covers.indexWhere((c) => c.id == incoming.id);
+    if (i >= 0) {
+      final old = covers[i];
+      incoming.photoKey ??= old.photoKey;
+      if (incoming.cropKeys.isEmpty) incoming.cropKeys = old.cropKeys;
+      covers[i] = incoming;
+    } else {
+      covers.add(incoming);
+      covers.sort((a, b) => a.seq.compareTo(b.seq));
+    }
+    if (incoming.seq >= _nextSeq) _nextSeq = incoming.seq + 1;
+    _commit();
+  }
+
+  /// A linked session: the other device removed [coverId] (an undone scan). Nothing to undo here either.
+  void removeRemoteCover(String coverId) {
+    final before = covers.length;
+    covers.removeWhere((c) => c.id == coverId);
+    if (covers.length != before) _commit();
   }
 
   // ---- internals ----

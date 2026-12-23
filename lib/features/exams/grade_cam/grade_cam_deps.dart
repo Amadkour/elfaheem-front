@@ -21,6 +21,7 @@ import 'grade_cam_reader.dart';
 import 'grade_cam_vision_isolate_stub.dart' if (dart.library.io) 'grade_cam_vision_isolate.dart';
 import 'grade_cam_session.dart';
 import 'grade_cam_store_file.dart';
+import 'link/gc_link_api.dart';
 import 'vision/capture_gate.dart';
 
 /// A file the person picked.
@@ -44,8 +45,10 @@ class GradeCamDeps {
     GcUser Function(BuildContext)? user,
     Future<GcPickedFile?> Function()? pickSheet,
     Future<bool> Function(String name, Uint8List bytes)? save,
+    GcLinkApi? Function()? linkApi,
     this.keepAwake = true,
-  })  : access = access ?? gcFetchAccess,
+  })  : linkApi = linkApi ?? (access == null ? GcHttpLinkApi.new : _noLink),
+        access = access ?? gcFetchAccess,
         repo = repo ?? gcDefaultRepo,
         camera = camera ?? createOmrCamera,
         frames = frames ?? GcOmrFrames.new,
@@ -70,6 +73,12 @@ class GradeCamDeps {
   final GcUser Function(BuildContext) user;
   final Future<GcPickedFile?> Function() pickSheet;
   final Future<bool> Function(String name, Uint8List bytes) save;
+
+  /// The phone link's calls (D-2866). The real one only when the access is the real one too: a test that fakes the
+  /// access gets no network unless it hands a fake here.
+  final GcLinkApi? Function() linkApi;
+
+  static GcLinkApi? _noLink() => null;
 
   /// Keep the screen awake while scanning.
   final bool keepAwake;
