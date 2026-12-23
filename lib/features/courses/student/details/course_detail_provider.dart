@@ -337,13 +337,14 @@ class CourseDetailProvider extends BaseProvider {
   /// Rules:
   /// • Session 1 (index 0) is always open — it's the free preview.
   /// • Any later session is open only if the student is ENROLLED and the
-  ///   PREVIOUS session is complete (server-computed `completeness`: every
-  ///   material completed AND the session's exam passed, when it has one).
+  ///   PREVIOUS session lets it open (server-computed `unlocks_next`: its
+  ///   videos watched — every material when it has no video — AND its exam
+  ///   passed, when it has one). A file beside the videos never holds it back.
   bool isSessionUnlocked(int index) {
     if (index < 0 || index >= sessions.length) return false;
     if (index == 0) return true;
     if (!course.isEnrolled) return false;
-    return sessions[index - 1].isCompleted;
+    return sessions[index - 1].unlocksNext;
   }
 
   /// The session right before [index], or null for the first one.
@@ -497,7 +498,19 @@ class CourseDetailProvider extends BaseProvider {
   /// then persists to the backend.
   ///
   /// Endpoint: POST /api/v1/sessions/{sessionId}/materials/{materialId}/complete
-  Future<void> markMaterialComplete(int sessionId, int materialId) async {
+  Future<void> markMaterialComplete(int sessionId, int materialId) {
+    final f = _markMaterialComplete(sessionId, materialId);
+    _progressSaves.add(f);
+    return f.whenComplete(() => _progressSaves.remove(f));
+  }
+
+  final Set<Future<void>> _progressSaves = {};
+
+  /// Ends once every completion still being saved has been saved and the sessions re-read (at once when none is):
+  /// "next lesson" waits on it, so a video watched a moment ago has already opened the next session.
+  Future<void> whenProgressSaved() => _progressSaves.isEmpty ? Future.value() : Future.wait(_progressSaves.toList());
+
+  Future<void> _markMaterialComplete(int sessionId, int materialId) async {
     if (ViewAsState.active) return; // view-as is read-only: no progress is recorded (and no optimistic tick)
     if (sessionId <= 0 || materialId <= 0) return; // placeholder material
     // Optimistic local update so the ✓ badge appears instantly
