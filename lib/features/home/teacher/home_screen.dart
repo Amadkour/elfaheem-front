@@ -73,7 +73,6 @@ import 'package:flutter_education_app/features/home/teacher/t1_home_parts.dart';
 import 'package:flutter_education_app/features/home/teacher/t1_home_cards.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' show TeacherHubPage;
-import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart' show TeacherTransfersScreen;
 import 'package:flutter_education_app/features/live/meeting_links_page.dart' show openMeetingLinks, kMeetingLinksFeatureKey;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeBar;
@@ -88,7 +87,7 @@ import 'package:flutter_education_app/features/home/teacher/teacher_home_shelf.d
 import 'package:flutter_education_app/features/home/student/home_hero_panels.dart' show StudentHeroPanels;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_peek.dart';
 import 'package:flutter_education_app/features/store/manage/store_manage_api.dart' show kStoreManageFeatureKey;
-import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart' show StoreManagePage;
+import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart' show StoreItemEditorPage;
 import 'package:flutter_education_app/features/store/store_item_page.dart' show StoreItemPage;
 import 'package:flutter_education_app/features/home/home_application_card.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_home_provider.dart';
@@ -107,7 +106,6 @@ import 'package:flutter_education_app/features/messaging/notification/notificati
 import 'package:flutter_education_app/features/courses/teacher/component/teacher_stats.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
-import 'package:flutter_education_app/features/admin/sup/sup_parts_fin.dart' show finMoney;
 
 // The older rating row still reaches the instructor profile through this file.
 export 'package:flutter_education_app/features/home/teacher/legacy_stats_row.dart' show StatsRow;
@@ -365,7 +363,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
                         onOpenCourseId: _openCourseId,
                         onNewCourse: _newCourse,
                         onOpenEarnings: _openEarnings,
-                        onOpenTransfers: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeacherTransfersScreen())),
                         onOpenMeetings: AppConfig.disableList.contains(kMeetingLinksFeatureKey) ? null : () => openMeetingLinks(context),
                         onSetupProfile: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeacherHubPage())),
                         onOpenApplication: (x) => openHomeApplication(context, x, onClosed: provider.init),
@@ -373,9 +370,13 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
                         switcher: homeContextSwitcher(),
                         onOpenBook: (id) => Navigator.of(context).push(MaterialPageRoute<void>(
                             settings: RouteSettings(name: '/store/$id'), builder: (_) => StoreItemPage(itemId: id))),
-                        onOpenStore: AppConfig.disableList.contains(kStoreManageFeatureKey)
+                        // X12: the books' shelf ends with «كتاب جديد», the new-item form; the store list itself is in More (X5, X6)
+                        onNewBook: AppConfig.disableList.contains(kStoreManageFeatureKey)
                             ? null
-                            : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoreManagePage())),
+                            : () => Navigator.of(context)
+                                .push(MaterialPageRoute<void>(
+                                    builder: (_) => StoreItemEditorPage(onChanged: (_) {}, onDeleted: (_) {})))
+                                .then((_) => provider.init()),
                       ),
                   ),
               ],
@@ -728,7 +729,6 @@ class TeacherHomeBody extends StatelessWidget {
     this.staleError,
     this.onRetry,
     this.onOpenEarnings,
-    this.onOpenTransfers,
     this.onOpenMeetings,
     this.onSetupProfile,
     this.onOpenApplication,
@@ -743,13 +743,13 @@ class TeacherHomeBody extends StatelessWidget {
     this.greeting,
     this.switcher,
     this.onOpenBook,
-    this.onOpenStore,
+    this.onNewBook,
   });
 
   /// A book on the bookcase (its store page) and the head's "My store items"; null = no link (the bookcase's books
   /// then open the store items).
   final ValueChanged<int>? onOpenBook;
-  final VoidCallback? onOpenStore;
+  final VoidCallback? onNewBook;
 
   /// The context switcher: under the hero's chips on a phone (the wide greeting carries it beside Go live).
   final Widget? switcher;
@@ -792,7 +792,7 @@ class TeacherHomeBody extends StatelessWidget {
   final VoidCallback? onOpenEarnings;
 
   /// The hero's quick-access chips: the bank-transfer requests and the meeting links (null = no chip).
-  final VoidCallback? onOpenTransfers, onOpenMeetings;
+  final VoidCallback? onOpenMeetings;
 
   /// First step of a new teacher ("Complete your teacher profile"); null = a plain line.
   final VoidCallback? onSetupProfile;
@@ -1024,29 +1024,10 @@ class TeacherHomeBody extends StatelessWidget {
       ),
     );
 
-    // ── money: the bank-transfer receipts to confirm and the payout on its way, each opening its page — the
-    //    "Payment requests" chip's panel (D-2323), the money card in the body with the chips switched off
-    final transfers = extra?.transfers;
+    // ── money: the payout on its way, opening its page — the "Payment requests" chip's panel (D-2323), the money
+    //    card in the body with the chips switched off. X11: a teacher no longer collects bank-transfer receipts, so
+    //    they have no row, no count and no page here (the admin reviews them).
     final moneyRows = [
-      if (onOpenTransfers != null && !firstTime)
-        T1MoneyRow(
-          icon: Icons.receipt_long_outlined,
-          tone: c.warning,
-          title: (transfers?.count ?? 0) == 0
-              ? 'transfer_requests_title'.tr
-              : countText(transfers!.count,
-                  ar1: 'طلب دفع بالتحويل', ar2: 'طلبا دفع بالتحويل', arFew: '{n} طلبات دفع بالتحويل', arMany: '{n} طلب دفع بالتحويل', en1: '1 transfer to confirm', en: '{n} transfers to confirm'),
-          subtitle: transfers == null
-              ? 't1_hm_money_transfers_sub'.tr
-              : transfers.count == 0
-                  ? 'w3_tr_none'.tr
-                  : [
-                      'w3_tr_waiting'.tr,
-                      if (transfers.sum case final double s) finMoney(s, transfers.currency),
-                    ].join(t('، ', ', ')),
-          names: transfers?.names ?? const [],
-          onTap: onOpenTransfers,
-        ),
       if (hasPayout)
         T1MoneyRow(
           icon: Icons.account_balance_wallet_outlined,
@@ -1068,7 +1049,6 @@ class TeacherHomeBody extends StatelessWidget {
       heroPanels = TeacherHeroPeekBar(
         needsCount: todoList?.totalCount ?? needsNoPayout,
         needsUrgent: (todoList?.highCount ?? 0) > 0,
-        moneyCount: transfers?.count ?? 0,
         onMoney: moneyRows.isEmpty ? null : () => showTeacherMoneyPeek(context, rows: moneyRows, onEarnings: hasPayout ? onOpenEarnings : null),
         onNeeds: needsChip
             ? () => showTeacherNeedsPeek(
@@ -1176,7 +1156,7 @@ class TeacherHomeBody extends StatelessWidget {
               onOpenCourse: onOpenCourseId,
               onOpenBook: onOpenBook,
               onNewCourse: onNewCourse,
-              onStore: onOpenStore,
+              onNewBook: onNewBook,
               onAllCourses: teacherTabOn(1) ? () => onTab(1) : null,
             ),
           )

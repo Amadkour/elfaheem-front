@@ -101,7 +101,8 @@ List<StudentShelfBook> teacherShelfBooks(TeacherShelf shelf, {required ValueChan
     ];
 
 /// "My library" on the teacher home: the bookcase over the `shelf` block. [onStore] null (the store off, or the
-/// store pages switched off) hides the head's link; [onNewCourse] null hides the "+" place.
+/// store pages switched off) hides the books' "New book" place; [onNewCourse] null hides the "+" place. There is
+/// no link to the store here (X5): the book store is a More page.
 class TeacherShelfSection extends StatelessWidget {
   const TeacherShelfSection({
     super.key,
@@ -109,14 +110,14 @@ class TeacherShelfSection extends StatelessWidget {
     required this.onOpenCourse,
     this.onOpenBook,
     this.onNewCourse,
-    this.onStore,
+    this.onNewBook,
     this.onAllCourses,
   });
 
   final TeacherShelf shelf;
   final ValueChanged<int> onOpenCourse;
   final ValueChanged<int>? onOpenBook;
-  final VoidCallback? onNewCourse, onStore;
+  final VoidCallback? onNewCourse, onNewBook;
 
   /// The knob: My courses, which is the library (D-2470); null (the tab switched off) opens the cabinet instead.
   final VoidCallback? onAllCourses;
@@ -124,8 +125,8 @@ class TeacherShelfSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final courses = teacherShelfCourses(shelf, onOpen: onOpenCourse);
-    final books = teacherShelfBooks(shelf, onOpen: onOpenBook ?? (_) => onStore?.call());
-    final store = shelf.storeEnabled ? onStore : null;
+    final books = teacherShelfBooks(shelf, onOpen: onOpenBook ?? (_) {});
+    final newBook = shelf.storeEnabled ? onNewBook : null;
     return StudentShelfCard(
       key: const ValueKey('teacher_home.library'),
       large: true,
@@ -133,8 +134,9 @@ class TeacherShelfSection extends StatelessWidget {
       books: books,
       total: shelf.coursesTotal + shelf.booksTotal,
       onAdd: onNewCourse,
-      onStore: store,
-      storeLabel: 'th_c1_my_store'.tr,
+      onAddBook: newBook,
+      addBookLabel: 'th_c1_add_book'.tr,
+      addBookHint: 'th_c1_add_book_hint'.tr,
       addLabel: 'th_c1_add_course'.tr,
       addHint: 'th_c1_add_hint'.tr,
       emptyLine: 'th_c1_empty'.tr,
@@ -152,7 +154,7 @@ class TeacherShelfSection extends StatelessWidget {
           coursesTotal: shelf.coursesTotal,
           booksTotal: shelf.booksTotal,
           onNewCourse: onNewCourse,
-          onStore: store,
+          onNewBook: newBook,
         ),
       )),
     );
