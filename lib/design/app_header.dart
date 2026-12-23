@@ -41,6 +41,7 @@ import 'chrome_button.dart' show ChromeBar, ChromeCard, ChromeGhost, ChromeIconB
 import 'stu_home_tokens.dart' show StuHome, StuHomeType;
 import 'app_fold_head.dart' show AppFieldPaint, AppCarveClipper, AppCarveAccent, appBarDepth, appBarJoin;
 import 'app_focus_mode.dart';
+import 'app_refresh.dart' show AppRefreshAction;
 import 'app_responsive.dart';
 import 'app_shell_nav.dart' show ShellChrome, ShellScope;
 import 'app_hero.dart' show AppHeroBarFill, AppHeroBarInfo, appHeroBarOf;
@@ -218,7 +219,15 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     this.color,
     this.seed = 0,
     this.compact = false,
+    this.onRefresh,
   });
+
+  /// The page's reload (D-2862): drawn FIRST among the actions in the refresh colour, on phones too, and never folded
+  /// into "more".
+  final Future<void> Function()? onRefresh;
+
+  List<Widget> get _actionsWithRefresh =>
+      onRefresh == null ? actions : [AppRefreshAction(onRefresh: onRefresh!), ...actions];
 
   /// Tool screens (editors, designers): always the compact height, every pixel goes to the work area.
   final bool compact;
@@ -274,7 +283,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
           title: title,
           kicker: sub != null && sub.isNotEmpty ? sub : appShellTabCrumb(context),
           leading: leading ?? (showBack ? AppBackButton(onPressed: onBack) : null),
-          trailing: _Tools(actions: actions, title: title),
+          trailing: _Tools(actions: _actionsWithRefresh, title: title),
         ),
         if (bottom != null) ColoredBox(color: c.background, child: _HeaderTabs(child: bottom!)),
       ]);
@@ -341,7 +350,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                               subColor: c.onHeroMuted,
                             ),
                           ),
-                          _Tools(actions: actions, title: title),
+                          _Tools(actions: _actionsWithRefresh, title: title),
                         ]),
                       ),
                     );
@@ -431,7 +440,7 @@ extension on AppHeader {
     final hasSub = sub != null && sub.isNotEmpty;
     final tabs = bottom;
     // the page's actions, then its pin (only where a pin is possible): two stand, a third and later fold into "more"
-    final all = [...actions, if (_pinShown(context, title)) ShellPinButton(title: title)];
+    final all = [..._actionsWithRefresh, if (_pinShown(context, title)) ShellPinButton(title: title)];
     const max = AppHeader.maxPhoneActions;
     final inline = all.length <= max ? all : all.sublist(0, max - 1);
     final folded = all.length <= max ? const <Widget>[] : all.sublist(max - 1);

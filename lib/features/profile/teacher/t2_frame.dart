@@ -76,7 +76,7 @@ class T2HeroPage extends StatelessWidget {
         key: pageKey,
         enableFooterWidget: false,
         floatingActionButton: floatingActionButton,
-        appBar: t == null ? null : AppHeader(title: t, actions: actions),
+        appBar: t == null ? null : AppHeader(title: t, actions: actions, onRefresh: onRefresh),
         child: scroll,
       ),
     );

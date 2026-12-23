@@ -1,11 +1,11 @@
 // AppRefresh / AppRefreshAction (lib/design/app_refresh.dart) and the calendar entry (lib/design/calendar_entry.dart)
 // at 320x640 and 1400x900, Arabic + English, textScaler 1.3 — plus the behaviour: a pull calls onRefresh even when
 // the content is shorter than the screen, and the entry opens '/calendar'.
-import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/design/app_header.dart';
 import 'package:flutter_education_app/design/app_refresh.dart';
 import 'package:flutter_education_app/design/calendar_entry.dart';
 import 'package:flutter_education_app/design/home_kit.dart';
@@ -74,24 +74,40 @@ void main() {
     expect(calls, 1);
   });
 
-  testWidgets('AppRefreshAction: hidden on phones, shown with always, runs onRefresh', (tester) async {
+  testWidgets('AppRefreshAction: visible on phones in its own colour, hidden only by always: false, runs onRefresh',
+      (tester) async {
     var calls = 0;
     Future<void> load() async => calls++;
-    await expectNoLayoutErrors(tester, () => AppBar(title: const Text('x'), actions: [AppRefreshAction(onRefresh: load)]));
-    await expectNoLayoutErrors(tester,
-        () => AppBar(title: const Text('x'), actions: [AppRefreshAction(onRefresh: load, always: true)]),
+    await expectNoLayoutErrors(tester, () => AppBar(title: const Text('x'), actions: [AppRefreshAction(onRefresh: load)]),
         act: (t) => t.tap(find.byIcon(Icons.refresh_rounded)));
     expect(calls, greaterThan(0));
 
-    // the test platform is Android: no button (phones pull instead)
+    // the test platform is Android: the button still shows (D-2862), in the refresh colour, not the neutral ink
     await tester.pumpWidget(layoutHost(AppRefreshAction(onRefresh: load)));
     await tester.pump();
-    expect(find.byIcon(Icons.refresh_rounded), findsNothing, reason: 'phones pull instead');
-    expect(AppRefreshAction.wanted, isFalse);
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    final onDesktop = AppRefreshAction.wanted;
-    debugDefaultTargetPlatformOverride = null; // before the framework checks its debug variables
-    expect(onDesktop, isTrue);
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget, reason: 'phones show it too');
+    final icon = tester.widget<Icon>(find.byIcon(Icons.refresh_rounded));
+    final ctx = tester.element(find.byIcon(Icons.refresh_rounded));
+    expect(icon.color, refreshInk(ctx));
+    expect(icon.color, isNot(ctx.colors.textMedium));
+
+    await tester.pumpWidget(layoutHost(AppRefreshAction(onRefresh: load, always: false)));
+    await tester.pump();
+    expect(find.byIcon(Icons.refresh_rounded), findsNothing, reason: 'always: false keeps the pull only');
+  });
+
+  testWidgets('AppHeader(onRefresh:) draws the button first on a phone and a wide screen', (tester) async {
+    var calls = 0;
+    Future<void> load() async => calls++;
+    await expectNoLayoutErrors(
+        tester,
+        () => Scaffold(
+            appBar: AppHeader(
+                title: 'x',
+                onRefresh: load,
+                actions: const [Icon(Icons.share_rounded), Icon(Icons.edit_rounded), Icon(Icons.add_rounded)])),
+        act: (t) => t.tap(find.byIcon(Icons.refresh_rounded)));
+    expect(calls, greaterThan(0));
   });
 
   testWidgets('calendar entry: header icon, settings tile, hidden by the kill switch', (tester) async {
