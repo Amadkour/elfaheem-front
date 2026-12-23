@@ -344,7 +344,7 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
           keys: const ['profile.device_requests', acc], badge: pending),
       ..._gradeCamBoxes(widget.role).map((b) => _withKeys(b, const [acc])),
       ?_recordsBox(extra: const [acc]),
-      _box('store', Icons.storefront_rounded, t('عناصري في المتجر', 'My store items'), () => _push(const StoreManagePage()),
+      _box('store', Icons.storefront_rounded, t('متجر الكتب', 'Book store'), () => _push(const StoreManagePage()),
           keys: const [kStoreManageFeatureKey, acc]),
       _box('my_ads', Icons.campaign_rounded, 'my_ads'.tr, () => _push(const TeacherAdsPage()), keys: const ['profile.my_ads', acc]),
       // the profile hub is where the Quran teacher card lives; with the hub off it is a tile

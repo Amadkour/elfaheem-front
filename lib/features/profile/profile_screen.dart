@@ -340,7 +340,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         AppSettingsTile(
           featureKey: kStoreManageFeatureKey,
           icon: Icons.storefront_rounded,
-          label: t('عناصري في المتجر', 'My store items'),
+          label: t('متجر الكتب', 'Book store'),
           subtitle: t('كتب وملخصات تبيعها للطلاب', 'Books and summaries you sell to students'),
           keywords: 'store books summaries notes sell متجر كتب ملخصات مذكرات',
           onTap: () => _push(const StoreManagePage()),
@@ -721,7 +721,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
               featureKey: kStoreManageFeatureKey,
               accent: AppAccent.lime,
               icon: Icons.storefront_rounded,
-              title: t('عناصري في المتجر', 'My store items'),
+              title: t('متجر الكتب', 'Book store'),
               onTap: () => _push(const StoreManagePage()),
             ),
           ],
