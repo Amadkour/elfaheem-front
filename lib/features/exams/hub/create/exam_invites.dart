@@ -30,8 +30,47 @@ Map<String, dynamic> audienceStudentsBody({Iterable<int> userIds = const [], Ite
       if (accessCode != null && accessCode.trim().isNotEmpty) 'access_code': accessCode.trim(),
     };
 
-Future<EngineResult> addExamStudents(int examId, Map<String, dynamic> body) =>
-    engineCall(() => ApiClient().post('${ExamEngineApi.base}/exams/$examId/audience/students', body: body));
+/// The most addresses one call carries (the route takes 500 people per call, ids included).
+const kInviteChunk = 400;
+
+/// [body] as the calls it takes: one, or several when a file brought more than [kInviteChunk] addresses (the ids and
+/// the first addresses together, then the rest; each call carries the access code).
+List<Map<String, dynamic>> inviteBodies(Map<String, dynamic> body, {int chunk = kInviteChunk}) {
+  final emails = [for (final e in (body['emails'] as List? ?? const [])) '$e'];
+  if (emails.length <= chunk) return [body];
+  return [
+    for (var i = 0; i < emails.length; i += chunk)
+      {
+        if (i == 0 && body['user_ids'] != null) 'user_ids': body['user_ids'],
+        'emails': emails.sublist(i, i + chunk > emails.length ? emails.length : i + chunk),
+        if (body['access_code'] != null) 'access_code': body['access_code'],
+      },
+  ];
+}
+
+/// The answers of several calls as one: counts added up, every guest row, e-mail "not set up" if any call said so.
+Map<String, dynamic> mergeInviteAnswers(List<Map<String, dynamic>> answers) => answers.length == 1
+    ? answers.single
+    : {
+        ...answers.last,
+        'invited': answers.fold<int>(0, (n, m) => n + asInt(m['invited'])),
+        'already': answers.fold<int>(0, (n, m) => n + asInt(m['already'])),
+        'guests': [for (final m in answers) ...asMapList(m['guests'])],
+        'mail_configured': answers.every((m) => m['mail_configured'] != false),
+        'delivered': answers.every((m) => m['delivered'] != false),
+      };
+
+/// A long list goes in several calls; the first refusal stops it (what went before stays invited, and a new try
+/// answers "already" for those).
+Future<EngineResult> addExamStudents(int examId, Map<String, dynamic> body) async {
+  final answers = <Map<String, dynamic>>[];
+  for (final b in inviteBodies(body)) {
+    final r = await engineCall(() => ApiClient().post('${ExamEngineApi.base}/exams/$examId/audience/students', body: b));
+    if (!r.ok) return r;
+    answers.add(asMap(r.map));
+  }
+  return EngineResult.ok(mergeInviteAnswers(answers));
+}
 
 /// What the teacher is told after invitations went out; the warning when the platform's e-mail is not set up.
 ({String text, bool warn}) inviteOutcomeText(Map<String, dynamic> m) {

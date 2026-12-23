@@ -120,6 +120,9 @@ String purposeWire(ExamPurpose p) => switch (p) {
 String invitedCountText(int n) => countText(n,
     ar1: 'دعوة واحدة', ar2: 'دعوتان', arFew: '{n} دعوات', arMany: '{n} دعوة', en1: '1 invitation', en: '{n} invitations');
 
+String moreAddressesText(int n) => countText(n,
+    ar1: 'وعنوان واحد آخر', ar2: 'وعنوانان آخران', arFew: 'و{n} عناوين أخرى', arMany: 'و{n} عنوانًا آخر', en1: 'and 1 more address', en: 'and {n} more addresses');
+
 String audienceStudentsCount(int n) => countText(n,
     ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
 
