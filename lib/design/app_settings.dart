@@ -54,7 +54,7 @@ import 'kit_line_icons.dart';
 import 'app_responsive.dart';
 import 'app_tokens.dart';
 import 'app_settings_drill.dart';
-import 'app_more_grid.dart' show AppMoreBox, AppMorePill, moreBoxTone, moreTilesOn;
+import 'app_more_grid.dart' show AppMoreBox, AppMorePill, moreBoxPadding, moreBoxTone, moreTilesOn, moreWell;
 import 'app_switch.dart' show AppSwitch;
 import 'app_names.dart';
 
@@ -99,17 +99,24 @@ class AppSettingsAccent extends InheritedWidget {
 }
 
 /// While a More section draws its tiles as boxes (D-2863), every [AppSettingsTile] (and [AppSwitchTile]) below it
-/// draws a box of the group's [color] instead of a row: icon well and the count / switch at the top, the label and a
-/// two-line subtitle under them. Search results and the old rows page never provide it.
+/// draws a compact box of the group's [color] instead of a row: the icon well beside the label (two lines at most),
+/// a one-line subtitle where the box has room, the count / switch at the end ([narrow] boxes put a switch above the
+/// label and leave the subtitle out). Search results and the old rows page never provide it.
 class AppSettingsBoxScope extends InheritedWidget {
-  const AppSettingsBoxScope({super.key, required this.color, required super.child});
+  const AppSettingsBoxScope({super.key, required this.color, this.narrow = false, required super.child});
 
   final Color color;
 
+  /// The grid's boxes are narrow (a phone's two columns): no subtitle, a switch above the label.
+  final bool narrow;
+
   static Color? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppSettingsBoxScope>()?.color;
 
+  static bool narrowOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppSettingsBoxScope>()?.narrow ?? false;
+
   @override
-  bool updateShouldNotify(AppSettingsBoxScope old) => old.color != color;
+  bool updateShouldNotify(AppSettingsBoxScope old) => old.color != color || old.narrow != narrow;
 }
 
 /// The hairline above a settings row, from where the row's text starts. Painted, not laid out: a row that draws
@@ -220,41 +227,49 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
     final AppAsyncCallback? tap = onTap ?? (sw is AppSwitch && sw.onChanged != null ? () => sw.onChanged!(!sw.value) : null);
     final ink = c.blockAccentInk(col, c.cardBg);
     final Widget? end = sw ?? (n > 0 ? AppMorePill(text: n > 99 ? '99+' : '$n') : null);
+    final narrow = AppSettingsBoxScope.narrowOf(context);
+    final well = Container(
+      width: moreWell,
+      height: moreWell,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(col.withValues(alpha: c.isDark ? .18 : .10), c.cardBg),
+        borderRadius: BorderRadius.circular(AppRadius.glyph),
+      ),
+      child: _glyph() != null
+          ? KitLineIcon(_glyph()!, size: AppIconSize.md, color: ink)
+          : Icon(icon, size: AppIconSize.md, color: ink),
+    );
+    final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.tileTitle(context).copyWith(color: danger ? ink : c.textDark, fontWeight: FontWeight.w700)),
+      if (!narrow && sub != null && sub.isNotEmpty)
+        Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+      // a narrow box has no room for the count beside the label
+      if (narrow && sw == null && end != null) ...[const SizedBox(height: AppSpace.hair), end],
+    ]);
+    // a switch in a narrow box sits above the label (beside it the label would have no room)
+    final stacked = narrow && sw != null;
+    final face = stacked
+        ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [well, const Spacer(), sw]),
+            const SizedBox(height: AppSpace.xxs),
+            words,
+          ])
+        : Row(children: [
+            well,
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: words),
+            if (end != null && !narrow) ...[const SizedBox(width: AppSpace.xxs), end],
+          ]);
     final box = AppCard(
       variant: AppCardVariant.tint,
       tone: moreBoxTone(context, col),
       onTap: tap,
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppTouch.min),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: AppDashSize.glyph,
-              height: AppDashSize.glyph,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Color.alphaBlend(col.withValues(alpha: c.isDark ? .18 : .10), c.cardBg),
-                borderRadius: BorderRadius.circular(AppRadius.glyph),
-              ),
-              child: _glyph() != null
-                  ? KitLineIcon(_glyph()!, size: AppIconSize.md, color: ink)
-                  : Icon(icon, size: AppIconSize.md, color: ink),
-            ),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(child: end == null ? const SizedBox.shrink() : Align(alignment: AlignmentDirectional.topEnd, child: end)),
-          ]),
-          const SizedBox(height: AppSpace.sm),
-          Text(label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppType.tileTitle(context).copyWith(color: danger ? ink : c.textDark, fontWeight: FontWeight.w700)),
-          if (sub != null && sub.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.xxs),
-            Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-          ],
-        ]),
-      ),
+      padding: moreBoxPadding,
+      child: ConstrainedBox(constraints: const BoxConstraints(minHeight: AppTouch.min - 2 * AppSpace.xs), child: face),
     );
     final out = MergeSemantics(child: Semantics(button: tap != null, child: box));
     return featureKey == null ? out : ParentComponent(featureKey: featureKey, child: out);

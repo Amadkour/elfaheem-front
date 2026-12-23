@@ -1,5 +1,5 @@
 // The admin's More page shape (R2-E) on plain values: the services part as boxes, the account part as rows in one
-// card, Sign out last as the page's only danger element; no overflow at 320x640 / 1400x900, ar / en, text 1.3.
+// card, Sign out last as the page's only danger box;no overflow at 320x640 / 1400x900, ar / en, text 1.3.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -74,8 +74,10 @@ void main() {
     final exit = t.getRect(find.byKey(const ValueKey('profile.logout')));
     expect(exit.top >= t.getRect(account).bottom, isTrue);
     expect(t.getRect(services).bottom <= t.getRect(account).top, isTrue);
-    // full width: as wide as the parts above it
-    expect(exit.width, closeTo(t.getRect(services).width, 1));
+    // a box of the grid (owner, 2026-12-23), not a full-width row: after a card of rows it opens a grid row of its own
+    expect(exit.width < t.getRect(services).width * .75, isTrue);
+    final all = t.getRect(services);
+    expect((exit.left - all.left).abs() < 1 || (exit.right - all.right).abs() < 1, isTrue, reason: '$exit in $all');
   });
 
   testWidgets('every box has the same decoration; only Sign out is in the danger colour', (t) async {

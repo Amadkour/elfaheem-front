@@ -208,6 +208,8 @@ class MoreSectionsBody extends StatefulWidget {
     required this.role,
     required this.push,
     this.logoutBox,
+    this.profileBox,
+    this.firstOnHero = false,
     this.deleteRow,
     this.between,
     this.wrap,
@@ -219,7 +221,14 @@ class MoreSectionsBody extends StatefulWidget {
 
   /// Opens a page on top of the More page.
   final Future<void> Function(Widget page) push;
+  /// Sign out: the last box of the last section (red).
   final AppMoreBox? logoutBox;
+
+  /// The personal profile as the first box of the first section (the teacher's; the student's is in [_studyBoxes]).
+  final AppMoreBox? profileBox;
+
+  /// The first section rides over the caller's hero (the teacher's page): its title is drawn in the on-hero ink.
+  final bool firstOnHero;
   final Widget? deleteRow;
 
   /// Drawn after the second tile section (the student's book shelf and recommendations).
@@ -385,11 +394,12 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
   List<AppMoreBox> _studyBoxes(Set<String> off) {
     final teachesInOrg = examHubTeachesInAnyOrg(AppModeController.instance.liveEntries);
     return [
-      _chatBox(),
+      // the personal profile is the first box (owner, 2026-12-23)
       if (PersonalAccess.enabled && _student)
         _box('my_profile', Icons.account_circle_rounded, t('ملفي الشخصي', 'My profile'),
             () => _push(const MyProfileScreen()),
             keys: const ['profile.my_profile']),
+      _chatBox(),
       if (!kIsWeb)
         _box('downloads', Icons.download_for_offline_rounded, offlineT('downloads'), () => _push(const DownloadsScreen()),
             keys: const ['profile.downloads']),
@@ -530,12 +540,13 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
   Widget build(BuildContext context) {
     final off = AppConfig.disableList.toSet();
     final teacher = widget.teacher;
-    final parts = <(String, bool, Widget)>[];
+    // each part is one section of boxes (or, with `more.tiles` off, a card of rows); Sign out rides in the last one
+    final parts = <(String, Object)>[];
 
     void tiles(String id, String title, List<AppMoreBox> boxes, {String? gate}) {
       final shown = [for (final b in boxes) if (!b.featureKeys.any(off.contains)) b];
       if (shown.isEmpty || (gate != null && off.contains(gate))) return;
-      parts.add((id, true, AppMoreGrid(sections: [AppMoreSection(title: title, boxes: shown, tone: parts.length)])));
+      parts.add((id, AppMoreSection(title: title, boxes: shown, tone: parts.length, titleOnHero: widget.firstOnHero && parts.isEmpty)));
     }
 
     void rowsOf(String id, String title, List<Widget> rows, {String? gate}) {
@@ -544,15 +555,13 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
       // the old page (`more.tiles` off) keep the card of rows
       parts.add((
         id,
-        true,
-        moreTilesOn
-            ? AppMoreGrid(sections: [AppMoreSection.tiles(title: title, children: rows, tone: parts.length)])
-            : MoreRowsSection(title: title, rows: rows)
+        moreTilesOn ? AppMoreSection.tiles(title: title, children: rows, tone: parts.length) : MoreRowsSection(title: title, rows: rows)
       ));
     }
 
+    final profile = widget.profileBox;
     if (teacher) {
-      tiles('work', t('عملي', 'My work'), _teacherWork(off));
+      tiles('work', t('عملي', 'My work'), [?profile, ..._teacherWork(off)]);
       tiles('learn', t('تعلّم والعب', 'Learn and play'), _teacherLearn());
     } else {
       tiles('study', widget.role == 'student' ? t('دراستي', 'My study') : t('عملي', 'My work'), _studyBoxes(off));
@@ -563,22 +572,28 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
     rowsOf('account', t('الحساب والأمان', 'Account and security'), _accountRows(), gate: teacher ? 'profile.account' : null);
     rowsOf('help', t('المساعدة', 'Help'), _helpRows(), gate: 'profile.help_group');
 
+    final exit = widget.logoutBox;
+    // Sign out is the last box of the last section of boxes; when the last part is a card of rows it follows it
+    final exitAt = parts.lastIndexWhere((p) => p.$2 is AppMoreSection);
+    final exitInside = exit != null && exitAt == parts.length - 1 && exitAt >= 0;
     final out = <Widget>[];
     var betweenDone = widget.between == null;
-    for (final (id, _, w) in parts) {
+    for (final (i, (id, part)) in parts.indexed) {
       if (!betweenDone && (id == 'settings' || id == 'account' || id == 'help')) {
-        out..add(widget.between!)..add(const SizedBox(height: AppSpace.md));
+        out..add(widget.between!)..add(const SizedBox(height: AppSpace.sm));
         betweenDone = true;
       }
+      final w = part is AppMoreSection
+          ? AppMoreGrid(sections: [part], exit: exitInside && i == exitAt ? exit : null)
+          : part as Widget;
       out
         ..add(KeyedSubtree(key: _key(id), child: w))
-        ..add(const SizedBox(height: AppSpace.md));
+        ..add(const SizedBox(height: AppSpace.sm));
     }
     if (!betweenDone) out.add(widget.between!);
-    final exit = widget.logoutBox;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       ...out,
-      if (exit != null) AppMoreGrid(exit: exit),
+      if (exit != null && !exitInside) AppMoreGrid(exit: exit),
     ]);
   }
 }
@@ -602,6 +617,22 @@ MorePrimaryCard? teacherPrimaryCard(BuildContext context, {required Future<void>
     title: t('الملف الشخصي', 'Profile'),
     meta: t('صفحتي كما يراها الطلاب', 'My page as students see it'),
     onTap: () => push(const MyProfileScreen()),
+  );
+}
+
+/// The teacher's personal profile as the first box of «عملي» (owner, 2026-12-23: the profile is one of the boxes):
+/// the profile hub (courses, packages, the public page) or, with the hub switched off, the public page itself. Null
+/// when neither is available.
+AppMoreBox? teacherProfileBox(BuildContext context, {required Future<void> Function(Widget) push}) {
+  final card = teacherPrimaryCard(context, push: push);
+  if (card == null) return null;
+  return AppMoreBox(
+    id: 'profile',
+    icon: card.icon,
+    title: card.title,
+    meta: card.meta,
+    featureKeys: const ['profile.account'],
+    onTap: card.onTap,
   );
 }
 

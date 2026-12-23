@@ -2,14 +2,15 @@
 //
 //   AppMoreGrid(boxes: [...], sections: [AppMoreSection(title:, boxes:, rows:, countLabel:)], exit: AppMoreBox(...))
 //       [boxes] is one untitled section ahead of [sections]. Each section is its title over equal boxes in rows
-//       (1 column below 280 logical px, 2 below 600, 3 below 900, else 4; the width is divided by the text scale
-//       first, so large text gets fewer, wider boxes), or with `rows: true` ONE card of rows. A box whose feature key
-//       is switched off leaves no hole; a section with nothing visible draws nothing, its title included. [exit]
-//       (Sign out) is a full-width 56 dp danger row under everything: the only element of the page in another
-//       colour. Nothing visible draws nothing.
+//       (1 column below 200 logical px, 2 below 520, 3 below 800, 4 below 1080, else 5; the width is divided by the
+//       text scale first, so large text gets fewer, wider boxes), or with `rows: true` ONE card of rows. A box whose
+//       feature key is switched off leaves no hole; a section with nothing visible draws nothing, its title included.
+//       [exit] (Sign out) is the last box of the last grid, on a soft danger plate with the danger ink (the page's
+//       only red box); after a `rows` section it opens a grid row of its own. Nothing visible draws nothing.
 //   AppMoreBox(id:, icon:, title:, meta:, badge:, badgeTab:, badgeText:, featureKeys:, filled:, danger:, onTap:)
-//       one box: a paper card with ONE petrol icon well (primary at 10 % over the card), an orange count pill
-//       (`accent2`) at the top end, a two-line title and a two-line meta. Every box has the same decoration:
+//       one compact box (owner, 2026-12-23): ONE icon well beside a title of at most two lines, a one-line meta
+//       only where the box has room (a phone's two columns drop it; the screen reader still hears it), the orange
+//       count pill (`accent2`) at the end. Every box has the same decoration:
 //       `filled` (the role's top shortcuts) is drawn as paper too; the shortcuts get a section title instead of a
 //       fill. `danger` = the Sign out row.
 //   AppMoreBox.category(group, onOpen:)
@@ -77,7 +78,7 @@ class AppMoreBox {
   /// The role's top shortcuts. Drawn as paper like every other box (R2-E); the caller titles their section.
   final bool filled;
 
-  /// Sign out: the full-width danger row.
+  /// Sign out: the red box (see [AppMoreGrid.exit]).
   final bool danger;
 
   /// The drawn box's key; null = `more.cat.<id>` for a category box, `more.box.<id>` otherwise. Lets a caller keep
@@ -166,13 +167,21 @@ class AppMoreGrid extends StatelessWidget {
   final List<AppMoreSection> sections;
   final AppMoreBox? exit;
 
-  static const double _oneBelow = 280;
-  static const double _twoBelow = 600;
-  static const double _threeBelow = 900;
+  static const double _oneBelow = 200;
+  static const double _twoBelow = 520;
+  static const double _threeBelow = 800;
+  static const double _fourBelow = 1080;
+
+  /// A box narrower than this (logical px at text scale 1) is "narrow": no meta line, a switch above the label.
+  static const double roomyCell = 190;
+
+  /// The gap between two boxes and between two rows of boxes.
+  static const double gap = AppSpace.xs;
 
   /// The columns for [width] logical pixels at text scale 1.
-  static int columnsFor(double width) =>
-      width < _oneBelow ? 1 : (width < _twoBelow ? 2 : (width < _threeBelow ? 3 : 4));
+  static int columnsFor(double width) => width < _oneBelow
+      ? 1
+      : (width < _twoBelow ? 2 : (width < _threeBelow ? 3 : (width < _fourBelow ? 4 : 5)));
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
@@ -188,18 +197,26 @@ class AppMoreGrid extends StatelessWidget {
           if (parts.isEmpty && ex == null) return const SizedBox.shrink();
           return LayoutBuilder(builder: (context, box) {
             final scale = MediaQuery.textScalerOf(context).scale(1);
-            final cols = columnsFor(box.maxWidth / (scale <= 0 ? 1 : scale));
+            final k = scale <= 0 ? 1.0 : scale;
+            final cols = columnsFor(box.maxWidth / k);
+            final narrow = (box.maxWidth - (cols - 1) * gap) / cols / k < roomyCell;
             final out = <Widget>[];
             var index = 0;
+            // Sign out rides in the last grid as its last box; after a card of rows it opens a grid of its own
+            final exitInLast = ex != null && parts.isNotEmpty && !(parts.last.$3.isEmpty && parts.last.$1.rows);
+            Widget exitCell(int i) => AppReveal(index: i, group: 'more', child: _MoreBoxView(box: ex!, narrow: narrow));
             for (final (slot, (s, visible, tiles)) in parts.indexed) {
-              if (out.isNotEmpty) out.add(const SizedBox(height: AppSpace.sm));
+              if (out.isNotEmpty) out.add(const SizedBox(height: AppSpace.xs));
               final title = s.title;
               final tone = _toneOf(context, s.tone ?? slot);
+              final last = slot == parts.length - 1;
+              final count = tiles.isNotEmpty ? tiles.length : visible.length;
               final Widget body;
               if (tiles.isNotEmpty) {
                 body = _grid([
                   for (final (i, w) in tiles.indexed)
-                    AppReveal(index: index + i, group: 'more', child: AppSettingsBoxScope(color: tone, child: w)),
+                    AppReveal(index: index + i, group: 'more', child: AppSettingsBoxScope(color: tone, narrow: narrow, child: w)),
+                  if (last && exitInLast) exitCell(index + count),
                 ], cols);
               } else if (s.rows) {
                 body = _rows(visible, s.countLabel, tone);
@@ -209,11 +226,12 @@ class AppMoreGrid extends StatelessWidget {
                     AppReveal(
                       index: index + i,
                       group: 'more',
-                      child: _MoreBoxView(box: b, tone: tone, countLabel: s.countLabel),
+                      child: _MoreBoxView(box: b, tone: tone, countLabel: s.countLabel, narrow: narrow),
                     ),
+                  if (last && exitInLast) exitCell(index + count),
                 ], cols);
               }
-              index += tiles.isNotEmpty ? tiles.length : visible.length;
+              index += count;
               out.add(Column(
                 key: s.key,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -225,9 +243,9 @@ class AppMoreGrid extends StatelessWidget {
                 ],
               ));
             }
-            if (ex != null) {
-              if (out.isNotEmpty) out.add(const SizedBox(height: AppSpace.lg));
-              out.add(AppReveal(index: index, group: 'more', child: _MoreBoxView(box: ex)));
+            if (ex != null && !exitInLast) {
+              if (out.isNotEmpty) out.add(const SizedBox(height: AppSpace.xs));
+              out.add(_grid([exitCell(index)], cols));
             }
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: out);
           });
@@ -245,10 +263,10 @@ class AppMoreGrid extends StatelessWidget {
     for (var start = 0; start < all.length; start += cols) {
       final cells = <Widget>[];
       for (var i = start; i < start + cols; i++) {
-        if (i > start) cells.add(const SizedBox(width: AppSpace.sm));
+        if (i > start) cells.add(const SizedBox(width: gap));
         cells.add(Expanded(child: i < all.length ? all[i] : const SizedBox.shrink()));
       }
-      if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpace.sm));
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: gap));
       rows.add(IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cells),
       ));
@@ -323,8 +341,8 @@ class _ToneTitle extends StatelessWidget {
 Widget _well(BuildContext context, IconData icon, Color tone) {
   final c = context.colors;
   return Container(
-    width: AppDashSize.glyph,
-    height: AppDashSize.glyph,
+    width: moreWell,
+    height: moreWell,
     decoration: BoxDecoration(
       color: Color.alphaBlend(tone.withValues(alpha: c.isDark ? .18 : .10), c.cardBg),
       borderRadius: BorderRadius.circular(AppRadius.glyph),
@@ -332,6 +350,12 @@ Widget _well(BuildContext context, IconData icon, Color tone) {
     child: kitIcon(icon, size: AppIconSize.md, color: c.blockAccentInk(tone, c.cardBg)),
   );
 }
+
+/// The side of a More box's icon well.
+const double moreWell = AppIconSize.xl + AppSpace.xxs;
+
+/// The inner padding of a More box.
+const EdgeInsets moreBoxPadding = EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs);
 
 /// A card of the group's tone for the More boxes: the card with a 5 % (dark 8 %) wash of [tone] in its far corner.
 KitTone moreBoxTone(BuildContext context, Color tone) {
@@ -394,13 +418,16 @@ class _MoreRowView extends StatelessWidget {
 }
 
 class _MoreBoxView extends StatelessWidget {
-  const _MoreBoxView({required this.box, this.tone, this.countLabel});
+  const _MoreBoxView({required this.box, this.tone, this.countLabel, this.narrow = false});
 
   final AppMoreBox box;
 
-  /// The group's colour; null only for the Sign out row.
+  /// The group's colour; null only for the Sign out box.
   final Color? tone;
   final String Function(int)? countLabel;
+
+  /// A phone's two columns: the meta line is left out (the screen reader still hears it).
+  final bool narrow;
 
   @override
   Widget build(BuildContext context) => _withCount(box, (count) => _draw(context, count));
@@ -409,56 +436,68 @@ class _MoreBoxView extends StatelessWidget {
     final pill = box.badgeText ?? (count > 0 ? (countLabel?.call(count) ?? appCountText(count)) : null);
     final label = [box.title, ?box.meta, ?pill].join(AppConfig.lang == 'ar' ? '، ' : ', ');
     final key = box.key ?? ValueKey('more.box.${box.id}');
-    final body = box.danger ? _exitRow(context) : _paper(context, pill, tone ?? context.colors.primary);
+    final body = box.danger ? _exit(context) : _paper(context, pill, tone ?? context.colors.primary);
     return Semantics(
       key: key,
       button: true,
       label: appDigits(AppConfig.lang == 'ar' ? label : label.replaceAll('، ', ', ')),
       excludeSemantics: true,
-      child: ConstrainedBox(constraints: const BoxConstraints(minHeight: AppTouch.primary), child: body),
+      child: ConstrainedBox(constraints: const BoxConstraints(minHeight: AppTouch.min), child: body),
     );
+  }
+
+  /// The box's face: the well beside the title (two lines at most) and, where there is room, a one-line meta; a bare
+  /// count at the end of a roomy box, any other pill (words, or a narrow box) under the title.
+  Widget _face(BuildContext context, {required Widget well, required Color titleInk, required Color metaInk, String? pill}) {
+    final meta = box.meta;
+    final pillAtEnd = pill != null && !narrow && box.badgeText == null && countLabel == null;
+    final pillUnder = pill != null && !pillAtEnd;
+    return Row(children: [
+      well,
+      const SizedBox(width: AppSpace.xs),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(box.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.tileTitle(context).copyWith(color: titleInk, fontWeight: FontWeight.w700)),
+          if (!narrow && meta != null && meta.isNotEmpty)
+            Text(appDigits(meta),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: metaInk)),
+          if (pillUnder) ...[const SizedBox(height: AppSpace.hair), AppMorePill(text: pill)],
+        ]),
+      ),
+      if (pillAtEnd) ...[const SizedBox(width: AppSpace.xxs), AppMorePill(text: pill)],
+    ]);
   }
 
   Widget _paper(BuildContext context, String? pill, Color tone) {
     final c = context.colors;
-    final meta = box.meta;
-    final well = _well(context, box.icon, tone);
     return AppCard(
       variant: AppCardVariant.tint,
       tone: moreBoxTone(context, tone),
       onTap: box.onTap,
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          well,
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: pill == null
-                ? const SizedBox.shrink()
-                : Align(alignment: AlignmentDirectional.topEnd, child: AppMorePill(text: pill)),
-          ),
-        ]),
-        const SizedBox(height: AppSpace.sm),
-        Text(box.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.tileTitle(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
-        if (meta != null && meta.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xxs),
-          Text(appDigits(meta),
-              maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-        ],
-      ]),
+      padding: moreBoxPadding,
+      child: _face(context, well: _well(context, box.icon, tone), titleInk: c.textDark, metaInk: c.textMedium, pill: pill),
     );
   }
 
-  /// Sign out: a full-width 56 dp row on the danger tint with a 40 % danger border, the page's one other colour.
-  Widget _exitRow(BuildContext context) {
+  /// Sign out: a box like the others on a soft danger plate (the danger tint, a 40 % danger hairline), the icon and
+  /// the words in the danger ink: the page's one red box.
+  Widget _exit(BuildContext context) {
     final c = context.colors;
     final fill = appToneTint(context, AppTone.danger);
     final ink = ensureContrast(appToneInk(context, AppTone.danger), [fill]);
     final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
-    final meta = box.meta;
+    final well = Container(
+      width: moreWell,
+      height: moreWell,
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(c.danger.withValues(alpha: c.isDark ? .18 : .10), fill),
+        borderRadius: BorderRadius.circular(AppRadius.glyph),
+      ),
+      child: kitIcon(box.icon, size: AppIconSize.md, color: ink),
+    );
     return AppPressScale(
       child: Material(
         color: Colors.transparent,
@@ -468,32 +507,13 @@ class _MoreBoxView extends StatelessWidget {
           decoration: BoxDecoration(
             color: fill,
             borderRadius: radius,
-            border: Border.all(color: c.danger.withValues(alpha: .40), width: AppBorder.hairline),
+            border: Border.all(color: c.danger.withValues(alpha: .40), width: AppBorder.strong),
           ),
           child: InkWell(
             onTap: box.onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppTouch.primary),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-                child: Row(children: [
-                  kitIcon(box.icon, size: AppIconSize.md, color: ink),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(box.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.tileTitle(context).copyWith(color: ink, fontWeight: FontWeight.w700)),
-                      if (meta != null && meta.isNotEmpty)
-                        Text(appDigits(meta),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.meta(context).copyWith(color: ink)),
-                    ]),
-                  ),
-                ]),
-              ),
+            child: Padding(
+              padding: moreBoxPadding,
+              child: _face(context, well: well, titleInk: ink, metaInk: ink),
             ),
           ),
         ),
