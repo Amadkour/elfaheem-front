@@ -235,7 +235,7 @@ class _CertVerifyCardState extends State<CertVerifyCard> {
           key: const ValueKey('cert_verify.number'),
           controller: _number,
           label: 'cv_number_label'.tr,
-          hint: 'NB-2026-7KQ4MX',
+          hint: 'AF-2026-7KQ4MX',
           ltr: true,
           errorText: _error,
           textInputAction: TextInputAction.search,

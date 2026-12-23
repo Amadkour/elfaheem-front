@@ -20389,7 +20389,7 @@
   },
   "cv_bad_number": {
     "en": "This is not a certificate number. It looks like NB-2026-ABC234.",
-    "ar": "هذا ليس رقم شهادة. يبدو الرقم هكذا: NB-2026-ABC234."
+    "ar": "هذا مو رقم شهادة. الرقم يكون كذا: AF-2026-ABC234."
   },
   "cv_real": {
     "en": "Real certificate",

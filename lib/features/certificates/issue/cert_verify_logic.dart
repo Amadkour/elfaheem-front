@@ -41,7 +41,7 @@ class CertCode {
 
 final _scheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.\-]*:');
 final _token = RegExp(r'^[A-Za-z0-9_-]{16,64}$');
-final _nb = RegExp(r'^NB-\d{4}-[A-HJ-NP-Z2-9]{6,10}$');
+final _nb = RegExp(r'^(?:NB|AF)-\d{4}-[A-HJ-NP-Z2-9]{6,10}$');
 final _ef = RegExp(r'^EF-\d{4,10}-\d{3,10}-\d{5,10}$');
 final _whitespace = RegExp(r'\s');
 

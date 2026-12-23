@@ -326,6 +326,13 @@ def inline_overrides() -> None:
         edit(rel, fix)
 
 
+def cert_serial(text: str) -> str:
+    """Certificate numbers: Alfaheem's own prefix AF- in hints and samples; the number check accepts NB- too, so numbers
+    already issued under the old prefix still verify (the back writes AF- since the same sync)."""
+    text = text.replace("r'^NB-\\d{4}-", "r'^(?:NB|AF)-\\d{4}-")
+    return re.sub(r"'NB-(\d{4}-[A-Z0-9]+)'", r"'AF-\1'", text)
+
+
 def move_kotlin() -> None:
     src = ROOT / 'android/app/src/main/kotlin' / Path(*NB_ID.split('.'))
     dst = ROOT / 'android/app/src/main/kotlin' / Path(*APP_ID.split('.'))
@@ -688,6 +695,9 @@ def main() -> int:
     translation_overrides()
     inline_overrides()
     move_kotlin()
+    for rel in ('lib/features/certificates/issue/cert_verify_logic.dart', 'lib/features/certificates/issue/cert_verify_view.dart',
+                'lib/features/certificates/cert_request_parts.dart', 'lib/features/certificates/studio/cert_engine_presets.dart'):
+        edit(rel, cert_serial)
     edit('lib/core/cert_pin.dart', cert_pins)
     edit('test/auth/cert_pin_test.dart', cert_pin_test)
     edit('web/.well-known/assetlinks.json', assetlinks)

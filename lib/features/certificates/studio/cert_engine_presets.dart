@@ -29,7 +29,7 @@ const kCertPlaceholders = <CertPlaceholder>[
   CertPlaceholder('certificate_title', 'عنوان الشهادة', 'Certificate title', 'شهادة إتمام', 'Certificate of Completion'),
   CertPlaceholder('teacher_name', 'اسم المدرّس', 'Teacher name', 'د. سارة حسن', 'Dr. Sara Hassan'),
   CertPlaceholder('date', 'التاريخ', 'Date', '١٥ مارس ٢٠٢٦', '15 March 2026', type: 'date'),
-  CertPlaceholder('serial', 'الرقم التسلسلي', 'Serial number', 'NB-2026-000123', 'NB-2026-000123'),
+  CertPlaceholder('serial', 'الرقم التسلسلي', 'Serial number', 'AF-2026-000123', 'AF-2026-000123'),
   CertPlaceholder('grade', 'الدرجة', 'Grade', '95%', '95%'),
   CertPlaceholder('org_name', 'اسم المؤسسة', 'Organization name', 'أكاديمية الفهيم', 'Alfaheem Academy'),
 ];

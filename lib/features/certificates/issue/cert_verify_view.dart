@@ -63,7 +63,7 @@ class CertVerifyEntry extends StatelessWidget {
           key: const ValueKey('cv.number'),
           controller: controller,
           label: 'cv_number_label'.tr,
-          hint: 'NB-2026-ABC234',
+          hint: 'AF-2026-ABC234',
           ltr: true,
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => onSubmit(),
