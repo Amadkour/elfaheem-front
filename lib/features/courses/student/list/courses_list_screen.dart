@@ -24,8 +24,9 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/paged_progress.dart';
 import 'package:flutter_education_app/features/home/student/models.dart';
 import 'package:flutter_education_app/features/courses/roadmap/journey_page.dart' show JourneyPage;
+import 'package:flutter_education_app/features/courses/roadmap/recommendations.dart' show showInterestsSheet;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart'
-    show kRoadmapJourneyKey, roadmapOff;
+    show RoadmapApi, kRoadmapJourneyKey, kRoadmapRecsKey, roadmapOff;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_tab.dart' show roadmapAllowedHere;
 import 'package:flutter_education_app/features/courses/student/list/explore_parts.dart';
 import 'package:flutter_education_app/features/courses/student/list/stu_hero_search.dart';
@@ -100,6 +101,20 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
     p.fetchCourses(search: _search);
     if (!courseFiltersOff()) _loadEdu();
     _loadFit();
+    _loadInterests();
+  }
+
+  /// null: not known yet (the card shows); true: the student has picked interests.
+  bool? _interestsSet;
+
+  Future<void> _loadInterests() async {
+    if (_user == 'guest' || GuestState.active || AppModeController.instance.isOrg || roadmapOff(kRoadmapRecsKey)) return;
+    try {
+      final p = await const RoadmapApi().prefs();
+      if (mounted) setState(() => _interestsSet = p.interests.isNotEmpty);
+    } catch (_) {
+      // keep the card: better a prompt too many than none
+    }
   }
 
   Future<CourseFilterEdu?> _loadEdu() async {
@@ -423,6 +438,17 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
   Widget? _journeyCta(BuildContext context) {
     if (roadmapOff(kRoadmapJourneyKey) || GuestState.active) return null;
     if (!roadmapAllowedHere(context)) return null;
+    // interests already set: no "tell us your interests" card, only a quiet chip to change them
+    if (_interestsSet == true) {
+      if (roadmapOff(kRoadmapRecsKey)) return null;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
+        child: ExploreInterestsChip(onTap: () async {
+          final saved = await showInterestsSheet(context);
+          if (saved == true && mounted) _loadInterests();
+        }),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.md),
       child: ExploreJourneyCta(
