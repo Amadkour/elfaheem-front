@@ -11,8 +11,8 @@
 //       `enabled: false` keeps the same widget tree but ignores the pull, so a page whose refresh comes and goes
 //       keeps its scroll position and form state (no subtree is rebuilt from scratch when it switches).
 //   AppRefreshAction(onRefresh: provider.load)
-//       the small refresh IconButton for an app bar, in its OWN colour ([refreshInk]: the brand orange on paper, the
-//       warm on-hero ink on a petrol bar), a 48 px target, on phones too (D-2862). While it runs, the icon gives way
+//       the small refresh IconButton for an app bar, in its OWN colour ([refreshInk]: the brand orange, on paper and on a
+//       petrol bar alike), a 48 px target, on phones too (D-2862). While it runs, the icon gives way
 //       to a small spinner. `always: false` hides it where the touch pull is enough.
 //   AppHeader / ScreenAppBar / AppPageHeader (onRefresh: provider.load)
 //       the page's bar draws that button first among its actions; a page passes `onRefresh:` and nothing else.
@@ -79,13 +79,13 @@ class AppRefresh extends StatelessWidget {
 
 bool _never(ScrollNotification _) => false;
 
-/// The refresh button's own colour (D-2862): the brand orange (`accent2`) on paper, the warm on-hero ink on a hero /
-/// petrol bar, each moved until it reads (3:1) on the surfaces it can sit on. [onHero] null reads the nearest
+/// The refresh button's own colour (D-2862): the brand orange (`accent2`) on paper, the brand orange on a hero /
+/// petrol bar too, each moved until it reads (3:1) on the surfaces it can sit on. [onHero] null reads the nearest
 /// [ChromeBar] (every hero bar and the phone bar are one).
 Color refreshInk(BuildContext context, {bool? onHero}) {
   final c = context.colors;
   final hero = onHero ?? ChromeBar.of(context);
-  if (hero) return ensureContrast(c.kit.warmOnDark, [c.kit.topBar, c.primary], min: 3);
+  if (hero) return ensureContrast(c.accent2, [c.kit.topBar, c.primary], min: 3);
   return ensureContrast(c.accent2, [c.background, c.cardBg], min: 3);
 }
 

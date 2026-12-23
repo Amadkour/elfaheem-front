@@ -218,7 +218,7 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
       exams: _exams,
       now: AppTime.now(),
       kicker: name.isEmpty ? xw('xw_p8_kicker_plain') : xwFill('xw_p8_kicker', {'name': name}),
-      headAction: AppRefreshAction(onRefresh: _load, color: context.colors.onHero),
+      headAction: AppRefreshAction(onRefresh: _load, color: refreshInk(context, onHero: true)),
     );
     return AppAreaScope(
       area: AppArea.exam,
