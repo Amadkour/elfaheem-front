@@ -103,6 +103,10 @@ class SessionModel {
   final DateTime createdAt;
   String? recordingUrl;
   bool isCompleted;
+
+  /// Whether finishing this session is enough to open the next one (`unlocks_next`): its videos watched (a pdf / link
+  /// beside them does not hold the next lesson back) and its exam passed. An older server sends only `completeness`.
+  final bool unlocksNext;
   final bool isLiveActive;
   final int progress;
   final RatingSummary? rateSummary;
@@ -128,13 +132,14 @@ class SessionModel {
     this.recordingUrl,
     this.recordingStatus,
     this.isCompleted = false,
+    bool? unlocksNext,
     required this.createdAt,
     required this.isLiveActive,
     required this.totalMaterial,
     required this.completeMaterial,
     required this.progress,
     this.rateSummary,
-  });
+  }) : unlocksNext = unlocksNext ?? isCompleted;
 
   bool get isLive => type == 'live';
 
@@ -176,6 +181,7 @@ class SessionModel {
     completeMaterial: j['complete_materials'] as int? ?? 0,
     progress: ((j['progress'] as double?) ?? 0.0).toInt(),
     isCompleted: j['completeness'] as bool,
+    unlocksNext: j['unlocks_next'] as bool?,
   );
 
   TeacherSessionItem get toTeacher => TeacherSessionItem(
@@ -201,6 +207,7 @@ class SessionModel {
   );
 
   SessionModel copyWith({bool? isCompleted, String? type}) => SessionModel(
+    unlocksNext: isCompleted == true ? true : unlocksNext,
     track: track,
     recordEnabled: recordEnabled,
     thumbnailUrl: thumbnailUrl,
