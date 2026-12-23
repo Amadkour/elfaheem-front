@@ -282,7 +282,8 @@ class _GovCouncilsPageState extends State<GovCouncilsPage> {
       return;
     }
     final api = GovApi(oid);
-    final r = await orgCall(() => api.councils(), quiet: true);
+    // a call that never answers ends in the error with its retry, never in skeleton bars for good
+    final r = await orgCall(() => api.councils().timeout(const Duration(seconds: 25)), quiet: true);
     if (!mounted) return;
     if (!r.ok) {
       setState(() {
@@ -296,7 +297,12 @@ class _GovCouncilsPageState extends State<GovCouncilsPage> {
         if (a.level != b.level) return a.level == 'faculty' ? -1 : 1;
         return a.name.compareTo(b.name);
       });
-    final votes = await orgCall(() => api.myVotes(), quiet: true);
+    // the councils are drawn at once; "waiting for my vote" fills in when its own call answers (it must not hold the list)
+    setState(() {
+      _rows = rows;
+      _failed = false;
+    });
+    final votes = await orgCall(() => api.myVotes().timeout(const Duration(seconds: 25)), quiet: true);
     if (!mounted) return;
     final open = <int, int>{};
     if (votes.ok) {
