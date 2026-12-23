@@ -1423,7 +1423,7 @@ class _StatusTab extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
       decoration: BoxDecoration(
         color: sc.paper,
-        borderRadius: BorderRadius.circular(height / 2),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(color: sc.glyph.withValues(alpha: .45), width: StuHome.kindRibbonFold),
         boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .18), offset: const Offset(0, 1), blurRadius: 3)],
       ),
