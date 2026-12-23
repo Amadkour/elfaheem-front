@@ -256,6 +256,7 @@ void main() {
       await t1WizardSetUp(t1WizardApi(extra: {'GET /api/v1/courses/41': (_) => json}));
       await t.pumpWidget(layoutHost(t1WizardForm(course: TeacherCourse.fromJson(json)), scale: 1, scaffold: false));
       await _settle(t, 8);
+      await _next(t, 1); // the "how do I teach" step
       for (final k in ['center', 'home', 'both']) {
         expect(find.byKey(ValueKey('wizard.place.$k')), findsNothing, reason: k);
       }

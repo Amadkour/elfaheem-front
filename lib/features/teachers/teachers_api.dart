@@ -31,6 +31,7 @@ import 'dart:typed_data';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 
@@ -214,8 +215,18 @@ class TeachersApi {
       TeacherPackage.fromJson(await _api.post('/api/v1/packages/$id/status', body: {'status': status}));
 
   /// [couponCode] (Games v3, CONTRACT §7): one coupon off the package price; a waiting-list seat keeps it for later.
-  Future<PackageEnrollResult> enroll(int id, {String? couponCode}) async => PackageEnrollResult.fromJson(
-      await _api.post('/api/v1/packages/$id/enroll', body: couponCode == null ? null : {'coupon_code': couponCode}));
+  /// [contact] (a home visit package): the student's address, stored with the seat (422 `contact_required` /
+  /// `contact_invalid`, 422 `outside_area`).
+  Future<PackageEnrollResult> enroll(int id, {String? couponCode, SeatContact? contact}) async {
+    final body = {
+      'coupon_code': ?couponCode,
+      if (contact != null) 'contact': contact.toJson(),
+    };
+    return PackageEnrollResult.fromJson(await _api.post('/api/v1/packages/$id/enroll', body: body.isEmpty ? null : body));
+  }
+
+  /// The student edits their address while the seat is open (409 `contact_not_needed` on a centre package).
+  Future<void> updateEnrollmentContact(int id, SeatContact contact) => _api.put('/api/v1/packages/$id/enrollment/contact', body: contact.toJson());
 
   Future<void> leave(int id) => _api.post('/api/v1/packages/$id/leave');
 

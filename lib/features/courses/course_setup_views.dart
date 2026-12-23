@@ -544,7 +544,7 @@ class CourseWhoWhereBlock extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: AppStatusBadge(label: courseDeliveryLabel(setup.deliveryMode), icon: _deliveryIcon(setup.deliveryMode)),
+          child: AppStatusBadge(label: [courseDeliveryLabel(setup.deliveryMode), ...setup.placeBits].join(' · '), icon: _deliveryIcon(setup.deliveryMode)),
         ),
         if (setup.inPerson && where != null) ...[
           const SizedBox(height: AppSpace.sm),

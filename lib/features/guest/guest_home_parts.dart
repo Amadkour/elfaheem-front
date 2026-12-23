@@ -145,6 +145,7 @@ class _GuestCoursesCardState extends State<GuestCoursesCard> {
       'both' => 'sa_guest_delivery_both'.tr,
       _ => 'sa_guest_chip_online'.tr,
     };
+    final place = c.setup.placeBits;
     final who = c.teacher?.name.trim() ?? '';
     final rating = c.rateSummary?.average ?? 0;
     final price = c.effectivePrice;
@@ -155,7 +156,7 @@ class _GuestCoursesCardState extends State<GuestCoursesCard> {
       title: title,
       imageUrl: '',
       onTap: () => widget.onOpen(c),
-      meta: [if (who.isNotEmpty) who, delivery],
+      meta: [if (who.isNotEmpty) who, [delivery, ...place].join(' · ')],
       footer: Row(children: [
         if (rating > 0) ...[
           Icon(Icons.star_rounded, size: AppIconSize.sm, color: colors.kit.warn.ink),

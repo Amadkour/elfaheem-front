@@ -344,7 +344,9 @@ String apiErrorText(ApiException e) {
           ? _t('رقم الهاتف غير صالح', 'The phone number is not valid')
           : _t('بيانات التواصل غير صالحة. راجع المنطقة والعنوان.', 'The contact details are not valid. Check the area and the address.');
     case 'contact_not_needed':
-      return _t('طلبك الحالي ليس زيارة منزلية، فلا بيانات لتعديلها', 'Your request is not a home visit, so there are no details to edit');
+      return _t('هذا الحجز ليس زيارة منزلية، فلا بيانات لتعديلها', 'This booking is not a home visit, so there are no details to edit');
+    case 'outside_area': // a home package covers one area (D-2480)
+      return _t('هذه الباقة لا تشمل منطقتك', 'This package does not cover your area');
     case 'in_person_place_required':
       return _t('اختر مكان اللقاء الحضوري: المركز أو المنزل', 'Choose where the in-person class happens: the centre or the home');
     case 'in_person_place_invalid':

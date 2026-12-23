@@ -430,7 +430,7 @@ class PackageCard extends StatelessWidget {
                 [
                   if (p.isLinked && (p.course?.name ?? '').isNotEmpty) p.course!.name,
                   ...packageSubjectParts(p),
-                  packageHowLabel(p),
+                  packageHowLabel(p, forStudent: true),
                   if (showTeacher && (p.teacher?.name ?? '').isNotEmpty) p.teacher!.name,
                 ].join(' · '),
                 maxLines: 2,
