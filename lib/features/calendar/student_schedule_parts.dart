@@ -153,17 +153,18 @@ class _NewButton extends StatelessWidget {
           borderRadius: shape,
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.xs, minWidth: AppTouch.min + AppSpace.xs),
+            // compact: a quiet pill, not a block (the hero's lower edge keeps its air)
+            constraints: const BoxConstraints(minHeight: AppTouch.min - AppSpace.xs, minWidth: AppTouch.min),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.xxs),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.add_rounded, size: AppIconSize.lg, color: ink),
-                const SizedBox(width: AppSpace.xs),
+                Icon(Icons.add_rounded, size: AppIconSize.md, color: ink),
+                const SizedBox(width: AppSpace.xxs),
                 Flexible(
                   child: Text('p5s_new_meeting'.tr,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                      style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
                 ),
               ]),
             ),

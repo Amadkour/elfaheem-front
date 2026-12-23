@@ -784,7 +784,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       joinLabel: live == null ? null : (live.isMeeting ? 'p5s_join_meeting' : 'p5s_join_class').tr,
       onJoin: live != null && calJoinable(live, now, liveKeys: keys) ? () => _join(live) : null,
       onNew: () => _add(),
-      menu: _MoreMenu(onRefresh: _refresh, onExport: _export, color: context.colors.onHero),
+      // the page header carries the reload (and pull to refresh): the hero's menu has none (owner 2026-12-23)
+      menu: _MoreMenu(onRefresh: null, onExport: _export, color: context.colors.onHero, round: true),
       tabs: !scheduleLinksOn
           ? null
           : T2bHeroPills(
@@ -925,9 +926,10 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           const SizedBox(height: AppSpace.xs),
           Wrap(alignment: WrapAlignment.center, spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
             if (_agendaDays < 56)
-              AppButton.ghost(
+              AppButton.tonal(
                 key: const ValueKey('cal.agenda.more'),
                 label: 'sc2_more_weeks'.tr,
+                icon: Icons.expand_more_rounded,
                 size: AppButtonSize.sm,
                 expand: false,
                 onPressed: () {
@@ -935,9 +937,10 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
                   _load();
                 },
               ),
-            AppButton.ghost(
+            AppButton.tonal(
               key: const ValueKey('cal.past.toggle'),
               label: 'p5s_past'.tr,
+              icon: Icons.history_rounded,
               size: AppButtonSize.sm,
               expand: false,
               onPressed: _togglePast,
@@ -2198,7 +2201,10 @@ class _TodayButton extends StatelessWidget {
 }
 
 class _MoreMenu extends StatelessWidget {
-  const _MoreMenu({required this.onRefresh, required this.onExport, this.color, this.links = true});
+  const _MoreMenu({required this.onRefresh, required this.onExport, this.color, this.links = true, this.round = false});
+
+  /// Drawn as a card-coloured circle beside the hero's "New meeting" pill (the pair reads as one set).
+  final bool round;
 
   /// Null: the entry is left out.
   final VoidCallback? onRefresh, onExport;
@@ -2215,7 +2221,7 @@ class _MoreMenu extends StatelessWidget {
     final menu = PopupMenuButton<String>(
       key: const ValueKey('cal.more'),
       tooltip: t('المزيد', 'More'),
-      icon: Icon(Icons.more_vert_rounded, color: color ?? c.textMedium),
+      icon: Icon(Icons.more_horiz_rounded, color: round ? appInk(context, c.primary) : (color ?? c.textMedium)),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
       onSelected: (v) {
         if (v == 'refresh') onRefresh?.call();
@@ -2252,6 +2258,17 @@ class _MoreMenu extends StatelessWidget {
       ],
     );
     // the reload is a visible button of its own, in the brand orange (D-2862); the menu keeps the rest
+    if (onRefresh == null && round) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(start: AppSpace.xs),
+        child: Material(
+          color: c.cardBg,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox.square(dimension: AppTouch.min - AppSpace.xs, child: Center(child: menu)),
+        ),
+      );
+    }
     if (onRefresh == null) return menu;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       AppRefreshAction(key: const ValueKey('cal.refresh'), onRefresh: () async => onRefresh!(), color: color == null ? null : refreshInk(context, onHero: true)),

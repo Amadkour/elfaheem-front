@@ -9,6 +9,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+
+/// Once the interests are set the "Build my path" card is gone; this quiet chip stays to edit them.
+class ExploreInterestsChip extends StatelessWidget {
+  const ExploreInterestsChip({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AppButton.tonal(
+          key: const ValueKey('explore.interests'),
+          label: t('اهتماماتي', 'My interests'),
+          icon: Icons.tune_rounded,
+          size: AppButtonSize.sm,
+          expand: false,
+          onPressed: onTap,
+        ),
+      );
+}
 
 class ExploreJourneyCta extends StatelessWidget {
   const ExploreJourneyCta({super.key, required this.onTap});
