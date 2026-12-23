@@ -563,7 +563,7 @@ String? teacherCourseRibbon(TeacherCourse c) => c.underReview
             ? null
             : 'status_draft'.tr;
 
-/// [c] as a cover of the library: a tap opens its panel, the ⋮ the old card's menu (each entry behind its switch).
+/// [c] as a cover of the library: a tap opens the course (X3), the ⋮ the old card's menu, whose first entry is the quick-look panel (each entry behind its switch).
 StudentShelfBook teacherCourseBook(BuildContext context, TeacherCourse c) {
   final ar = AppConfig.lang == 'ar';
   final a = _CourseActions(c);
@@ -577,7 +577,7 @@ StudentShelfBook teacherCourseBook(BuildContext context, TeacherCourse c) {
     kindAtFoot: true,
     kindLabel: c.type == 'live' ? 'cd_kind_live'.tr : 'cd_kind_recorded'.tr,
     imageUrl: c.imageUrl.isEmpty ? null : c.imageUrl,
-    onOpen: () => a.openPanel(context),
+    onOpen: () => openTeacherCoursePage(context, c),
     actions: a.menu(context),
   );
 }
@@ -636,6 +636,7 @@ class _CourseActions {
   }
 
   List<StudentShelfAction> menu(BuildContext context) => [
+        StudentShelfAction(icon: Icons.visibility_outlined, label: 'sr_quick_look'.tr, onSelected: () => openPanel(context)),
         if (!courseFeatureOff('teacher_courses.edit'))
           StudentShelfAction(icon: Icons.edit_outlined, label: 'edit'.tr, onSelected: () => _edit(context)),
         if (!courseFeatureOff('teacher_courses.publish'))

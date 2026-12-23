@@ -51,10 +51,8 @@ class _TeacherTransfersScreenState extends State<TeacherTransfersScreen> {
   @override
   void initState() {
     super.initState();
-    // Shared singleton provider: loads only if the dashboard hasn't already.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<TeacherTransfersProvider>().ensureLoaded();
-    });
+    // X11: a teacher no longer collects transfers (the server answers 403), so nothing loads here: the page is the
+    // seat requests alone.
   }
 
   /// An admin or a super admin is signed in (no auth provider above: a teacher's view).
@@ -68,6 +66,8 @@ class _TeacherTransfersScreenState extends State<TeacherTransfersScreen> {
 
   @override
   Widget build(BuildContext context) => _staff(context) ? const AdminTransferReview() : const _TransfersView();
+  // TODO(sr-profile): wrap the avatar and the name of _TransferCard.whoRow in StudentTap / openStudentProfile
+  // (features/profile/student_open.dart, X1) once that helper is merged; it is not on this branch yet.
 }
 
 /// How long a review takes: minutes, then hours, then days.
@@ -83,7 +83,12 @@ String reviewTimeText(int minutes) {
 }
 
 class _TransfersView extends StatefulWidget {
-  const _TransfersView();
+  /// X11: [showTransfers] stays false for every teacher (the transfers tab and its requests are the admin's page,
+  /// `AdminTransferReview`); the tab code below is kept for a later role that may collect transfers.
+  // ignore: unused_element_parameter
+  const _TransfersView({this.showTransfers = false});
+
+  final bool showTransfers;
 
   @override
   State<_TransfersView> createState() => _TransfersViewState();
@@ -124,7 +129,8 @@ class _TransfersViewState extends State<_TransfersView> {
     final p = context.watch<TeacherTransfersProvider>();
     final c = context.colors;
     final seats = _seats;
-    final tab = seats == null ? 0 : (_picked ? _tab : (seats.pending > 0 && p.hasLoaded && p.items.isEmpty ? 1 : 0));
+    final showTransfers = widget.showTransfers;
+    final tab = !showTransfers ? 1 : (seats == null ? 0 : (_picked ? _tab : (seats.pending > 0 && p.hasLoaded && p.items.isEmpty ? 1 : 0)));
 
     // Not loaded yet: loader, or error + retry if the first load failed.
     final failedFirstLoad =
@@ -137,14 +143,14 @@ class _TransfersViewState extends State<_TransfersView> {
       // T1 (Tea1Home?screen=transfers): the teacher hero with the two counts, the requests ride up over it
       child: T2HeroPage(
         pageKey: const ValueKey('transfer_requests'),
-        title: seats == null ? 'transfer_requests_title'.tr : 'enrollment_requests'.tr,
-        onRefresh: tab == 1 ? seats!.load : p.load,
+        title: !showTransfers ? 'sr_seat_requests'.tr : seats == null ? 'transfer_requests_title'.tr : 'enrollment_requests'.tr,
+        onRefresh: tab == 1 && seats != null ? seats.load : p.load,
         hero: AppHero(
-          title: seats == null ? 'transfer_requests_title'.tr : 'enrollment_requests'.tr,
+          title: !showTransfers ? 'sr_seat_requests'.tr : seats == null ? 'transfer_requests_title'.tr : 'enrollment_requests'.tr,
           subtitle: tab == 1 ? 'seat_inbox_sub'.tr : 't1_hm_transfers_sub'.tr,
           // one row of small tiles on a phone
           bottom: tab == 1
-              ? (seats!.data == null
+              ? (seats == null || seats.data == null
                   ? null
                   : T2bHeroFigures(stats: [AppHeroStat(value: appDigits('${seats.pending}'), label: 't1_hm_tr_waiting'.tr)]))
               : !p.hasLoaded ? null : T2bHeroFigures(stats: [
@@ -155,7 +161,7 @@ class _TransfersViewState extends State<_TransfersView> {
           ]),
         ),
         children: [
-          if (seats != null) ...[
+          if (showTransfers && seats != null) ...[
             AppTabs(
               key: const ValueKey('transfer_requests.parts'),
               expand: true,
@@ -171,7 +177,9 @@ class _TransfersViewState extends State<_TransfersView> {
             ),
             const SizedBox(height: AppSpace.md),
           ],
-          if (tab == 1)
+          if (tab == 1 && seats == null)
+            RequestStateView(icon: Icons.task_alt_rounded, message: 'no_pending_requests'.tr)
+          else if (tab == 1)
             SeatInboxSection(controller: seats!)
           else if (!p.hasLoaded && !failedFirstLoad)
             const AppListSkeleton(padding: EdgeInsets.zero)

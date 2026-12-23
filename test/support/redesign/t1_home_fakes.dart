@@ -157,7 +157,6 @@ Widget t1HomeBody(T1HomeState state, {bool ar = true, bool loading = false, Stri
     onOpenCourseId: (_) {},
     onNewCourse: () {},
     onOpenEarnings: () {},
-    onOpenTransfers: () {},
     onOpenMeetings: () {},
     onSetupProfile: () {},
     showFeeds: false,
