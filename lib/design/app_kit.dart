@@ -344,9 +344,13 @@ class AppCard extends StatelessWidget {
     this.tone,
     this.title,
     this.action,
+    this.radius,
   });
 
   final Widget child;
+
+  /// The corner radius; null: `AppRadius.cardFor` the screen width.
+  final double? radius;
 
   /// Null: `AppSpace.card` below 700 px, `AppSpace.cardWide` from it.
   final EdgeInsetsGeometry? padding;
@@ -391,7 +395,7 @@ class AppCard extends StatelessWidget {
     final c = context.colors;
     final kit = c.kit;
     final width = MediaQuery.sizeOf(context).width;
-    final r = AppRadius.cardFor(width);
+    final r = this.radius ?? AppRadius.cardFor(width);
     final radius = BorderRadius.circular(r);
     final tappable = onTap != null || onLongPress != null;
     final dark = variant == AppCardVariant.dark;

@@ -100,6 +100,10 @@ abstract final class AppRadius {
   /// A tile, a stat tile, a rule row.
   static const double tile = 18;
 
+  /// A box of the More page: just the corners broken (owner 2026-12-23), and its icon well inside it.
+  static const double moreBox = 8;
+  static const double moreWell = 6;
+
   /// A card from 700 px.
   static const double cardWide = 24;
 
