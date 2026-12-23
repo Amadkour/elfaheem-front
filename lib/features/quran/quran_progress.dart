@@ -186,7 +186,7 @@ class _QuranProgressPageState extends State<QuranProgressPage> {
     }
     return SdArea(area: AppArea.quran, child: BasePage(
       width: AppWidth.reading,
-      appBar: AppHeader(title: _title),
+      appBar: AppHeader(onRefresh: _load, title: _title),
       child: SafeArea(
         child: m == null || p == null
             ? (_loading ? const AppListSkeleton(items: 5) : AppErrorState(message: _error, onRetry: _load))

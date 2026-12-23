@@ -753,7 +753,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       useWebCard: true,
       width: AppWidth.content,
       enableFooterWidget: false,
-      appBar: isWide ? AppHeader(title: moreTilesOn ? 'more'.tr : 'account'.tr, showBack: Navigator.of(context).canPop()) : null,
+      appBar: isWide ? AppHeader(onRefresh: () async => _refresh(context), title: moreTilesOn ? 'more'.tr : 'account'.tr, showBack: Navigator.of(context).canPop()) : null,
       child: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -1091,7 +1091,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
       child: BasePage(
         key: const ValueKey('profile'),
         enableFooterWidget: false,
-        appBar: context.showSidebar ? AppHeader(title: 'stu_more_title'.tr, showBack: Navigator.of(context).canPop()) : null,
+        appBar: context.showSidebar ? AppHeader(onRefresh: () async => _refresh(context), title: 'stu_more_title'.tr, showBack: Navigator.of(context).canPop()) : null,
         child: StudentProfileView(
           hero: StudentProfileHero(name: p.name, username: p.username, role: appRoleLabel('student'), stats: stats, onEdit: editAccount),
           shortcuts: shortcuts,

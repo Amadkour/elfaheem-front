@@ -121,7 +121,7 @@ class _PointsWalletPageState extends State<PointsWalletPage> {
       area: AppArea.money,
       child: BasePage(
         key: const ValueKey(kPointsFeatureKey),
-        appBar: ScreenAppBar(title: 'sd_wallet_title'.tr),
+        appBar: ScreenAppBar(onRefresh: _load, title: 'sd_wallet_title'.tr),
         child: AppRefresh(
           onRefresh: _load,
           child: PointsWalletView(

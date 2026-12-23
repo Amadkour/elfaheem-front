@@ -147,7 +147,7 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
         key: const ValueKey('teacher_courses'),
         useWebCard: true,
         width: AppWidth.wide,
-        appBar: ScreenAppBar(title: 't1_cs_tab_courses'.tr, showBack: !kIsWeb),
+        appBar: ScreenAppBar(onRefresh: p.refresh, title: 't1_cs_tab_courses'.tr, showBack: !kIsWeb),
         // the panel's sheet sits where the button floats: no button while it is open
         floatingActionButton: ListenableBuilder(
           listenable: _panel,

@@ -59,7 +59,7 @@ class _ViewState extends State<_View> {
     ];
 
     return Scaffold(
-      appBar: AppHeader(title: 'certificate_requests'.tr),
+      appBar: AppHeader(onRefresh: p.load, title: 'certificate_requests'.tr),
       body: SafeArea(
         child: MasterDetailScaffold(
           controller: _panel,

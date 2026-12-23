@@ -189,7 +189,7 @@ class _State extends State<StudentAnalyticsProfileScreen> {
     final page = BasePage(
       key: const ValueKey('dl_profile'),
       width: AppWidth.content,
-      appBar: AppHeader(title: widget.teacherMode ? 'dl_profile_title'.tr : 'sc_an_profile_title'.tr),
+      appBar: AppHeader(onRefresh: _load, title: widget.teacherMode ? 'dl_profile_title'.tr : 'sc_an_profile_title'.tr),
       child: body,
     );
     // the student's own file is the "me" area; a teacher looking at a student keeps the teacher's accent

@@ -604,7 +604,7 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
   @override
   Widget build(BuildContext context) => BasePage(
         key: const ValueKey('exam.result'),
-        appBar: AppHeader(title: t('نتيجة الاختبار', 'Exam result'), actions: const [HelpInfoButton(pageId: 'exam.result')]),
+        appBar: AppHeader(onRefresh: _load, title: t('نتيجة الاختبار', 'Exam result'), actions: const [HelpInfoButton(pageId: 'exam.result')]),
         child: ExamResultBody(result: _result, examTitle: widget.examTitle, appeals: _appeals, onAppeal: _canAppeal ? _appeal : null,
             firstName: _firstName(context), onDone: () => Navigator.maybePop(context),
             imageLoader: _attemptId == 0 ? null : _image,

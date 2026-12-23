@@ -255,7 +255,7 @@ class _ExamResultsScreenState extends State<_ExamResultsPage> {
     return T2Scope(
       child: BasePage(
       key: const ValueKey('exam.results'),
-      appBar: AppHeader(title: t('النتائج', 'Results'), actions: [
+      appBar: AppHeader(onRefresh: _load, title: t('النتائج', 'Results'), actions: [
         ExamSettingsButton(onPressed: () async {
           if (await openExamLiveSettings(context, examId: widget.page.examId, title: widget.page.examTitle)) _load();
         }),
