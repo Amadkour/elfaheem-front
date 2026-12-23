@@ -467,7 +467,7 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
     ];
     return BasePage(
       key: const ValueKey(kParentPaymentsKey),
-      appBar: ScreenAppBar(title: 'pa_payments'.tr, actions: paBarTools(context)),
+      appBar: ScreenAppBar(title: 'pa_payments'.tr, actions: paBarTools(context), onRefresh: _load),
       child: off
           ? Center(child: AppEmpty(icon: Icons.lock_outline_rounded, title: 'pa_pay_off'.tr))
           : PaHeroPage(

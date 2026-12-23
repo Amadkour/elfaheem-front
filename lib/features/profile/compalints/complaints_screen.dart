@@ -241,7 +241,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
         p.complaints.where((cm) => _canSwipe(cm, staff, myId)).length;
 
     return AppAreaScope(area: AppArea.me, child: BasePage(key: const ValueKey('complaints'), useWebCard: true, width: AppWidth.content,
-      appBar: ScreenAppBar(title: 'complaints_and_support'.tr),
+      appBar: ScreenAppBar(title: 'complaints_and_support'.tr, onRefresh: () => p.loadComplaints(reset: true)),
       child: SdHeroColumn(
         title: 'complaints_and_support'.tr,
         subtitle: AppConfig.lang == 'ar' ? 'تابع شكاواك وطلبات الدعم وردود الفريق عليها' : 'Follow your complaints, support requests and the replies',
