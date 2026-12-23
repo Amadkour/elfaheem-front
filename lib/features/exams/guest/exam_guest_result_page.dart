@@ -41,13 +41,16 @@ String? examResultTokenFromRoute(String? name, {String? webFragment}) {
 
 /// What the public result call answered, as the page draws it.
 class GuestResult {
-  const GuestResult({required this.attemptId, required this.title, required this.result});
+  const GuestResult({required this.attemptId, required this.title, required this.result, this.guest = true});
+
+  /// false = the link of a student who has an account (back D-2895): the same page without the «ضيف مدعو» badge.
+  final bool guest;
   final int attemptId;
   final String title;
   final Map<String, dynamic> result;
 
   factory GuestResult.fromJson(Map<String, dynamic> j) =>
-      GuestResult(attemptId: asInt(j['attempt_id']), title: '${asMap(j['exam'])['title'] ?? ''}', result: asMap(j['result']));
+      GuestResult(attemptId: asInt(j['attempt_id']), title: '${asMap(j['exam'])['title'] ?? ''}', result: asMap(j['result']), guest: j['guest'] != false);
 }
 
 /// The guest page's two calls; both public (auth: false).
@@ -111,6 +114,7 @@ class _ExamGuestResultPageState extends State<ExamGuestResultPage> {
       error: _fatal,
       title: d?.title ?? '',
       result: d?.result,
+      guest: d?.guest ?? false,
       imageLoader: d == null ? null : (id) => _api.image(widget.token, d.attemptId, id),
     );
   }
@@ -119,8 +123,9 @@ class _ExamGuestResultPageState extends State<ExamGuestResultPage> {
 /// The page's frame: the platform's name as a quiet brand bar, an «ضيف مدعو» badge, then the loading list, the reason
 /// the link does not open, or the result. Plain values (pumped by the layout harness).
 class ExamGuestResultView extends StatelessWidget {
-  const ExamGuestResultView({super.key, required this.loading, this.error, this.title = '', this.result, this.imageLoader});
+  const ExamGuestResultView({super.key, required this.loading, this.error, this.title = '', this.result, this.imageLoader, this.guest = true});
   final bool loading;
+  final bool guest;
   final String? error;
   final String title;
   final Map<String, dynamic>? result;
@@ -147,7 +152,7 @@ class ExamGuestResultView extends StatelessWidget {
       backgroundColor: c.background,
       body: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const _BrandBar(),
+          _BrandBar(guest: guest),
           Expanded(child: body),
         ]),
       ),
@@ -157,7 +162,8 @@ class ExamGuestResultView extends StatelessWidget {
 
 /// The platform's identity at the top of a public page: its name (or the generic "Exam result") and the guest badge.
 class _BrandBar extends StatelessWidget {
-  const _BrandBar();
+  const _BrandBar({required this.guest});
+  final bool guest;
 
   @override
   Widget build(BuildContext context) {
@@ -176,8 +182,10 @@ class _BrandBar extends StatelessWidget {
               child: Text(name.isEmpty ? t('نتيجة الاختبار', 'Exam result') : name,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
             ),
-            const SizedBox(width: AppSpace.xs),
-            Flexible(child: AppStatusBadge(label: t('ضيف مدعو', 'Invited guest'), tone: AppTone.brand, dense: true)),
+            if (guest) ...[
+              const SizedBox(width: AppSpace.xs),
+              Flexible(child: AppStatusBadge(label: t('ضيف مدعو', 'Invited guest'), tone: AppTone.brand, dense: true)),
+            ],
           ]),
         );
       },
