@@ -79,3 +79,8 @@ String hoursText(int n, {String? lang}) => countText(
       en: '{n} hours',
       lang: lang,
     );
+
+/// "٠ طالب" · "طالب واحد" · "طالبان" · "٣ طلاب" · "١١ طالبًا" — a student count with its noun in the person's digits.
+String orgStudentsCountText(int n) => countText(n,
+    ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا',
+    en1: '1 student', en: '{n} students');

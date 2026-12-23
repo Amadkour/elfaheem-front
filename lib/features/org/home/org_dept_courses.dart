@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppEmpty, AppListSkeleton, AppRefresh, appInk;
@@ -129,7 +130,7 @@ class OrgDeptCoursesList extends StatelessWidget {
     final n = asInt(r['students']);
     return [
       teacher.isEmpty ? t('بلا مدرس بعد', 'No teacher yet') : teacher,
-      n == 1 ? t('طالب واحد', '1 student') : t('$n طالب', '$n students'),
+      orgStudentsCountText(n),
       if (r['is_published'] != true) t('مسودة', 'Draft'),
     ].join(' · ');
   }

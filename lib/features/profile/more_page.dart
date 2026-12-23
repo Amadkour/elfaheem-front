@@ -94,7 +94,7 @@ class MorePrimaryCard extends StatelessWidget {
     final m = meta;
     return Semantics(
       button: true,
-      label: [title, ?m].join('، '),
+      label: [title, ?m].join(AppConfig.lang == 'ar' ? '، ' : ', '),
       excludeSemantics: true,
       child: AppCard(
         highlight: true,

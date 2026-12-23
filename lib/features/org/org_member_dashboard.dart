@@ -1074,6 +1074,18 @@ class _OrgMemberDashboardScreenState extends State<OrgMemberDashboardScreen> {
     });
   }
 
+  Future<void> _refresh() {
+    final ctl = AppModeController.instance;
+    orgTodayEpoch.value++; // the older today agenda reloads too
+    final id = ctl.currentOrgId;
+    return Future.wait<void>([
+      MeHomeService.instance.refresh(),
+      ctl.refresh(),
+      // the journey only where it was shown (a student's)
+      if (id != null && OrgJourneyStore.instance.of(id) != null) OrgJourneyStore.instance.refresh(id),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ctl = AppModeController.instance;
@@ -1093,6 +1105,7 @@ class _OrgMemberDashboardScreenState extends State<OrgMemberDashboardScreen> {
               title: name.isEmpty ? t('مساحتي في المؤسسة', 'My organization') : name,
               subtitle: entry == null ? null : orgRolesLine(entry),
               icon: Icons.apartment_rounded,
+              onRefresh: _refresh,
               actions: [
                 const QuickMeetingIcon(),
                 if (ctl.currentOrgId != null)
@@ -1117,16 +1130,7 @@ class _OrgMemberDashboardScreenState extends State<OrgMemberDashboardScreen> {
         ),
         Expanded(
           child: AppRefresh(
-            onRefresh: () {
-              orgTodayEpoch.value++; // the older today agenda reloads too
-              final id = ctl.currentOrgId;
-              return Future.wait<void>([
-                MeHomeService.instance.refresh(),
-                ctl.refresh(),
-                // the journey only where it was shown (a student's)
-                if (id != null && OrgJourneyStore.instance.of(id) != null) OrgJourneyStore.instance.refresh(id),
-              ]);
-            },
+            onRefresh: _refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(top: AppSpace.xxs, bottom: AppSpace.xl),
