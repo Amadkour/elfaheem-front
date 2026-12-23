@@ -46,6 +46,7 @@ import '../../features/org/showcase/sc_wiring.dart' deferred as sc_wiring;
 import '../../features/org/org_inst_notify.dart' deferred as org_notify;
 import '../../features/org/org_institution_health.dart' deferred as org_health;
 import 'package:flutter_education_app/features/live/companion/companion_incoming.dart' show CompanionIncoming;
+import 'package:flutter_education_app/features/exams/grade_cam/link/gc_link_phone.dart' show GcLinkRouteEntry, gcLinkSwitchedOff;
 import 'package:flutter_education_app/features/live/live_room.dart' show LiveRoomRef, kLiveLobbyFeatureKey;
 import 'package:flutter_education_app/features/live/live_lobby_sheets.dart' show showLobbySheet;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show kPointsFeatureKey, pointsModuleFor;
@@ -207,6 +208,13 @@ class AppNavigator {
     switch (module) {
       case 'live_companion': // the phone's push: show whatever is pending now (D-520)
         await CompanionIncoming.instance.check();
+        return;
+      case 'grade_cam_link': // Grade Cam (D-2866): a computer of mine asks this phone for its camera → that session's camera
+      case 'grade_cam':
+        final cid = '${data['client_id'] ?? (data['data'] is Map ? (data['data'] as Map)['client_id'] : null) ?? ''}';
+        if (cid.isEmpty || gcLinkSwitchedOff) return;
+        await nav.push<void>(MaterialPageRoute<void>(
+            settings: RouteSettings(name: '/grade-cam/link/${Uri.encodeComponent(cid)}'), builder: (_) => GcLinkRouteEntry(clientId: cid)));
         return;
       case 'course':
         if (targetId != null) {
