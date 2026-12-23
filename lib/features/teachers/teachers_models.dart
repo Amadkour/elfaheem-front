@@ -14,6 +14,7 @@ import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseModel;
 import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageArea, PackageHubInfo, TeacherFromPrice, packageHubBody, packagesPhoneOff, teacherFromPrice;
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 import 'anon_reviews.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -1288,11 +1289,11 @@ class PackageEnrollResult {
 
 /// One roster row (GET /packages/{id}/enrollments).
 class PackageRosterRow {
-  const PackageRosterRow({required this.studentId, required this.name, this.avatarUrl, required this.status, this.position, this.joinedAt});
+  const PackageRosterRow({required this.studentId, required this.name, this.avatarUrl, required this.status, this.position, this.joinedAt, this.contact, this.place});
 
   /// The server nests the person: `{id, student: {user_id, name, avatar_url}, status, position, …}`
   /// (`package_service.py`); a flat row is still read for an older shape.
-  factory PackageRosterRow.fromJson(Map<String, dynamic> j) {
+  factory PackageRosterRow.fromJson(Map<String, dynamic> j, {String? place}) {
     final st = _map(j['student']);
     return PackageRosterRow(
       studentId: _int(st['user_id'] ?? st['id'] ?? j['student_id'] ?? j['user_id']),
@@ -1301,6 +1302,9 @@ class PackageRosterRow {
       status: _str(j['status']),
       position: _intOrNull(j['position']),
       joinedAt: teachersParseUtc(j['created_at'] ?? j['joined_at']),
+      // a home package's address, sent to the owner and admins only; none yet = the student has not entered it
+      contact: j['contact'] is Map ? SeatContact.fromJson(j['contact']) : null,
+      place: _strOrNull(j['place']) ?? place,
     );
   }
 
@@ -1310,11 +1314,16 @@ class PackageRosterRow {
   final String status;
   final int? position;
   final DateTime? joinedAt;
+
+  /// The home visit address (null = none sent) and the package's place (`center` | `home`; the roster answer's).
+  final SeatContact? contact;
+  final String? place;
 }
 
 List<PackageRosterRow> packageRosterFromJson(Object? raw) {
   final items = raw is Map ? raw['items'] : raw;
-  return [for (final m in _maps(items)) PackageRosterRow.fromJson(m)];
+  final place = raw is Map ? _strOrNull(raw['place']) : null;
+  return [for (final m in _maps(items)) PackageRosterRow.fromJson(m, place: place)];
 }
 
 /// A package payment that arrived with no seat to give, so the money goes back (GET /admin/packages/refunds-due;
