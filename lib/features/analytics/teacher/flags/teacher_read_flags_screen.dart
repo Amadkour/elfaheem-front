@@ -265,7 +265,6 @@ class _ViewState extends State<_View> {
       child: T2HeroPage(
         title: 't2_flags_title'.tr,
         onRefresh: p.load,
-        actions: [AppRefreshAction(onRefresh: p.load)],
         hero: AppHero(
           kicker: widget.courseTitle,
           title: 't2_flags_hero'.tr,

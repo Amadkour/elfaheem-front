@@ -122,7 +122,7 @@ class _CertIssueHistoryPageState extends State<CertIssueHistoryPage> {
     return T2Scope(
       child: Scaffold(
       backgroundColor: c.background,
-      appBar: AppHeader(title: 'ci_history'.tr, actions: [AppRefreshAction(onRefresh: _load)]),
+      appBar: AppHeader(title: 'ci_history'.tr, onRefresh: _load),
       body: ParentComponent(
         featureKey: kCertIssueFeature,
         child: SafeArea(

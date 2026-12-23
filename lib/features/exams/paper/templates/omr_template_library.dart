@@ -217,7 +217,7 @@ class _OmrTemplateLibraryPageState extends State<_OmrTemplateLibraryView> {
       key: const ValueKey(kOmrFeatureKey),
       appBar: ScreenAppBar(
         title: t('أنواع أوراق التظليل', 'Bubble sheet types'),
-        actions: [AppRefreshAction(onRefresh: _load)],
+        onRefresh: _load,
       ),
       child: AppRefresh(
         onRefresh: _load,

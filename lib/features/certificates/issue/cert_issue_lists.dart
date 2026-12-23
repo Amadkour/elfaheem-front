@@ -141,7 +141,7 @@ class _CertSavedListsPageState extends State<CertSavedListsPage> {
     }
     return Scaffold(
       backgroundColor: c.background,
-      appBar: AppHeader(title: 'ci_saved_lists'.tr, actions: [AppRefreshAction(onRefresh: _load)]),
+      appBar: AppHeader(title: 'ci_saved_lists'.tr, onRefresh: _load),
       body: ParentComponent(featureKey: kCertIssueFeature, child: SafeArea(child: body)),
     );
   }

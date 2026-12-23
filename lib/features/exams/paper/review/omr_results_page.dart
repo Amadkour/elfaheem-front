@@ -143,7 +143,6 @@ class _OmrResultsPageState extends State<_OmrResultsView> {
           onPressed: r == null || r.students.isEmpty ? null : _export,
           icon: const Icon(Icons.file_download_outlined),
         ),
-        AppRefreshAction(onRefresh: _load),
       ],
       kicker: t('نتائج الاختبار الورقي', 'Paper exam results'),
       title: name,

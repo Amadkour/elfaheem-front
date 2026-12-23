@@ -570,7 +570,6 @@ class _OmrReviewPageState extends State<_OmrReviewView> {
       barActions: [
         IconButton(key: const ValueKey('omr.changes'), tooltip: t('سجل التعديلات', 'Change history'), onPressed: _showChanges, icon: const Icon(Icons.history_rounded)),
         IconButton(key: const ValueKey('omr.toResults'), tooltip: t('النتائج', 'Results'), onPressed: _openResults, icon: const Icon(Icons.leaderboard_outlined)),
-        AppRefreshAction(onRefresh: () => _load()),
       ],
       title: t('مراجعة الأوراق الممسوحة', 'Review scanned papers'),
       subtitle: t('قرار واحد في كل مرة: المقصوص من الورقة، وما قُرئ، ثم اختيارك', 'One decision at a time: the crop, what was read, then your choice'),

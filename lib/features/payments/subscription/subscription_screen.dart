@@ -398,7 +398,8 @@ class _ViewState extends State<_View> {
         appBar: AppHeader(
           title: 'sub_title'.tr,
           showBack: Navigator.of(context).canPop(),
-          actions: [AppRefreshAction(onRefresh: p.load), const HelpInfoButton(pageId: 'account.subscription')],
+          onRefresh: p.load,
+          actions: [const HelpInfoButton(pageId: 'account.subscription')],
         ),
         // redesign S-D (Stu2Money `screen=subscribe`): the money hero, the plans or the request's state in one card
         // riding up over it

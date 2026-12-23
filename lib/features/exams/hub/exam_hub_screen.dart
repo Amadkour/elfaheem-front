@@ -427,6 +427,7 @@ class _ExamHubScreenState extends State<_ExamHubPage> {
         enableFooterWidget: false,
         appBar: AppHeader(
           title: t('الاختبارات', 'Exams'),
+          onRefresh: _load,
           actions: [
             if (!wide && canGrade)
               ChromeIconButton(
@@ -434,7 +435,6 @@ class _ExamHubScreenState extends State<_ExamHubPage> {
             if (!wide && canReview)
               ChromeIconButton(
                   key: const ValueKey('exam.hub.start_revision'), icon: Icons.compare_arrows_rounded, label: t('مراجعة الدرجات', 'Review grades'), onTap: review),
-            AppRefreshAction(onRefresh: _load),
           ],
         ),
         child: ExamHubBody(
