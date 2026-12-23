@@ -32207,6 +32207,8 @@
   "r2_seat_open_maps": {"en": "Open in maps", "ar": "فتح في الخرائط"},
   "r2_seat_cant_open": {"en": "Could not open it on this device", "ar": "تعذّر فتحه على هذا الجهاز"},
   "r2_today_label": {"en": "Today's appointments", "ar": "مواعيد اليوم"},
+  "th_rating_of_scale": {"en": "{n} out of 5", "ar": "{n} من ٥"},
+  "th_rating_none": {"en": "No ratings yet", "ar": "لا تقييم بعد"},
   "r2_today_span": {"en": "From {a} to {b}", "ar": "من {a} إلى {b}"},
   "r2_today_none": {"en": "No appointments today", "ar": "لا مواعيد اليوم"},
   "r2_coming_up": {"en": "Coming up", "ar": "القادم"},

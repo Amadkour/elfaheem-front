@@ -84,7 +84,7 @@ class T1HomeHero extends StatelessWidget {
       });
 }
 
-/// The figures: four across from 360 px (and on wide screens), else two by two.
+/// The figures: four across on wide screens, else two by two (a label and a figure on two lines each).
 class _Figures extends StatelessWidget {
   const _Figures({required this.stats, required this.wide});
   final List<Widget> stats;
@@ -92,27 +92,35 @@ class _Figures extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final oneRow = wide || box.maxWidth >= 300 || stats.length == 1;
-        Widget row(List<Widget> xs) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var i = 0; i < xs.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), Expanded(child: xs[i])],
-            ]);
-        if (oneRow) return row(stats);
+        final oneRow = wide || stats.length == 1;
+        // wide: the figure cards stand at their own heights; phone: two-line tiles, each pair at one height
+        Widget row(List<Widget> xs, {required bool same}) {
+          final r = Row(crossAxisAlignment: same ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, children: [
+            for (var i = 0; i < xs.length; i++) ...[if (i > 0) const SizedBox(width: AppSpace.xs), Expanded(child: xs[i])],
+          ]);
+          return same ? IntrinsicHeight(child: r) : r;
+        }
+        if (oneRow) return row(stats, same: false);
         return Column(mainAxisSize: MainAxisSize.min, children: [
           for (var r = 0; r < stats.length; r += 2) ...[
             if (r > 0) const SizedBox(height: AppSpace.xs),
-            row([stats[r], if (r + 1 < stats.length) stats[r + 1] else const SizedBox.shrink()]),
+            row([stats[r], if (r + 1 < stats.length) stats[r + 1] else const SizedBox.shrink()], same: true),
           ],
         ]);
       });
 }
 
-/// One figure on the hero (Tea1Home): a glass tile, the value rolls in (M10), the label under it on one line that
-/// shrinks to fit (a 390 px phone shows four across); [sub], an optional third line ("9:00 – 4:30"), fits the same way.
+/// One figure on the hero (Tea1Home), always two lines so the four tiles stand at one height: line 1 is the label with
+/// its [lead] at the end (stars, a count chip); line 2 is the figure ([value], rolling in, M10, with a small [unit]) or,
+/// instead, a one-line [detail] ("4.6 of 5", "from 9:00 to 1:00"). Both lines shrink to fit.
 class T1Figure extends StatelessWidget {
-  const T1Figure({super.key, required this.value, required this.label, this.sub, this.onTap, this.a11y});
+  const T1Figure({super.key, this.value, this.unit, this.detail, required this.label, this.lead, this.onTap, this.a11y}) : assert(value != null || detail != null);
 
-  final String value, label;
-  final String? sub;
+  final String? value, unit, detail;
+  final String label;
+
+  /// Line 1, after the label: the stars, a count.
+  final Widget? lead;
   final VoidCallback? onTap;
 
   /// What a screen reader says instead of the parts (null = the parts as they read).
@@ -122,23 +130,31 @@ class T1Figure extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(AppRadius.tile);
+    final figure = AppType.figure(context).copyWith(color: c.onHero);
+    final second = detail != null
+        ? Text(detail!, maxLines: 1, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600))
+        : Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            AppOdometer(value!, memoryKey: 't1home:$label', style: figure),
+            if (unit != null && unit!.isNotEmpty) ...[
+              const SizedBox(width: AppSpace.xxs),
+              Text(unit!, maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHeroMuted)),
+            ],
+          ]);
     final tile = Container(
       constraints: const BoxConstraints(minHeight: AppTouch.min + AppSpace.md),
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm, horizontal: AppSpace.sm),
       decoration: BoxDecoration(
         color: c.heroGlass,
         borderRadius: radius,
         border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: AppOdometer(value, memoryKey: 't1home:$label', style: AppType.figure(context).copyWith(color: c.onHero)),
-        ),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(label, maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHeroMuted)))),
+          if (lead != null) ...[const SizedBox(width: AppSpace.xs), Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: lead!))],
+        ]),
         const SizedBox(height: AppSpace.xxs),
-        FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHeroMuted))),
-        if (sub != null && sub!.isNotEmpty)
-          FittedBox(fit: BoxFit.scaleDown, child: Text(sub!, maxLines: 1, style: AppType.meta(context).copyWith(color: c.onHeroMuted))),
+        Align(alignment: AlignmentDirectional.centerStart, child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: second)),
       ]),
     );
     final Widget out = onTap == null ? tile : Material(type: MaterialType.transparency, child: InkWell(borderRadius: radius, onTap: onTap, child: tile));
