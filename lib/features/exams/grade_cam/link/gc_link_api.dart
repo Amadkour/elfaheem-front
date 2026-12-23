@@ -124,8 +124,8 @@ class GcLinkStates {
     if (peer is Map && self != null) {
       final other = gcLinkDeviceOf(peer['device']) ?? (self == GcLinkDevice.web ? GcLinkDevice.phone : GcLinkDevice.web);
       final st = peer['state'];
-      final p = st == null ? const GcPeer(GcLinkState.waiting) : GcPeer(gcLinkStateOf(st));
-      final me = GcPeer(gcLinkStateOf(body['state']));
+      final p = st == null ? const GcPeer(GcLinkState.waiting) : GcPeer(gcLinkStateOf(st), tab: peer['tab']?.toString());
+      final me = GcPeer(gcLinkStateOf(body['state']), tab: body['tab']?.toString());
       return GcLinkStates(
         web: other == GcLinkDevice.web ? p : me,
         phone: other == GcLinkDevice.phone ? p : me,
@@ -138,7 +138,13 @@ class GcLinkStates {
       if (m[k] is Map) m = m[k] as Map;
     }
     final unknown = body['unknown'] == true || '${body['state']}' == 'unknown' || m['unknown'] == true;
-    return GcLinkStates(web: GcPeer.parse(m['web']), phone: GcPeer.parse(m['phone']), unknown: unknown);
+    // GET …/link: `{web, phone, web_tab, phone_tab}`
+    GcPeer? withTab(GcPeer? p, Object? t) => p == null || p.tab != null || t == null ? p : GcPeer(p.state, at: p.at, tab: '$t');
+    return GcLinkStates(
+      web: withTab(GcPeer.parse(m['web']), m['web_tab']),
+      phone: withTab(GcPeer.parse(m['phone']), m['phone_tab']),
+      unknown: unknown,
+    );
   }
 }
 
@@ -262,9 +268,13 @@ bool gcLinkStillOpen(GcRemoteSession s, DateTime nowUtc) {
 
 /// The server's answer to one cover.
 class GcCoverAck {
-  const GcCoverAck({required this.version, this.coversCount, this.rev});
+  const GcCoverAck({required this.version, this.coversCount, this.rev, this.applied});
   final int version;
   final int? coversCount;
+
+  /// False: the server did not take this write (it keeps another device's edit, or a tombstone refused it); null from
+  /// a server that does not say.
+  final bool? applied;
 
   /// The rev the server keeps (higher than ours: a newer fix from the other device won).
   final int? rev;
@@ -275,6 +285,7 @@ class GcCoverAck {
       version: (m['version'] as num?)?.toInt() ?? 0,
       coversCount: (m['covers_count'] as num?)?.toInt(),
       rev: (m['cover_rev'] as num?)?.toInt(),
+      applied: m['applied'] is bool ? m['applied'] as bool : null,
     );
   }
 }
@@ -286,7 +297,8 @@ abstract class GcLinkApi {
   Future<GcRemoteSession> fetch(String clientId);
   Future<GcCoverAck> upsertCover(String clientId, Map<String, dynamic> cover, List<Map<String, dynamic>> audit);
   Future<GcCoverAck> deleteCover(String clientId, String coverId, int rev);
-  Future<GcLinkStates> setLink(String clientId, GcLinkDevice device, GcLinkState state, {String? tab});
+  /// [askAgain]: the web asks the phone once more although its state stays `waiting` (the server pushes again).
+  Future<GcLinkStates> setLink(String clientId, GcLinkDevice device, GcLinkState state, {String? tab, bool askAgain = false});
 
   /// The person's sessions that are linked (newest first); empty when the server does not say.
   Future<List<GcRemoteSession>> linkedSessions();
@@ -333,8 +345,9 @@ class GcHttpLinkApi implements GcLinkApi {
       () async => GcCoverAck.parse(await _api.delete('${_path(clientId)}/covers/${Uri.encodeComponent(coverId)}', queryParams: {'rev': rev})));
 
   @override
-  Future<GcLinkStates> setLink(String clientId, GcLinkDevice device, GcLinkState state, {String? tab}) => _call(() async =>
-      GcLinkStates.parse(await _api.post('${_path(clientId)}/link', body: {'device': device.name, 'state': state.name, 'tab': ?tab})));
+  Future<GcLinkStates> setLink(String clientId, GcLinkDevice device, GcLinkState state, {String? tab, bool askAgain = false}) =>
+      _call(() async => GcLinkStates.parse(await _api.post('${_path(clientId)}/link',
+          body: {'device': device.name, 'state': state.name, 'tab': ?tab, if (askAgain) 'ask_again': true})));
 
   @override
   Future<List<GcRemoteSession>> linkedSessions() => _call(() async {
