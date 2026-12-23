@@ -1,7 +1,7 @@
 {
  "_source": {
   "route": "GET /api/v1/me/journey",
-  "uid": 3
+  "uid": 6
  },
  "payload": {
   "journey": {
@@ -13,12 +13,12 @@
     "name_en": "Python"
    },
    "next": {
-    "id": 3,
-    "name_ar": "Py3",
-    "name_en": "Py3",
+    "id": 2,
+    "name_ar": "Py2",
+    "name_en": "Py2",
     "image_url": null,
     "type": "recorded",
-    "level": "advanced",
+    "level": "intermediate",
     "tags": [],
     "category": {
      "id": 3,
@@ -40,7 +40,7 @@
     "progress": 0.0,
     "kind": "start"
    },
-   "done": 2,
+   "done": 1,
    "total": 3,
    "steps": [
     {
@@ -98,9 +98,9 @@
      "final_price": 0.0,
      "price": 0.0,
      "currency": "EGP",
-     "state": "completed",
-     "progress": 100.0,
-     "current": false
+     "state": "not_started",
+     "progress": 0.0,
+     "current": true
     },
     {
      "id": 3,
@@ -128,7 +128,7 @@
      "currency": "EGP",
      "state": "not_started",
      "progress": 0.0,
-     "current": true
+     "current": false
     }
    ]
   }

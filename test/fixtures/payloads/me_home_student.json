@@ -1,11 +1,11 @@
 {
  "_source": {
-  "route": "GET /api/v1/me/home",
+  "route": "GET /api/v1/me/home?scope=org&org_id=1",
   "uid": 4
  },
  "payload": {
-  "now": "2026-10-29T15:10:33.411333",
-  "today_date": "2026-10-29",
+  "now": "2026-12-23T07:19:40.670743",
+  "today_date": "2026-12-23",
   "timezone": "Africa/Cairo",
   "role": "student",
   "today": [
@@ -14,8 +14,8 @@
     "source": "course_session",
     "title": "L2",
     "subtitle": "رياضيات",
-    "starts_at": "2026-10-29T09:00:00",
-    "ends_at": "2026-10-29T10:00:00",
+    "starts_at": "2026-12-23T10:00:00",
+    "ends_at": "2026-12-23T11:00:00",
     "org_id": null,
     "org": null,
     "color": null,
@@ -25,7 +25,8 @@
     "meeting_id": null,
     "kind": "lecture",
     "my_status": null,
-    "change_id": null
+    "change_id": null,
+    "title_auto": false
    }
   ],
   "upcoming": [
@@ -34,8 +35,8 @@
     "source": "course_session",
     "title": "L3",
     "subtitle": "رياضيات",
-    "starts_at": "2026-11-01T07:00:00",
-    "ends_at": "2026-11-01T08:00:00",
+    "starts_at": "2026-12-26T08:00:00",
+    "ends_at": "2026-12-26T09:00:00",
     "org_id": null,
     "org": null,
     "color": null,
@@ -45,7 +46,8 @@
     "meeting_id": null,
     "kind": "lecture",
     "my_status": null,
-    "change_id": null
+    "change_id": null,
+    "title_auto": false
    }
   ],
   "attention": {
@@ -64,7 +66,15 @@
     "org.academics",
     "org.timetable",
     "org.services",
-    "org.settings"
+    "org.settings",
+    "teacher.todo",
+    "chat",
+    "admin.users",
+    "org_onboarding",
+    "rewards",
+    "admin.approvals",
+    "admin.learning",
+    "exams"
    ]
   },
   "inbox_preview": [],
@@ -99,6 +109,7 @@
       "contact_email": null,
       "contact_phone": null,
       "address": null,
+      "gov_org": false,
       "review_note": null
      },
      "roles": [
@@ -130,13 +141,7 @@
       "total": 0
      },
      "news": 0,
-     "requests_in_progress": 0,
-     "advising": {
-      "hub": true,
-      "unread": 1,
-      "appointments_today": 0,
-      "surveys_pending": 0
-     }
+     "requests_in_progress": 0
     }
    ],
    "has_live_membership": true,
@@ -144,10 +149,14 @@
    "suggested_mode": "organization",
    "independent_courses": 0,
    "pending_total": 0,
-   "now": "2026-10-29T15:10:33.809448"
+   "now": "2026-12-23T07:19:40.768654"
   },
   "orgs_enabled": true,
+  "scope": "org",
   "live_now": [],
+  "onboarding": [],
+  "asks": [],
+  "my_status": [],
   "courses_progress": [
    {
     "course_id": 1,
@@ -156,16 +165,68 @@
     "image_url": null,
     "progress": 40.0,
     "plan": null,
+    "program_kind": "course",
     "expires_at": null,
+    "access": {
+     "has_access": true,
+     "reason": "enrolled",
+     "course_id": 1,
+     "source": "direct",
+     "subscription_id": 1,
+     "payment_id": 1,
+     "plan": null,
+     "starts_at": "2026-12-23T07:19:37.222998",
+     "expires_at": null,
+     "days_left": null,
+     "status": "active",
+     "flags": []
+    },
     "next_lecture": {
-     "id": 4,
-     "name": "L3",
-     "scheduled_at": "2026-11-01T07:00:00",
+     "id": 3,
+     "name": "L2",
+     "title_auto": false,
+     "scheduled_at": "2026-12-23T10:00:00",
      "duration_minutes": 60,
      "track": "lecture"
     }
    }
   ],
-  "study_prompt": false
+  "journey": null,
+  "road_suggest": null,
+  "journey_hint": "pick_interests",
+  "study_prompt": false,
+  "champion": null,
+  "library": [],
+  "store_books": [],
+  "library_saved": [],
+  "reminder": null,
+  "planner": {
+   "daily_minutes": null,
+   "games_minutes_today": 0,
+   "courses": [
+    {
+     "id": 1,
+     "title": "رياضيات",
+     "title_en": "Maths",
+     "remaining": [
+      {
+       "id": 1,
+       "title": "L0",
+       "minutes": 60
+      }
+     ]
+    }
+   ],
+   "exams": [
+    {
+     "id": 2,
+     "title": "Midterm",
+     "start": "2026-12-25T07:19:34.516252",
+     "minutes": 60,
+     "course_id": 1,
+     "gate_lesson_id": null
+    }
+   ]
+  }
  }
 }
