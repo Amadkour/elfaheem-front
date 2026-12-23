@@ -73,6 +73,9 @@ class GcLinkSync extends ChangeNotifier {
   final Map<String, String> _sent = {};
   final Set<String> _onServer = {};
   int _auditMark = 0;
+
+  /// The highest version an ack named (a read that started before it may not hold that write yet).
+  int _ackVersion = 0;
   bool _applying = false, _started = false, _disposed = false;
   bool _reading = false, _readAgain = false;
 
@@ -141,11 +144,14 @@ class GcLinkSync extends ChangeNotifier {
     } else {
       _onServer.add(op.coverId);
     }
+    _ackVersion = math.max(_ackVersion, ack.version);
     final gap = ack.version > serverVersion + 1;
     final lost = ack.rev != null && ack.rev! > op.rev; // the server kept a newer fix from the other device
+    // not applied: the server keeps another device's edit or a tombstone, and the next read brings it here
+    final refused = ack.applied == false;
     if (ack.version > serverVersion && !gap) serverVersion = ack.version;
     _saveMeta();
-    if (gap || lost) unawaited(refresh());
+    if (gap || lost || refused) unawaited(refresh());
     if (!_disposed) notifyListeners();
   }
 
@@ -167,9 +173,14 @@ class GcLinkSync extends ChangeNotifier {
     }
     _reading = true;
     try {
+      final ackBefore = _ackVersion;
       final r = await api.fetch(session.id);
       readFailed = false;
-      apply(r);
+      // an ack landed while this read was on its way and the reply is older than it: the reply may lack that cover,
+      // so it removes nothing, and one more read follows
+      final stale = _ackVersion > ackBefore && r.version < _ackVersion;
+      if (stale) _readAgain = true;
+      apply(r, removals: !stale);
     } catch (e) {
       final f = gcLinkFailureOf(e);
       if (f == GcLinkFailure.offline) {
@@ -189,8 +200,9 @@ class GcLinkSync extends ChangeNotifier {
 
   /// Lays [r] over the session: a cover with a change still queued here keeps ours (the server decides by rev when
   /// it arrives); any other cover takes the server's when its rev is not lower than ours; a cover the server dropped
-  /// (known there before, gone now) is removed.
-  void apply(GcRemoteSession r) {
+  /// (known there before, gone now) is removed, unless [removals] is false (a reply older than this device's last
+  /// ack).
+  void apply(GcRemoteSession r, {bool removals = true}) {
     if (_disposed) return;
     _applying = true;
     final now = DateTime.now().toUtc();
@@ -225,7 +237,7 @@ class GcLinkSync extends ChangeNotifier {
         }
         _sent[id] = gcCoverSignature(session.coverById(id)!);
       }
-      for (final c in [...session.covers]) {
+      for (final c in [if (removals) ...session.covers]) {
         if (remoteIds.contains(c.id) || outbox.has(c.id) || !_onServer.contains(c.id)) continue;
         session.removeRemoteCover(c.id);
         _sent.remove(c.id);
@@ -256,6 +268,53 @@ class GcLinkSync extends ChangeNotifier {
     session.removeListener(_diff);
     outbox.dispose();
     super.dispose();
+  }
+}
+
+/// Syncs whose page closed with changes still unsent: they keep trying (again on each return of the network) until the
+/// server has everything. Reopening that session takes its sync back ([take]) rather than building a second one on
+/// the same outbox and memory, which would overwrite each other.
+class GcLinkDrains {
+  GcLinkDrains._();
+
+  static final Map<String, VoidCallback> _stops = {};
+  static final Map<String, GcLinkSync> _syncs = {};
+
+  /// Whether a sync for [clientId] is still draining.
+  static bool has(String clientId) => _syncs.containsKey(clientId);
+
+  /// Keeps [s] sending; it is disposed once its outbox is empty or the server refused.
+  static void add(GcLinkSync s, ValueListenable<bool> online) {
+    final id = s.session.id;
+    _stops[id]?.call();
+    late final VoidCallback done;
+    void back() {
+      if (online.value) s.outbox.retryNow();
+    }
+
+    void stop() {
+      online.removeListener(back);
+      s.removeListener(done);
+      _stops.remove(id);
+      _syncs.remove(id);
+    }
+
+    done = () {
+      if (s.outbox.pending > 0 && s.failure == null) return;
+      stop();
+      s.dispose();
+    };
+    _stops[id] = stop;
+    _syncs[id] = s;
+    online.addListener(back);
+    s.addListener(done);
+  }
+
+  /// The draining sync of [clientId], no longer draining (the caller owns it again); null when there is none.
+  static GcLinkSync? take(String clientId) {
+    final s = _syncs[clientId];
+    _stops[clientId]?.call();
+    return s;
   }
 }
 
@@ -342,6 +401,10 @@ class GcLinkPresence extends ChangeNotifier {
 
   /// The last send was the web asking the phone: its reply says whether a push went out.
   bool _askedPush = false;
+
+  /// The last send asks the phone once more (`ask_again`): the state stays `waiting`, so the phone never reads the
+  /// web as gone.
+  bool _askAgain = false;
   DateTime _lastActivity = DateTime.now();
   bool _disposed = false;
 
@@ -372,12 +435,7 @@ class GcLinkPresence extends ChangeNotifier {
       _beat ??= Timer.periodic(beatEvery, (_) => _onBeat());
     }
     final asking = device == GcLinkDevice.web && s == GcLinkState.waiting && (again || was != GcLinkState.waiting);
-    if (asking && was == GcLinkState.waiting) {
-      // the server pushes on the change to `waiting` only: step through `closed` to ask once more
-      try {
-        await api.setLink(clientId, device, GcLinkState.closed, tab: tab);
-      } catch (_) {}
-    }
+    _askAgain = asking && was == GcLinkState.waiting;
     _askedPush = asking;
     if (asking) {
       qrPrimary = false;
@@ -399,9 +457,17 @@ class GcLinkPresence extends ChangeNotifier {
 
   Future<void> _send() async {
     try {
-      final asked = _askedPush;
+      final asked = _askedPush, again = _askAgain;
       _askedPush = false;
-      final st = await api.setLink(clientId, device, mine, tab: tab);
+      _askAgain = false;
+      var st = await api.setLink(clientId, device, mine, tab: tab, askAgain: again);
+      if (again && st.pushed != true && !_disposed && mine == GcLinkState.waiting && !_peerThere(st)) {
+        // a server that ignores `ask_again` pushes only on the change to `waiting`: step through `closed` once
+        try {
+          await api.setLink(clientId, device, GcLinkState.closed, tab: tab);
+          st = await api.setLink(clientId, device, mine, tab: tab);
+        } catch (_) {}
+      }
       sendFailed = false;
       _absorb(st);
       if (asked && st.pushed == false && peer != GcLinkState.open && peer != GcLinkState.scanning) {
@@ -419,6 +485,11 @@ class GcLinkPresence extends ChangeNotifier {
       }
     }
     if (!_disposed) notifyListeners();
+  }
+
+  bool _peerThere(GcLinkStates st) {
+    final s = (device == GcLinkDevice.web ? st.phone : st.web)?.state;
+    return s == GcLinkState.open || s == GcLinkState.scanning;
   }
 
   void _onBeat() {
@@ -453,7 +524,9 @@ class GcLinkPresence extends ChangeNotifier {
       return;
     }
     unknown = false;
-    if (s == GcLinkState.open || s == GcLinkState.scanning) {
+    // the web never says `open`: on the phone its `waiting` (the page is up, asking) is the web being there, so a
+    // later `closed` is the web ending the session
+    if (s == GcLinkState.open || s == GcLinkState.scanning || (device == GcLinkDevice.phone && s == GcLinkState.waiting)) {
       _peerWasThere = true;
       qrPrimary = false;
       _answer?.cancel();

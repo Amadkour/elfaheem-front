@@ -124,9 +124,6 @@ class GcLinkPhonePage extends StatefulWidget {
   State<GcLinkPhonePage> createState() => _GcLinkPhonePageState();
 }
 
-/// Syncs whose page closed with changes still unsent: they keep trying until the server has everything.
-final Set<GcLinkSync> _draining = {};
-
 class _GcLinkPhonePageState extends State<GcLinkPhonePage> {
   late final GradeCamDeps _deps = widget.deps ?? GradeCamDeps();
   late final GcLinkApi _api = widget.api ?? GcHttpLinkApi();
@@ -151,8 +148,10 @@ class _GcLinkPhonePageState extends State<GcLinkPhonePage> {
       if (remote.setup == null) throw const GcLinkError(GcLinkFailure.notFound);
       if (!mounted) return;
       final user = _deps.user(context);
+      // the page was closed with covers still unsent: that sync (its session, outbox and memory) carries on here
+      final drained = GcLinkDrains.take(widget.clientId);
       final repo = await _deps.repo();
-      var s = await repo.open(widget.clientId);
+      var s = drained?.session ?? await repo.open(widget.clientId);
       if (s == null) {
         final covers = [for (final w in remote.covers) if (!w.deleted) w.cover];
         var next = 1;
@@ -175,8 +174,15 @@ class _GcLinkPhonePageState extends State<GcLinkPhonePage> {
       }
       s.actor = user;
       s.linked = true;
-      final sync = GcLinkSync(session: s, api: _api, kv: widget.kv ?? PrefsGcLinkKv());
-      await sync.start(remote: remote);
+      final GcLinkSync sync;
+      if (drained != null) {
+        sync = drained;
+        sync.apply(remote);
+        sync.outbox.retryNow();
+      } else {
+        sync = GcLinkSync(session: s, api: _api, kv: widget.kv ?? PrefsGcLinkKv());
+        await sync.start(remote: remote);
+      }
       final presence = GcLinkPresence(api: _api, clientId: widget.clientId, device: GcLinkDevice.phone);
       final hub = GcLinkHub(sync: sync, presence: presence, online: AppConnectivity.instance.online)..start();
       if (!mounted) {
@@ -223,29 +229,10 @@ class _GcLinkPhonePageState extends State<GcLinkPhonePage> {
       if (s.outbox.pending == 0 || s.failure != null) {
         s.dispose();
       } else {
-        _drain(s);
+        GcLinkDrains.add(s, AppConnectivity.instance.online);
       }
     }
     super.dispose();
-  }
-
-  void _drain(GcLinkSync s) {
-    _draining.add(s);
-    final online = AppConnectivity.instance.online;
-    void back() {
-      if (online.value) s.outbox.retryNow();
-    }
-
-    void done() {
-      if (s.outbox.pending > 0 && s.failure == null) return;
-      online.removeListener(back);
-      s.removeListener(done);
-      _draining.remove(s);
-      s.dispose();
-    }
-
-    online.addListener(back);
-    s.addListener(done);
   }
 
   void _onRunning(bool running) {

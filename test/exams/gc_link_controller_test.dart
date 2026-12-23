@@ -1,6 +1,8 @@
 // Grade Cam phone link (D-2866): the outbox, the cover sync between two devices and the link state, over a fake server
 // that keeps covers by rev the way features/exams/api/grade_cam_router.py does (D-2881).
 
+import 'dart:async';
+
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +37,12 @@ class FakeServer implements GcLinkApi {
   final List<(GcLinkDevice, GcLinkState, String?)> links = [];
   Map<String, dynamic> linkReply = const {};
 
+  /// Which link calls carried `ask_again`, in order.
+  final List<bool> askAgains = [];
+
+  /// While set, a read answers what the server held when it was asked, once this completes (a slow read).
+  Completer<void>? holdFetch;
+
   void _maybeFail([String? code]) {
     final st = failAlways ?? (failNext.isEmpty ? null : failNext.removeAt(0));
     if (st == null) return;
@@ -67,29 +75,36 @@ class FakeServer implements GcLinkApi {
   }
 
   @override
-  Future<GcRemoteSession> fetch(String clientId) => _wrap(() {
-        fetches++;
-        return GcRemoteSession.parse({
-          'client_id': clientId,
-          'mode': 'entry',
-          'title': 'Math',
-          'setup': {..._setup.toJson(), 'linked': true},
-          'covers': [for (final c in covers.values) c],
-          'version': version,
-        });
+  Future<GcRemoteSession> fetch(String clientId) async {
+    final snap = [for (final c in covers.values) Map.of(c)];
+    final v = version;
+    final hold = holdFetch;
+    if (hold != null) await hold.future;
+    return _wrap(() {
+      fetches++;
+      return GcRemoteSession.parse({
+        'client_id': clientId,
+        'mode': 'entry',
+        'title': 'Math',
+        'setup': {..._setup.toJson(), 'linked': true},
+        'covers': snap,
+        'version': v,
       });
+    });
+  }
 
   @override
   Future<GcCoverAck> upsertCover(String clientId, Map<String, dynamic> cover, List<Map<String, dynamic>> audit) => _wrap(() {
         posts++;
         final id = cover['id'] as String;
         final stored = covers[id];
-        if (stored != null && (stored['rev'] as int) > (cover['rev'] as int)) {
-          return GcCoverAck(version: version, rev: stored['rev'] as int);
+        // only a strictly higher rev applies; a repeat, an equal rev or a tombstone answers `applied: false`
+        if (stored != null && ((stored['rev'] as int) > (cover['rev'] as int) || (stored['rev'] == cover['rev'] && stored['deleted'] == true))) {
+          return GcCoverAck(version: version, rev: stored['rev'] as int, applied: false);
         }
         covers[id] = Map.of(cover);
         version++;
-        return GcCoverAck(version: version, rev: cover['rev'] as int, coversCount: covers.length);
+        return GcCoverAck(version: version, rev: cover['rev'] as int, coversCount: covers.length, applied: true);
       });
 
   @override
@@ -102,8 +117,9 @@ class FakeServer implements GcLinkApi {
       });
 
   @override
-  Future<GcLinkStates> setLink(String clientId, GcLinkDevice device, GcLinkState state, {String? tab}) => _wrap(() {
+  Future<GcLinkStates> setLink(String clientId, GcLinkDevice device, GcLinkState state, {String? tab, bool askAgain = false}) => _wrap(() {
         links.add((device, state, tab));
+        askAgains.add(askAgain);
         return GcLinkStates.parse(linkReply);
       });
 
@@ -357,6 +373,81 @@ void main() {
       ws.dispose();
     });
 
+    test('a read that started before an ack does not remove the cover the server just took', () async {
+      final server = FakeServer();
+      final web = _session(MemoryGcStore());
+      final ws = GcLinkSync(session: web, api: server, kv: MemoryGcLinkKv(), backoff: _quick);
+      await ws.start(remote: await server.fetch('S1'));
+      server.holdFetch = Completer<void>();
+      final read = ws.refresh(); // asks while the server has no cover yet
+      final c = web.addCover(seat: '7', values: _v(5, 5), status: GcCoverStatus.clean);
+      await _settle();
+      expect(server.covers, contains(c.id), reason: 'acked while the read is on its way');
+      final hold = server.holdFetch!;
+      server.holdFetch = null;
+      hold.complete();
+      await read;
+      await _settle();
+      expect(web.coverById(c.id), isNotNull, reason: 'the stale reply removes nothing');
+      expect(server.fetches, 3, reason: 'the start, the stale read and one more after it');
+      expect(ws.serverVersion, server.version);
+      ws.dispose();
+    });
+
+    test('a write the server did not apply (applied: false) reads the session and takes the server copy', () async {
+      final server = FakeServer();
+      final phone = _session(MemoryGcStore());
+      final ps = GcLinkSync(session: phone, api: server, kv: MemoryGcLinkKv(), backoff: _quick);
+      await ps.start();
+      final c = phone.addCover(seat: '8', values: _v(1, 2), status: GcCoverStatus.clean);
+      await _settle();
+      // the web removed it meanwhile: a tombstone at rev 2, no event seen here
+      server.covers[c.id] = {...server.covers[c.id]!, 'rev': 2, 'deleted': true};
+      server.version++;
+      final before = server.fetches;
+      phone.updateCoverValues(c.id, 'q1', 6); // rev 2 here too: refused, cover null
+      await _settle();
+      expect(server.fetches, greaterThan(before));
+      expect(phone.coverById(c.id), isNull, reason: 'the tombstone wins');
+      expect(ps.outbox.pending, 0);
+      ps.dispose();
+    });
+
+    test('a closed page with unsent covers keeps draining, and reopening takes that sync back', () async {
+      final server = FakeServer()..failAlways = 0;
+      final online = ValueNotifier<bool>(false);
+      final phone = _session(MemoryGcStore(), id: 'S9');
+      final ps = GcLinkSync(session: phone, api: server, kv: MemoryGcLinkKv(), backoff: _quick);
+      await ps.start();
+      phone.addCover(seat: '9', values: _v(1, 1), status: GcCoverStatus.clean);
+      await _settle();
+      expect(ps.outbox.pending, 1);
+      GcLinkDrains.add(ps, online);
+      expect(GcLinkDrains.has('S9'), isTrue);
+      expect(GcLinkDrains.take('S9'), same(ps));
+      expect(GcLinkDrains.has('S9'), isFalse);
+      expect(GcLinkDrains.take('S9'), isNull);
+      // taken back: it is not disposed when its outbox empties
+      server.failAlways = null;
+      ps.outbox.retryNow();
+      await _settle();
+      expect(ps.outbox.pending, 0);
+      phone.addCover(seat: '10', values: _v(2, 2), status: GcCoverStatus.clean);
+      await _settle();
+      expect(server.covers.length, 2, reason: 'the taken-back sync still works');
+
+      // left to drain: disposed once the server has everything
+      server.failAlways = 0;
+      phone.addCover(seat: '11', values: _v(3, 3), status: GcCoverStatus.clean);
+      await _settle();
+      GcLinkDrains.add(ps, online);
+      server.failAlways = null;
+      online.value = true;
+      await _settle();
+      expect(server.covers.length, 3);
+      expect(GcLinkDrains.has('S9'), isFalse);
+    });
+
     test('the hub reads the session on a cover event (EventOrPoll), not on a duplicate', () async {
       final server = FakeServer();
       final bus = LiveEvents.instance;
@@ -425,6 +516,15 @@ void main() {
       expect(phone.otherEnded, isTrue);
       phone.dispose();
 
+      // the web only ever says `waiting` / `closed`: its `waiting` is the web being there
+      final p2 = GcLinkPresence(api: FakeServer()..linkReply = {'device': 'phone', 'state': 'open', 'peer': {'device': 'web', 'state': 'waiting', 'tab': 't1'}}, clientId: 'S1', device: GcLinkDevice.phone);
+      await p2.set(GcLinkState.open);
+      expect(p2.peer, GcLinkState.waiting);
+      expect(p2.otherEnded, isFalse);
+      p2.onEvent(const LiveEvent(LiveEvents.gradeCamLink, {'client_id': 'S1', 'device': 'web', 'state': 'closed', 'tab': 't1'}));
+      expect(p2.otherEnded, isTrue);
+      p2.dispose();
+
       final s2 = FakeServer()..failNext.add(0);
       final a = GcLinkPresence(api: s2, clientId: 'S1', device: GcLinkDevice.web);
       await a.set(GcLinkState.waiting);
@@ -462,11 +562,19 @@ void main() {
     final p = GcLinkPresence(api: server, clientId: 'S1', device: GcLinkDevice.web, answerWait: const Duration(hours: 1));
     await p.set(GcLinkState.waiting);
     expect(p.qrPrimary, isTrue, reason: 'no phone to push to: the QR at once');
-    // asking again while waiting steps through closed, so the server pushes once more
+    // asking again stays `waiting` with ask_again (the phone never reads the web as gone) and the server pushes
     server.linkReply = {'device': 'web', 'state': 'waiting', 'peer': {'device': 'phone', 'state': null}, 'pushed': true};
     await p.set(GcLinkState.waiting, again: true);
-    expect([for (final l in server.links.skip(1)) l.$2], [GcLinkState.closed, GcLinkState.waiting]);
+    expect([for (final l in server.links.skip(1)) l.$2], [GcLinkState.waiting]);
+    expect(server.askAgains.skip(1), [true]);
     expect(p.qrPrimary, isFalse);
+
+    // a server that ignores ask_again does not push: one step through closed asks once more
+    server.linkReply = {'device': 'web', 'state': 'waiting', 'peer': {'device': 'phone', 'state': null}, 'pushed': false};
+    final n = server.links.length;
+    await p.set(GcLinkState.waiting, again: true);
+    expect([for (final l in server.links.skip(n)) l.$2], [GcLinkState.waiting, GcLinkState.closed, GcLinkState.waiting]);
+    expect(server.askAgains.skip(n), [true, false, false]);
     p.dispose();
   });
 

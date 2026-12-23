@@ -189,6 +189,8 @@ class HomeRoadmapCard extends StatelessWidget {
                     edge: c.controlEdge,
                     label: StuHomeType.tag(context),
                     number: StuHomeType.tag(context),
+                    badge: StuHomeType.slotLabel(context),
+                    textScaler: MediaQuery.textScalerOf(context),
                     badgeIds: badgeIds,
                     badgeText: 'sr_road_next_lesson'.tr,
                     suggestText: 'sr_road_suggested_short'.tr,
@@ -273,6 +275,8 @@ class _RoadPainter extends CustomPainter {
     required this.edge,
     required this.label,
     required this.number,
+    required this.badge,
+    this.textScaler = TextScaler.noScaling,
     this.badgeIds = const {},
     this.badgeText = '',
     this.suggestText = '',
@@ -287,6 +291,10 @@ class _RoadPainter extends CustomPainter {
   final double stroke;
   final Color done, doneInk, here, ahead, text, paper, hot, hotInk, edge;
   final TextStyle label, number;
+
+  /// The small tag under a station (next lesson / suggested) and the person's text scale for it.
+  final TextStyle badge;
+  final TextScaler textScaler;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -357,8 +365,9 @@ class _RoadPainter extends CustomPainter {
       final tag = (s.kind == 'lesson' || badgeIds.contains(s.id)) ? badgeText : (s.kind == 'suggest' ? suggestText : '');
       if (tag.isNotEmpty) {
         final tp = TextPainter(
-          text: TextSpan(text: tag, style: label.copyWith(color: text, fontWeight: FontWeight.w700, fontSize: 10)),
+          text: TextSpan(text: tag, style: badge.copyWith(color: text)),
           textDirection: dir,
+          textScaler: textScaler,
           maxLines: 1,
           ellipsis: '…',
         )..layout(maxWidth: size.width / (n + .5));
@@ -371,5 +380,5 @@ class _RoadPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RoadPainter old) =>
-      old.steps != steps || old.badgeIds != badgeIds || old.at != at || old.first != first || old.rtl != rtl || old.stroke != stroke || old.done != done || old.paper != paper || old.hot != hot;
+      old.steps != steps || old.badgeIds != badgeIds || old.at != at || old.first != first || old.rtl != rtl || old.textScaler != textScaler || old.stroke != stroke || old.done != done || old.paper != paper || old.hot != hot;
 }
