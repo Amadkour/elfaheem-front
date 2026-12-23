@@ -154,7 +154,6 @@ void main() {
             onOpenCourseId: (_) {},
             onNewCourse: () {},
             onOpenEarnings: () {},
-            onOpenTransfers: () {},
             showFeeds: false,
           ),
         );
