@@ -29,7 +29,6 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart';
-import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
 import 'package:flutter_education_app/features/games/bases/stage_kit.dart' show quranFontGate;
@@ -943,13 +942,14 @@ class _QuranReaderViewState extends State<QuranReaderView> {
   Widget _end(double side) {
     final c = context.colors;
     final w = widget;
-    Widget go(QuranPlace? p, String word, IconData icon, String key) => Expanded(
+    Widget go(QuranPlace? p, String word, IconData? icon, String key, {IconData? trailing}) => Expanded(
           child: p == null
               ? const SizedBox.shrink()
               : AppButton.secondary(
                   key: ValueKey(key),
                   label: p.by == QuranReadBy.surah && w.index != null ? quranPlaceTitle(p, w.index) : word,
                   icon: icon,
+                  trailingIcon: trailing,
                   expand: true,
                   onPressed: w.onGo == null ? null : () => w.onGo!(p),
                 ),
@@ -965,7 +965,7 @@ class _QuranReaderViewState extends State<QuranReaderView> {
         Row(children: [
           go(w.previous, 'hub_q_prev'.tr, Icons.arrow_back_rounded, 'quran.read.previous'),
           const SizedBox(width: AppSpace.sm),
-          go(w.next, 'hub_q_next'.tr, Icons.arrow_forward_rounded, 'quran.read.next'),
+          go(w.next, 'hub_q_next'.tr, null, 'quran.read.next', trailing: Icons.arrow_forward_rounded),
         ]),
       ]),
     );
@@ -1224,14 +1224,13 @@ class _AudioBar extends StatelessWidget {
     final p = player;
     final tone = AppAreaScope.of(context).tone;
     void toggle() => p.playing ? p.pause() : onPlay?.call(p.current ?? 0);
-    // the same order in every language (Material: media controls are not mirrored)
-    // the order follows the reading direction: in Arabic the next ayah is on the left
+    // media transport: LTR in every language, icons unmirrored (previous on the left, next on the right), D-2861
     final transport = Directionality(
-      textDirection: Directionality.of(context),
+      textDirection: TextDirection.ltr,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         AppIconButton(
             key: const ValueKey('quran.read.ayah.prev'),
-            icon: DirIcons.skipPrevious,
+            icon: Icons.skip_previous_rounded,
             tooltip: translate('v5_path_prev'),
             onPressed: () => p.step(-1)),
         const SizedBox(width: AppSpace.xs),
@@ -1262,7 +1261,7 @@ class _AudioBar extends StatelessWidget {
         const SizedBox(width: AppSpace.xs),
         AppIconButton(
             key: const ValueKey('quran.read.ayah.next'),
-            icon: DirIcons.skipNext,
+            icon: Icons.skip_next_rounded,
             tooltip: translate('v5_path_next_ayah'),
             onPressed: () => p.step(1)),
       ]),
@@ -1305,11 +1304,14 @@ class _AudioBar extends StatelessWidget {
       decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
       padding: EdgeInsets.fromLTRB(side, AppSpace.xs, side, AppSpace.xs),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        // the next-surah button sits at the physical right end in every language: first in an RTL row
         Row(children: [
+          if (onNext != null && Directionality.of(context) == TextDirection.rtl)
+            AppIconButton(key: const ValueKey('quran.read.audio.next'), icon: Icons.queue_play_next_rounded, tooltip: nextLabel ?? 'hub_q_next'.tr, onPressed: onNext),
           Expanded(child: echo),
           SizedBox(width: wide ? AppSpace.lg : AppSpace.xs),
           Expanded(child: passes),
-          if (onNext != null)
+          if (onNext != null && Directionality.of(context) != TextDirection.rtl)
             AppIconButton(key: const ValueKey('quran.read.audio.next'), icon: Icons.queue_play_next_rounded, tooltip: nextLabel ?? 'hub_q_next'.tr, onPressed: onNext),
         ]),
         const SizedBox(height: AppSpace.xs),

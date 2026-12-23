@@ -361,7 +361,8 @@ class SheetBottomBar extends StatelessWidget {
               child: AppButton.primary(
                 key: const ValueKey('sheet.next'),
                 label: nextIsCamera ? t('الورقة التالية', 'Next paper') : t('التالي', 'Next'),
-                icon: nextIsCamera ? Icons.photo_camera_rounded : Icons.arrow_forward_rounded,
+                icon: nextIsCamera ? Icons.photo_camera_rounded : null,
+                trailingIcon: nextIsCamera ? null : Icons.arrow_forward_rounded,
                 onPressed: onNext,
               ),
             ),

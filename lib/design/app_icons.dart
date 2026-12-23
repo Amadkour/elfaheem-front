@@ -30,9 +30,6 @@ abstract final class DirIcons {
   /// own mirrors). An editor's undo / redo PAIR keeps Icons.undo_rounded / redo_rounded.
   static const IconData undo = IconData(0xf0261, fontFamily: 'MaterialIcons');
 
-  /// The ayah (track) after / before: in Arabic "next" stands on the left and points left, like the reading goes.
-  static const IconData skipNext = IconData(0xf0192, fontFamily: 'MaterialIcons', matchTextDirection: true);
-  static const IconData skipPrevious = IconData(0xf0193, fontFamily: 'MaterialIcons', matchTextDirection: true);
 
   static const IconData arrowOutward = IconData(0xf087d, fontFamily: 'MaterialIcons', matchTextDirection: true);
 }

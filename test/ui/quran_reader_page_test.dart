@@ -220,6 +220,22 @@ void main() {
       await quranClose(t);
     });
 
+    for (final lang in ['ar', 'en']) {
+      testWidgets('the media transport is previous-left, next-right, unmirrored ($lang)', (t) async {
+        AppConfig.lang = lang;
+        await _open(t, page());
+        final prev = t.getCenter(qk('quran.read.ayah.prev'));
+        final next = t.getCenter(qk('quran.read.ayah.next'));
+        expect(next.dx, greaterThan(prev.dx));
+        for (final (k, data) in [('quran.read.ayah.prev', Icons.skip_previous_rounded), ('quran.read.ayah.next', Icons.skip_next_rounded)]) {
+          final icon = t.widget<Icon>(find.descendant(of: qk(k), matching: find.byType(Icon)));
+          expect(icon.icon, data);
+          expect(icon.icon!.matchTextDirection, isFalse);
+        }
+        await quranClose(t);
+      });
+    }
+
     testWidgets('the meanings are switched off: never asked for, nothing drawn, the reader reads on', (t) async {
       AppConfig.disableList = [kQuranMeaningsKey];
       await _open(t, page());
