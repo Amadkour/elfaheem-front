@@ -6733,6 +6733,13 @@ colour (v11 P5). Now:
 
 Narrowing of D-2041 for student tabs (the shell's safety net for a tab with no hero) is the `sr-chrome` package's.
 
+- **Colours (fx-colours).** `KitColors.area(x)` is the home set for every `AppArea` in every kit, flat too (it was
+  only under a gradient kit with `kKitOneBrandHero`), so no page under `AppAreaScope` can draw the server's pink /
+  magenta / maroon area sets (`areas.chat` / `learn` / `games` / `store`); the scope API and `playful` motion are
+  unchanged, role sets untouched. `kit.accent(AppAccent.pink)` is the home set's tone, and any accent or hero ink
+  the server sends in the pink band (`kitOffBrandHue`: hue 255°-350°, or a light pink just past it) gives way to the
+  warm accent / `warmOnDark`, and a forward-button deep stop (`hotB`) that is not an orange (Alfaheem's coral pink #F2545B) is the warm accent. Live red and error stay. Test: `test/ui/redesign/kit_one_student_set_test.dart`.
+
 
 # D-2861: media transports are LTR in every language
 
