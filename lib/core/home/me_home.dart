@@ -722,7 +722,6 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
         Future<void>.delayed(Duration.zero, refresh); // once this call is no longer the shared one
         return;
       }
-      if (r is Map && !kept) r = await _withOrgCourses(Map<String, dynamic>.from(r), query);
       if (r is Map) {
         _homeKey = key;
         home = MeHome.fromJson(Map<String, dynamic>.from(r));
@@ -751,37 +750,6 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
     }
     loading = false;
     notifyListeners();
-  }
-
-  /// The server's `courses_progress` follows the side asked for (`scope=personal` leaves organization courses out),
-  /// so a student whose courses all belong to an organization saw «no courses yet» on the home while My courses
-  /// (which opens on "All" when the personal side is empty, [smartStudentScope]) listed them. Same rule here: an
-  /// EMPTY personal answer for a student borrows the "All" list, so the card, the bookcase and the journey show them.
-  Future<Map<String, dynamic>> _withOrgCourses(Map<String, dynamic> r, Map<String, dynamic> query) async {
-    final own = r['courses_progress'];
-    if (query['scope'] != 'personal' || own is! List || own.isNotEmpty) return r;
-    try {
-      final all = await _fetch('/api/v1/my-enrolled-courses', query: const {'scope': 'all', 'limit': 12});
-      final items = all is Map && all['items'] is List ? all['items'] as List : const [];
-      if (items.isEmpty) return r;
-      return {
-        ...r,
-        'courses_progress': [
-          for (final c in items)
-            if (c is Map && c['id'] != null)
-              {
-                'course_id': c['id'],
-                'name_ar': c['name_ar'] ?? c['name'],
-                'name_en': c['name_en'] ?? c['name'],
-                'image_url': c['image_url'],
-                'progress': c['progress'] ?? 0,
-                'program_kind': c['program_kind'],
-              },
-        ],
-      };
-    } catch (_) {
-      return r; // a hint: the home never fails for it
-    }
   }
 
   /// Older server: today + 7 days from the calendar, the attention snapshot and the inbox, each best-effort.
