@@ -68,6 +68,7 @@ import 'package:flutter_education_app/features/courses/student/details/growth_tr
 import 'package:flutter_education_app/features/courses/student/details/subject_page_glue.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_panel.dart';
 import 'package:flutter_education_app/features/courses/course_space/subject_space.dart';
+import 'package:flutter_education_app/features/profile/classmates_strip.dart';
 import 'package:flutter_education_app/features/notebook/notebook_dock.dart';
 import 'package:flutter_education_app/features/notebook/notebook_panel.dart';
 import 'package:flutter_education_app/design/app_notice.dart' show showAppNotice;
@@ -732,6 +733,8 @@ class _CoursePageState extends State<_CoursePage> {
             const AboutTab(),
             // the teaching team (assistants) of an enrolled student's course, from the profile
             if (c.isEnrolled && courseId != null) CourseTeamBlock(hub: _hub),
+            // the classmates who chose to be seen (draws nothing for a non-student, D-2865)
+            if (c.isEnrolled && courseId != null) Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: ClassmatesStrip(courseId: courseId)),
             // a visitor meets the teacher's books here (an enrolled student has them on the overview, D-1925)
             if ((!c.isEnrolled || archived) && courseId != null)
               CourseBookShelf(courseId: courseId, padding: const EdgeInsets.only(top: AppSpace.md)),
