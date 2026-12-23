@@ -40,6 +40,7 @@ import 'package:flutter_education_app/features/courses/course_profile/t1_class_p
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/config/theme/kit_palette.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppCountUp, AppFill, AppReveal;
 
 class EnrolledStudentsScreen extends StatefulWidget {
@@ -261,7 +262,8 @@ class _CourseStudentsTabState extends State<CourseStudentsTab> {
           student: p.students[i],
           now: now,
           onNudge: (s) => _nudge([s]),
-          onOpen: (s) => _showStudentDialog(context, s, widget.course, _progressColorOf(context, s), profile: true),
+          onOpen: (s) => openStudentProfile(context, s.id, name: s.name, imageUrl: s.imageUrl, courseId: widget.course.id),
+          onMore: (s) => _showStudentDialog(context, s, widget.course, _progressColorOf(context, s), profile: true),
         );
     return LayoutBuilder(builder: (context, box) {
       final two = box.maxWidth >= 680;
@@ -898,7 +900,10 @@ class _StudentsSliver extends StatelessWidget {
 
 /// A card wired to the provider and the panel: tap opens the student (or toggles while selecting), long press selects.
 class _StudentTile extends StatelessWidget {
-  const _StudentTile({required this.student, required this.now, required this.onNudge, this.onOpen});
+  const _StudentTile({required this.student, required this.now, required this.onNudge, this.onOpen, this.onMore});
+
+  /// The card's ⋮ (the details dialog: progress, certificates, nudge).
+  final ValueChanged<EnrolledStudent>? onMore;
 
   /// Opens the student where there is no detail panel (the course page's tab).
   final ValueChanged<EnrolledStudent>? onOpen;
@@ -924,6 +929,7 @@ class _StudentTile extends StatelessWidget {
           onLongPress: p.nudgeEnabled ? () => p.toggleSelected(student.id) : null,
           onCheck: p.nudgeEnabled ? () => p.toggleSelected(student.id) : null,
           onNudge: () => onNudge(student),
+          onMore: onMore == null ? null : () => onMore!(student),
         );
     if (panel == null) return build(false);
     return ListenableBuilder(listenable: panel, builder: (context, _) => build(panel.selectedId == student.id));

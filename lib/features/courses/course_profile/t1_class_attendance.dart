@@ -39,9 +39,10 @@ import 'package:flutter_education_app/features/courses/course_profile/course_pro
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_parts.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_screen.dart' show cpErrorMessage;
 import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 
 /// One student of the report's "lowest attendance".
-typedef ClLowRow = ({String name, String? imageUrl, double rate});
+typedef ClLowRow = ({int? id, String name, String? imageUrl, double rate});
 
 /// The report's figures of [a]: the average share, who never came, the classes nobody took, the lowest three.
 ({double? average, int never, int notHeld, List<ClLowRow> lowest}) clAttendanceReport(CpAttendance a) {
@@ -55,6 +56,7 @@ typedef ClLowRow = ({String name, String? imageUrl, double rate});
     lowest: [
       for (final r in a.byRisk.where((r) => n(r['expected']) > 0 && n(r['absence_pct']) > 0).take(3))
         (
+          id: r['user'] is Map ? int.tryParse('${(r['user'] as Map)['id']}') : null,
           name: '${r['user'] is Map ? (r['user'] as Map)['name'] ?? '' : ''}',
           imageUrl: r['user'] is Map ? (r['user'] as Map)['image_url']?.toString() : null,
           rate: 100.0 - n(r['absence_pct']),
@@ -337,9 +339,19 @@ class ClAttendanceReport extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.sm),
               child: Row(children: [
-                AppAvatar(name: s.name, url: s.imageUrl, size: AppIconSize.xl),
+                StudentTap(id: s.id, name: s.name, imageUrl: s.imageUrl, child: AppAvatar(name: s.name, url: s.imageUrl, size: AppIconSize.xl)),
                 AppSpace.gapSm,
-                Expanded(child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
+                Expanded(
+                  child: StudentTap(
+                    id: s.id,
+                    name: s.name,
+                    imageUrl: s.imageUrl,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                    ),
+                  ),
+                ),
                 AppSpace.gapXs,
                 ClTag(appPercent(s.rate.round()), s.rate < 50 ? c.kit.error : (s.rate < 75 ? c.kit.warmTone : c.kit.ok)),
               ]),
@@ -385,7 +397,7 @@ class ClPresentCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
             child: Row(children: [
-              AppAvatar(name: a.name, url: a.imageUrl, size: AppIconSize.xl),
+              StudentTap(id: a.id, name: a.name, imageUrl: a.imageUrl, child: AppAvatar(name: a.name, url: a.imageUrl, size: AppIconSize.xl)),
               AppSpace.gapSm,
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

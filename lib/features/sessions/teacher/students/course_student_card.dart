@@ -32,7 +32,11 @@ class CourseStudentCard extends StatelessWidget {
     this.onLongPress,
     this.onNudge,
     this.onCheck,
+    this.onMore,
   });
+
+  /// The card's ⋮: what the old details dialog held (certificates, progress, nudge) now that a tap opens the profile.
+  final VoidCallback? onMore;
 
   /// Ticks the student (the box in the card's corner); null: no box.
   final VoidCallback? onCheck;
@@ -106,6 +110,13 @@ class CourseStudentCard extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpace.xs),
                   Text(appPercent(s.progressPercentage.round()), style: AppType.tileTitle(context).copyWith(color: low ? kit.error.ink : c.textDark)),
+                  if (onMore != null && !selecting)
+                    AppIconButton(
+                      key: ValueKey('course_student.more.${s.id}'),
+                      icon: Icons.more_vert_rounded,
+                      tooltip: t('المزيد عن ${s.name}', 'More about ${s.name}'),
+                      onPressed: onMore,
+                    ),
                   if (onCheck != null || selecting) ...[const SizedBox(width: AppSpace.xs), _check(context, set)],
                 ]),
                 AppSpace.gapSm,
