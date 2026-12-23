@@ -268,17 +268,25 @@ class CfPlaceFields extends StatelessWidget {
           selected: p.inPersonPlace == k,
           onTap: () => p.setInPersonPlace(k),
         );
-    final cards = [
-      card('center', Icons.storefront_outlined),
-      if (!off || p.inPersonPlace == 'home') card('home', Icons.directions_walk_rounded),
-      if (!off || p.inPersonPlace == 'both') card('both', Icons.swap_horiz_rounded),
-    ];
+    // sold by package: no centre / home / both cards, each package picks its place (D-2480)
+    final byPackage = p.soldByPackage;
+    final cards = byPackage
+        ? const <Widget>[]
+        : [
+            card('center', Icons.storefront_outlined),
+            if (!off || p.inPersonPlace == 'home') card('home', Icons.directions_walk_rounded),
+            if (!off || p.inPersonPlace == 'both') card('both', Icons.swap_horiz_rounded),
+          ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (byPackage) ...[
+        Text('ip_place_in_packages'.tr, key: const ValueKey('wizard.place.in_packages'), style: AppType.meta(context)),
+        const SizedBox(height: AppSpace.lg),
+      ],
       if (cards.length > 1) ...[
         _choiceRow(cards, _Pair.from),
         const SizedBox(height: AppSpace.lg),
       ],
-      _Label(p.offersHome && !p.offersCenter ? 'r2_wz_area_home'.tr : 'r2_wz_area'.tr),
+      _Label(!byPackage && p.offersHome && !p.offersCenter ? 'r2_wz_area_home'.tr : 'r2_wz_area'.tr),
       EduAreaPicker(
         key: const ValueKey('wizard.place.area'),
         loadAreas: p.loadAreas,
@@ -286,7 +294,7 @@ class CfPlaceFields extends StatelessWidget {
         level2: p.area2,
         labels: p.eduCatalog?.geoLabels ?? const EduGeoLabels(),
         // the centre's private address; a home visit has none (the student gives theirs with the request)
-        address: p.offersCenter ? draft.address : null,
+        address: byPackage || p.offersCenter ? draft.address : null,
         required: true,
         split: true,
         onChanged: p.setArea,

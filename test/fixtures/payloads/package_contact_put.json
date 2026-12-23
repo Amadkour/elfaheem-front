@@ -1,0 +1,18 @@
+{
+ "_source": {
+  "route": "PUT /api/v1/packages/1/enrollment/contact",
+  "uid": 4
+ },
+ "payload": {
+  "contact": {
+   "name": "ولي الأمر",
+   "phone": "+20 100 123 4567",
+   "address": "7 شارع جديد",
+   "landmark": "بجوار الصيدلية",
+   "notes": "الجرس لا يعمل",
+   "area_id": null,
+   "area": null,
+   "updated_at": "2026-12-23T17:35:02.191816"
+  }
+ }
+}

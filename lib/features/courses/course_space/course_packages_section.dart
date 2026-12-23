@@ -201,7 +201,7 @@ class CoursePackageCard extends StatelessWidget {
     final left = p.seatsLeft;
     final facts = [
       if (p.mode != null) packageModeLabel(p.mode!),
-      if (p.mode == 'in_person' && p.place != null) packagePlaceLabel(p.place!),
+      if (p.mode == 'in_person' && p.place != null) packagePlaceLabel(p.place!, forStudent: true),
       countText(p.sessionsCount, ar1: 'حصة واحدة', ar2: 'حصتان', arFew: '${appNumber(p.sessionsCount)} حصص', arMany: '${appNumber(p.sessionsCount)} حصة', en1: '1 session', en: '${p.sessionsCount} sessions'),
       _t('${appNumber(p.sessionMinutes)} دقيقة', '${p.sessionMinutes} min'),
       if (p.durationWeeks != null) countText(p.durationWeeks!, ar1: 'أسبوع واحد', ar2: 'أسبوعان', arFew: '${appNumber(p.durationWeeks!)} أسابيع', arMany: '${appNumber(p.durationWeeks!)} أسبوعاً', en1: '1 week', en: '${p.durationWeeks} weeks'),

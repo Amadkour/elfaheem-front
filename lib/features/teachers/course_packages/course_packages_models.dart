@@ -25,10 +25,15 @@ String packageModeLabel(String m) => switch (m) {
       _ => m,
     };
 
-String packagePlaceLabel(String p) => switch (p) {
-      'home' => AppConfig.lang == 'ar' ? 'أذهب إلى الطالب' : 'I go to the student',
-      _ => AppConfig.lang == 'ar' ? 'يأتي الطالب إليّ' : 'The student comes to me',
-    };
+/// The place in the teacher's voice ("I go to the student"); [forStudent] words it for the person who books it
+/// ("At the student's home" / "At the centre").
+String packagePlaceLabel(String p, {bool forStudent = false}) {
+  if (forStudent) return p == 'home' ? 'ip_at_home'.tr : 'ip_at_center'.tr;
+  return switch (p) {
+    'home' => AppConfig.lang == 'ar' ? 'أذهب إلى الطالب' : 'I go to the student',
+    _ => AppConfig.lang == 'ar' ? 'يأتي الطالب إليّ' : 'The student comes to me',
+  };
+}
 
 /// The course as the packages screens need it (the course card, the form's first question).
 class CourseBrief {
@@ -241,6 +246,8 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
   if (d.courseId == null) e['course'] = t('اختر الدورة', 'Choose the course');
   if (d.mode == null || !kPackageModes.contains(d.mode)) e['mode'] = t('اختر طريقة التدريس', 'Choose how it is taught');
   if (d.mode == 'in_person' && (d.place == null || !kPackagePlaces.contains(d.place))) e['place'] = t('اختر مكان اللقاء', 'Choose where you meet');
+  // a home visit covers an area: the server checks the student's against it
+  if (d.mode == 'in_person' && d.place == 'home' && d.area == null) e['area'] = t('اختر المنطقة التي تزورها', 'Choose the area you visit');
   final title = d.title.trim();
   if (title.length < 3) e['title'] = t('اكتب اسماً من 3 أحرف على الأقل', 'Write a name of at least 3 characters');
   if (title.length > 200) e['title'] = t('الاسم أطول من 200 حرف', 'The name is longer than 200 characters');

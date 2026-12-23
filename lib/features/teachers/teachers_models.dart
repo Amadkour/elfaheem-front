@@ -14,6 +14,7 @@ import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseModel;
 import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageArea, PackageHubInfo, TeacherFromPrice, packageHubBody, packagesPhoneOff, teacherFromPrice;
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 import 'anon_reviews.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -89,10 +90,10 @@ List<String> packageSubjectParts(TeacherPackage p, {bool level = true}) => p.isL
     : [teacherSubjectLabel(p.subject), if (level) packageLevelLabel(p.level)];
 
 /// How a package is taught: a linked one by its mode (and place when in person), an old one by its delivery.
-String packageHowLabel(TeacherPackage p) {
+String packageHowLabel(TeacherPackage p, {bool forStudent = false}) {
   final m = p.mode;
   if (!p.isLinked || m == null) return packageDeliveryLabel(p.delivery);
-  return [packageModeLabel(m), if (m == 'in_person' && p.place != null) packagePlaceLabel(p.place!)].join(' · ');
+  return [packageModeLabel(m), if (m == 'in_person' && p.place != null) packagePlaceLabel(p.place!, forStudent: forStudent)].join(' · ');
 }
 
 String packageStatusLabel(String s) => switch (s) {
@@ -788,7 +789,7 @@ class PackageTeacher {
 }
 
 class PackageEnrollment {
-  const PackageEnrollment({required this.status, this.position, this.expiresAt});
+  const PackageEnrollment({required this.status, this.position, this.expiresAt, this.contact});
 
   static PackageEnrollment? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -799,6 +800,7 @@ class PackageEnrollment {
       status: s,
       position: _intOrNull(j['position']),
       expiresAt: teachersParseUtc(j['expires_at'] ?? j['hold_until'] ?? j['offer_expires_at']),
+      contact: j['contact'] is Map ? SeatContact.fromJson(j['contact']) : null,
     );
   }
 
@@ -809,6 +811,9 @@ class PackageEnrollment {
 
   /// When a pending_payment hold or an offer ends (the countdown).
   final DateTime? expiresAt;
+
+  /// The student's own home visit address (a home package; null = not given yet). Only they and the owner read it.
+  final SeatContact? contact;
 
   /// The seat is mine or held for me (expired / cancelled are not: the student may join again).
   bool get live => const {'pending_payment', 'active', 'waitlisted', 'offered'}.contains(status);
@@ -888,6 +893,7 @@ class TeacherPackage {
     this.course,
     this.mode,
     this.place,
+    this.needsContact = false,
     this.seatsTotal,
     String? state,
     bool? isOpen,
@@ -949,6 +955,7 @@ class TeacherPackage {
       course: j['course'] is Map ? PackageCourseRef.fromJson(j['course']) : null,
       mode: _strOrNull(j['mode']),
       place: _strOrNull(j['place']),
+      needsContact: j['needs_contact'] == true,
       seatsTotal: _intOrNull(j['seats_total']),
       state: _strOrNull(j['state']),
       isOpen: j['is_open'] is bool ? j['is_open'] as bool : null,
@@ -963,6 +970,13 @@ class TeacherPackage {
 
   /// live | recorded | in_person, and for in person center | home.
   final String? mode, place;
+
+  /// A home package: booking it takes the student's visit address (`needs_contact`; an older server says it by the
+  /// place alone).
+  final bool needsContact;
+
+  /// The student gives an address with the booking (a home visit package).
+  bool get asksAddress => needsContact || (isLinked && mode == 'in_person' && place == 'home');
 
   /// The seats of the package (null = recorded: none).
   final int? seatsTotal;
@@ -1288,11 +1302,11 @@ class PackageEnrollResult {
 
 /// One roster row (GET /packages/{id}/enrollments).
 class PackageRosterRow {
-  const PackageRosterRow({required this.studentId, required this.name, this.avatarUrl, required this.status, this.position, this.joinedAt});
+  const PackageRosterRow({required this.studentId, required this.name, this.avatarUrl, required this.status, this.position, this.joinedAt, this.contact, this.place});
 
   /// The server nests the person: `{id, student: {user_id, name, avatar_url}, status, position, …}`
   /// (`package_service.py`); a flat row is still read for an older shape.
-  factory PackageRosterRow.fromJson(Map<String, dynamic> j) {
+  factory PackageRosterRow.fromJson(Map<String, dynamic> j, {String? place}) {
     final st = _map(j['student']);
     return PackageRosterRow(
       studentId: _int(st['user_id'] ?? st['id'] ?? j['student_id'] ?? j['user_id']),
@@ -1301,6 +1315,9 @@ class PackageRosterRow {
       status: _str(j['status']),
       position: _intOrNull(j['position']),
       joinedAt: teachersParseUtc(j['created_at'] ?? j['joined_at']),
+      // a home package's address, sent to the owner and admins only; none yet = the student has not entered it
+      contact: j['contact'] is Map ? SeatContact.fromJson(j['contact']) : null,
+      place: _strOrNull(j['place']) ?? place,
     );
   }
 
@@ -1310,11 +1327,16 @@ class PackageRosterRow {
   final String status;
   final int? position;
   final DateTime? joinedAt;
+
+  /// The home visit address (null = none sent) and the package's place (`center` | `home`; the roster answer's).
+  final SeatContact? contact;
+  final String? place;
 }
 
 List<PackageRosterRow> packageRosterFromJson(Object? raw) {
   final items = raw is Map ? raw['items'] : raw;
-  return [for (final m in _maps(items)) PackageRosterRow.fromJson(m)];
+  final place = raw is Map ? _strOrNull(raw['place']) : null;
+  return [for (final m in _maps(items)) PackageRosterRow.fromJson(m, place: place)];
 }
 
 /// A package payment that arrived with no seat to give, so the money goes back (GET /admin/packages/refunds-due;

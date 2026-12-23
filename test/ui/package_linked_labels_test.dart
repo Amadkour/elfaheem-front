@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart';
@@ -20,13 +23,19 @@ TeacherPackage _linked(String mode, {String? place, String subject = ''}) => Tea
     });
 
 void main() {
-  setUp(() => AppConfig.lang = 'ar');
+  setUp(() {
+    translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
+    AppConfig.lang = 'ar';
+  });
 
   test('a linked package reads its course: no default subject, its mode as the kind', () {
     final p = _linked('in_person', place: 'home');
     expect(packageSubjectParts(p), isEmpty);
     expect(packageSubjectParts(_linked('live', subject: 'رياضيات')), ['رياضيات']);
-    expect(packageHowLabel(p), 'حضوري · أذهب إلى الطالب');
+    expect(packageHowLabel(p), 'حضوري · أذهب إلى الطالب', reason: 'the teacher\'s voice');
+    // the student reads where the class is, not what the teacher does (D-2480)
+    expect(packageHowLabel(p, forStudent: true), 'حضوري · في منزل الطالب');
+    expect(packageHowLabel(_linked('in_person', place: 'center'), forStudent: true), 'حضوري · في المركز');
     // an old package is as before
     final old = TeacherPackage.fromJson(packageJson());
     expect(packageSubjectParts(old), [teacherSubjectLabel(old.subject), packageLevelLabel(old.level)]);
@@ -45,7 +54,7 @@ void main() {
       expect(find.textContaining('القرآن'), findsNothing, reason: p.mode);
       expect(find.text('فردي'), findsNothing, reason: p.mode);
       expect(find.text('دورة الرياضيات'), findsWidgets);
-      expect(find.text(packageHowLabel(p)), findsOneWidget);
+      expect(find.text(packageHowLabel(p, forStudent: true)), findsOneWidget);
       final agrees = find.text('المواعيد يتفق عليها المعلم مع الطلاب');
       expect(agrees, p.mode == 'recorded' ? findsNothing : findsOneWidget, reason: p.mode);
       if (p.mode == 'recorded') expect(find.text('المواعيد'), findsNothing);

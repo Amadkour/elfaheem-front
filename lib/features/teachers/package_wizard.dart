@@ -40,6 +40,7 @@ import 'package:flutter_education_app/features/calendar/recurrence/recurrence_ru
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredCourseForm;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_contact_card.dart' show SeatContactCard;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
@@ -918,10 +919,12 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             TeacherAreaField(
               key: const ValueKey('package.area'),
               areas: widget.areas!,
-              label: 'u6_area_wz'.tr,
+              label: _d.place == 'home' ? 'ip_visit_area'.tr : 'u6_area_wz'.tr,
               value: _d.area,
               onChanged: (a) => _set(() => _d.area = a),
             ),
+          // a home visit has no meeting address: the student gives theirs when they book
+          if (_d.place != 'home')
           AppField(
             key: const ValueKey('package.location'),
             controller: _location,
@@ -932,6 +935,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             onChanged: (v) => _set(() => _d.location = v),
           ),
         ]),
+        _err(context, 'area'),
         const SizedBox(height: AppSpace.xs),
         AppSwitchTile(
           key: const ValueKey('package.arrange'),
@@ -1552,6 +1556,9 @@ class PackageRosterList extends StatefulWidget {
 class _PackageRosterListState extends State<PackageRosterList> {
   late final Future<List<PackageRosterRow>> _f = widget.load();
 
+  /// The students whose home visit address is open.
+  final Set<int> _open = {};
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<PackageRosterRow>>(
         future: _f,
@@ -1569,10 +1576,25 @@ class _PackageRosterListState extends State<PackageRosterList> {
                 key: ValueKey('roster.${r.studentId}'),
                 constraints: const BoxConstraints(minHeight: AppTouch.min),
                 decoration: i == l.length - 1 ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
-                child: Row(children: [
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
                   AppAvatar(name: r.name.isEmpty ? '?' : r.name, url: r.avatarUrl, size: AppIconSize.xl),
                   AppSpace.gapSm,
-                  Expanded(child: UserText(block: false, r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600))),
+                  Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    UserText(block: false, r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                    // a home package: the visit address, or a line saying the student has not entered it yet
+                    if (r.place == 'home' && r.contact == null)
+                      Text('ip_no_address_yet'.tr, key: ValueKey('roster.${r.studentId}.no_address'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+                  ])),
+                  if (r.contact != null)
+                    IconButton(
+                      key: ValueKey('roster.${r.studentId}.address'),
+                      tooltip: 'r2_seat_contact_card_title'.tr,
+                      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+                      onPressed: () => setState(() => _open.contains(r.studentId) ? _open.remove(r.studentId) : _open.add(r.studentId)),
+                      icon: Icon(_open.contains(r.studentId) ? Icons.expand_less_rounded : Icons.home_outlined, size: AppIconSize.md, color: c.primary),
+                    ),
                   AppSpace.gapXs,
                   TeaTag(
                     r.status == 'waitlisted' && r.position != null ? '${packageEnrollmentStatusLabel(r.status)} ${appNumber(r.position!)}' : packageEnrollmentStatusLabel(r.status),
@@ -1583,6 +1605,9 @@ class _PackageRosterListState extends State<PackageRosterList> {
                       _ => null,
                     },
                   ),
+                ]),
+                if (r.contact != null && _open.contains(r.studentId))
+                  Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: SeatContactCard(contact: r.contact!)),
                 ]),
               ),
           ]);

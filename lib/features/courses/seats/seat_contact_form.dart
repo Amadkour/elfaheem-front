@@ -33,6 +33,8 @@ Future<SeatContact?> showSeatContactForm(
   String? country,
   EduAreaLoader? loadAreas,
   String? subtitle,
+  String? title,
+  String? submitLabel,
   bool editing = false,
 }) {
   return showAppSheet<SeatContact>(
@@ -43,6 +45,8 @@ Future<SeatContact?> showSeatContactForm(
       prefillPhone: prefillPhone,
       loadAreas: loadAreas ?? seatAreaLoader(country),
       subtitle: subtitle,
+      title: title,
+      submitLabel: submitLabel,
       editing: editing,
     ),
   );
@@ -50,12 +54,12 @@ Future<SeatContact?> showSeatContactForm(
 
 class _SeatContactSheet extends StatefulWidget {
   const _SeatContactSheet(
-      {required this.initial, required this.prefillName, required this.prefillPhone, required this.loadAreas, this.subtitle, this.editing = false});
+      {required this.initial, required this.prefillName, required this.prefillPhone, required this.loadAreas, this.subtitle, this.title, this.submitLabel, this.editing = false});
 
   final SeatContact? initial;
   final String prefillName, prefillPhone;
   final EduAreaLoader loadAreas;
-  final String? subtitle;
+  final String? subtitle, title, submitLabel;
   final bool editing;
 
   @override
@@ -108,12 +112,12 @@ class _SeatContactSheetState extends State<_SeatContactSheet> {
   @override
   Widget build(BuildContext context) {
     return AppSheetContent(
-      title: 'r2_seat_contact_title'.tr,
+      title: widget.title ?? 'r2_seat_contact_title'.tr,
       subtitle: widget.subtitle,
       icon: Icons.home_outlined,
       footer: AppButton.primary(
           key: const ValueKey('seat_contact.submit'),
-          label: (widget.editing ? 'r2_seat_contact_save' : 'r2_seat_contact_send').tr,
+          label: widget.submitLabel ?? (widget.editing ? 'r2_seat_contact_save' : 'r2_seat_contact_send').tr,
           expand: true,
           onPressed: _submit),
       children: [
