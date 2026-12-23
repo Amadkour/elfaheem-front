@@ -160,13 +160,16 @@ class StuLearnHero extends StatelessWidget {
 /// A student tab's phone bar tools (the v7 shell's ShellPhoneTools: messages, the bell, the menu holding help and the
 /// rest); nothing on a wide window (the shell's top bar has them) or for a guest.
 class StuPhoneTools extends StatelessWidget {
-  const StuPhoneTools({super.key, this.helpPageId});
+  const StuPhoneTools({super.key, this.helpPageId, this.onRefresh});
 
   final String? helpPageId;
+
+  /// The page's reload, drawn first in the phone bar (D-2862).
+  final Future<void> Function()? onRefresh;
 
   /// True on a phone: the page passes its help to these tools instead of its own bar.
   static bool on(BuildContext context) => MediaQuery.sizeOf(context).width < Breakpoints.mobile && !GuestState.active;
 
   @override
-  Widget build(BuildContext context) => on(context) ? ShellPhoneTools(helpPageId: helpPageId) : const SizedBox.shrink();
+  Widget build(BuildContext context) => on(context) ? ShellPhoneTools(helpPageId: helpPageId, onRefresh: onRefresh) : const SizedBox.shrink();
 }

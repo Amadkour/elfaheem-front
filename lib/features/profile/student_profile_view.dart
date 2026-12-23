@@ -40,7 +40,7 @@ class SdShortcut {
 
 /// The identity band of the student's account page.
 class StudentProfileHero extends StatelessWidget {
-  const StudentProfileHero({super.key, required this.name, this.username, this.role, this.stats = const <AppHeroStat>[], this.onEdit});
+  const StudentProfileHero({super.key, required this.name, this.username, this.role, this.stats = const <AppHeroStat>[], this.onEdit, this.onRefresh});
 
   final String name;
   final String? username;
@@ -52,6 +52,9 @@ class StudentProfileHero extends StatelessWidget {
   final List<AppHeroStat> stats;
   final VoidCallback? onEdit;
 
+  /// The page's reload, first among the hero's actions on a phone (D-2862).
+  final Future<void> Function()? onRefresh;
+
   /// From this width "عدّل" shows its word beside the pencil.
   static const double _pillFrom = 360;
 
@@ -60,6 +63,30 @@ class StudentProfileHero extends StatelessWidget {
     final initial = name.trim().isEmpty ? '؟' : name.withoutTitle.characters.first;
     // the handle reads left to right inside the Arabic line ("@faisal", not "faisal@")
     final user = username == null || username!.isEmpty ? null : '\u2066@$username\u2069';
+    final edit = onEdit == null
+        ? null
+        : MediaQuery.sizeOf(context).width < _pillFrom || MediaQuery.textScalerOf(context).scale(1) > 1.15
+        ? AppIconButton(
+            key: const ValueKey('profile.edit'),
+            icon: Icons.edit_outlined,
+            tooltip: 'sd_profile_edit'.tr,
+            onHero: true,
+            onPressed: onEdit,
+          )
+        : AppButton.secondary(
+            key: const ValueKey('profile.edit'),
+            label: 'sd_profile_edit'.tr,
+            icon: Icons.edit_outlined,
+            size: AppButtonSize.sm,
+            onPressed: onEdit,
+          );
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
+    final headAction = onRefresh == null || !phone
+        ? edit
+        : Row(mainAxisSize: MainAxisSize.min, children: [
+            AppRefreshAction(onRefresh: onRefresh!, color: refreshInk(context, onHero: true)),
+            ?edit,
+          ]);
     return AppHero(
       title: name.trim().isEmpty ? 'sd_profile_title'.tr : name,
       belowTitle: role == null && user == null
@@ -73,23 +100,7 @@ class StudentProfileHero extends StatelessWidget {
       leadingWide: 96, // Stu2Profile `.pf-bigav`
       // Stu2Profile: "عدّل" stands on the hero's end side, level with the name, on a phone too
       // a narrow phone or large text keeps the pencil alone, so the name keeps its room
-      headAction: onEdit == null
-          ? null
-          : MediaQuery.sizeOf(context).width < _pillFrom || MediaQuery.textScalerOf(context).scale(1) > 1.15
-          ? AppIconButton(
-              key: const ValueKey('profile.edit'),
-              icon: Icons.edit_outlined,
-              tooltip: 'sd_profile_edit'.tr,
-              onHero: true,
-              onPressed: onEdit,
-            )
-          : AppButton.secondary(
-              key: const ValueKey('profile.edit'),
-              label: 'sd_profile_edit'.tr,
-              icon: Icons.edit_outlined,
-              size: AppButtonSize.sm,
-              onPressed: onEdit,
-            ),
+      headAction: headAction,
       icon: Icons.person_outline_rounded,
       // the shortcut cards are dealt in (M5): the screen's one hero move
       wipe: false,

@@ -10,7 +10,6 @@ import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
@@ -218,13 +217,13 @@ class _MyExamsScreenState extends State<MyExamsScreen> {
       exams: _exams,
       now: AppTime.now(),
       kicker: name.isEmpty ? xw('xw_p8_kicker_plain') : xwFill('xw_p8_kicker', {'name': name}),
-      headAction: AppRefreshAction(onRefresh: _load, color: refreshInk(context, onHero: true)),
+      headAction: wide ? AppRefreshAction(onRefresh: _load, color: refreshInk(context, onHero: true)) : null,
     );
     return AppAreaScope(
       area: AppArea.exam,
       child: BasePage(
         // a wide page: the shell's bar holds the title
-        appBar: wide ? null : ScreenAppBar(title: xw('xw_p8_title'), showBack: false, actions: const [StuPhoneTools()]),
+        appBar: wide ? null : ScreenAppBar(title: xw('xw_p8_title'), showBack: false, actions: [StuPhoneTools(onRefresh: _load)]),
         child: SafeArea(
           child: AppRefresh(
             onRefresh: _load,

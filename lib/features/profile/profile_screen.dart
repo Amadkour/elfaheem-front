@@ -666,6 +666,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
             ],
           ],
           onEdit: editAccount,
+          onRefresh: () async => _refresh(context),
           onShare: shareName == null || !PersonalAccess.enabled ? null : () => shareProfileLink(context, username: shareName, name: p.name),
         ),
         shortcuts: [
@@ -1093,7 +1094,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         enableFooterWidget: false,
         appBar: context.showSidebar ? AppHeader(onRefresh: () async => _refresh(context), title: 'stu_more_title'.tr, showBack: Navigator.of(context).canPop()) : null,
         child: StudentProfileView(
-          hero: StudentProfileHero(name: p.name, username: p.username, role: appRoleLabel('student'), stats: stats, onEdit: editAccount),
+          hero: StudentProfileHero(name: p.name, username: p.username, role: appRoleLabel('student'), stats: stats, onEdit: editAccount, onRefresh: () async => _refresh(context)),
           shortcuts: shortcuts,
           org: orgCard,
           orgProminent: orgProminent,

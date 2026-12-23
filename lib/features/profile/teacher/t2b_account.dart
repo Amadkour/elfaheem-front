@@ -68,6 +68,7 @@ class T2bAccountHero extends StatelessWidget {
     this.stats = const [],
     this.onEdit,
     this.onShare,
+    this.onRefresh,
   });
 
   final String name, imageUrl;
@@ -77,6 +78,9 @@ class T2bAccountHero extends StatelessWidget {
   final List<(IconData?, String, bool)> chips;
   final List<AppHeroStat> stats;
   final VoidCallback? onEdit, onShare;
+
+  /// The page's reload, on the phone head (a wide page's header has it, D-2862).
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +116,7 @@ class T2bAccountHero extends StatelessWidget {
         ]),
       ),
       if (wide && (edit != null || share != null)) ...[const SizedBox(width: AppSpace.md), buttons],
+      if (!wide && onRefresh != null) AppRefreshAction(onRefresh: onRefresh!, color: refreshInk(context, onHero: true)),
     ]);
     // D-1900: the field with the carved S bottom, like AppHero
     return AppCarvedHead(wide: wide, child: AppHeroSurface(

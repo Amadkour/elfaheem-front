@@ -104,7 +104,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
     return BasePage(
       key: const ValueKey('my_courses'),
       // a tab of the dashboard (Stu1Discover?screen=mycourses: "دوراتي", no back arrow); pushed, it keeps its back
-      appBar: ScreenAppBar(title: 'sv_my_courses'.tr, showBack: !kIsWeb && Navigator.of(context).canPop()),
+      appBar: ScreenAppBar(onRefresh: context.read<MyCoursesProvider>().fetchMyEnrollments, title: 'sv_my_courses'.tr, showBack: !kIsWeb && Navigator.of(context).canPop()),
       useWebCard: true,
       width: AppWidth.wide,
       child: SafeArea(
