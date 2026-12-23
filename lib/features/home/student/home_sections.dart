@@ -1054,6 +1054,11 @@ class _SpineState extends State<_Spine> {
     final foot = book.foot;
     final bar = foot == null && ((book.course && !book.saved) || book.percent > 0);
     final stripW = small ? StuHome.flagStripWPhone : (widget.large ? StuHome.flagStripWLarge : StuHome.flagStripW);
+    final flagRoom = stripW + StuHome.flagInset;
+    final flagLen = widget.large
+        ? (small ? StuHome.kindRibbonLLargePhone : StuHome.kindRibbonLLarge)
+        : (small ? StuHome.kindRibbonLPhone : StuHome.kindRibbonL);
+    final flagNotch = small ? StuHome.kindRibbonNotchPhone : StuHome.kindRibbonNotch;
     void tap() {
       widget.onTouch();
       book.onOpen();
@@ -1129,22 +1134,19 @@ class _SpineState extends State<_Spine> {
               // not on sale yet: faint pencil hatching over the cloth
               if (book.kindAtFoot && status != null)
                 Positioned.fill(child: CustomPaint(painter: _DraftHatch(ink.withValues(alpha: StuHome.draftHatchAlpha)))),
-              // the teacher's spine: the kind strip at the physical left edge, the title along the rest of its height
+              // the teacher's spine: the kind flag hangs at the physical left, a status flag at the physical right, the
+              // title runs the whole height between them
               if (book.kindAtFoot)
                 Positioned.fill(
                   child: ExcludeSemantics(
-                    child: Row(textDirection: TextDirection.ltr, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      _FlagStrip(book: book, width: stripW, status: status),
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(0, StuHome.spinePad.top, 0, StuHome.spinePad.bottom),
-                          child: Padding(
-                            padding: const EdgeInsets.all(StuHome.spineTitlePad),
-                            child: RotatedBox(quarterTurns: 1, child: title),
-                          ),
-                        ),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        flagRoom, StuHome.spinePad.top, status == null ? 0 : flagRoom, StuHome.spinePad.bottom),
+                      child: Padding(
+                        padding: const EdgeInsets.all(StuHome.spineTitlePad),
+                        child: RotatedBox(quarterTurns: 1, child: title),
                       ),
-                    ]),
+                    ),
                   ),
                 )
               else
@@ -1197,6 +1199,19 @@ class _SpineState extends State<_Spine> {
     final book3d = Stack(clipBehavior: Clip.none, children: [
       body,
       // saved, not owned: a bookmark hanging from the head (the "Suggested" ribbon is a slanted band)
+      // the same bookmark flag the lying book wears, hung at the spine's physical left; a status gets its twin at the right
+      if (book.kindAtFoot)
+        Positioned(
+          top: 0,
+          left: StuHome.flagInset,
+          child: ExcludeSemantics(child: _KindRibbon(book: book, width: stripW, length: flagLen, notch: flagNotch)),
+        ),
+      if (book.kindAtFoot && status != null)
+        Positioned(
+          top: 0,
+          right: StuHome.flagInset,
+          child: ExcludeSemantics(child: _StatusRibbon(book: book, text: status, width: stripW, length: flagLen, notch: flagNotch)),
+        ),
       if (book.saved && !book.suggested)
         PositionedDirectional(
           top: book.kindAtFoot ? 0 : StuHome.spineTypeBand,
@@ -1335,71 +1350,60 @@ class _StatusSticker extends StatelessWidget {
   return (paper: paper, glyph: Color.lerp(tint, c.textDark, .35)!, ink: appInkOnFill(context, paper));
 }
 
-/// The kind of a teacher's upright book as a cloth strip down the spine's physical left edge, the whole height:
-/// course on the accent, subject on the primary, book on paper, the word turned along it and fitted, a fold line on
-/// its inner edge. A [status] takes the strip's head on a soft paper: its glyph, then the word.
-class _FlagStrip extends StatelessWidget {
-  const _FlagStrip({required this.book, required this.width, this.status});
+/// A book's status (draft · in review · hidden) on a teacher's upright spine: the twin of the kind's bookmark flag
+/// ([_KindRibbon]), hung at the other side, cut the same V at its tail, on the soft status paper with its glyph and
+/// the word turned along it.
+class _StatusRibbon extends StatelessWidget {
+  const _StatusRibbon({required this.book, required this.text, required this.width, required this.length, required this.notch});
 
   final StudentShelfBook book;
-  final double width;
-  final String? status;
+  final String text;
+  final double width, length, notch;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fill = book.course ? (book.subject ? c.primary : c.accent2) : c.kit.wood.a;
-    final ink = book.course ? appInkOnFill(context, fill) : c.kit.wood.dark;
-    Widget word(String text, Color color) => RotatedBox(
-          quarterTurns: 1,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(text, maxLines: 1, style: StuHomeType.kindRibbon(context).copyWith(color: color)),
-          ),
-        );
-    final kind = Container(
-      key: const ValueKey('home.shelf.kind'),
-      color: fill,
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-      alignment: Alignment.center,
-      child: word(studentShelfKind(book), ink),
-    );
-    final s = status;
-    return SizedBox(
-      width: width,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(right: BorderSide(color: c.textDark.withValues(alpha: .22), width: StuHome.kindRibbonFold)),
-        ),
-        child: s == null
-            ? kind
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: _statusSegment(context, s)),
-                Expanded(child: kind),
-              ]),
-      ),
-    );
-  }
-
-  Widget _statusSegment(BuildContext context, String text) {
     final sc = _statusColors(context, book.statusTone);
-    return Container(
-      key: const ValueKey('home.shelf.status'),
-      color: sc.paper,
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
-      child: Column(children: [
-        Icon(book.statusIcon ?? Icons.edit_rounded, size: width - 2 * AppSpace.hair, color: sc.glyph),
-        const SizedBox(height: AppSpace.hair),
-        Expanded(
-          child: RotatedBox(
-            quarterTurns: 1,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(text, maxLines: 1, style: StuHomeType.kindRibbon(context).copyWith(color: sc.ink)),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        boxShadow: [BoxShadow(color: c.textDark.withValues(alpha: .30), offset: const Offset(0, 2), blurRadius: 3, spreadRadius: -1)],
+      ),
+      child: ClipPath(
+        clipper: _BookmarkClipper(notch: notch),
+        child: Container(
+          key: const ValueKey('home.shelf.status'),
+          width: width,
+          height: length,
+          color: sc.paper,
+          child: Stack(children: [
+            PositionedDirectional(
+              end: 0,
+              top: 0,
+              bottom: 0,
+              width: StuHome.kindRibbonFold,
+              child: ColoredBox(color: sc.glyph.withValues(alpha: .45)),
             ),
-          ),
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.only(top: AppSpace.xxs, bottom: notch),
+                child: Column(children: [
+                  Icon(book.statusIcon ?? Icons.edit_rounded, size: width - 2 * AppSpace.hair, color: sc.glyph),
+                  const SizedBox(height: AppSpace.hair),
+                  Expanded(
+                    child: RotatedBox(
+                      quarterTurns: 1,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(text, maxLines: 1, style: StuHomeType.kindRibbon(context).copyWith(color: sc.ink)),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ]),
         ),
-      ]),
+      ),
     );
   }
 }
