@@ -354,7 +354,7 @@ class _MoreRowView extends StatelessWidget {
         final c = context.colors;
         final pill = box.badgeText ?? (count > 0 ? (countLabel?.call(count) ?? appCountText(count)) : null);
         final meta = box.meta;
-        final label = [box.title, ?meta, ?pill].join('، ');
+        final label = [box.title, ?meta, ?pill].join(AppConfig.lang == 'ar' ? '، ' : ', ');
         return Semantics(
           key: box.key ?? ValueKey('more.box.${box.id}'),
           button: true,
@@ -407,7 +407,7 @@ class _MoreBoxView extends StatelessWidget {
 
   Widget _draw(BuildContext context, int count) {
     final pill = box.badgeText ?? (count > 0 ? (countLabel?.call(count) ?? appCountText(count)) : null);
-    final label = [box.title, ?box.meta, ?pill].join('، ');
+    final label = [box.title, ?box.meta, ?pill].join(AppConfig.lang == 'ar' ? '، ' : ', ');
     final key = box.key ?? ValueKey('more.box.${box.id}');
     final body = box.danger ? _exitRow(context) : _paper(context, pill, tone ?? context.colors.primary);
     return Semantics(
