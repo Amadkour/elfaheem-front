@@ -147,7 +147,7 @@ void _grandMain() {
     expect(leaning / (40 * 12), inInclusiveRange(.08, .3));
   });
 
-  testWidgets('grand cabinet: 30 + 30 covers fit; a draft wears a sticker over its head and the kind ribbon hangs from it', (tester) async {
+  testWidgets('grand cabinet: 30 + 30 covers fit; a draft wears a flat tab inside its head and the kind ribbon hangs from it', (tester) async {
     await expectNoLayoutErrors(
       tester,
       () => SingleChildScrollView(child: StudentShelfWall(books: _teacher(30, 30), grand: true)),
@@ -158,9 +158,9 @@ void _grandMain() {
         final cover = find.descendant(of: book, matching: find.byType(InkWell));
         final kind = find.descendant(of: book, matching: find.byKey(const ValueKey('home.shelf.kind')));
         expect(kind, findsOneWidget);
-        // the sticker stands half outside the head; the ribbon hangs from the head, never at the foot
-        expect(tester.getRect(status).top, lessThan(tester.getRect(cover).top));
-        expect(tester.getRect(status).bottom, greaterThan(tester.getRect(cover).top));
+        // the tab lies flat inside the head (no overhang); the ribbon hangs from the head, never at the foot
+        expect(tester.getRect(status).top, greaterThan(tester.getRect(cover).top));
+        expect(tester.getRect(status).bottom, lessThan(tester.getRect(cover).center.dy));
         expect(tester.getRect(kind).top, closeTo(tester.getRect(cover).top, 1.5));
         expect(tester.getRect(kind).bottom, lessThan(tester.getRect(cover).center.dy));
         // every cover is one button of 48 or more, with the spine's spoken label
@@ -173,7 +173,7 @@ void _grandMain() {
     );
   });
 
-  testWidgets('teacher spines (kindAtFoot): a status sticker and the kind ribbon at the head, no gilt lines; the student spine keeps them', (tester) async {
+  testWidgets('teacher spines (kindAtFoot): the kind on a strip at the physical left, the status at its head, the title along the rest; no gilt lines', (tester) async {
     await expectNoLayoutErrors(
       tester,
       () => SingleChildScrollView(child: StudentShelfWall(books: _teacher(30, 30))),
@@ -185,15 +185,26 @@ void _grandMain() {
     await tester.pumpWidget(layoutHost(SingleChildScrollView(child: StudentShelfWall(books: [StudentShelfBook(title: 'كتاب', onOpen: () {})]))));
     await tester.pump();
     expect(find.byKey(const ValueKey('home.shelf.gilt')), findsOneWidget);
-    // and a teacher's draft course: the sticker overhangs the head, the kind ribbon hangs above the figure at the foot
-    await tester.pumpWidget(layoutHost(SingleChildScrollView(child: StudentShelfWall(books: _teacher(1, 0)))));
-    await tester.pump();
-    final kind = find.text('hv2_kind_subject'.tr);
-    final draft = find.text('مسودة');
-    final spine = tester.getRect(find.byType(InkWell).first);
-    expect(tester.getRect(find.byKey(const ValueKey('home.shelf.status'))).top, lessThan(spine.top));
-    expect(tester.getTopLeft(draft).dy, lessThan(tester.getTopLeft(find.text('0')).dy));
-    expect(tester.getTopLeft(kind).dy, lessThan(tester.getTopLeft(find.text('0')).dy));
+    // and a teacher's draft course, in both directions: the strip hugs the physical left edge over the whole height,
+    // the status at its head and the kind under it; the title has the rest of the width; no figure on the spine
+    for (final dir in TextDirection.values) {
+      await tester.pumpWidget(layoutHost(Directionality(
+          textDirection: dir, child: SingleChildScrollView(child: StudentShelfWall(books: _teacher(1, 0))))));
+      await tester.pump();
+      final spine = tester.getRect(find.byType(InkWell).first);
+      final status = tester.getRect(find.byKey(const ValueKey('home.shelf.status')));
+      final kind = tester.getRect(find.byKey(const ValueKey('home.shelf.kind')));
+      expect(status.left, closeTo(spine.left, 1.5));
+      expect(kind.left, closeTo(spine.left, 1.5));
+      expect(status.top, closeTo(spine.top, 1.5));
+      expect(kind.bottom, closeTo(spine.bottom, 1.5));
+      expect(status.bottom, lessThanOrEqualTo(kind.top + .5));
+      expect(kind.width, lessThan(spine.width / 2));
+      final title = tester.getRect(find.byType(RotatedBox).last);
+      expect(title.left, greaterThanOrEqualTo(kind.right - .5));
+      expect(title.height, greaterThan(spine.height * .8));
+      expect(find.text('0'), findsNothing);
+    }
   });
 
   testWidgets('the large bookcase (the teacher home): 30 + 30 fit with leaning spines; a lean straightens under a pointer', (tester) async {

@@ -54,6 +54,13 @@ String? teacherBookRibbon(String status) => switch (status) {
       _ => null,
     };
 
+/// The glyph beside a book's status: a pencil for a draft, an hourglass in review, a closed eye when hidden.
+IconData teacherBookStatusIcon(String status) => switch (status) {
+      'pending' => Icons.hourglass_top_rounded,
+      'hidden' => Icons.visibility_off_rounded,
+      _ => Icons.edit_rounded,
+    };
+
 /// The type band of a course: «دورة مباشرة» / «دورة مسجّلة» when the server told the type, else the plain kind.
 String teacherCourseKind(TeacherShelfCourse x) {
   if (x.isSubject) return 'hv2_kind_subject'.tr;
@@ -93,6 +100,7 @@ List<StudentShelfBook> teacherShelfBooks(TeacherShelf shelf, {required ValueChan
           footLabel: teacherShelfSales(x.sales),
           ribbon: teacherBookRibbon(x.status),
           statusTone: x.status == 'hidden' ? StudentShelfTone.muted : StudentShelfTone.warning,
+          statusIcon: teacherBookStatusIcon(x.status),
           kindAtFoot: true,
           kindLabel: 'hv2_kind_book'.tr,
           imageUrl: x.coverUrl.isEmpty ? null : x.coverUrl,
