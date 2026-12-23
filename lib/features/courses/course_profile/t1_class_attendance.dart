@@ -401,7 +401,7 @@ class ClPresentCard extends StatelessWidget {
               AppSpace.gapSm,
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
+                  StudentTap(id: a.id, name: a.name, imageUrl: a.imageUrl, child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
                   if (_via(a.via) != null) Text(_via(a.via)!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),
                 ]),
               ),
