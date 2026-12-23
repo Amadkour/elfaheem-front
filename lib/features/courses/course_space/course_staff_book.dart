@@ -38,7 +38,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppEase;
-import 'package:flutter_education_app/design/motion/motion.dart' show AppPop, AppWobble;
+import 'package:flutter_education_app/design/motion/motion.dart' show AppPop;
 import 'package:flutter_education_app/features/courses/course_space/subject_space_parts.dart';
 
 /// A figure tile's tint: the brand's petrol, its orange, or the plain paper (never purple or pink).
