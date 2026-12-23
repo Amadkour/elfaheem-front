@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/utils/widget/swipe_request_card.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -93,9 +94,9 @@ class _View extends StatelessWidget {
         // a count the server does not send draws nothing
         bottom: p.hasLoaded
             ? T2bHeroFigures(columns: 4, stats: [
-                AppHeroStat(value: '${p.pendingCount}', label: 't2_dev_waiting'.tr),
-                if (p.approvedMonth != null) AppHeroStat(value: '${p.approvedMonth}', label: 'left_dev_approved'.tr),
-                if (p.rejectedMonth != null) AppHeroStat(value: '${p.rejectedMonth}', label: 'left_dev_rejected'.tr),
+                AppHeroStat(value: appNumber(p.pendingCount), label: 't2_dev_waiting'.tr),
+                if (p.approvedMonth != null) AppHeroStat(value: appNumber(p.approvedMonth!), label: 'left_dev_approved'.tr),
+                if (p.rejectedMonth != null) AppHeroStat(value: appNumber(p.rejectedMonth!), label: 'left_dev_rejected'.tr),
               ])
             : null,
       ),

@@ -15,6 +15,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 
 /// The workspace's kill switch (catalogued by P1 in `../back/services/feature_catalog.py`).
@@ -40,7 +41,7 @@ String xwIn(String key, String lang) {
 String xwFill(String key, Map<String, String> values) {
   var s = xw(key);
   values.forEach((k, v) => s = s.replaceAll('{$k}', v));
-  return s;
+  return appDigits(s); // the person's digits (D-2020): a count filled into the sentence never stays Latin
 }
 
 /// A count with its noun, from a plural key (see the header).
