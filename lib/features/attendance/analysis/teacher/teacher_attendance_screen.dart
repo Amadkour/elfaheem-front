@@ -20,6 +20,7 @@ import 'package:flutter_education_app/features/attendance/analysis/teacher/atten
 import 'package:flutter_education_app/features/attendance/analysis/teacher/teacher_attendance_provider.dart';
 import 'package:flutter_education_app/features/analytics/student/student_analytics_profile_screen.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/features/courses/course_profile/t1_class_parts.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 
@@ -260,7 +261,12 @@ class _StudentTile extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
       child: Row(children: [
-        AppAvatar(name: student.name, url: student.imageUrl, size: AppIconSize.xl),
+        StudentTap(
+            id: student.id,
+            name: student.name,
+            imageUrl: student.imageUrl,
+            courseId: context.read<TeacherAttendanceProvider>().courseId,
+            child: AppAvatar(name: student.name, url: student.imageUrl, size: AppIconSize.xl)),
         AppSpace.gapSm,
         Expanded(
           // tap the student → their analytics profile (progress, exams, marks, flags — the same one parents see)

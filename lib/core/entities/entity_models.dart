@@ -254,7 +254,11 @@ class EntitySummary {
     this.badges = const [],
     this.sections = const [],
     this.can = const EntityCan(),
+    this.audience,
   });
+
+  /// A student's who-sees-what as this viewer got it (`audience`, S4): false = the student keeps it hidden; null = none sent.
+  final Map<String, dynamic>? audience;
 
   final EntityKind kind;
   final int id;
@@ -276,6 +280,7 @@ class EntitySummary {
       badges: [for (final b in (j['badges'] is List ? j['badges'] as List : const [])) ?EntityBadge.fromJson(b)],
       sections: [for (final s in (j['sections'] is List ? j['sections'] as List : const [])) if (s is String) s],
       can: EntityCan.fromJson(j['can']),
+      audience: entityMap(j['audience']),
     );
   }
 

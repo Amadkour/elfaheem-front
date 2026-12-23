@@ -22,6 +22,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferred;
 
 import '../../features/admin/admin_student_manage.dart' deferred as student_manage;
+import '../app_copyable.dart';
 import '../app_kit.dart';
 import 'entity_chip.dart';
 import 'entity_detail_view.dart';
@@ -83,7 +84,13 @@ class EntityFactGrid extends StatelessWidget {
               child: MergeSemantics(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text(f.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-                  Text(f.value, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+                  AppCopyable(
+                    value: f.value,
+                    showMark: false,
+                    child: SelectionArea(
+                      child: Text(f.value, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.row(context)),
+                    ),
+                  ),
                 ]),
               ),
             ),

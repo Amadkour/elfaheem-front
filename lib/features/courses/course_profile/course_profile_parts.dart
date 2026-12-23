@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppOdometer;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
@@ -847,11 +848,23 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
           margin: const EdgeInsets.only(bottom: AppSpace.xs),
           padding: const EdgeInsets.all(AppSpace.sm),
           child: Row(children: [
-            AppAvatar(name: '${u['name'] ?? ''}', url: u['image_url']?.toString(), size: 36),
+            StudentTap(
+                id: int.tryParse('${u['id']}'),
+                name: '${u['name'] ?? ''}',
+                imageUrl: u['image_url']?.toString(),
+                child: AppAvatar(name: '${u['name'] ?? ''}', url: u['image_url']?.toString(), size: 36)),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${u['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
+                StudentTap(
+                  id: int.tryParse('${u['id']}'),
+                  name: '${u['name'] ?? ''}',
+                  imageUrl: u['image_url']?.toString(),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text('${u['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: appText(14, w: FontWeight.w700, c: c.textDark)),
+                  ),
+                ),
                 const SizedBox(height: AppSpace.xxs),
                 AppProgressBar(value: 100 - abs, color: appScoreColor(context, 100 - abs)),
               ]),

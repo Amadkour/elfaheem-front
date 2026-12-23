@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_contact_card.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_students_logic.dart' show agoText;
@@ -277,7 +278,7 @@ class SeatRequestRow extends StatelessWidget {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppAvatar(name: name, url: r.studentAvatar, size: AppTouch.min),
+          StudentTap(id: r.studentId, name: name, imageUrl: r.studentAvatar, child: AppAvatar(name: name, url: r.studentAvatar, size: AppTouch.min)),
           const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

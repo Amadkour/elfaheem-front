@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/api_error_text.dart' show apiErrorTex
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show asMap;
 import 'package:flutter_education_app/features/exams/exam_answer_key.dart' show ExamAnswerKeyApi;
 import 'package:flutter_education_app/features/exams/exam_answer_key_send_sheet.dart' show runKeyWithdraw;
@@ -255,7 +256,7 @@ class _StudentPaperViewState extends State<StudentPaperView> {
           label: xw(!p.marked ? 'xw_p6_waiting' : (p.passed == null ? 'xw_p6_graded' : (p.passed! ? 'xw_p6_pass' : 'xw_p6_fail'))),
           tone: !p.marked ? AppTone.warning : (p.passed == null ? AppTone.info : (p.passed! ? AppTone.success : AppTone.danger))),
     ]);
-    final avatar = AppAvatar(name: widget.name, size: AppSpace.xxl + AppSpace.xxs);
+    final avatar = StudentTap(id: p.studentId, name: widget.name, child: AppAvatar(name: widget.name, size: AppSpace.xxl + AppSpace.xxs));
     return AppCard(
       key: const ValueKey('xw.paper.head'),
       child: phone

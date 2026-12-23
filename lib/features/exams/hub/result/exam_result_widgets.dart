@@ -15,6 +15,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_bidi.dart' show AutoDirText;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
@@ -463,9 +464,18 @@ class _ResultStudentsCardState extends State<ResultStudentsCard> {
               cell: (context, e) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                 child: Row(children: [
-                  AppAvatar(name: e.name, size: AppIconSize.xl),
+                  StudentTap(id: widget.anonymous ? null : e.studentId, name: e.name, child: AppAvatar(name: e.name, size: AppIconSize.xl)),
                   AppSpace.gapSm,
-                  Expanded(child: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600))),
+                  Expanded(
+                    child: StudentTap(
+                      id: widget.anonymous ? null : e.studentId,
+                      name: e.name,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ),
                 ]),
               ),
             ),
@@ -551,7 +561,7 @@ class _StudentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = entry;
     return Row(children: [
-      AppAvatar(name: e.name, size: AppIconSize.xl),
+      StudentTap(id: e.studentId, name: e.name, child: AppAvatar(name: e.name, size: AppIconSize.xl)),
       AppSpace.gapSm,
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
