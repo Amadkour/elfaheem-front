@@ -14,14 +14,18 @@ import 'package:flutter_education_app/design/app_kit.dart' show AppSwitchTile, a
 import 'package:flutter_education_app/design/context_switcher.dart' show showContextSwitcherSheet;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
+import 'package:flutter_education_app/design/app_settings_drill.dart' show AppSettingsVisibility;
 import 'package:provider/provider.dart';
 
 /// The plain line under the switch.
 String personalAccountHint() => t('فعّله لتحصل على ملف عام وتدرّس دورات خارج مؤسستك. تبقى بيانات مؤسستك منفصلة.',
     'Turn on to get a public profile and teach courses outside your institution. Your institution data stays separate.');
 
-class PersonalAccountTile extends StatefulWidget {
+class PersonalAccountTile extends StatefulWidget implements AppSettingsVisibility {
   const PersonalAccountTile({super.key, this.inOrg = false});
+
+  @override
+  bool get visibleNow => inOrg || PersonalAccess.instance.hasOrg || !PersonalAccess.instance.flag;
 
   /// Drawn inside the organization (its Settings): turning off stays where it is. False (the personal Account page):
   /// turning off goes back to the organization's home.

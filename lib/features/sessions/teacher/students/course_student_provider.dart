@@ -273,6 +273,9 @@ class EnrolledStudentsProvider extends BaseProvider {
 
   List<EnrolledStudent> get students => List.unmodifiable(_all);
 
+  /// The course whose roster [students] holds (null before the first load).
+  int? get courseId => _courseId;
+
   /// Total enrolled students matching the current search AND filter, as reported by the server — not just how many
   /// pages we've loaded so far.
   int get totalCount => _totalCount;

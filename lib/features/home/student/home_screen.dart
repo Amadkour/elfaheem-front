@@ -857,6 +857,7 @@ class _Sections extends StatelessWidget {
         ? null
         : StudentShelfCard(
             key: const ValueKey('home.library'),
+            large: true,
             books: shelfBooks,
             courses: shelfCourses,
             // the knob opens My courses behind the cabinet's two doors; with that tab off, the whole cabinet (both
@@ -913,16 +914,20 @@ class _Sections extends StatelessWidget {
         onContinue: body.onOpenCourse == null ? null : () => body.onOpenCourse!(j.next.id),
       );
     } else if (homeRoadShown() && home.coursesProgress.isNotEmpty) {
-      final sj = homeStarterJourney([for (final x in home.coursesProgress) (x.courseId, x.nameAr, x.nameEn, x.progress.toDouble())]);
-      final blank = sj.next.id < 0;
-      final pick = body.onPickInterests != null && homeJourneyInvite(home.journeyHint);
-      road = HomeRoadmapCard(
-        key: const ValueKey('home.road'),
-        journey: sj,
-        onContinue: blank
-            ? (pick ? body.onPickInterests : () => body.onTab('my_courses'))
-            : (body.onOpenCourse == null ? null : () => body.onOpenCourse!(sj.next.id)),
-      );
+      // S3: never an empty or made-up road: none for one course without a next lesson
+      final hr = homeRoadFor(home, null);
+      if (hr == null) {
+        road = null;
+      } else {
+        final sj = hr.journey;
+        road = HomeRoadmapCard(
+          key: const ValueKey('home.road'),
+          journey: sj,
+          badgeIds: hr.badgeIds,
+          lesson: hr.lesson,
+          onContinue: body.onOpenCourse == null ? null : () => body.onOpenCourse!(sj.next.id),
+        );
+      }
     } else {
       road = null;
     }

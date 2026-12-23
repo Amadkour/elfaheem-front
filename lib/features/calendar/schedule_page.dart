@@ -1884,7 +1884,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       switchInCurve: AppMotion.curve,
       switchOutCurve: AppMotion.curve,
       transitionBuilder: (w, anim) {
-        final dx = _slide == 0 ? 0.0 : 0.06 * _slide;
+        final dx = _slide == 0 ? 0.0 : 0.06 * _slide * (Directionality.of(context) == TextDirection.rtl ? -1 : 1);
         return FadeTransition(
           opacity: anim,
           child: SlideTransition(position: Tween(begin: Offset(dx, _slide == 0 ? 0.015 : 0), end: Offset.zero).animate(anim), child: w),
@@ -2212,7 +2212,7 @@ class _MoreMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return PopupMenuButton<String>(
+    final menu = PopupMenuButton<String>(
       key: const ValueKey('cal.more'),
       tooltip: t('المزيد', 'More'),
       icon: Icon(Icons.more_vert_rounded, color: color ?? c.textMedium),
@@ -2251,6 +2251,12 @@ class _MoreMenu extends StatelessWidget {
         ),
       ],
     );
+    // the reload is a visible button of its own, in the brand orange (D-2862); the menu keeps the rest
+    if (onRefresh == null) return menu;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      AppRefreshAction(key: const ValueKey('cal.refresh'), onRefresh: () async => onRefresh!(), color: color == null ? null : refreshInk(context, onHero: true)),
+      menu,
+    ]);
   }
 }
 

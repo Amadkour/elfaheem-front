@@ -214,6 +214,7 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
                     ScChatHero(
                       unread: _hub.conversations.where((c) => c.unread > 0).length,
                       onNewChat: _newChat,
+                      onRefresh: () => _hub.load(silent: true),
                       onBack: Navigator.of(context).canPop() ? () => Navigator.of(context).maybePop() : null,
                       onBlocked: AppConfig.disableList.contains('chat.blocking')
                           ? null
@@ -244,7 +245,7 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
                     ? (parent ? PaChatFrame(onBack: Navigator.of(context).canPop() ? () => Navigator.of(context).maybePop() : null, child: body) : body)
                     : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         // Tea2Chat: the list and the open chat are ONE card riding up over the hero
-                        T2bChatHero(hub: _hub, onNewChat: _newChat, ride: AppSpace.xl),
+                        T2bChatHero(hub: _hub, onNewChat: _newChat, onRefresh: () => _hub.load(silent: true), ride: AppSpace.xl),
                         Expanded(
                           child: Transform.translate(
                             offset: const Offset(0, -AppSpace.xl),
@@ -321,13 +322,16 @@ class _ChatHomePageState extends State<ChatHomePage> with WidgetsBindingObserver
 /// A student's messages hero (Stu1Comm chat, plain values): "Talk to your teachers", how many chats have something
 /// new, and New message (the page's one filled button: the end side on wide, under the words on a phone).
 class ScChatHero extends StatelessWidget {
-  const ScChatHero({super.key, required this.unread, required this.onNewChat, this.onBack, this.onBlocked, this.ride = 0});
+  const ScChatHero({super.key, required this.unread, required this.onNewChat, this.onBack, this.onBlocked, this.onRefresh, this.ride = 0});
 
   final int unread;
   final VoidCallback onNewChat;
 
   /// The head row over the hero (a phone's page bar): back, "Messages" and the blocked people; null hides each.
   final VoidCallback? onBack, onBlocked;
+
+  /// The inbox's reload, in the head row beside the blocked people (D-2862).
+  final Future<void> Function()? onRefresh;
 
   /// How far the card under it rides up (added to the hero's bottom room).
   final double ride;
@@ -340,7 +344,7 @@ class ScChatHero extends StatelessWidget {
         key: const ValueKey('chat.hero.new'), label: 'sc2_chat_new'.tr, glyph: 'addline', onPressed: onNewChat);
     final side = wide ? AppSpace.lg : AppSpace.md;
     final roomy = MediaQuery.sizeOf(context).width >= _kRoomyPhone && MediaQuery.textScalerOf(context).scale(10) <= 11;
-    final headRow = onBack == null && onBlocked == null
+    final headRow = onBack == null && onBlocked == null && onRefresh == null
         ? null
         : Padding(
             padding: EdgeInsetsDirectional.fromSTEB(side - AppSpace.xs, AppSpace.xs, side - AppSpace.xs, 0),
@@ -356,6 +360,7 @@ class ScChatHero extends StatelessWidget {
                     : Text('chat_title'.tr,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.onHero)),
               ),
+              if (onRefresh != null) AppRefreshAction(onRefresh: onRefresh!, color: refreshInk(context, onHero: true)),
               if (onBlocked != null)
                 AppIconButton(glyph: 'shield', tooltip: 'chat_blocked_people'.tr, onHero: true, onPressed: onBlocked),
             ]),
@@ -399,10 +404,13 @@ class ScChatHero extends StatelessWidget {
 /// The teacher's messages hero (Tea2Chat): how many chats wait (unread and requests), one line, New message, and the
 /// list's filters as glass pills (All, Unread, then the roles the server offers, Groups, Pinned).
 class T2bChatHero extends StatelessWidget {
-  const T2bChatHero({super.key, required this.hub, required this.onNewChat, this.ride = 0, this.onFilter});
+  const T2bChatHero({super.key, required this.hub, required this.onNewChat, this.ride = 0, this.onFilter, this.onRefresh});
 
   /// After a pill changed the list (over an open chat: back to the list).
   final VoidCallback? onFilter;
+
+  /// The inbox's reload, first among the hero's actions (D-2862).
+  final Future<void> Function()? onRefresh;
 
   /// How far the card under it rides up (added to the hero's bottom room).
   final double ride;
@@ -438,7 +446,12 @@ class T2bChatHero extends StatelessWidget {
       wipe: false,
       title: unread == 0 && requests == 0 ? title : 't2_chat_waiting'.tr.replaceAll('{what}', title),
       subtitle: 't2_chat_sub'.tr,
-      headAction: wide ? newButton : null,
+      headAction: onRefresh == null
+          ? (wide ? newButton : null)
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              AppRefreshAction(onRefresh: onRefresh!, color: refreshInk(context, onHero: true)),
+              if (wide) ...[const SizedBox(width: AppSpace.xs), newButton],
+            ]),
       actions: [if (!wide) Align(alignment: AlignmentDirectional.centerStart, child: newButton)],
       bottom: T2bHeroPills(
         index: index < 0 ? 0 : index,
@@ -978,6 +991,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                       hub: ChatHub.instance,
                       onNewChat: () => _toList(newChat),
                       onFilter: () => _toList(() {}),
+                      onRefresh: () => ChatHub.instance.load(silent: true),
                       ride: ride,
                     ),
                   )

@@ -186,6 +186,14 @@ class LiveEvents {
   static const projectSubmission = 'project_submission';
   static const projectWorkspaceChanged = 'project_workspace_changed';
 
+  /// Grade Cam with the phone as the camera (D-2866, server D-2881), to the session's owner only: a cover was saved
+  /// `{client_id, version, cover_id}` · a device's link changed `{client_id, device: web|phone, state}`.
+  static const gradeCamCover = 'grade_cam_cover';
+  static const gradeCamLink = 'grade_cam_link';
+
+  /// Sent to a person invited to an organization `{invitation_id, org_id}`.
+  static const orgInvitation = 'org_invitation';
+
   /// The legacy silent pushes, sent with `type` (older server) as well as `event`.
   static const silentTypes = {complaints, transfers, payments, payouts};
 
@@ -224,6 +232,9 @@ class LiveEvents {
     projectSubmission,
     projectWorkspaceChanged,
     showcaseUpdated,
+    gradeCamCover,
+    gradeCamLink,
+    orgInvitation,
   };
 
   /// The VISIBLE notifications of the same features (data["type"]) also nudge

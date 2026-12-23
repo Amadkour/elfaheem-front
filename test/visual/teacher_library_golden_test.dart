@@ -90,12 +90,11 @@ Widget _page(TeacherShelf s, {int? coursesTotal, int? booksTotal}) => TeacherLib
       coursesTotal: coursesTotal,
       booksTotal: booksTotal,
       onNewCourse: () {},
-      onStore: () {},
     );
 
 Widget _bookcase(TeacherShelf s) => SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      child: TeacherShelfSection(shelf: s, onOpenCourse: (_) {}, onOpenBook: (_) {}, onNewCourse: () {}, onStore: () {}),
+      child: TeacherShelfSection(shelf: s, onOpenCourse: (_) {}, onOpenBook: (_) {}, onNewCourse: () {}),
     );
 
 Future<void> _render(WidgetTester tester, String name, TeacherShelf s, {int? ct, int? bt, bool bookcase = false}) async {

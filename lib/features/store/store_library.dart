@@ -158,7 +158,7 @@ class _StoreLibraryPageState extends State<StoreLibraryPage> {
     // owner 2026-12-07: My Library wears the petrol home colour, not the store's own tint
     return SdArea(area: AppArea.home, child: BasePage(
       width: AppWidth.reading,
-      appBar: AppHeader(title: t('مكتبتي', 'My Library'), actions: const [HelpInfoButton(pageId: 'store.library')]),
+      appBar: AppHeader(title: t('مكتبتي', 'My Library'), actions: const [HelpInfoButton(pageId: 'store.library')], onRefresh: _load),
       child: SafeArea(
         child: StoreLibraryView(
           hero: Builder(

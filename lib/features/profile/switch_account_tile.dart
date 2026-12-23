@@ -8,11 +8,15 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/app_settings.dart' show AppSettingsTile;
+import 'package:flutter_education_app/design/app_settings_drill.dart' show AppSettingsVisibility;
 import 'package:flutter_education_app/design/context_switcher.dart' show showContextSwitcherSheet;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 
-class SwitchAccountTile extends StatelessWidget {
+class SwitchAccountTile extends StatelessWidget implements AppSettingsVisibility {
   const SwitchAccountTile({super.key});
+
+  @override
+  bool get visibleNow => AppModeController.instance.available;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

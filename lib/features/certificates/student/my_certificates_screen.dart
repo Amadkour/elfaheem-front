@@ -99,7 +99,7 @@ class MyCertificatesView extends StatelessWidget {
       );
     }
     return Scaffold(
-      appBar: ScreenAppBar( // the app's back chip + title (L4)
+      appBar: ScreenAppBar(onRefresh: p.load,  // the app's back chip + title (L4)
         title: 'my_certificates'.tr,
         actions: [
           ParentComponent(

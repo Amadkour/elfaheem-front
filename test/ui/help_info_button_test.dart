@@ -101,7 +101,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('Ask about this page'), findsOneWidget);
+    expect(find.text('Ask about this page'), findsNothing);
     expect(find.text('Take the tour'), findsOneWidget);
     expect(find.text('Live or next session'), findsOneWidget);
     expect(remote.calls, 1); // the tap fetched the catalogue
@@ -109,7 +109,7 @@ void main() {
 
   testWidgets('HelpEntryView has no layout error at any size / language / text scale', (tester) async {
     await expectNoLayoutErrors(
-        tester, () => SingleChildScrollView(child: HelpEntryView(entry: _entry(), onClose: () {}, onAsk: () {}, onTour: () {})));
+        tester, () => SingleChildScrollView(child: HelpEntryView(entry: _entry(), onClose: () {}, onTour: () {})));
   });
 
   testWidgets('the wide side panel and the phone sheet have no layout error', (tester) async {

@@ -209,7 +209,7 @@ class _HallOfChampionsPageState extends State<HallOfChampionsPage> {
     return SdArea(area: AppArea.games, child: BasePage(
       key: const ValueKey(kGamesChampionsKey),
       width: AppWidth.wide,
-      appBar: ScreenAppBar(title: t('لوحة الأبطال', 'Hall of Champions'), helpPageId: 'games.champions'),
+      appBar: ScreenAppBar(title: t('لوحة الأبطال', 'Hall of Champions'), helpPageId: 'games.champions', onRefresh: _refresh),
       child: SafeArea(
         child: HallOfChampionsView(
           scopes: _scopes,

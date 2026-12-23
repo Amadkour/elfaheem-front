@@ -117,6 +117,10 @@ class AppRoutes {
   static const entityView = AppRouteDef('entity.view', '/view/:kind/:id',
       description: 'A student, course, teacher or category on a page of its own (D-290), every role');
 
+  static const gradeCamLink = AppRouteDef('exams.grade_cam.link', '/grade-cam/link/:clientId',
+      description: "Grade Cam with the phone as the camera (D-2866): the phone's camera for a session opened on a "
+          "computer, or that computer's live sheet");
+
   // ── Public links (no account needed, or sign-in first then the page) ─────
   static const courseLink = AppRouteDef('link.course', '/c/:courseId', description: 'A course share link (`?ref=`)');
   static const profileLink = AppRouteDef('link.profile', '/@:username', description: 'A public profile (D-074)');
@@ -144,7 +148,7 @@ class AppRoutes {
     studentHome, teacherHome, adminHome, parentHome, orgHome,
     course, orgMember, orgOnboardingCase, orgShowcaseProject, orgMemberships, calendar, inbox, notifications, subscription, editAccount, changePassword, profile,
     downloads, exports, exportLog, exportSchedules, exportLinks, entityView, meetingLinks, storeLibrary, storeItem,
-    gamesProgress, gamesChallenge, gamePlay, nahwLesson, selfLearning, quranProgress, quranTeacher,
+    gamesProgress, gamesChallenge, gamePlay, nahwLesson, selfLearning, quranProgress, quranTeacher, gradeCamLink,
     courseLink, profileLink, liveLink, verifyHome, verifyLink, exportLink, orgJoinLink, orgInvitationLink, onboardIntakeLink, shareLink,
     privacy, terms, kitGallery,
   ];

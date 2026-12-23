@@ -186,7 +186,7 @@ class LibraryCabinetView extends StatelessWidget {
           // ONE case: the courses first, then the books; the band on each spine says which it is
           ValueListenableBuilder<bool>(
             valueListenable: ShelfLayout.instance,
-            builder: (context, lying, _) => StudentShelfWall(grand: lying, books: [...courses, ...books]),
+            builder: (context, _, _) => StudentShelfWall(grand: true, books: [...courses, ...books]),
           ),
           const SizedBox(height: AppSpace.lg),
         ]),

@@ -575,7 +575,7 @@ class GamesHomeV4View extends StatelessWidget {
           if (onProgress != null)
             (key: 'games.v4.progress', glyph: 'chart', accent: AppAccent.sky, label: t('تقدّمي وشاراتي', 'My progress and badges'), sub: 'gm_progress_sub'.tr, onTap: onProgress!),
           if (coins != null && onWardrobe != null)
-            (key: 'games.v4.wardrobe', glyph: 'shirt', accent: AppAccent.pink, label: t('خزانتي', 'Wardrobe'), sub: 'stu_games_dress'.tr, onTap: onWardrobe!),
+            (key: 'games.v4.wardrobe', glyph: 'shirt', accent: AppAccent.mint, label: t('خزانتي', 'Wardrobe'), sub: 'stu_games_dress'.tr, onTap: onWardrobe!),
           if (onChallenges != null)
             (key: 'games.v4.challenges', glyph: 'bolt', accent: AppAccent.sun, label: t('التحدّيات', 'Challenges'), sub: 'gm_challenges_sub'.tr, onTap: onChallenges!),
         ];
@@ -916,10 +916,12 @@ class _ContinueCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final grape = c.kit.accent(AppAccent.grape);
+    final kit = c.kit;
+    final fg = kit.hotFg;
     final g = GameSummary.fromJson(level.raw);
     final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
-    // Stu2Games: a filled card in the play colours, the white play disc on the start side
+    // Stu2Games: the page's ONE hot card (the forward button's warm gradient; D-2860: no grape), the card-coloured
+    // play disc on the start side
     return Semantics(
       button: true,
       label: '${t('تابع', 'Continue')}, ${g.title}',
@@ -930,11 +932,7 @@ class _ContinueCard extends StatelessWidget {
           key: const ValueKey('games.v4.continue'),
           decoration: BoxDecoration(
             borderRadius: radius,
-            gradient: LinearGradient(
-              colors: [grape.color, grape.ink, Color.lerp(grape.ink, c.kit.accent(AppAccent.sky).color, .55)!],
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-            ),
+            gradient: kit.hotButton,
             boxShadow: AppElevation.of(context, 2),
           ),
           child: Material(
@@ -951,17 +949,17 @@ class _ContinueCard extends StatelessWidget {
                     height: AppDashSize.glyph,
                     decoration: BoxDecoration(shape: BoxShape.circle, color: c.cardBg),
                     alignment: Alignment.center,
-                    child: KitLineIcon('playtri', color: grape.color, size: AppIconSize.md, fill: true),
+                    child: KitLineIcon('playtri', color: kit.hotTone.ink, size: AppIconSize.md, fill: true),
                   ),
                   const SizedBox(width: AppSpace.sm + AppSpace.hair),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text('stu_games_pick_up'.tr, style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .8))),
+                      Text('stu_games_pick_up'.tr, style: AppType.meta(context).copyWith(color: fg.withValues(alpha: .85))),
                       Text(t('المستوى ${appNumber(level.levelNo)}: ${g.title}', 'Level ${level.levelNo}: ${g.title}'),
-                          maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(color: fg, fontWeight: FontWeight.w700)),
                       if (subject != null)
                         Text(subjectName(subject!),
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.onHero.withValues(alpha: .8))),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: fg.withValues(alpha: .85))),
                     ]),
                   ),
                 ]),
@@ -1028,7 +1026,7 @@ class _ChampionsBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final kit = c.kit;
-    final grape = kit.accent(AppAccent.grape), pink = kit.accent(AppAccent.pink), sun = kit.accent(AppAccent.sun);
+    final set = AppAreaScope.of(context), sun = kit.accent(AppAccent.sun);
     final me = data.me;
     final end = data.periodEnd;
     final weekly = data.period == 'weekly';
@@ -1040,7 +1038,7 @@ class _ChampionsBanner extends StatelessWidget {
     final sub = data.top.isEmpty ? t('العب ٣ ألعاب مختلفة لتدخل اللوحة', 'Play 3 different games to enter') : line;
     final phone = MediaQuery.sizeOf(context).width < Breakpoints.mobile;
     final radius = BorderRadius.circular(StuHome.liveRadius);
-    final tones = [kit.accent(AppAccent.sky), sun, pink];
+    final tones = [kit.accent(AppAccent.sky), sun, kit.warmTone];
     final icons = [Icons.bolt_rounded, Icons.star_outline_rounded, Icons.edit_outlined];
     final top = data.top.take(3).length;
     return Semantics(
@@ -1056,7 +1054,8 @@ class _ChampionsBanner extends StatelessWidget {
             gradient: LinearGradient(
               begin: AlignmentDirectional.centerStart,
               end: AlignmentDirectional.centerEnd,
-              colors: [grape.color, pink.color],
+              // the page's hero colours (D-2860: no grape / pink chrome)
+              colors: set.heroStops,
             ),
             boxShadow: AppElevation.of(context, 2),
           ),
@@ -1141,9 +1140,9 @@ class _TopBoard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final kit = c.kit;
-    final grape = kit.accent(AppAccent.grape);
+    final set = AppAreaScope.of(context);
     final weekly = data.period == 'weekly';
-    final tones = [kit.accent(AppAccent.sun), kit.accent(AppAccent.sky), kit.accent(AppAccent.pink), grape, kit.accent(AppAccent.mint)];
+    final tones = [kit.accent(AppAccent.sun), kit.accent(AppAccent.sky), kit.warmTone, set.tone, kit.accent(AppAccent.mint)];
     final icons = [Icons.star_outline_rounded, Icons.bolt_rounded, Icons.favorite_border_rounded, Icons.auto_awesome_outlined, Icons.eco_outlined];
     final rows = [...data.top];
     final me = data.me;
@@ -1190,9 +1189,9 @@ class _TopBoard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm - AppSpace.hair),
             decoration: r.isMe
                 ? BoxDecoration(
-                    color: grape.tint,
+                    color: set.tint,
                     borderRadius: BorderRadius.circular(AppRadius.nav),
-                    border: Border.all(color: grape.color.withValues(alpha: .3), width: AppBorder.strong),
+                    border: Border.all(color: set.mark.withValues(alpha: .3), width: AppBorder.strong),
                   )
                 : null,
             child: Row(children: [
@@ -1280,7 +1279,8 @@ class _MapCard extends StatelessWidget {
     final bleed = content is LevelMap;
     final side = bleed ? 0.0 : AppSpace.md;
     Widget pad(Widget w) => bleed ? Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.md), child: w) : w;
-    // `.gm-map`: radius 24, no edge, grape -> pink -> sun washes top to bottom (the subject's colour stays the trail's)
+    // `.gm-map`: radius 24, no edge, the page's tint -> sky -> sun washes top to bottom (D-2860: no grape / pink; the
+    // subject's colour stays the trail's)
     final kit = c.kit;
     final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
     return DecoratedBox(
@@ -1289,7 +1289,7 @@ class _MapCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [kit.accent(AppAccent.grape).tint, kit.accent(AppAccent.pink).tint, kit.accent(AppAccent.sun).tint],
+          colors: [AppAreaScope.of(context).tint, kit.accent(AppAccent.sky).tint, kit.accent(AppAccent.sun).tint],
         ),
       ),
       // the map runs edge to edge (its landscape fills the card); the title and the credit keep the side padding

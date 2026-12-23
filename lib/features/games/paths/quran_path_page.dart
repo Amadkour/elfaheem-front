@@ -145,7 +145,7 @@ class _LearningPathsPageState extends State<LearningPathsPage> {
       area: AppArea.games,
       child: BasePage(
         width: AppWidth.wide,
-        appBar: ScreenAppBar(title: translate('v5_path_title')),
+        appBar: ScreenAppBar(onRefresh: () => _load(_kind), title: translate('v5_path_title')),
         child: SdHeroColumn(
          title: translate('v5_path_title'),
          subtitle: translate(_kind == 'nahw' ? 'v5_path_card_nahw_hint' : 'v5_path_card_quran_hint'),

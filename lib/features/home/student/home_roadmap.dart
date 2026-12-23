@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_path_text.dart';
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
@@ -38,7 +39,7 @@ int homeRoadAt(List<RmCourse> steps) {
 /// The road of a student who has no journey yet (home v2: the roadmap is always drawn): the courses they study,
 /// one station each in the order given (the first unfinished one is where they are); with no course at all,
 /// three starting stations (pick your interests · start a first course · keep going), station ids below zero; one
-/// or two courses are followed by "Add your next course" · "Keep going".
+/// real stations only (no made-up ones: [homeRoadFor] decides whether one or two courses make a road).
 /// [courses] is (id, Arabic name, English name, percent). Pure.
 Journey homeStarterJourney(List<(int, String, String, double)> courses, {int max = 6}) {
   if (courses.isEmpty) {
@@ -50,8 +51,8 @@ Journey homeStarterJourney(List<(int, String, String, double)> courses, {int max
   }
   final shown = courses.take(max).toList();
   var at = shown.indexWhere((x) => x.$4 < 100);
-  // every course finished: the student stands at the first station after them, when there is one
-  if (at < 0) at = shown.length < 3 ? shown.length : shown.length - 1;
+  // every course finished: the student stands at the last one
+  if (at < 0) at = shown.length - 1;
   final steps = [
     for (final (i, x) in shown.indexed)
       RmCourse(
@@ -63,18 +64,66 @@ Journey homeStarterJourney(List<(int, String, String, double)> courses, {int max
         current: i == at,
         kind: 'continue',
       ),
-    // one or two courses are not a road yet: what comes after them closes it (stations below zero, never opened)
-    if (shown.length < 3)
-      for (final (i, k) in const ['hv2_road_more', 'hv2_road_s3'].take(4 - shown.length).indexed)
-        RmCourse(id: -(i + 1), nameAr: k.tr, nameEn: k.tr, state: RmState.notStarted, current: shown.length + i == at, kind: 'start'),
   ];
   return Journey(source: 'starter', next: steps[at], done: steps.where((x) => x.done).length, total: steps.length, steps: steps);
 }
 
-class HomeRoadmapCard extends StatelessWidget {
-  const HomeRoadmapCard({super.key, required this.journey, this.onTap, this.onContinue});
+/// What the home road draws: the stations and the ids that wear the "next lesson" tag.
+class HomeRoad {
+  const HomeRoad({required this.journey, this.badgeIds = const {}, this.lesson});
 
   final Journey journey;
+
+  /// Stations that carry the "Next lesson" tag (the current course of a longer road).
+  final Set<int> badgeIds;
+
+  /// The next lesson of the student's one course (the road is then course -> lesson -> suggested course).
+  final MeNextLecture? lesson;
+}
+
+/// The road of the student home (S3), a pure function of the payload: real stations = the server journey's steps,
+/// else the enrolled courses. Two or more: that road, the current course tagged with its next lesson. ONE: a road only
+/// when that course has a next lesson, then course (here) > next lesson > a wider gap > the suggested course (when the
+/// server sent `road_suggest`). One course and no next lesson, or none: null (no card, never an empty road).
+HomeRoad? homeRoadFor(MeHome home, Journey? journey, {int max = 6}) {
+  final progress = {for (final x in home.coursesProgress) x.courseId: x};
+  final real = journey != null && journey.steps.isNotEmpty
+      ? journey
+      : (home.coursesProgress.isEmpty
+          ? null
+          : homeStarterJourney([for (final x in home.coursesProgress) (x.courseId, x.nameAr, x.nameEn, x.progress.toDouble())], max: max));
+  if (real == null) return null;
+  final steps = real.steps.isEmpty ? [real.next] : real.steps;
+  if (steps.first.id < 0) return null; // the zero-course starter has no stations of its own to show here
+  if (steps.length >= 2) {
+    final at = homeRoadAt(steps);
+    final lesson = progress[steps[at].id]?.nextLecture;
+    return HomeRoad(journey: real, badgeIds: lesson == null ? const {} : {steps[at].id});
+  }
+  final one = steps.first;
+  final lesson = progress[one.id]?.nextLecture;
+  if (lesson == null) return null;
+  final raw = home.roadSuggest;
+  final sug = raw == null ? null : RmCourse.fromJson(raw);
+  final list = [
+    RmCourse(id: one.id, nameAr: one.nameAr, nameEn: one.nameEn, progress: one.progress, state: one.state, current: true, kind: 'continue'),
+    RmCourse(id: -(1000 + lesson.id), nameAr: lesson.name, nameEn: lesson.name, state: RmState.notStarted, kind: 'lesson'),
+    if (sug != null && sug.id > 0 && sug.id != one.id)
+      RmCourse(id: sug.id, nameAr: sug.nameAr, nameEn: sug.nameEn, state: RmState.notStarted, kind: 'suggest'),
+  ];
+  return HomeRoad(journey: Journey(source: 'road', next: list.first, done: 0, total: list.length, steps: list), lesson: lesson);
+}
+
+class HomeRoadmapCard extends StatelessWidget {
+  const HomeRoadmapCard({super.key, required this.journey, this.onTap, this.onContinue, this.badgeIds = const {}, this.lesson});
+
+  final Journey journey;
+
+  /// Stations that wear the "Next lesson" tag.
+  final Set<int> badgeIds;
+
+  /// The next lesson of a one-course road: the line under the road names it with its day and time.
+  final MeNextLecture? lesson;
 
   /// The whole path.
   final VoidCallback? onTap;
@@ -88,10 +137,11 @@ class HomeRoadmapCard extends StatelessWidget {
     final steps = journey.steps.isEmpty ? [journey.next] : journey.steps;
     final at = homeRoadAt(steps);
     final ar = AppConfig.lang == 'ar';
-    final here = steps[at].name;
-    final line = ar
-        ? 'أنت في المحطة ${appDigits('${at + 1}')} من ${appDigits('${steps.length}')}'
-        : 'You are at station ${at + 1} of ${steps.length}';
+    final lessonAt = lesson?.scheduledAt;
+    final here = lesson != null ? (lessonAt == null ? lesson!.name : '${lesson!.name} · ${AppTime.dateTime(lessonAt)}') : steps[at].name;
+    final line = lesson != null
+        ? 'sr_road_next_lesson'.tr
+        : (ar ? 'أنت في المحطة ${appDigits('${at + 1}')} من ${appDigits('${steps.length}')}' : 'You are at station ${at + 1} of ${steps.length}');
     return AppCard(
       padding: AppSpace.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -139,6 +189,11 @@ class HomeRoadmapCard extends StatelessWidget {
                     edge: c.controlEdge,
                     label: StuHomeType.tag(context),
                     number: StuHomeType.tag(context),
+                    badge: StuHomeType.slotLabel(context),
+                    textScaler: MediaQuery.textScalerOf(context),
+                    badgeIds: badgeIds,
+                    badgeText: 'sr_road_next_lesson'.tr,
+                    suggestText: 'sr_road_suggested_short'.tr,
                   ),
                 ),
               );
@@ -173,10 +228,16 @@ class HomeRoadmapCard extends StatelessWidget {
 
 /// The road's shape: where station [i] of [n] stands in [size] (the first station at the reading start), and the
 /// segment from station [i] to the next: an arch, a dip, then a straight slant, in turn.
-Offset homeRoadStation(int i, int n, Size size, {required bool rtl, required double inset}) {
+/// [gaps] (one per segment, default 1 each) widens a segment: the suggested course sits further along.
+Offset homeRoadStation(int i, int n, Size size, {required bool rtl, required double inset, List<double>? gaps}) {
   const ys = [.74, .60, .22, .66, .30, .70];
-  final step = n <= 1 ? 0.0 : (size.width - 2 * inset) / (n - 1);
-  final x = n <= 1 ? size.width / 2 : inset + i * step;
+  double w(int k) => gaps != null && k < gaps.length ? gaps[k] : 1.0;
+  var total = 0.0, upTo = 0.0;
+  for (var k = 0; k < n - 1; k++) {
+    total += w(k);
+    if (k < i) upTo += w(k);
+  }
+  final x = n <= 1 || total <= 0 ? size.width / 2 : inset + (size.width - 2 * inset) * upTo / total;
   return Offset(rtl ? size.width - x : x, size.height * ys[i % ys.length]);
 }
 
@@ -214,7 +275,15 @@ class _RoadPainter extends CustomPainter {
     required this.edge,
     required this.label,
     required this.number,
+    required this.badge,
+    this.textScaler = TextScaler.noScaling,
+    this.badgeIds = const {},
+    this.badgeText = '',
+    this.suggestText = '',
   });
+
+  final Set<int> badgeIds;
+  final String badgeText, suggestText;
 
   final List<RmCourse> steps;
   final int first, at;
@@ -223,11 +292,16 @@ class _RoadPainter extends CustomPainter {
   final Color done, doneInk, here, ahead, text, paper, hot, hotInk, edge;
   final TextStyle label, number;
 
+  /// The small tag under a station (next lesson / suggested) and the person's text scale for it.
+  final TextStyle badge;
+  final TextScaler textScaler;
+
   @override
   void paint(Canvas canvas, Size size) {
     final n = steps.length;
     final r = stroke * .95;
-    final pts = [for (var i = 0; i < n; i++) homeRoadStation(i, n, size, rtl: rtl, inset: r + 4)];
+    final gaps = [for (var i = 1; i < n; i++) steps[i].kind == 'suggest' ? 1.7 : 1.0];
+    final pts = [for (var i = 0; i < n; i++) homeRoadStation(i, n, size, rtl: rtl, inset: r + 4, gaps: gaps)];
     final dir = rtl ? TextDirection.rtl : TextDirection.ltr;
     // the segments first (the stations sit on their ends), the far ones under the near ones
     for (var i = n - 2; i >= 0; i--) {
@@ -288,10 +362,23 @@ class _RoadPainter extends CustomPainter {
         tp.paint(canvas, pts[i] - Offset(tp.width / 2, tp.height / 2));
         tp.dispose();
       }
+      final tag = (s.kind == 'lesson' || badgeIds.contains(s.id)) ? badgeText : (s.kind == 'suggest' ? suggestText : '');
+      if (tag.isNotEmpty) {
+        final tp = TextPainter(
+          text: TextSpan(text: tag, style: badge.copyWith(color: text)),
+          textDirection: dir,
+          textScaler: textScaler,
+          maxLines: 1,
+          ellipsis: '…',
+        )..layout(maxWidth: size.width / (n + .5));
+        final dx = (pts[i].dx - tp.width / 2).clamp(0.0, size.width - tp.width);
+        tp.paint(canvas, Offset(dx, (pts[i].dy + rad + 2).clamp(0.0, size.height - tp.height)));
+        tp.dispose();
+      }
     }
   }
 
   @override
   bool shouldRepaint(_RoadPainter old) =>
-      old.steps != steps || old.at != at || old.first != first || old.rtl != rtl || old.stroke != stroke || old.done != done || old.paper != paper || old.hot != hot;
+      old.steps != steps || old.badgeIds != badgeIds || old.at != at || old.first != first || old.rtl != rtl || old.textScaler != textScaler || old.stroke != stroke || old.done != done || old.paper != paper || old.hot != hot;
 }

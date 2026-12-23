@@ -55,6 +55,12 @@ void main() {
     expect(CupertinoIcons.back.matchTextDirection, isTrue);
   });
 
+  test('media prev / next never mirror: no DirIcons.skip* (D-2861)', () {
+    final bad = Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))
+        .where((f) => RegExp(r'DirIcons\.skip(Next|Previous)').hasMatch(f.readAsStringSync())).map((f) => f.path).toList();
+    expect(bad, isEmpty);
+  });
+
   test('no icon in lib/ points the wrong way in Arabic', () {
     final problems = <String>[];
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {

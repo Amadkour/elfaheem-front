@@ -4,8 +4,8 @@
   "uid": 6
  },
  "payload": {
-  "now": "2026-12-18T14:04:19.767006",
-  "today_date": "2026-12-18",
+  "now": "2026-12-23T07:19:43.288260",
+  "today_date": "2026-12-23",
   "timezone": "Africa/Cairo",
   "children": [
    {
@@ -14,7 +14,7 @@
      "name": "st",
      "image_url": null,
      "is_active": true,
-     "linked_at": "2026-12-18T14:04:12.298827Z",
+     "linked_at": "2026-12-23T07:19:37.289197Z",
      "stage_id": null,
      "grade_id": null,
      "needs_consent": true,
@@ -27,8 +27,8 @@
       "source": "course_session",
       "title": "L2",
       "subtitle": "رياضيات",
-      "starts_at": "2026-12-18T10:00:00",
-      "ends_at": "2026-12-18T11:00:00",
+      "starts_at": "2026-12-23T10:00:00",
+      "ends_at": "2026-12-23T11:00:00",
       "org_id": null,
       "org": null,
       "color": null,
@@ -42,7 +42,7 @@
       "title_auto": false
      }
     ],
-    "attendance_pct_30d": 33,
+    "attendance_pct_30d": 50,
     "latest_marks": [
      {
       "exam_id": 1,
@@ -52,16 +52,16 @@
       "course_en": "Maths",
       "percentage": 70.0,
       "passed": true,
-      "submitted_at": "2026-12-18T14:04:12.296829"
+      "submitted_at": "2026-12-23T07:19:37.286598"
      }
     ],
-    "open_alerts": 3,
+    "open_alerts": 1,
     "next_exam": {
      "id": 2,
      "name": "Midterm",
      "course_id": 1,
-     "starts_at": "2026-12-20T14:04:07.612586",
-     "ends_at": "2026-12-20T16:04:07.612586",
+     "starts_at": "2026-12-25T07:19:34.516252",
+     "ends_at": "2026-12-25T09:19:34.516252",
      "source": "course"
     },
     "courses": 1,
@@ -77,12 +77,12 @@
     ],
     "books_total": 1,
     "pulse": {
-     "status": "needs_you",
+     "status": "watch",
      "week": {
-      "scheduled": 3,
+      "scheduled": 2,
       "attended": 1,
-      "missed": 2,
-      "rate": 33,
+      "missed": 1,
+      "rate": 50,
       "homework_due": 0,
       "homework_missing": 0,
       "homework_due_soon": 0,
@@ -91,44 +91,37 @@
      },
      "missed_sessions": [
       {
-       "session": "L2",
-       "course_id": 1,
-       "course_ar": "رياضيات",
-       "course_en": "Maths",
-       "at": "2026-12-18T10:00:00"
-      },
-      {
        "session": "L0",
        "course_id": 1,
        "course_ar": "رياضيات",
        "course_en": "Maths",
-       "at": "2026-12-16T14:04:07.612586"
+       "at": "2026-12-21T07:19:34.516252"
       }
      ],
      "attendance_trend": [
       {
-       "start": "2026-11-06T14:04:19.767006",
+       "start": "2026-11-11T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-11-13T14:04:19.767006",
+       "start": "2026-11-18T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-11-20T14:04:19.767006",
+       "start": "2026-11-25T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-11-27T14:04:19.767006",
+       "start": "2026-12-02T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-12-04T14:04:19.767006",
+       "start": "2026-12-09T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-12-11T14:04:19.767006",
-       "rate": 33
+       "start": "2026-12-16T07:19:43.288260",
+       "rate": 50
       }
      ],
      "grades": {
@@ -140,27 +133,27 @@
       "failed": 0,
       "trend": [
        {
-        "start": "2026-11-06T14:04:19.767006",
+        "start": "2026-11-11T07:19:43.288260",
         "avg": null
        },
        {
-        "start": "2026-11-13T14:04:19.767006",
+        "start": "2026-11-18T07:19:43.288260",
         "avg": null
        },
        {
-        "start": "2026-11-20T14:04:19.767006",
+        "start": "2026-11-25T07:19:43.288260",
         "avg": null
        },
        {
-        "start": "2026-11-27T14:04:19.767006",
+        "start": "2026-12-02T07:19:43.288260",
         "avg": null
        },
        {
-        "start": "2026-12-04T14:04:19.767006",
+        "start": "2026-12-09T07:19:43.288260",
         "avg": null
        },
        {
-        "start": "2026-12-11T14:04:19.767006",
+        "start": "2026-12-16T07:19:43.288260",
         "avg": 70.0
        }
       ]
@@ -173,9 +166,9 @@
        "progress": 40.0,
        "avg": 70.0,
        "class_avg": null,
-       "missed": 2,
+       "missed": 1,
        "weak_open": 0,
-       "tone": "focus",
+       "tone": "steady",
        "teacher": {
         "id": 3,
         "name": "te",
@@ -185,12 +178,31 @@
      ],
      "upcoming": [
       {
+       "id": "session:3",
+       "source": "course_session",
+       "title": "L2",
+       "subtitle": "رياضيات",
+       "starts_at": "2026-12-23T10:00:00",
+       "ends_at": "2026-12-23T11:00:00",
+       "org_id": null,
+       "org": null,
+       "color": null,
+       "location": null,
+       "mode": "online",
+       "course_id": 1,
+       "meeting_id": null,
+       "kind": "lecture",
+       "my_status": null,
+       "change_id": null,
+       "title_auto": false
+      },
+      {
        "id": "session:4",
        "source": "course_session",
        "title": "L3",
        "subtitle": "رياضيات",
-       "starts_at": "2026-12-21T08:00:00",
-       "ends_at": "2026-12-21T09:00:00",
+       "starts_at": "2026-12-26T08:00:00",
+       "ends_at": "2026-12-26T09:00:00",
        "org_id": null,
        "org": null,
        "color": null,
@@ -210,22 +222,8 @@
        "code": "missed_week",
        "level": "warn",
        "params": {
-        "count": 2,
-        "scheduled": 3
-       },
-       "action": {
-        "kind": "message_teacher",
-        "course_id": 1,
-        "teacher_id": 3
-       }
-      },
-      {
-       "code": "focus_subject",
-       "level": "info",
-       "params": {
-        "avg": 70,
-        "course_ar": "رياضيات",
-        "course_en": "Maths"
+        "count": 1,
+        "scheduled": 2
        },
        "action": {
         "kind": "message_teacher",
@@ -237,7 +235,7 @@
        "code": "open_alerts",
        "level": "info",
        "params": {
-        "count": 3
+        "count": 1
        },
        "action": {
         "kind": "open_alerts"
@@ -262,7 +260,7 @@
      "name": "st2",
      "image_url": null,
      "is_active": true,
-     "linked_at": "2026-12-18T14:04:12.298827Z",
+     "linked_at": "2026-12-23T07:19:37.289197Z",
      "stage_id": null,
      "grade_id": null,
      "needs_consent": true,
@@ -293,27 +291,27 @@
      "missed_sessions": [],
      "attendance_trend": [
       {
-       "start": "2026-11-06T14:04:19.767006",
+       "start": "2026-11-11T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-11-13T14:04:19.767006",
+       "start": "2026-11-18T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-11-20T14:04:19.767006",
+       "start": "2026-11-25T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-11-27T14:04:19.767006",
+       "start": "2026-12-02T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-12-04T14:04:19.767006",
+       "start": "2026-12-09T07:19:43.288260",
        "rate": null
       },
       {
-       "start": "2026-12-11T14:04:19.767006",
+       "start": "2026-12-16T07:19:43.288260",
        "rate": null
       }
      ],
@@ -326,7 +324,7 @@
     }
    }
   ],
-  "alerts_total": 3,
+  "alerts_total": 1,
   "requests": [],
   "link_config": {
    "mode": "easy",

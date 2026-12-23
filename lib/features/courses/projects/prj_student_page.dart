@@ -157,7 +157,7 @@ class _PrjStudentPageState extends State<PrjStudentPage> {
       };
     }
     return BasePage(
-      appBar: ScreenAppBar(title: title),
+      appBar: ScreenAppBar(onRefresh: _load, title: title),
       child: AppRefresh(
         onRefresh: _load,
         child: ListView(

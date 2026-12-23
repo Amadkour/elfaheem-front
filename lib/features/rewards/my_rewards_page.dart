@@ -211,7 +211,7 @@ class _MyRewardsPageState extends State<MyRewardsPage> {
     final d = _data;
     return SdArea(area: AppArea.money, child: BasePage(
       width: AppWidth.content,
-      appBar: ScreenAppBar(title: t('مكافآتي', 'My rewards'), helpPageId: 'rewards.mine'),
+      appBar: ScreenAppBar(title: t('مكافآتي', 'My rewards'), helpPageId: 'rewards.mine', onRefresh: () => _load(quiet: true)),
       child: SafeArea(
         child: d == null
             ? (_loading ? const AppListSkeleton(items: 4) : AppErrorState(message: _error, onRetry: _load))

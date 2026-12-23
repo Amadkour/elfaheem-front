@@ -173,7 +173,8 @@ class _ProfileBody extends StatelessWidget {
     if (embedded) return column;
     // ONE entrance (system.md §6): the hero block leads, the sections follow it once
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.xl),
+      // the phone bar overlays the tab: its room arrives as the bottom padding, so the last rows scroll clear of it
+      padding: EdgeInsets.fromLTRB(side, AppSpace.sm, side, AppSpace.xl + MediaQuery.paddingOf(context).bottom),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: Breakpoints.contentMax),

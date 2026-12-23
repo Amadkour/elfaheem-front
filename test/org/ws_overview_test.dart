@@ -351,7 +351,7 @@ void main() {
     test('admin: figures, boxes and units follow the dashboard', () {
       final real = OrgHomeData.fromJson(fixtureDashboard())!;
       expect(wsAdminKpis(real), ['students', 'teachers', 'staff', 'courses', 'active_enrollments']);
-      expect(wsAdminVisible(real), ['org_kpis', 'org_waiting', 'alerts', 'org_members', 'org_trends', 'org_units', 'org_activity']);
+      expect(wsAdminVisible(real), ['org_kpis', 'org_waiting', 'alerts', 'org_members', 'org_trends', 'org_units', 'org_insights', 'org_activity']);
       final rich = OrgHomeData.fromJson(richDashboard())!;
       expect([for (final u in wsAdminUnits(rich)) u.id].take(3), [11, 13, 12]);
       expect(wsAdminKpis(OrgHomeData.fromJson({'kpis': {'courses': 3}})!), ['courses']);

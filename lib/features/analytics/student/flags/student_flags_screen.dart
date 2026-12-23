@@ -180,7 +180,7 @@ class _ViewState extends State<_View> {
     }
 
     return BasePage(
-      appBar: AppHeader(title: 'sc_review_page_title'.tr),
+      appBar: AppHeader(onRefresh: p.load, title: 'sc_review_page_title'.tr),
       width: AppWidth.wide,
       child: AppRefresh(
         onRefresh: p.load,

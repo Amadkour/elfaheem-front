@@ -16,6 +16,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/features/certificates/issue/cert_issue_logic.dart';
 
@@ -660,7 +661,7 @@ class IssueSearchPanel extends StatelessWidget {
               onChanged: (v) => onToggle(s, v == true),
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: const EdgeInsetsDirectional.only(start: AppSpace.xxs, end: AppSpace.xs),
-              secondary: AppAvatar(name: s.name, url: s.imageUrl, size: 36),
+              secondary: StudentTap(id: s.id, name: s.name, imageUrl: s.imageUrl, child: AppAvatar(name: s.name, url: s.imageUrl, size: 36)),
               title: Text(s.name, style: AppType.row(context), maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: s.hint.isEmpty
                   ? null

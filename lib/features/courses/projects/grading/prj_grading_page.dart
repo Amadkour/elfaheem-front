@@ -19,6 +19,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -151,7 +152,11 @@ class PrjQueueCard extends StatelessWidget {
       highlight: selected,
       onTap: onTap,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AppAvatar(name: prjGradingTeamName(team), url: team.solo && team.members.isNotEmpty ? team.members.first.avatar : null, size: AppIconSize.xl),
+        StudentTap(
+          id: team.solo && team.members.isNotEmpty ? team.members.first.id : null,
+          name: prjGradingTeamName(team),
+          child: AppAvatar(name: prjGradingTeamName(team), url: team.solo && team.members.isNotEmpty ? team.members.first.avatar : null, size: AppIconSize.xl),
+        ),
         AppSpace.gapSm,
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

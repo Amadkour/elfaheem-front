@@ -34,7 +34,7 @@
     "reason": "similar_students",
     "reason_ar": "طلاب مثلك درسوه",
     "reason_en": "Students like you took this",
-    "score": 0.3601
+    "score": 0.3281
    },
    {
     "course": {
@@ -132,6 +132,6 @@
   ],
   "total": 4,
   "hidden": false,
-  "computed_at": "2026-10-31T08:11:57.008291"
+  "computed_at": "2026-12-23T07:20:40.203693"
  }
 }

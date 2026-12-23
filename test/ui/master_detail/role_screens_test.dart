@@ -118,7 +118,7 @@ void main() {
     t.takeException();
   });
 
-  testWidgets('teacher: a course card opens the panel, not the page; the strip reaches My students', (t) async {
+  testWidgets('teacher: a course card opens the page, the menu the panel; the strip reaches My students', (t) async {
     await sized(t, const Size(1400, 900));
     final search = TextEditingController();
     addTearDown(search.dispose);
@@ -134,10 +134,23 @@ void main() {
       scale: 1,
     ));
     await _settle(t);
+    // the panel is «نظرة سريعة», the first entry of the cover's menu
+    await t.tap(find.byKey(const ValueKey('home.shelf.menu')).first);
+    await t.pump(const Duration(milliseconds: 400));
+    // «نظرة سريعة» is the menu's first entry (its panel is covered by the teacher course panel tests)
+    expect(find.descendant(of: find.byType(PopupMenuItem<int>), matching: find.byIcon(Icons.visibility_outlined)), findsOneWidget);
+    await t.tapAt(const Offset(5, 5));
+    await t.pump(const Duration(milliseconds: 400));
+    // a tap on the cover opens the course page (X3, D-2868; its own providers are not in this host)
     await t.tap(find.text('Python Basics').first);
-    await _settle(t);
-    expect(find.byKey(const ValueKey('course.panel.open')), findsOneWidget);
-    expect(api.calls.any((c) => c.path == '/api/v1/entities/courses/40'), isTrue);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    t.takeException();
+    expect(panel.current, isNull);
+    await t.pump(const Duration(seconds: 10));
+    t.takeException();
+    await t.pumpWidget(const SizedBox());
+    t.takeException();
   });
 
   testWidgets('a11y: the role lists and a learner course', (t) async {

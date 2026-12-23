@@ -35,6 +35,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_education_app/features/help/help_info_button.dart' show helpAvailableForMenu, showHelpForPage;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
+import 'package:flutter_education_app/features/sessions/teacher/students/course_enrolled_card.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 
@@ -797,15 +798,20 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           label: 'cd_tab_home'.tr,
           hint: 'cd_tab_home_hint'.tr,
           icon: Icons.home_outlined,
-          builder: (context) => readiness == null
-              ? overview.builder(context)
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, 0),
-                    child: readiness,
-                  ),
-                  overview.builder(context),
-                ]),
+          builder: (context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (readiness != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.xs, kCourseGutter, 0),
+                child: readiness,
+              ),
+            overview.builder(context),
+            // who is enrolled (X2): the count the page has, the avatars when the Students tab already loaded them
+            if (!AppConfig.disableList.contains('course_stats.students'))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.md, kCourseGutter, 0),
+                child: CourseEnrolledCard(courseId: course.id, count: course.studentsCount, onShowAll: _openStudents),
+              ),
+          ]),
         ),
         CourseSpaceTab(
           id: kDeskSessions,

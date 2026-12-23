@@ -305,7 +305,7 @@ class _PaCalendarPageState extends State<PaCalendarPage> {
 
     return BasePage(
       key: const ValueKey('pa.calendar'),
-      appBar: ScreenAppBar(title: paT('التقويم', 'Calendar'), actions: paBarTools(context)),
+      appBar: ScreenAppBar(onRefresh: () async { _store.invalidate(); await _load(); }, title: paT('التقويم', 'Calendar'), actions: paBarTools(context)),
       child: PaHeroPage(
         onRefresh: () async {
           _store.invalidate();

@@ -306,7 +306,7 @@ class _SelfLearningPageState extends State<SelfLearningPage> {
     final s = _store.state;
     return SdArea(area: AppArea.quran, child: BasePage(
       width: AppWidth.reading,
-      appBar: AppHeader(title: t('دروسك اليومية', 'Your daily lessons')),
+      appBar: AppHeader(title: t('دروسك اليومية', 'Your daily lessons'), onRefresh: () => _store.load(force: true)),
       // the view draws its own hero (Stu2Quran screen=daily)
       child: SafeArea(
         child: AppRefresh(

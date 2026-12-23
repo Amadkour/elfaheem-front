@@ -44,7 +44,7 @@ class _FavouriteCoursesScreenState extends State<FavouriteCoursesScreen> {
       key: const ValueKey('favorites'),
       useWebCard: true,
       width: AppWidth.wide,
-      appBar: ScreenAppBar(title: 'my_favorite'.tr),
+      appBar: ScreenAppBar(title: 'my_favorite'.tr, onRefresh: provider.fetchMyFavorites),
       // redesign (Stu1Discover?screen=favs): the learn hero names the page, the search rides on it
       child: AppAreaScope(
         area: AppArea.learn,

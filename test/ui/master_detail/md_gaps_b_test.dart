@@ -70,7 +70,7 @@ void main() {
   });
   tearDown(() => EntityAccess.instance.debugAsk = null);
 
-  testWidgets('transfer requests: the student and the course are guarded chips, asked once', (t) async {
+  testWidgets('transfer requests: the teacher page draws none (D-2869)', (t) async {
     final prov = _Transfers([
       PendingTransfer.fromJson({
         'payment_id': 1, 'course_id': 40, 'student_id': 7, 'course_name': 'Algebra', 'student_name': 'Sara',
@@ -79,8 +79,8 @@ void main() {
       }),
     ]);
     await _pump(t, ChangeNotifierProvider<TeacherTransfersProvider>.value(value: prov, child: const TeacherTransfersScreen()));
-    expect(_chips(t).map((c) => c.ref.toToken()), unorderedEquals(['student:7', 'course:40']));
-    expect(_asked.single, unorderedEquals(['student:7', 'course:40']));
+    // D-2869: a teacher sees seat requests only; no transfer is drawn, so no chip either
+    expect(_chips(t), isEmpty);
   });
 
   testWidgets('certificate list: a person on the platform is a guarded student chip, a newcomer plain text', (t) async {

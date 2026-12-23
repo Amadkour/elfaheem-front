@@ -102,6 +102,7 @@ import 'package:flutter_education_app/features/payments/subscription/subscriptio
 import 'package:flutter_education_app/features/courses/student/details/course_detail_screen.dart';
 import 'features/org/orgs_unavailable_gate.dart';
 import 'package:flutter_education_app/features/live/companion/companion_incoming.dart';
+import 'package:flutter_education_app/features/exams/grade_cam/link/gc_link_phone.dart' show GcLinkIncoming, GcLinkRouteEntry;
 import 'package:flutter_education_app/features/live/companion/companion_guest_page.dart' show CompanionGuestPage, companionCodeFromRoute;
 import 'package:flutter_education_app/features/courses/student/details/course_link_loader.dart';
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show PublicProfileScreen;
@@ -334,6 +335,7 @@ void _onZoneError(Object error, StackTrace stack) {
 
 void _runApp() {
   CompanionIncoming.instance.start(); // a phone can be asked to join its person's live room (D-520)
+  GcLinkIncoming.instance.start(); // a phone can be asked for its camera by a Grade Cam page on a computer (D-2866)
   final api = ApiClient();
 
   runApp(
@@ -1007,6 +1009,9 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
       case 'org.member':
         final id = page!.intParam('orgId');
         if (id != null) return _fade(_Guard(child: OrgsGate(child: deferredOrgMemberDashboard(orgId: id))), settings);
+      case 'exams.grade_cam.link': // Grade Cam with the phone as the camera (D-2866): the camera / the live sheet / get the app
+        final gcId = page!.params['clientId'] ?? '';
+        if (gcId.isNotEmpty) return _fade(_Guard(child: GcLinkRouteEntry(clientId: gcId)), settings);
       case 'entity.view': // a student / course / teacher / category on a page of its own (D-290), every role
         final kind = EntityKind.tryParse(page!.params['kind']);
         final id = page.intParam('id');
