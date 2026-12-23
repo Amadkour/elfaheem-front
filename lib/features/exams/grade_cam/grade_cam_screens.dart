@@ -57,7 +57,7 @@ Future<GcController> gcBuildController(GradeCamDeps deps, BuildContext context, 
     feedback: deps.feedback(),
     actor: actor,
     sheet: ctx,
-    sync: deps.sync(),
+    sync: session.linked ? null : deps.sync(),
     gate: deps.gate(),
   );
 }
@@ -151,10 +151,14 @@ class GcCameraView extends StatefulWidget {
     this.onCovers,
     this.onOpenCover,
     this.onExit,
+    this.banner,
   });
 
   final GcController controller;
   final Widget preview;
+
+  /// Drawn under the counter (the phone link's state).
+  final Widget? banner;
   final bool torchAvailable;
   final VoidCallback? onTorch, onCovers, onExit;
 
@@ -321,6 +325,7 @@ class _GcCameraViewState extends State<GcCameraView> {
       onUndo: c.undoLast,
       onOpenLast: last == null || widget.onOpenCover == null ? null : () => widget.onOpenCover!(last.id),
       onExit: widget.onExit,
+      banner: widget.banner,
     );
     if (!waiting && !c.readerUnavailable) return chrome;
     return Stack(fit: StackFit.expand, children: [
@@ -349,9 +354,15 @@ String gcCameraIssueText(OmrCameraIssue i) => switch (i) {
     };
 
 class GcCameraScreen extends StatefulWidget {
-  const GcCameraScreen({super.key, required this.session, required this.deps});
+  const GcCameraScreen({super.key, required this.session, required this.deps, this.banner, this.onRunning});
   final GcSession session;
   final GradeCamDeps deps;
+
+  /// Drawn under the counter while scanning (the phone link's state, D-2866).
+  final Widget? banner;
+
+  /// True once the camera runs, false when the screen pauses or closes (the phone link reports «scanning»).
+  final ValueChanged<bool>? onRunning;
 
   @override
   State<GcCameraScreen> createState() => _GcCameraScreenState();
@@ -399,6 +410,7 @@ class _GcCameraScreenState extends State<GcCameraScreen> with WidgetsBindingObse
       }
       if (!mounted) return;
       ctrl.start();
+      widget.onRunning?.call(true);
     } on OmrCameraException catch (e) {
       _issue = e.issue;
       unawaited(cam.dispose());
@@ -412,6 +424,7 @@ class _GcCameraScreenState extends State<GcCameraScreen> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) _ctrl?.pause();
+    if (_cam != null) widget.onRunning?.call(state == AppLifecycleState.resumed);
   }
 
   @override
@@ -477,6 +490,7 @@ class _GcCameraScreenState extends State<GcCameraScreen> with WidgetsBindingObse
         onCovers: _covers,
         onOpenCover: _openCover,
         onExit: () => Navigator.of(context).maybePop(),
+        banner: widget.banner,
       );
     }
     final showBar = _sheetLost || _issue != null || c == null || _cam == null;
