@@ -4,6 +4,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_blocks.dart';
 import 'package:flutter_education_app/design/app_canvas.dart';
 import 'package:flutter_education_app/design/app_page_bleed.dart';
+import 'package:flutter_education_app/design/app_reload.dart';
 import 'package:flutter_education_app/design/app_tokens.dart';
 
 import '../helpers.dart';
@@ -22,7 +23,12 @@ class BasePage extends StatelessWidget {
     this.width,
     this.enableFooterWidget = true,
     this.extendBody = false,
+    this.reloadLoading,
   });
+
+  /// The page's own first-load look, shown while its refresh runs (D-2862, app_reload.dart); null = the kit's list
+  /// skeleton at the page's width.
+  final Widget? reloadLoading;
 
   /// The body runs under the [bottomNavigationBar] (Scaffold.extendBody): the phone shell's floating bar overlays the
   /// page, which reads the bar's room as its MediaQuery bottom padding, so the bar can hide without the page resizing.
@@ -59,10 +65,13 @@ class BasePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Rebuild whenever the disable list changes (silent FCM push / theme fetch).
-    return ValueListenableBuilder<int>(
-      valueListenable: AppConfig.disableListVersion,
-      // the canvas (D-949): the sidebar-tinted colour and its faint lattice behind a transparent Scaffold
-      builder: (context, _, _) => AppCanvas.page(context, explicit: background, child: _buildPage(context)),
+    // The reload scope (D-2862) holds the header AND the body: a refresh in the header shows the body's loading look.
+    return AppReloadScope(
+      child: ValueListenableBuilder<int>(
+        valueListenable: AppConfig.disableListVersion,
+        // the canvas (D-949): the sidebar-tinted colour and its faint lattice behind a transparent Scaffold
+        builder: (context, _, _) => AppCanvas.page(context, explicit: background, child: _buildPage(context)),
+      ),
     );
   }
 
@@ -118,7 +127,7 @@ class BasePage extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(context.colors.radiusXL),
           ),
-          child: child,
+          child: AppReloadBody(loading: reloadLoading, child: child),
         ),
       ),
     );
