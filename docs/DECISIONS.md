@@ -6855,3 +6855,20 @@ date left for the person to tick in the Export Studio's fields step, and «ال�
 writes the file without them. The Data Lab sheet of a shared exam first asks which courses get the column
 (`ResultLabCourses`, all ticked; `labBody(courseIds:)`); an exam with one course sends the old body. The desktop
 table's mark column adds the percentage («١٧ / ٢٠ · ٨٥٪»).
+
+**D-2900 (exam settings: contact data in exports).** The super admin's exam settings (Limits tab, panel «بيانات الطلاب
+والروابط») gain «البريد والهاتف كاملين في تصدير النتائج», off by default (`ExamPolicy.allowFullContactExport` →
+`limits.allow_full_contact_export`). The server decides what it sends; the app only reads `masked` per field. E-mail
+and phone stay unticked in the Export Studio whether masked or whole (`kResultContactKeys`): contact data is never in
+a file by default. The organization's exam policy page shows the same switch and can only refuse it.
+
+**D-2901 (exam settings: the mailed answer-key link).** Same panel: «فتح نموذج الإجابة من البريد دون تسجيل دخول»
+(`allowAnswerKeyLink`, on by default; off = the mail asks for sign-in) and the link's life in days (1 – 90, default
+30, `answerKeyLinkDays`). The organization's page can switch the link off or shorten it. No client check: the server
+reads the setting when it mails.
+
+**D-2902 (exam settings: guest invites and mail status).** The Methods tab gains the group «الدعوات» with the
+`exam.guest_invites` switch (the same kill switch, through the methods route) and under it one line from the server's
+`mail_configured` (`examMailStatusText`): set up, or not set up with where it is set (the server's SMTP settings, never
+the app). An older server that does not send the boolean draws no line. No SMTP form was built: the values are secrets
+of the deployment.

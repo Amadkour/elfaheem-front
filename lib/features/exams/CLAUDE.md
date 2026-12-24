@@ -37,7 +37,10 @@ This file is loaded when working in this folder; the app-wide rules are in the r
   `openExamCreateWizard` / `openQuickExam` and ahead by the hub). A NEW exam in any flow starts from it (`QuickExam`,
   `ExamDraft.fromPolicy`); never hard-code a default again. The engine refuses what is outside the limits (422
   `policy_*`, worded by `examPolicyCodeText`, also inside `examCodeText` / `quickCodeText`). The super admin's page:
-  `lib/features/admin/admin_exam_policy_page.dart`. Counts with a noun: `exam_words.dart`. Tests:
+  `lib/features/admin/admin_exam_policy_page.dart`. Three limits are about what leaves the platform (D-2900 – D-2902):
+  `allowFullContactExport` (off = e-mail and phone masked in a results export; the SERVER decides, read
+  `ResultStudentField.masked`), `allowAnswerKeyLink` + `answerKeyLinkDays` (the mailed answer-key link); the Methods
+  tab lists `exam.guest_invites` (group `invite`) with the server's `mail_configured` line. Counts with a noun: `exam_words.dart`. Tests:
   `test/org/exam_policy_test.dart`, `test/ui/exam_policy_layout_test.dart`.
 - **Organization exam policy (D-1133).** `lib/features/org/org_exam_policy_page.dart` (org settings → Exam policy):
   limits that only tighten the platform's and the organization's method switches; `ExamPolicy.load(orgId:)` gives a
