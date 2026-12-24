@@ -6,7 +6,6 @@
 // handovers, and the advising page's links.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppActionCard;
 import 'package:flutter_education_app/features/org/advising/adv_advisors_page.dart';
 import 'package:flutter_education_app/features/org/advising/adv_config_page.dart';
 import 'package:flutter_education_app/features/org/advising/adv_distribute_page.dart';
@@ -301,7 +300,7 @@ void main() {
     await tester.pumpWidget(layoutHost(AdvSetupView(state: AdvSetupState.on, status: status, onOpen: opened.add), scale: 1));
     await tester.pump();
     for (final label in ['Settings', 'Advisors', 'Students']) {
-      await tester.tap(find.descendant(of: find.byType(AppActionCard), matching: find.text(label)));
+      await tester.tap(find.text(label).last);
     }
     for (final label in ['Rebalance', 'View']) {
       await tester.tap(find.widgetWithText(TextButton, label));

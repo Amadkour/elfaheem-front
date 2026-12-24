@@ -47,7 +47,8 @@ List<Widget> advCommSetupTiles(BuildContext context, AdvStatus st, ValueChanged<
           ? countText(comm.appointmentsToday, ar1: 'موعد اليوم', ar2: 'موعدان اليوم', arFew: '${comm.appointmentsToday} مواعيد اليوم', arMany: '${comm.appointmentsToday} موعداً اليوم', en1: '1 appointment today', en: '${comm.appointmentsToday} appointments today')
           : (me.leads ? t('كل مواعيد الإرشاد القادمة والسابقة', 'Every advising appointment, upcoming and past') : t('مواعيدك مع طلابك', 'Your appointments with your students')),
       badge: comm.appointmentsToday,
-      onTap: () => open('appointments'),
+      key: const ValueKey('appointments'),
+        onTap: () => open('appointments'),
     ),
     AppActionCard(
       icon: Icons.forum_outlined,
@@ -57,13 +58,15 @@ List<Widget> advCommSetupTiles(BuildContext context, AdvStatus st, ValueChanged<
           : t('أسئلة الطلاب وشكاواهم', 'Students\' questions and complaints'),
       badge: comm.threadsUnread,
       color: comm.threadsUnread > 0 ? c.primary : null,
-      onTap: () => open('threads'),
+      key: const ValueKey('threads'),
+        onTap: () => open('threads'),
     ),
     if (me.advisor)
       AppActionCard(
         icon: Icons.schedule_rounded,
         title: t('ساعاتي المكتبية', 'My office hours'),
         subtitle: t('متى يحجز طلابك، والإجازات', 'When your students can book, and days off'),
+        key: const ValueKey('availability'),
         onTap: () => open('availability'),
       ),
     if (me.leads)
@@ -71,6 +74,7 @@ List<Widget> advCommSetupTiles(BuildContext context, AdvStatus st, ValueChanged<
         icon: Icons.description_outlined,
         title: t('القوالب', 'Templates'),
         subtitle: t('ملاحظات اللقاء والرسائل الجاهزة', 'Meeting notes and ready-made messages'),
+        key: const ValueKey('templates'),
         onTap: () => open('templates'),
       ),
     if (me.leads)
@@ -78,6 +82,7 @@ List<Widget> advCommSetupTiles(BuildContext context, AdvStatus st, ValueChanged<
         icon: Icons.star_outline_rounded,
         title: t('تقييمات اللقاءات', 'Meeting ratings'),
         subtitle: t('استبيان مجهول بعد كل لقاء، يظهر من 5 إجابات', 'An anonymous survey after each meeting, shown from 5 answers'),
+        key: const ValueKey('feedback'),
         onTap: () => open('feedback'),
       ),
   ];
