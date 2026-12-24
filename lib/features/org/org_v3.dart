@@ -90,6 +90,10 @@ Map<String, String> _codeTexts() => {
       'person_not_member': t('الشخص المختار ليس عضوًا في الكلية', 'The chosen person is not a member of the faculty'),
       'number_invalid': t('أدخل رقمًا صحيحًا', 'Enter a valid number'),
       'date_invalid': t('التاريخ غير صحيح', 'The date is not valid'),
+      'version_not_published': t('البديل ليوم واحد يكون على الجدول المنشور', 'A one-day substitute belongs to the published timetable'),
+      'substitute_busy': t('هذا الشخص غير متاح في ذلك الموعد؛ اختر بديلًا آخر', 'This person is not free at that time; pick another'),
+      'merge_invalid': t('هذه المجموعات لا يمكن دمجها', 'These groups cannot be merged'),
+      'constraint_invalid': t('قيود غير صالحة: اترك يوم تدريس واحدًا على الأقل لكل محاضر', 'Invalid constraints: leave each instructor at least one teaching day'),
       'list_invalid': t('القائمة غير صحيحة', 'The list is not valid'),
       // gov-org integration (phases 7–12): leave on a Control day, a procurement case linked to a spend file
       'member_on_leave': t('العضو في إجازة معتمدة في هذا اليوم؛ اختر يومًا أو عضوًا آخر', 'This member is on approved leave that day; choose another day or member'),
