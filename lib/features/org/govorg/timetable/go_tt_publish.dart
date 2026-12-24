@@ -374,6 +374,7 @@ class GoTtPublishBody extends StatelessWidget {
   }
 
   Widget _draft(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_localBlocked) ...[_blockers(context, null), const SizedBox(height: AppSpace.sm)],
         AppButton.primary(
           key: const ValueKey('gov_tt_submit'),
           label: _s('gov_tt_b_review', 'أرسل للمراجعة', 'Send for review'),
@@ -382,7 +383,6 @@ class GoTtPublishBody extends StatelessWidget {
           busy: busy,
           onPressed: _localBlocked || onSubmit == null || !board.review.canSubmit ? null : onSubmit,
         ),
-        if (_localBlocked) ...[const SizedBox(height: AppSpace.sm), _blockers(context, null)],
       ]);
 
   Widget _departments(BuildContext context) {
@@ -469,6 +469,7 @@ class GoTtPublishBody extends StatelessWidget {
       else
         AppCard(padding: const EdgeInsets.all(AppSpace.md), child: _decisionFields(context, showDean: showDean)),
       const SizedBox(height: AppSpace.md),
+      if (_localBlocked || blockedByServer) ...[_blockers(context, r), const SizedBox(height: AppSpace.sm)],
       AppButton.primary(
         key: const ValueKey('gov_tt_pub_button'),
         label: _s('gov_tt_pub_button', 'نشر الجدول', 'Publish the timetable'),
@@ -477,7 +478,6 @@ class GoTtPublishBody extends StatelessWidget {
         busy: busy,
         onPressed: _localBlocked || onPublish == null ? null : () => onPublish!(),
       ),
-      if (_localBlocked || blockedByServer) ...[const SizedBox(height: AppSpace.sm), _blockers(context, r)],
     ]);
   }
 
@@ -489,7 +489,7 @@ class GoTtPublishBody extends StatelessWidget {
       container: true,
       label: _s('gov_tt_pub_why', 'أسباب تعذّر النشر', 'Why publishing is off'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(_s('gov_tt_pub_why', 'أسباب تعذّر النشر', 'Why publishing is off'), style: AppType.label(context)),
+        Text(_s('gov_tt_pub_why', 'أسباب تعذّر النشر', 'Why publishing is off'), style: AppType.label(context).copyWith(color: appInk(context, context.colors.warning))),
         const SizedBox(height: AppSpace.xs),
         if (r != null && r.blocked) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: AppStatusBadge(key: const ValueKey('gov_tt_pub_blocked'), label: r.text, tone: AppTone.danger, icon: Icons.block_rounded)),
         if (board.unplaced > 0 || (r != null && r.reason == 'unplaced'))
@@ -523,7 +523,7 @@ class _Blocker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.circle, size: AppIconSize.xs),
+        Icon(Icons.warning_amber_rounded, size: AppIconSize.sm, color: context.colors.warning),
         const SizedBox(width: AppSpace.xs),
         Expanded(child: Text(text, style: AppType.body(context))),
         if (onOpen != null) TextButton(onPressed: onOpen, child: Text(openLabel ?? _s('gov_tt_pub_fix_link', 'عالج', 'Fix'))),

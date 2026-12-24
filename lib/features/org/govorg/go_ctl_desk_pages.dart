@@ -208,8 +208,8 @@ class GoCtlGridBody extends StatelessWidget {
           ),
         _chips([
           if (onSave != null) AppButton(label: gs('ct_grid_save'), icon: Icons.save_rounded, onPressed: dirty ? onSave : null),
-          if (onApprove != null) AppButton(label: gs('ct_grid_approve'), icon: Icons.verified_rounded, variant: AppButtonVariant.secondary, onPressed: dirty ? null : onApprove),
-          if (onPush != null) AppButton(label: gs('ct_grid_push'), icon: Icons.outbox_rounded, variant: AppButtonVariant.ghost, onPressed: dirty ? null : onPush),
+          if (onApprove != null && grid.status == 'draft') AppButton(label: gs('ct_grid_approve'), icon: Icons.verified_rounded, variant: AppButtonVariant.secondary, onPressed: dirty ? null : onApprove),
+          if (onPush != null && grid.status == 'approved') AppButton(label: gs('ct_grid_push'), icon: Icons.outbox_rounded, variant: AppButtonVariant.ghost, onPressed: dirty ? null : onPush),
         ]),
       ]);
 }

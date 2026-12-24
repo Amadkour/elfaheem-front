@@ -467,7 +467,7 @@ void main() {
           'queue': 12,
           'imported': true,
         });
-        return _page(GoSaBoardBody(board: b, onNewCycle: () {}, onOpen: (_) {}, onClose: (_) {}, onEnrol: (_) {}, onImport: () {}, onStation: (_) {}));
+        return _page(GoSaBoardBody(board: b, onNewCycle: () {}, onOpen: (_) {}, onClose: (_) {}, onEnrol: (_) {}, onImport: () {}, onStation: (_) {}, onQueue: () {}));
       }, dark: true));
 
   testWidgets('admission_file',
@@ -481,7 +481,7 @@ void main() {
           'load': 16,
           'limit': {'min': 12, 'max': 15},
         });
-        return _page(GoRegBody(me: GoRegMe.fromJson(p5me()), selected: const {1, 2, 3, 4, 5, 6}, validation: v, onToggle: (_, _) {}, onSubmit: () {}));
+        return _page(GoRegBody(me: GoRegMe.fromJson(p5me()), selected: const {1, 2, 3, 4, 6}, validation: v, onToggle: (_, _) {}, onSubmit: () {}));
       }, dark: true));
 
   testWidgets('advisor_queue', (t) => _render(t, 'advisor_queue', () {
@@ -492,7 +492,7 @@ void main() {
             for (var i = 0; i < 3; i++) {'user_id': i, 'name': p5long},
           ],
         });
-        return _page(GoAdvisorBody(queue: q, onApproveClean: () {}, onOpen: (_) {}));
+        return _page(GoAdvisorBody(queue: q, onApproveClean: () {}, onOpen: (_) {}, onMessage: (_) {}));
       }));
 
   testWidgets('control_scope', (t) => _render(t, 'control_scope', () {

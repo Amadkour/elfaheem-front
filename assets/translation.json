@@ -33928,7 +33928,7 @@
   "gov.ct_band_setup": {"en": "Setup", "ar": "الإعداد"},
   "gov.ct_band_work": {"en": "Control work", "ar": "أعمال الكنترول"},
   "gov.ct_band_result": {"en": "Result", "ar": "النتيجة"},
-  "gov.ct_grid": {"en": "Approve the duties grid", "ar": "اعتماد جدول المهام"},
+  "gov.ct_grid": {"en": "Duties grid", "ar": "جدول المهام"},
   "gov.ct_grid_draft": {"en": "Duties grid: draft", "ar": "جدول المهام: مسودة"},
   "gov.ct_grid_approved": {"en": "Duties grid: approved", "ar": "جدول المهام: معتمد"},
   "gov.ct_grid_pushed": {"en": "Duties grid: in force", "ar": "جدول المهام: نافذ"},

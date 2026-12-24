@@ -11,7 +11,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
-import '../../admin/admin_common.dart' show askText;
+import '../../admin/admin_common.dart' show askText, t;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
 import 'go_acad_pages.dart' show GoNoticeLine;
@@ -171,14 +171,21 @@ class GoCtlSetupBody extends StatelessWidget {
             ]),
         ]),
       ),
-      _chips([
-        if (onDeclare != null) AppButton(label: gs('ct_declare_none'), icon: Icons.how_to_reg_rounded, variant: AppButtonVariant.secondary, onPressed: onDeclare),
-        if (onTimetable != null) AppButton(label: gs('ex_tt_title'), icon: Icons.calendar_month_rounded, variant: AppButtonVariant.ghost, onPressed: onTimetable),
-        if (onRota != null) AppButton(label: gs('ex_rota_title'), icon: Icons.groups_rounded, variant: AppButtonVariant.ghost, onPressed: onRota),
-        if (onCommittees != null) AppButton(label: gs('ex_cm_title'), icon: Icons.meeting_room_rounded, variant: AppButtonVariant.ghost, onPressed: onCommittees),
-        if (onPapers != null) AppButton(label: gs('ex_pp_title'), icon: Icons.description_rounded, variant: AppButtonVariant.ghost, onPressed: onPapers),
-        if (onCheat != null) AppButton(label: gs('ex_ch_title'), icon: Icons.report_gmailerrorred_rounded, variant: AppButtonVariant.ghost, onPressed: onCheat),
-      ]),
+      _gap,
+      GoSection(
+        title: t('الإقرار والجداول', 'Declaration and schedules'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (icon, label, tap) in [
+            (Icons.how_to_reg_rounded, gs('ct_declare_none'), onDeclare),
+            (Icons.calendar_month_rounded, gs('ex_tt_title'), onTimetable),
+            (Icons.groups_rounded, gs('ex_rota_title'), onRota),
+            (Icons.meeting_room_rounded, gs('ex_cm_title'), onCommittees),
+            (Icons.description_rounded, gs('ex_pp_title'), onPapers),
+            (Icons.report_gmailerrorred_rounded, gs('ex_ch_title'), onCheat),
+          ])
+            if (tap != null) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: AppActionCard(icon: icon, title: label, onTap: () async => tap())),
+        ]),
+      ),
     ]);
   }
 }
@@ -247,12 +254,15 @@ class GoCtlScopeBody extends StatelessWidget {
     return ListView(padding: _pad, children: [
       GoSection(
         title: gs('ct_band_setup'),
-        child: _chips([
-          GovStatusChip(label: _l('ct_grid_${b.scope.gridStatus}', b.scope.gridStatus), category: _chip(b.scope.gridStatus)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _chips([GovStatusChip(label: _l('ct_grid_${b.scope.gridStatus}', b.scope.gridStatus), category: _chip(b.scope.gridStatus))]),
+          _gap,
+          _chips([
           if (onGrid != null) AppButton(label: gs('ct_grid'), icon: Icons.grid_view_rounded, variant: AppButtonVariant.ghost, onPressed: onGrid),
           if (onPresence != null) AppButton(label: gs('ct_presence'), icon: Icons.event_available_rounded, variant: AppButtonVariant.ghost, onPressed: onPresence),
           if (onEnvelopes != null) AppButton(label: gs('ct_envelopes'), icon: Icons.inventory_2_rounded, variant: AppButtonVariant.ghost, onPressed: onEnvelopes),
           if (onCheckin != null) AppButton(label: gs('ct_checkin'), icon: DirIcons.login, variant: AppButtonVariant.secondary, onPressed: onCheckin),
+          ]),
         ]),
       ),
       _gap,

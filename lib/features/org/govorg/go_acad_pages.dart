@@ -9,11 +9,13 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show openChatWith;
 
-import '../../admin/admin_common.dart' show askText, confirm;
+import '../../admin/admin_common.dart' show askText, confirm, t;
 import '../governance/gov_ui.dart' show pickGovPerson;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
@@ -151,7 +153,8 @@ class GoRegBody extends StatelessWidget {
           child: me.available.isEmpty
               ? AppEmpty(icon: Icons.menu_book_rounded, title: gs('acad_no_courses'), message: gs('acad_no_courses_sub'))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('${gs('acad_load')}: ${_hours(load)} / $max ${gs('acad_hours')}', style: AppType.bodyStrong(context)),
+                  Text('${gs('acad_load')}: ${_hours(load)} / $max ${gs('acad_hours')}',
+                      style: AppType.bodyStrong(context).copyWith(color: load > max ? context.colors.danger : null)),
                   _gap,
                   for (final a in me.available)
                     AppSwitchTile(
@@ -160,9 +163,11 @@ class GoRegBody extends StatelessWidget {
                         '${_hours(a.credits)} ${gs('acad_hours')}',
                         if (a.inPlan) gs('acad_in_plan'),
                         if (!a.ok) gs('acad_not_now'),
+                        if (!a.ok && a.reason.isNotEmpty) AppConfig.lang == 'ar' || a.reasonEn.isEmpty ? a.reason : a.reasonEn,
                       ].join(' · '),
                       value: selected.contains(a.courseId),
-                      onChanged: onToggle == null ? null : (v) => onToggle!(a.courseId, v),
+                      // a course that is not open can only be taken off, never ticked
+                      onChanged: onToggle == null || (!a.ok && !selected.contains(a.courseId)) ? null : (v) => onToggle!(a.courseId, v),
                     ),
                 ]),
         ),
@@ -334,11 +339,14 @@ Future<void> goOpenCounter(BuildContext context, int orgId) async {
 // ═════ the advisor ═════
 
 class GoAdvisorBody extends StatelessWidget {
-  const GoAdvisorBody({super.key, required this.queue, this.onApproveClean, this.onOpen});
+  const GoAdvisorBody({super.key, required this.queue, this.onApproveClean, this.onOpen, this.onMessage});
 
   final GoAdvisorQueue queue;
   final VoidCallback? onApproveClean;
   final void Function(GoRegistration r)? onOpen;
+
+  /// Writes to a student who has not registered.
+  final void Function(int userId)? onMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -373,7 +381,18 @@ class GoAdvisorBody extends StatelessWidget {
             ]),
           ),
         if (q.notRegistered.isNotEmpty)
-          GoSection(title: gs('acad_tile_unregistered'), child: Text(q.notRegistered.map((u) => u.name).join('، '), style: AppType.body(context))),
+          GoSection(
+            title: gs('acad_tile_unregistered'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final u in q.notRegistered)
+                _card(context, [
+                  Row(children: [
+                    Expanded(child: Text(u.name, style: AppType.bodyStrong(context))),
+                    if (onMessage != null) AppIconButton(icon: Icons.chat_bubble_outline_rounded, tooltip: t('مراسلة', 'Message'), onPressed: () => onMessage!(u.userId)),
+                  ]),
+                ]),
+            ]),
+          ),
       ],
     ]);
   }
@@ -405,6 +424,7 @@ class GoAdvisorPage extends StatelessWidget {
                     await reload();
                   }
                 },
+          onMessage: (id) => openChatWith(context, peerId: id, orgId: orgId),
           onOpen: (r) async {
             await goPush(context, GoRegDecidePage(orgId: orgId, regId: r.id));
             await reload();

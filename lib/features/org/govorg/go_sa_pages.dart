@@ -18,7 +18,7 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
-import '../../admin/admin_common.dart' show askText, confirm;
+import '../../admin/admin_common.dart' show askText, confirm, t;
 import '../governance/gov_ui.dart' show pickGovPerson;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
@@ -187,6 +187,10 @@ class _GoSaAdmissionPageState extends State<GoSaAdmissionPage> {
                   await _reload();
                 },
           onStation: (s) => goPush(context, GoSaFilesPage(orgId: widget.orgId, status: s.key, title: s.label)),
+          onQueue: () async {
+            await goPush(context, GoSaQueuePage(orgId: widget.orgId));
+            await _reload();
+          },
         ),
       ),
     );
@@ -194,7 +198,7 @@ class _GoSaAdmissionPageState extends State<GoSaAdmissionPage> {
 }
 
 class GoSaBoardBody extends StatelessWidget {
-  const GoSaBoardBody({super.key, required this.board, this.onNewCycle, this.onOpen, this.onClose, this.onEnrol, this.onImport, this.onStation});
+  const GoSaBoardBody({super.key, required this.board, this.onNewCycle, this.onOpen, this.onClose, this.onEnrol, this.onImport, this.onStation, this.onQueue});
 
   final GoSaBoard board;
   final VoidCallback? onNewCycle;
@@ -203,6 +207,9 @@ class GoSaBoardBody extends StatelessWidget {
   final void Function(GoSaCycle c)? onEnrol;
   final VoidCallback? onImport;
   final void Function(GoSaStation s)? onStation;
+
+  /// Opens the verification queue (the papers waiting for review).
+  final VoidCallback? onQueue;
 
   @override
   Widget build(BuildContext context) {
@@ -219,7 +226,7 @@ class GoSaBoardBody extends StatelessWidget {
             GovStatusChip(label: gs('sa_cycle_${c.status}'), category: c.status == 'open' ? GovChipCategory.positive : GovChipCategory.inactive),
           ]),
           const SizedBox(height: AppSpace.xs),
-          Text('${gs('sa_starts')} ${goDate(c.startsOn)} · ${countText(c.files, ar1: 'ملف واحد', ar2: 'ملفان', arFew: 'ملفات', arMany: 'ملفًا', en1: 'file', en: 'files')}',
+          Text('${gs('sa_starts')} ${goDate(c.startsOn)} · ${countText(c.files, ar1: 'ملف واحد', ar2: 'ملفان', arFew: '{n} ملفات', arMany: '{n} ملفًا', en1: '1 file', en: '{n} files')}',
               style: AppType.body(context).copyWith(color: context.colors.textMedium)),
           const SizedBox(height: AppSpace.sm),
           _chips([
@@ -227,10 +234,13 @@ class GoSaBoardBody extends StatelessWidget {
             if (c.status != 'closed' && onImport != null)
               AppButton(label: gs(board.imported ? 'sa_import_more' : 'sa_import'), icon: Icons.upload_file_rounded, onPressed: onImport),
             if (c.status == 'open' && ready > 0 && onEnrol != null) AppButton(label: gs('sa_confirm_enrol'), variant: AppButtonVariant.secondary, onPressed: () => onEnrol!(c)),
-            if (c.status == 'open' && onClose != null) AppButton(label: gs('sa_close_cycle'), variant: AppButtonVariant.ghost, onPressed: () => onClose!(c)),
           ]),
         ]),
         const SizedBox(height: AppSpace.sm),
+        if (board.queue > 0 && onQueue != null) ...[
+          AppActionCard(icon: Icons.fact_check_rounded, title: gs('sa_queue_waiting').replaceAll(':', ''), subtitle: countText(board.queue, ar1: 'ورقة واحدة', ar2: 'ورقتان', arFew: '{n} أوراق', arMany: '{n} ورقة', en1: '1 paper', en: '{n} papers'), onTap: () async => onQueue!()),
+          _gap,
+        ],
         GoSection(
           title: gs('sa_stations'),
           child: GovTileGrid(children: [
@@ -238,7 +248,12 @@ class GoSaBoardBody extends StatelessWidget {
               GovTile(icon: Icons.flag_circle_rounded, title: s.label.isEmpty ? s.key : s.label, number: s.count, onTap: onStation == null ? null : () => onStation!(s)),
           ]),
         ),
-        if (board.queue > 0) GoQuiet('${gs('sa_queue_waiting')} ${board.queue}', icon: Icons.fact_check_outlined),
+        if (board.queue > 0 && onQueue == null) GoQuiet('${gs('sa_queue_waiting')} ${board.queue}', icon: Icons.fact_check_outlined),
+        // ending the cycle is final: it sits apart from the daily actions, at the end of the page
+        if (c.status == 'open' && onClose != null) ...[
+          _gap,
+          Align(alignment: AlignmentDirectional.centerStart, child: AppButton(label: gs('sa_close_cycle'), variant: AppButtonVariant.ghost, onPressed: () => onClose!(c))),
+        ],
         if (c.status == 'closed' && onNewCycle != null) ...[
           _gap,
           AppButton(label: gs('sa_new_cycle'), icon: Icons.add_rounded, variant: AppButtonVariant.secondary, onPressed: onNewCycle),
@@ -619,24 +634,35 @@ class GoSaItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final it = item;
+    final head = _chips([
+      Text(it.name.isEmpty ? it.key : it.name, style: AppType.bodyStrong(context)),
+      GovStatusChip(label: it.reviewAr.isEmpty ? it.review : it.reviewAr, category: goSaChip(it.review)),
+      if (it.original != 'not_required') GovStatusChip(label: it.originalAr.isEmpty ? it.original : it.originalAr, category: goSaChip(it.original)),
+      if (!it.mandatory) AppStatusBadge(label: gs('sa_optional'), dense: true),
+    ]);
     return _card(context, [
-      _chips([
-        Text(it.name.isEmpty ? it.key : it.name, style: AppType.bodyStrong(context)),
-        GovStatusChip(label: it.reviewAr.isEmpty ? it.review : it.reviewAr, category: goSaChip(it.review)),
-        if (it.original != 'not_required') GovStatusChip(label: it.originalAr.isEmpty ? it.original : it.originalAr, category: goSaChip(it.original)),
-        if (!it.mandatory) AppStatusBadge(label: gs('sa_optional'), dense: true),
-      ]),
+      if (onWaive == null)
+        head
+      else
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: head),
+          // the exception sits in the paper's menu, not beside the daily actions
+          PopupMenuButton<String>(
+            key: ValueKey('sa_item_menu_${it.id}'),
+            tooltip: t('المزيد', 'More'),
+            icon: Icon(Icons.more_vert_rounded, color: context.colors.textMedium),
+            onSelected: (_) => onWaive!(),
+            itemBuilder: (_) => [PopupMenuItem(value: 'waive', child: Text(gs('sa_waive')))],
+          ),
+        ]),
       if (it.reason != null && it.reason!.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xs),
         Text('${gs('sa_returned_why')} ${it.reason}', style: AppType.meta(context).copyWith(color: context.colors.danger)),
       ],
       if (!it.byStudent) Text(gs('sa_by_${it.suppliedBy}'), style: AppType.meta(context)),
-      if (onUpload != null || onWaive != null) ...[
+      if (onUpload != null) ...[
         _gap,
-        _chips([
-          if (onUpload != null) AppButton(label: gs(it.review == 'missing' ? 'sa_upload' : 'sa_reupload'), icon: Icons.link_rounded, variant: AppButtonVariant.secondary, onPressed: onUpload),
-          if (onWaive != null) AppButton(label: gs('sa_waive'), variant: AppButtonVariant.ghost, onPressed: onWaive),
-        ]),
+        _chips([AppButton(label: gs(it.review == 'missing' ? 'sa_upload' : 'sa_reupload'), icon: Icons.link_rounded, variant: AppButtonVariant.secondary, onPressed: onUpload)]),
       ],
     ]);
   }
