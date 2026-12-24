@@ -43,7 +43,16 @@ class OrgExamMethod {
 
 /// The organization's own limits: null = follow the platform.
 class OrgExamLimits {
-  const OrgExamLimits({this.maxDuration, this.maxAttempts, this.maxQuestions, this.noUnlimited = false, this.noAnswerKey = false});
+  const OrgExamLimits({
+    this.maxDuration,
+    this.maxAttempts,
+    this.maxQuestions,
+    this.noUnlimited = false,
+    this.noAnswerKey = false,
+    this.noFullContact = false,
+    this.noKeyLink = false,
+    this.keyLinkDays,
+  });
 
   final int? maxDuration;
   final int? maxAttempts;
@@ -53,12 +62,21 @@ class OrgExamLimits {
   final bool noUnlimited;
   final bool noAnswerKey;
 
+  /// D-2900 / D-2901: the organization refuses whole e-mail and phone in a results export / the answer-key link that
+  /// opens without sign-in, and may shorten that link's life ([keyLinkDays], null = the platform's).
+  final bool noFullContact;
+  final bool noKeyLink;
+  final int? keyLinkDays;
+
   factory OrgExamLimits.fromJson(Map<String, dynamic> j) => OrgExamLimits(
         maxDuration: (j['max_duration_minutes'] as num?)?.toInt(),
         maxAttempts: (j['max_attempts'] as num?)?.toInt(),
         maxQuestions: (j['max_questions'] as num?)?.toInt(),
         noUnlimited: j['allow_unlimited_attempts'] == false,
         noAnswerKey: j['allow_answer_key'] == false,
+        noFullContact: j['allow_full_contact_export'] == false,
+        noKeyLink: j['allow_answer_key_link'] == false,
+        keyLinkDays: (j['answer_key_link_days'] as num?)?.toInt(),
       );
 
   /// The PUT body's `limits`: every key, null where the organization follows the platform.
@@ -68,15 +86,30 @@ class OrgExamLimits {
         'max_questions': maxQuestions,
         'allow_unlimited_attempts': noUnlimited ? false : null,
         'allow_answer_key': noAnswerKey ? false : null,
+        'allow_full_contact_export': noFullContact ? false : null,
+        'allow_answer_key_link': noKeyLink ? false : null,
+        'answer_key_link_days': keyLinkDays,
       };
 
-  OrgExamLimits copy({int? Function()? maxDuration, int? Function()? maxAttempts, int? Function()? maxQuestions, bool? noUnlimited, bool? noAnswerKey}) =>
+  OrgExamLimits copy({
+    int? Function()? maxDuration,
+    int? Function()? maxAttempts,
+    int? Function()? maxQuestions,
+    bool? noUnlimited,
+    bool? noAnswerKey,
+    bool? noFullContact,
+    bool? noKeyLink,
+    int? Function()? keyLinkDays,
+  }) =>
       OrgExamLimits(
         maxDuration: maxDuration == null ? this.maxDuration : maxDuration(),
         maxAttempts: maxAttempts == null ? this.maxAttempts : maxAttempts(),
         maxQuestions: maxQuestions == null ? this.maxQuestions : maxQuestions(),
         noUnlimited: noUnlimited ?? this.noUnlimited,
         noAnswerKey: noAnswerKey ?? this.noAnswerKey,
+        noFullContact: noFullContact ?? this.noFullContact,
+        noKeyLink: noKeyLink ?? this.noKeyLink,
+        keyLinkDays: keyLinkDays == null ? this.keyLinkDays : keyLinkDays(),
       );
 }
 
@@ -160,6 +193,38 @@ class OrgExamPolicyBody extends StatelessWidget {
             subtitle: p.allowAnswerKey ? null : t('متوقفة على المنصة كلها', 'Off for the whole platform'),
             value: p.allowAnswerKey && !l.noAnswerKey,
             onChanged: p.allowAnswerKey ? (v) => onLimits(l.copy(noAnswerKey: !v)) : null,
+          ),
+        ]),
+      ),
+      AppSpace.gapLg,
+      AppSectionCard(
+        key: const ValueKey('exam.sharing.org'),
+        title: t('بيانات الطلاب والروابط في مؤسستك', 'Student data and links in your organization'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AppSwitchTile(
+            icon: Icons.contact_mail_rounded,
+            title: t('البريد والهاتف كاملين في تصدير النتائج', 'Whole e-mail and phone in result exports'),
+            subtitle: p.allowFullContactExport
+                ? t('عند الإيقاف يظهر آخر أربعة أحرف فقط', 'Off shows the last four characters only')
+                : t('متوقفة على المنصة كلها', 'Off for the whole platform'),
+            value: p.allowFullContactExport && !l.noFullContact,
+            onChanged: p.allowFullContactExport ? (v) => onLimits(l.copy(noFullContact: !v)) : null,
+          ),
+          AppSwitchTile(
+            icon: Icons.link_rounded,
+            title: t('فتح نموذج الإجابة من البريد دون تسجيل دخول', 'Open the answer key from the e-mail without sign-in'),
+            subtitle: p.allowAnswerKeyLink
+                ? t('عند الإيقاف يطلب الرابط تسجيل الدخول أولًا', 'Off makes the link ask for sign-in first')
+                : t('متوقفة على المنصة كلها', 'Off for the whole platform'),
+            value: p.allowAnswerKeyLink && !l.noKeyLink,
+            onChanged: p.allowAnswerKeyLink ? (v) => onLimits(l.copy(noKeyLink: !v)) : null,
+          ),
+          _LimitRow(
+            label: t('صلاحية رابط نموذج الإجابة (يوم)', 'Answer-key link lifetime (days)'),
+            ceiling: t('المنصة: ${p.answerKeyLinkDays} يومًا', 'Platform: ${p.answerKeyLinkDays} days'),
+            value: l.keyLinkDays,
+            max: p.answerKeyLinkDays,
+            onChanged: (v) => onLimits(l.copy(keyLinkDays: () => v)),
           ),
         ]),
       ),

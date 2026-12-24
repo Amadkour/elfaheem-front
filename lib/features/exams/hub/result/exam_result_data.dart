@@ -815,7 +815,7 @@ AppTableExport examHubResultsExport(ResultsBoard b, {ResultStudentData? students
     ],
     columns: [
       AppExportColumn('student', b.anonymous ? t('الرمز', 'Code') : t('الطالب', 'Student'), locked: true),
-      for (final f in sf?.fields ?? const <ResultStudentField>[]) AppExportColumn('sf.${f.key}', f.label, visible: !f.masked),
+      for (final f in sf?.fields ?? const <ResultStudentField>[]) AppExportColumn('sf.${f.key}', f.label, visible: !f.masked && !kResultContactKeys.contains(f.key)),
       if (withCourse) AppExportColumn('course', t('الدورة', 'Course')),
       if (withRound) AppExportColumn('round', t('الدفعة', 'Round')),
       if (withPeriod) AppExportColumn('period', t('الفترة', 'Period')),
@@ -862,11 +862,15 @@ AppTableExport examHubResultsExport(ResultsBoard b, {ResultStudentData? students
 
 // ── the student data of an export (D-2890) ──────────────────────────────────────────────────────────────────────────
 
+/// E-mail and phone are left for the person to tick, masked or whole (D-2900: whole only while the exam policy
+/// allows it): contact data is never in a file by default.
+const kResultContactKeys = {'email', 'phone'};
+
 class ResultStudentField {
   const ResultStudentField(this.key, this.labelAr, this.labelEn, {this.masked = false});
   final String key, labelAr, labelEn;
 
-  /// The server shows only the last characters (e-mail, phone).
+  /// The server shows only the last characters (e-mail, phone, unless the exam policy allows them whole).
   final bool masked;
   String get label => t(labelAr.isNotEmpty ? labelAr : labelEn, labelEn.isNotEmpty ? labelEn : labelAr);
 }

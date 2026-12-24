@@ -17,6 +17,10 @@ const kAdminExamPolicyPath = '/api/v1/admin/exam-policy';
 /// When students see their result.
 const kResultsPolicies = ['after_submit', 'when_published', 'hidden'];
 
+/// The mailed result link's life in days (D-2901): the server's range and what it was before the setting.
+const kKeyLinkDaysMax = 90;
+const kKeyLinkDaysDefault = 30;
+
 /// What students see of it.
 const kResultsViews = ['score', 'answers', 'answers_key'];
 
@@ -36,6 +40,9 @@ class ExamPolicy {
     this.allowUnlimitedAttempts = true,
     this.maxQuestions = 0,
     this.allowAnswerKey = true,
+    this.allowFullContactExport = false,
+    this.allowAnswerKeyLink = true,
+    this.answerKeyLinkDays = kKeyLinkDaysDefault,
     this.proctor = ProctorPolicyPart.fallback,
   });
 
@@ -59,6 +66,15 @@ class ExamPolicy {
   final bool allowUnlimitedAttempts;
   final int maxQuestions;
   final bool allowAnswerKey;
+
+  /// D-2900: a results export shows e-mail and phone whole (off = the last 4 only). The server decides; this is the
+  /// super admin's switch and what the organization's page shows as the ceiling.
+  final bool allowFullContactExport;
+
+  /// D-2901: the «answer key sent» mail of an account student opens without sign-in, for [answerKeyLinkDays] days
+  /// (a guest's link lives as long; a guest has no account, so the switch does not touch it).
+  final bool allowAnswerKeyLink;
+  final int answerKeyLinkDays;
 
   /// The exam hall part (`proctoring: {defaults, limits}`): what a new exam starts with and what a teacher may do.
   final ProctorPolicyPart proctor;
@@ -93,6 +109,9 @@ class ExamPolicy {
       allowUnlimitedAttempts: l['allow_unlimited_attempts'] != false,
       maxQuestions: _int(l['max_questions'], 0).clamp(0, 1000),
       allowAnswerKey: l['allow_answer_key'] != false,
+      allowFullContactExport: l['allow_full_contact_export'] == true,
+      allowAnswerKeyLink: l['allow_answer_key_link'] != false,
+      answerKeyLinkDays: _int(l['answer_key_link_days'], kKeyLinkDaysDefault).clamp(1, kKeyLinkDaysMax),
       proctor: ProctorPolicyPart.fromJson(j['proctoring']),
     );
   }
@@ -115,6 +134,9 @@ class ExamPolicy {
         'allow_unlimited_attempts': allowUnlimitedAttempts,
         'max_questions': maxQuestions,
         'allow_answer_key': allowAnswerKey,
+        'allow_full_contact_export': allowFullContactExport,
+        'allow_answer_key_link': allowAnswerKeyLink,
+        'answer_key_link_days': answerKeyLinkDays,
       };
 
   ExamPolicy copyWith({
@@ -132,6 +154,9 @@ class ExamPolicy {
     bool? allowUnlimitedAttempts,
     int? maxQuestions,
     bool? allowAnswerKey,
+    bool? allowFullContactExport,
+    bool? allowAnswerKeyLink,
+    int? answerKeyLinkDays,
     ProctorPolicyPart? proctor,
   }) =>
       ExamPolicy(
@@ -149,6 +174,9 @@ class ExamPolicy {
         allowUnlimitedAttempts: allowUnlimitedAttempts ?? this.allowUnlimitedAttempts,
         maxQuestions: maxQuestions ?? this.maxQuestions,
         allowAnswerKey: allowAnswerKey ?? this.allowAnswerKey,
+        allowFullContactExport: allowFullContactExport ?? this.allowFullContactExport,
+        allowAnswerKeyLink: allowAnswerKeyLink ?? this.allowAnswerKeyLink,
+        answerKeyLinkDays: answerKeyLinkDays ?? this.answerKeyLinkDays,
         proctor: proctor ?? this.proctor,
       );
 
