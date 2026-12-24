@@ -361,7 +361,9 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
     final b = await _loadSelection();
     if (b == null || !mounted) return;
     setState(() {});
-    showAppExportSheet(context, bilingualExport(() => examHubResultsExport(b)));
+    final students = await loadResultStudentData(b, api: _api, courses: _courses);
+    if (!mounted) return;
+    showAppExportSheet(context, bilingualExport(() => examHubResultsExport(b, students: students)));
   }
 
   /// «آخر محاولة · أعلى درجة · كل المحاولات»: the lines are drawn again on the device, no call.
@@ -553,7 +555,7 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
   Future<void> _openDataLab() async {
     final b = _shown;
     if (b == null) return;
-    final wrote = await showResultDataLabSheet(context, board: b, columns: _columns, api: _api);
+    final wrote = await showResultDataLabSheet(context, board: b, columns: _columns, api: _api, courses: _courses);
     if (wrote && mounted) {
       _columns = const [];
       await _load(silent: true);
@@ -650,16 +652,21 @@ class _ExamGetResultScreenState extends State<_ExamGetResultPage> {
     showAppSheet<void>(context, (_) => AppSheetContent(tone: AppTone.info, icon: Icons.insights_rounded, title: t('إحصاءات الأسئلة', 'Question statistics'), children: [OmrQuestionStatsView(questions: o.questions, wide: false)]));
   }
 
-  void _export() {
+  /// The student data the server holds is offered among the export's fields (D-2890).
+  Future<void> _export() async {
     final b = _shown;
-    if (b != null) showAppExportSheet(context, bilingualExport(() => examHubResultsExport(b)));
+    if (b == null) return;
+    final students = await loadResultStudentData(b, api: _api, courses: _courses);
+    if (mounted) showAppExportSheet(context, bilingualExport(() => examHubResultsExport(b, students: students)));
   }
 
   /// Export's Design step, before any file is written: the shared export page, or the older flow when `export.layout_v3` is off.
   Future<void> _openStudio() async {
     final b = _shown;
     if (b == null) return;
-    final export = bilingualExport(() => examHubResultsExport(b));
+    final students = await loadResultStudentData(b, api: _api, courses: _courses);
+    if (!mounted) return;
+    final export = bilingualExport(() => examHubResultsExport(b, students: students));
     export.brandColor ??= (AppAreaScope.of(context).ink.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
     if (!await loadDeferredShown('export_flow', export_flow.loadLibrary)) return;
     if (!await loadDeferredShown('export_layout', export_layout.loadLibrary) || !mounted) return;

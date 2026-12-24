@@ -311,8 +311,8 @@ class ArchiveColumns {
 bool _isQuestion(String id) => RegExp(r'^q\d+$').hasMatch(id);
 
 /// [board] as the export table with the switches applied. Call inside `bilingualExport(() => …)`.
-AppTableExport archiveExport(ResultsBoard board, ArchiveColumns want) {
-  final x = examHubResultsExport(board);
+AppTableExport archiveExport(ResultsBoard board, ArchiveColumns want, {ResultStudentData? students}) {
+  final x = examHubResultsExport(board, students: students);
   final rows = [...x.rows];
   if (want.byMark) {
     double mark(Map<String, dynamic> r) => r['percentage'] == null ? -1 : asDouble(r['percentage']);

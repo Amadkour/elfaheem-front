@@ -6848,3 +6848,10 @@ cover's ⋮ menu.
 loads no transfers (the transfers tab code stays behind `_TransfersView.showTransfers`, false). The to-do action
 `transfers` still routes to this page (now seats only); the server stops emitting it.
 
+
+**D-2890 (exam results).** The results export offers the student data the server holds (`loadResultStudentData` →
+`examHubResultsExport(board, students:)`): academic ID and section ticked, the masked e-mail / phone and the attempt
+date left for the person to tick in the Export Studio's fields step, and «الدورة» on a shared exam. A failed read
+writes the file without them. The Data Lab sheet of a shared exam first asks which courses get the column
+(`ResultLabCourses`, all ticked; `labBody(courseIds:)`); an exam with one course sends the old body. The desktop
+table's mark column adds the percentage («١٧ / ٢٠ · ٨٥٪»).
