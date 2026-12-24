@@ -19,6 +19,8 @@ import 'package:flutter_education_app/features/org/govorg/go_acad_models.dart';
 import 'package:flutter_education_app/features/org/govorg/go_acad_pages.dart';
 import 'package:flutter_education_app/features/org/govorg/go_ctl_models.dart';
 import 'package:flutter_education_app/features/org/govorg/go_ctl_pages.dart';
+import 'package:flutter_education_app/core/display/display_settings.dart';
+import 'package:flutter_education_app/design/app_display.dart';
 import 'package:flutter_education_app/features/org/govorg/go_sa_models.dart';
 import 'package:flutter_education_app/features/org/govorg/go_sa_pages.dart';
 import 'package:flutter_education_app/features/org/govorg/go_space_models.dart' hide GoTtGrid;
@@ -77,8 +79,9 @@ Widget _host(Widget Function() child, {required bool dark}) {
     provider: theme,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: theme.materialTheme(dark: false),
-      darkTheme: theme.materialTheme(dark: true),
+      // the app's font fallback (Latin face for Arabic text), so glyphs like arrows draw as they do in the app
+      theme: displayTheme(theme.materialTheme(dark: false), const DisplayPrefs()),
+      darkTheme: displayTheme(theme.materialTheme(dark: true), const DisplayPrefs()),
       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
       builder: (context, w) => Directionality(textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, child: w!),
       home: RepaintBoundary(key: _shot, child: Builder(builder: (_) => child())),
@@ -517,6 +520,20 @@ void main() {
       deanCtrl: TextEditingController(),
       onCompare: () {},
       onExport: () {},
+      onPublish: () {}))));
+
+  testWidgets('ex_rota_short', (t) => _render(t, 'ex_rota_short', () => _page(GoExRotaBody(
+      rota: GoExRota.fromJson({
+        'duties': [
+          {'id': 1, 'name': 'د. هدى سالم', 'role': 'observer', 'points': 1, 'status': 'proposed'},
+        ],
+        'fairness': {'average': 1, 'max': 1, 'spread': 0, 'within': true, 'tolerance': 1},
+        'shortages': [
+          {'committee_id': 4, 'slot_id': 1, 'needed': 2, 'assigned': 1},
+          {'committee_id': 5, 'slot_id': 1, 'needed': 2, 'assigned': 0},
+        ],
+      }),
+      committeeNames: const {4: 'لجنة 1 · هياكل البيانات · 2027-01-10', 5: 'لجنة 2 · هياكل البيانات · 2027-01-10'},
       onPublish: () {}))));
 
   testWidgets('tt_wizard', (t) => _render(t, 'tt_wizard', () => _scroll(GoTtWizard(

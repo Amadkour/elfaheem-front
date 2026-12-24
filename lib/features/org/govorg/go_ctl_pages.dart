@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
@@ -590,9 +591,14 @@ class GoExTimetablePage extends StatelessWidget {
 // ═════ the rota with the fairness meter ═════
 
 class GoExRotaBody extends StatelessWidget {
-  const GoExRotaBody({super.key, required this.rota, this.onPublish});
+  const GoExRotaBody({super.key, required this.rota, this.onPublish, this.committeeNames = const {}});
 
   final GoExRota rota;
+
+  /// Committee id → how people know it (name · course · date), for the short committees.
+  final Map<int, String> committeeNames;
+
+  static const int _shortShown = 6;
   final VoidCallback? onPublish;
 
   @override
@@ -608,8 +614,9 @@ class GoExRotaBody extends StatelessWidget {
         ]),
       ),
       _gap,
+      if (r.shortages.isNotEmpty) ...[_short(context), _gap],
       if (onPublish != null && r.duties.any((d) => d.status == 'proposed'))
-        Align(alignment: AlignmentDirectional.centerStart, child: AppButton(label: gs('ex_rota_publish'), onPressed: onPublish)),
+        Align(alignment: AlignmentDirectional.centerStart, child: AppButton(label: gs('ex_rota_publish'), onPressed: r.shortages.isEmpty ? onPublish : null)),
       _gap,
       if (r.duties.isEmpty) AppEmpty(icon: Icons.groups_rounded, title: gs('ex_rota_none')),
       for (final d in r.duties)
@@ -620,6 +627,34 @@ class GoExRotaBody extends StatelessWidget {
           ]),
           Text('${_l('ex_role_${d.role}', d.role)} · ${gs('ex_points_n').replaceAll('{n}', '${d.points}')}', style: AppType.meta(context)),
         ]),
+    ]);
+  }
+}
+
+extension on GoExRotaBody {
+  /// Why publishing is off: which committees lack observers, and by how many.
+  Widget _short(BuildContext context) {
+    final list = rota.shortages;
+    final n = list.length;
+    final more = n - GoExRotaBody._shortShown;
+    return Column(key: const ValueKey('go_ex_rota_short'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppBanner(
+        icon: Icons.group_add_outlined,
+        color: context.colors.warning,
+        text: t('لا يُنشر الجدول قبل استكمال الملاحظين. أضف ملاحظين ثم أعد التوزيع.', 'The rota is published once every committee has enough observers. Add observers, then assign again.'),
+      ),
+      const SizedBox(height: AppSpace.xs),
+      _card([
+        for (final (i, s) in list.take(GoExRotaBody._shortShown).indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.xs),
+          Row(children: [
+            Expanded(child: Text(committeeNames[s.committeeId] ?? '${t('لجنة', 'Committee')} ${i + 1}', style: AppType.bodyStrong(context))),
+            const SizedBox(width: AppSpace.xs),
+            AppStatusBadge(label: t('الملاحظون ${s.assigned} من ${s.needed}', 'Observers ${s.assigned} of ${s.needed}'), tone: AppTone.warning, dense: true),
+          ]),
+        ],
+        if (more > 0) Text(t('ولجان أخرى: $more', '$more more committees'), style: AppType.meta(context)),
+      ]),
     ]);
   }
 }
@@ -635,16 +670,35 @@ class GoExRotaPage extends StatelessWidget {
     final api = GoCtlApi(orgId);
     return OrgPushedPage(
       title: gs('ex_rota_title'),
-      child: GoLoader<GoExRota>(
-        load: () => api.rota(sessionId),
-        builder: (context, r, reload) => GoExRotaBody(
-          rota: r,
+      child: GoLoader<(GoExRota, Map<int, String>)>(
+        load: () async {
+          final r = await api.rota(sessionId);
+          return (r, r.shortages.isEmpty ? const <int, String>{} : await _names(api));
+        },
+        builder: (context, data, reload) => GoExRotaBody(
+          rota: data.$1,
+          committeeNames: data.$2,
           onPublish: () async {
-            if ((await orgCall(() => api.publishRota(sessionId), ok: gs('saved'))).ok) await reload();
+            // a 409 `rota_short` shows the server's words; reloading then lists the short committees
+            final res = await orgCall(() => api.publishRota(sessionId), ok: gs('saved'));
+            if (res.ok || res.error?.code == 'rota_short') await reload();
           },
         ),
       ),
     );
+  }
+
+  /// Committee names with their course and date; an empty map when they can't be read (the list still shows).
+  Future<Map<int, String>> _names(GoCtlApi api) async {
+    try {
+      final slots = {for (final x in (await api.timetable(sessionId))?.slots ?? const <GoExSlot>[]) x.id: x};
+      return {
+        for (final c in await api.committees(sessionId))
+          c.id: [c.name, if (slots[c.slotId] != null) ...[slots[c.slotId]!.course, '\u2066${slots[c.slotId]!.date}\u2069']].join(' · '),
+      };
+    } catch (_) {
+      return const {};
+    }
   }
 }
 

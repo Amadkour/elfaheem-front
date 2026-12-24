@@ -333,10 +333,28 @@ class GoExDuty {
       );
 }
 
+/// A committee with fewer observers than it needs (CTL-R32): the rota can't be published while one exists.
+class GoExShortage {
+  const GoExShortage({required this.committeeId, this.slotId = 0, this.needed = 0, this.assigned = 0});
+
+  final int committeeId;
+  final int slotId;
+  final int needed;
+  final int assigned;
+
+  factory GoExShortage.fromJson(Map<String, dynamic> j) => GoExShortage(
+        committeeId: asInt(j['committee_id']),
+        slotId: asInt(j['slot_id']),
+        needed: asInt(j['needed']),
+        assigned: asInt(j['assigned']),
+      );
+}
+
 /// The invigilation rota with the fairness meter (CTL-R27).
 class GoExRota {
-  const GoExRota({this.duties = const [], this.average = 0, this.max = 0, this.spread = 0, this.tolerance = 1, this.within = true});
+  const GoExRota({this.duties = const [], this.average = 0, this.max = 0, this.spread = 0, this.tolerance = 1, this.within = true, this.shortages = const []});
 
+  final List<GoExShortage> shortages;
   final List<GoExDuty> duties;
   final double average;
   final double max;
@@ -348,6 +366,7 @@ class GoExRota {
     final f = asMap(j['fairness']);
     return GoExRota(
       duties: [for (final m in asMapList(j['duties'])) GoExDuty.fromJson(m)],
+      shortages: [for (final m in asMapList(j['shortages'])) GoExShortage.fromJson(m)],
       average: asDouble(f['average']),
       max: asDouble(f['max']),
       spread: asDouble(f['spread']),
