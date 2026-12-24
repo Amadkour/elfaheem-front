@@ -598,6 +598,7 @@ class _GoSaFilePageState extends State<GoSaFilePage> {
   Widget build(BuildContext context) {
     return OrgPushedPage(
       title: gs('sa_file'),
+      width: AppWidth.reading,
       child: GoLoader<GoSaFile>(
         key: _key,
         load: () => _api.file(widget.fileId),

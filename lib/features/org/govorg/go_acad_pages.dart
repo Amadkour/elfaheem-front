@@ -320,7 +320,7 @@ class _GoRegPageState extends State<GoRegPage> {
         onSubmit: _submit,
       );
     }
-    return OrgPushedPage(title: gs(widget.studentId == null ? 'acad_reg_title' : 'acad_counter_title'), child: body);
+    return OrgPushedPage(title: gs(widget.studentId == null ? 'acad_reg_title' : 'acad_counter_title'), width: AppWidth.reading, child: body);
   }
 }
 
