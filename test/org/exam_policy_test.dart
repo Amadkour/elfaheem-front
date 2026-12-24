@@ -23,6 +23,19 @@ void main() {
     expect(p.highStakes, isFalse);
     expect(p.resultsPolicy, 'after_submit');
     expect(p.check(durationMinutes: 999, maxAttempts: 0, resultsView: 'answers_key', questions: 999), isEmpty);
+    // D-2900 / D-2901: contact data masked, the mailed link on for 30 days, as before the settings
+    expect((p.allowFullContactExport, p.allowAnswerKeyLink, p.answerKeyLinkDays), (false, true, 30));
+  });
+
+  test('D-2900 / D-2901: the three limits parse, clamp and go back in the save body', () {
+    final p = ExamPolicy.fromJson(const {
+      'limits': {'allow_full_contact_export': true, 'allow_answer_key_link': false, 'answer_key_link_days': 500},
+    });
+    expect((p.allowFullContactExport, p.allowAnswerKeyLink, p.answerKeyLinkDays), (true, false, kKeyLinkDaysMax));
+    final j = p.copyWith(answerKeyLinkDays: 7).limitsJson();
+    expect((j['allow_full_contact_export'], j['allow_answer_key_link'], j['answer_key_link_days']), (true, false, 7));
+    expect(ExamPolicy.fromJson(const {'limits': {'allow_full_contact_export': 'yes', 'answer_key_link_days': 0}}).allowFullContactExport, isFalse);
+    expect(ExamPolicy.fromJson(const {'limits': {'answer_key_link_days': 0}}).answerKeyLinkDays, 1);
   });
 
   test('parse, clamp, check', () {

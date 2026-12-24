@@ -6,8 +6,10 @@
 //   New exams     the defaults every creation flow starts from (wizard, quick exam): duration, attempts, shuffle, when
 //                 results show, what students see, pass mark, class exam vs high stakes
 //   Limits        what the engine refuses (422 policy_*): longest duration, most attempts, unlimited attempts, most
-//                 questions, the answer key shown to students. 0 = no limit
-//   Methods       the creation / grading / results methods, each an existing kill-switch key switched on every platform
+//                 questions, the answer key shown to students. 0 = no limit. And what leaves the platform (D-2900,
+//                 D-2901): whole e-mail and phone in a results export, the mailed answer-key link and its life
+//   Methods       the creation / grading / results methods, each an existing kill-switch key switched on every platform;
+//                 the guest invites switch with a line saying whether the server can send e-mail at all (D-2902)
 //   More          what parents see, the bubble sheet types, the grading data and the students' marks, each saved on its
 //                 own (admin_exam_more.dart)
 //
@@ -67,14 +69,23 @@ IconData examMethodIcon(String key) => switch (key) {
       'exam.results.import' => Icons.upload_file_rounded,
       'exam.question_void' => Icons.block_rounded,
       'exam.deliver_email' => Icons.forward_to_inbox_rounded,
+      'exam.guest_invites' => Icons.person_add_alt_1_rounded,
       _ => Icons.fact_check_rounded,
     };
 
 String _groupTitle(String g) => switch (g) {
       'grade' => t('التصحيح', 'Grading'),
       'results' => t('النتائج', 'Results'),
+      'invite' => t('الدعوات', 'Invites'),
       _ => t('الإنشاء', 'Creating'),
     };
+
+/// Whether the server can send e-mail at all, in words (D-2902). The values are set on the server, never here.
+String examMailStatusText(bool configured) => configured
+    ? t('إرسال البريد مضبوط على الخادم: دعوات الضيوف ورسائل نموذج الإجابة توصل بالبريد.',
+        'E-mail sending is set up on the server: guest invites and answer-key mails go out.')
+    : t('إرسال البريد مو مضبوط على الخادم، فما تنرسل دعوات الضيوف ولا رسائل نموذج الإجابة. يضبطه مسؤول الخادم في إعدادات البريد (SMTP) على الخادم نفسه، مو من التطبيق.',
+        'E-mail sending is not set up on the server, so guest invites and answer-key mails are not sent. The server administrator sets it in the mail (SMTP) settings on the server itself, not in the app.');
 
 /// The page's tabs (the reference's SupSystems exams: defaults · limits · methods · parents, sheets and data).
 /// [short]: a phone's strip, where the last name is cut otherwise.
@@ -112,6 +123,7 @@ class ExamPolicyBody extends StatelessWidget {
     required this.onToggle,
     this.busy = const {},
     this.tab,
+    this.mailConfigured,
   });
 
   final ExamPolicy policy;
@@ -120,6 +132,9 @@ class ExamPolicyBody extends StatelessWidget {
   final void Function(ExamMethod m, bool on) onToggle;
   final Set<String> busy;
   final int? tab;
+
+  /// Can the server send e-mail (`mail_configured`)? null = an older server that does not say: no line is drawn.
+  final bool? mailConfigured;
 
   @override
   Widget build(BuildContext context) {
@@ -192,6 +207,38 @@ class ExamPolicyBody extends StatelessWidget {
               onChanged: (v) => onChanged(fitPolicyDefaults(p.copyWith(allowAnswerKey: v))),
             ),
           ]),
+          SupPanel(key: const ValueKey('exam.sharing'), title: t('بيانات الطلاب والروابط', 'Student data and links'), gap: AppSpace.xs, children: [
+            SupSwitchRow(
+              key: const ValueKey('exam.full_contact_export'),
+              title: t('البريد والهاتف كاملين في تصدير النتائج', 'Whole e-mail and phone in result exports'),
+              subtitle: t('إذا كان متوقف يطلع آخر أربعة أحرف بس. للمعلمين والمشرفين وحدهم، وما يشمل الاختبارات مجهولة الأسماء.',
+                  'Off shows the last four characters only. Staff only, and never for an anonymous exam.'),
+              value: p.allowFullContactExport,
+              onChanged: (v) => onChanged(p.copyWith(allowFullContactExport: v)),
+            ),
+            SupSwitchRow(
+              key: const ValueKey('exam.answer_key_link'),
+              title: t('فتح نموذج الإجابة من البريد دون تسجيل دخول', 'Open the answer key from the e-mail without sign-in'),
+              subtitle: t('إذا كان متوقف يطلب الرابط تسجيل الدخول أول. روابط الضيوف ما تتأثر، لأن ما لهم حساب.',
+                  'Off makes the link ask for sign-in first. Guest links are not affected: a guest has no account.'),
+              value: p.allowAnswerKeyLink,
+              last: true,
+              onChanged: (v) => onChanged(p.copyWith(allowAnswerKeyLink: v)),
+            ),
+            _fields([
+              AppNumberField.plain(
+                key: const ValueKey('l-link-days'),
+                label: t('صلاحية رابط نموذج الإجابة', 'Answer-key link lifetime'),
+                unit: t('يوم', 'days'),
+                helper: t('من ${appNumber(1)} إلى ${appNumber(kKeyLinkDaysMax)}. الروابط اللي انرسلت قبل تبقى على مدتها.',
+                    '1 to $kKeyLinkDaysMax. Links already sent keep their own.'),
+                initialValue: p.answerKeyLinkDays,
+                min: 1,
+                max: kKeyLinkDaysMax,
+                onChanged: (v) => v == null ? null : onChanged(p.copyWith(answerKeyLinkDays: v.toInt())),
+              ),
+            ]),
+          ]),
           SupPanel(
             key: const ValueKey('proctor.limits'),
             title: t('قاعة الاختبار: ما يملكه المعلم', 'Exam hall: what teachers may do'),
@@ -212,10 +259,12 @@ class ExamPolicyBody extends StatelessWidget {
         ]);
       default:
         final groups = [
-          for (final g in const ['create', 'grade', 'results'])
+          for (final g in const ['create', 'grade', 'results', 'invite'])
             if (methods.any((m) => m.group == g)) (g, methods.where((m) => m.group == g).toList()),
         ];
-        return SupGrid(columns: groups.length.clamp(1, 3), children: [
+        final mail = mailConfigured;
+        // four panels read better two by two than three and one
+        return SupGrid(columns: groups.length == 4 ? 2 : groups.length.clamp(1, 3), children: [
           for (final (g, list) in groups)
             SupPanel(title: _groupTitle(g), gap: AppSpace.xs, children: [
               for (final m in list)
@@ -230,6 +279,15 @@ class ExamPolicyBody extends StatelessWidget {
                   ],
                   onChanged: busy.contains(m.key) ? null : (v) => onToggle(m, v),
                 ),
+              if (g == 'invite' && mail != null) ...[
+                AppSpace.gapSm,
+                AppBanner(
+                  key: const ValueKey('exam.mail_status'),
+                  icon: mail ? Icons.mark_email_read_rounded : Icons.unsubscribe_rounded,
+                  color: mail ? context.colors.kit.ok.color : context.colors.kit.warn.color,
+                  text: examMailStatusText(mail),
+                ),
+              ],
             ]),
         ]);
     }
@@ -364,6 +422,7 @@ class _AdminExamPolicyPageState extends State<AdminExamPolicyPage> {
   ExamPolicy? _saved;
   ExamPolicy? _draft;
   List<ExamMethod> _methods = const [];
+  bool? _mail;
   ApiException? _error;
   bool _saving = false;
   final Set<String> _busy = {};
@@ -395,6 +454,7 @@ class _AdminExamPolicyPageState extends State<AdminExamPolicyPage> {
     _saved = p;
     _draft = p;
     _methods = [for (final x in asMapList(m['methods'])) ExamMethod.from(x)];
+    _mail = m['mail_configured'] is bool ? m['mail_configured'] as bool : null;
     ExamPolicy.current = p;
   }
 
@@ -454,6 +514,7 @@ class _AdminExamPolicyPageState extends State<AdminExamPolicyPage> {
                 tab: i,
                 policy: d!,
                 methods: _methods,
+                mailConfigured: _mail,
                 busy: _busy,
                 onChanged: (p) => setState(() => _draft = p),
                 onToggle: _toggle,

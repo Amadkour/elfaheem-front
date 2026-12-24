@@ -316,6 +316,23 @@ void main() {
       expect(omar['submitted'], isNull);
     });
 
+    test('D-2900: whole e-mail and phone are written as sent, and still left for the person to tick', () {
+      final d = ResultStudentData.fromJson(const {
+        'fields': [
+          {'key': 'email', 'label_ar': 'البريد الإلكتروني', 'label_en': 'Email', 'masked': false},
+          {'key': 'phone', 'label_ar': 'الهاتف', 'label_en': 'Phone', 'masked': false},
+        ],
+        'students': [
+          {'student_id': 11, 'course_ids': [7], 'values': {'email': 'sara@example.com', 'phone': '01012345678'}},
+        ],
+      }, courseTitles: const {7: 'Math', 8: 'Physics'});
+      final x = examHubResultsExport(board(), students: d);
+      expect(x.columns.firstWhere((c) => c.id == 'sf.email').visible, isFalse);
+      expect(x.columns.firstWhere((c) => c.id == 'sf.phone').visible, isFalse);
+      final sara = x.rows.firstWhere((r) => r['student'] == 'Sara');
+      expect((sara['sf.email'], sara['sf.phone']), ('sara@example.com', '01012345678'));
+    });
+
     test('no student data: the file is as before; one course has no course column; an anonymous exam never gets any', () {
       final d = ResultStudentData.fromJson(fields, courseTitles: const {7: 'Math', 8: 'Physics'});
       expect([for (final c in examHubResultsExport(board()).columns) c.id].where((i) => i.startsWith('sf.') || i == 'course'), isEmpty);
