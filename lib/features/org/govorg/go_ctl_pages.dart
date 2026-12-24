@@ -138,7 +138,7 @@ class GoCtlSetupBody extends StatelessWidget {
         title: gs('ct_coverage'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (st.uncovered.isNotEmpty) GoNoticeLine(message: gs('ct_uncovered_n').replaceAll('{n}', st.uncovered.join('، ')), tone: AppTone.danger, icon: Icons.error_outline_rounded),
-          if (st.uncovered.isNotEmpty && st.scopes.isNotEmpty && onCover != null) ...[
+          if (st.uncovered.isNotEmpty && st.scopes.isNotEmpty && st.canSetup && onCover != null) ...[
             _gap,
             AppButton(label: t('تعيين كنترول لها', 'Assign a Control'), icon: Icons.add_task_rounded, onPressed: onCover),
           ],

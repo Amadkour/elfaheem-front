@@ -15,6 +15,7 @@ To resume: take the first row that is not `done`, read only that WP's row and ma
 | WP6 | Excel + fix queue | haiku | after WP1–WP5 | done | report 98 rows (summary + 6 flows + data sets); fixes.json 50 entries (33 added) | back bb37b315 / – | the fixes.json map is in back `tests/org_qa/results/`; the xlsx sits in both repos |
 | FIX | fix loop (PLAN §6) | sonnet | ≤2 at once; alone for the timetable | done | fix queue filled in WP6 (50 entries, fixes.json); no new product code in this step; WP7 confirmed the fixes that the scripts cover | back see fix queue / front see fix queue | fixes stay as they landed; the UI fixes are not re-run (golden track) |
 | WP7 | re-runs, final Excel, final summary | haiku | last | done | final re-run of all 13 qa_* scripts (one at a time): F1 21/0/3, F2 15/0/2, F3 18/0/2, F4 11/0/0, F5 5/1/0; UI rows not re-run (golden track) | back bb37b315 / front (see commit log) | no status changed between the pre-run snapshot and the final run; F5-06 still fails (see gaps) |
+| R2 | round 2: every gap closed (ROUND2.md) | sonnet ×5 + lead | parallel | done | flows 78/0/0, UI 27/0/0 (105 rows, all pass) | back f856a247, 83f3cd3b, 3695a749, a4fe3599, 1df64160, 135dc3db, 37331c70 / front e737d2e82, 72fa22a4b, 470d9a9c3, 4746b6efd, 1eb4d03cb | migrations 0261 → 0262 → 0263 (one head; 0260 unused); Word guide docs/org-qa/org_user_guide.docx (back tests/org_qa/build_guide.js) |
 
 Status values: `todo` · `running` · `done` · `partial` (say what is left in Notes).
 
@@ -33,40 +34,15 @@ Status values: `todo` · `running` · `done` · `partial` (say what is left in N
 | UI-01..04 | S3/S4 | front go_* pages | done | front 9f142e125 | |
 | UI-05, 07–09, 11, 12, 14–18 | S3/S4 | front go_* pages | done (govorg phase4–7 + tt 86 pass, golden 12/12) | front 75104b8b9 (+ back 45b5b5be for UI-09) | partial: UI-10 pinned bar, UI-13 cohort-warning button, UI-08 next-step action, UI-15 «منشور» wraps on phone; UI-06 owner decision; UI-19/20 advising not done; UI-17 download + UI-11 chat untested in real app |
 
-## Gaps kept for the owner (not fixed in this job)
+## Gaps kept for the owner
 
-Every row still `gap` or `fail` after the final run. Proposals come from `results/fixes.json` (back); where it has none, the row's own evidence is the source.
+All closed in round 2 (`ROUND2.md`, decisions taken on the owner's behalf, 2026-12-24). Still open:
 
-| Row id | What is missing | What exists instead | Proposal | Size |
-|---|---|---|---|---|
-| F1-00 | No self-application route for a high-school student to join the faculty | Only the nomination-list path (cycle → import → activation); `new_student_enrollment` needs faculty membership (403 org_forbidden) | Product decision first: open a self-apply form for a cycle, or keep nomination-only and say so in the guide | owner decision, then M |
-| F1-04 | Activation page for nominees is reachable only from the sign-in screen; no phone OTP | Signed link and the «تفعيل حساب طالب مرشّح» entry; a person with national ID + seat + total can activate | Add the SMS OTP step (Q-28) and a public link to the activation page (Q-27) | M |
-| F1-19 | Denied (DN) registrations are not read by the exam control sheet | Results and hiding after delivery work; control sheet has no `denied` signal | Control sheet reads OrgRegistration.denied; deprived only on a confirmed decision; DN + no seat (S/M) | S/M |
-| F2-10 | No «sensitive» flag on an advising message; a participating advisor reads all messages | Academic message on the file works (201, advisor notified, status open) | Sensitive flag on the thread (new column + migration); read by primary advisor and director only via case_access; switch in the new-message sheet | M |
-| F2-11 | No general queue for students who have no advisor; message refused 422 | Student page opens and says they have no advisor | Thread with no advisor owned by the advising directors' queue; director assigns an advisor and the thread moves (nullable advisor + director list) | M |
-| F3-05 | No merge suggestion for small groups | Full distribution 88/88 with stats; room fit shown | Preflight warning `merge_suggested` for sibling sections whose sizes fit the smallest room; one-tap merge in go_tt_groups | M |
-| F3-18 | No one-day substitute on a published faculty schedule (409 schedule_govorg_owned) | Ramadan timing works (08:00 → 09:30) | Allow an occurrence override (substitute, one date) on govorg-owned schedules for planner / unit head, validated against facts; button on week view and exceptions | M |
-| F5-06 | Removing a member deletes their history (advisor rows 4→3, removed student 1→0) | Access ends correctly: no advising/registrar route answers them | FK SET NULL migration, or soft status `removed` | M |
-| UI-05 | Next-step action is a grey line at the bottom of the page | Plain text row | Card with a «ابدأ المراجعة» button above the stages | S |
-| UI-06 | One tall card per row, same icon, one per line | `govTileColumns` (UX-R16) chose one column on purpose | Compact two-column count cards from 360 px, owner decision | S, owner decision |
-| UI-07 | «إغلاق الدورة» sits with daily actions and wraps alone on phones | Action exists | Move the final action apart from daily actions | S |
-| UI-08 | «إعفاء من هذه الورقة» is full width on every sheet; no main action | Action exists | Move to the ⋮ menu; one primary button for the next step | S |
-| UI-09 | Switch works although the row says «غير متاح لك الآن»; reason not shown | Back refuses the change | Disable the switch with the reason; back fix 45b5b5be already in place | S |
-| UI-10 | Load counter in plain ink; reason below the course list, far from it | Counter exists | Sticky bar at the bottom with load, reason and button | S |
-| UI-11 | Advisor's student names are one comma-separated paragraph | Names visible | Name list with tap target | S |
-| UI-12 | «جدول المهام: معتمد» badge inside the button row; approve button still shown after approval | Approval works | Badge out of the buttons; hide approve after approval (check the server condition) | S |
-| UI-13 | Warning «فرق لا يغطيها أي كنترول» has no button; three unrelated buttons at the foot | Warning text | Button on the warning; group the three actions | S |
-| UI-14 | Lock icon alone beside undo/redo, no title or frame | Icon | Label or frame on the lock | S |
-| UI-15 | Reasons under a disabled button as bullets; «منشور» wraps alone on phones | Publish flow works | Reasons as a list in the bar; shorter step labels | S |
-| UI-16 | «إتاحة المكان» is a faint button wrapping alone; completion ring has no title | Actions exist | Equal-weight buttons; title and percentage on the ring | S |
-| UI-17 | Door code shows only a long text link | Link | Show the code with print and copy buttons | S |
-| UI-18 | One vertical list at all widths (cards 1440 px wide on desktop) | Content | Adjacent columns from 900 px | S |
-| UI-19 | 17 cards in one «العمل» list on phones | Advising setup works | Group into sections with headers | S |
-| UI-20 | Arrow shows as an empty box in the screenshot | Likely the test font only (Inter has the arrow) | Check on web and phone; if real, replace with an icon | S |
-
-Notes not in the matrix (fixes.json): F2-09 (rebalance leaves new advisors empty; M: «even out» option, preview + toggle), F3-12 remainder (no break-after screen, no per-instructor day off; M, migration). The poll-thread crash of the timetable autobuild is fixed in back 763e8de4 (no row id).
-
-Also open, not re-run in this job: the UI rows (`results/ui.jsonl`) are the WP5 golden-track results. Fixed rows (UI-01..04, 05, 07..09, 11, 12, 14..19, 20) still show `fail` / `gap` in the xlsx, with their fix commit listed beside them. A real-app check is owed for UI-11 and UI-17.
+- A removed student's advising file is kept but not readable through the member routes (404): decide whether advising directors should read it.
+- Not checked in the real app: UI-11 chat, UI-17 door-code download, the new timetable ⋮ actions (substitute, breaks, day off).
+- `e2e_govorg_control.py` fails at «CTL-R25 checked in» with and without the round-2 change when run just after midnight (it passed at 331 earlier that day): re-run in daytime.
+- Front, pre-existing on production too: `test/ui/course_setup_test.dart` (Retry) and `test/org/omr_paper_entry_test.dart` (B4) fail; `exam_ws_grading_test` and `omr_final_polish_test` failed only under the full load.
+- Pre-existing, not from this job: `tests/org_v2/e2e_of_b2_members.py` fails at base 50f77112 too (403 `escalation`, module showcase).
 
 ## Known before the run
 

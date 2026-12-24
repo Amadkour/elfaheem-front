@@ -63,13 +63,16 @@ class GoCtlScope {
 
 /// The setup page: the session, every Control's scope and the coverage map (CTL-AC1).
 class GoCtlSetup {
-  const GoCtlSetup({required this.session, this.scopes = const [], this.cohorts = const [], this.uncovered = const [], this.overlaps = const []});
+  const GoCtlSetup({required this.session, this.scopes = const [], this.cohorts = const [], this.uncovered = const [], this.overlaps = const [], this.canSetup = true});
 
   final GoExamSession session;
   final List<GoCtlScope> scopes;
   final List<String> cohorts;
   final List<String> uncovered;
   final List<String> overlaps;
+
+  /// The caller may change the setup (the exams leader); an older server that sends nothing counts as yes.
+  final bool canSetup;
 
   /// The Controls covering a cohort.
   List<GoCtlScope> coveredBy(String cohort) => [for (final s in scopes) if (s.levels.contains(cohort)) s];
@@ -82,6 +85,7 @@ class GoCtlSetup {
       cohorts: _strs(j['cohorts']),
       uncovered: _strs(cov['uncovered']),
       overlaps: _strs(cov['overlaps']),
+      canSetup: j['can_setup'] != false,
     );
   }
 }
