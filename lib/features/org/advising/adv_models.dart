@@ -486,6 +486,14 @@ String advWarningText(String code, int n) {
         'طالب واحد لا يوجد له مرشد مؤهل متاح في نطاقه', 'طالبان لا يوجد لهما مرشد مؤهل متاح في نطاقهما',
         '$n طلاب لا يوجد لهم مرشد مؤهل متاح في نطاقهم', '$n طالباً لا يوجد لهم مرشد مؤهل متاح في نطاقهم',
         '1 student has no eligible advisor available in their scope', '$n students have no eligible advisor available in their scope'),
+    'no_department_advisor' => count(
+        'طالب واحد لم يُوزّع لأنه لا يوجد مرشد في قسمه', 'طالبان لم يُوزّعا لأنه لا يوجد مرشد في قسمهما',
+        '$n طلاب لم يُوزّعوا لأنه لا يوجد مرشد في قسمهم', '$n طالباً لم يُوزّعوا لأنه لا يوجد مرشد في قسمهم',
+        '1 student is left out: their department has no advisor', '$n students are left out: their department has no advisor'),
+    'department_full' => count(
+        'طالب واحد لم يُوزّع لأن مرشدي قسمه بلغوا الحد الأقصى', 'طالبان لم يُوزّعا لأن مرشدي قسمهما بلغوا الحد الأقصى',
+        '$n طلاب لم يُوزّعوا لأن مرشدي قسمهم بلغوا الحد الأقصى', '$n طالباً لم يُوزّعوا لأن مرشدي قسمهم بلغوا الحد الأقصى',
+        '1 student is left out: the department\'s advisors are full', '$n students are left out: the department\'s advisors are full'),
     'capacity_full' => count(
         'طالب واحد لم يُوزّع لأن المرشدين المتاحين بلغوا الحد الأقصى', 'طالبان لم يُوزّعا لأن المرشدين المتاحين بلغوا الحد الأقصى',
         '$n طلاب لم يُوزّعوا لأن المرشدين المتاحين بلغوا الحد الأقصى', '$n طالباً لم يُوزّعوا لأن المرشدين المتاحين بلغوا الحد الأقصى',

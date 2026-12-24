@@ -525,7 +525,7 @@ void main() {
     });
 
     test('every warning code reads as a sentence in both languages', () {
-      const codes = ['no_eligible_advisor', 'capacity_full', 'conflict_skipped', 'forced_over_capacity', 'primary_away', 'advisors_warn', 'advisors_over'];
+      const codes = ['no_eligible_advisor', 'no_department_advisor', 'department_full', 'capacity_full', 'conflict_skipped', 'forced_over_capacity', 'primary_away', 'advisors_warn', 'advisors_over'];
       final seen = <String>{};
       for (final code in [...codes, 'something_new']) {
         final text = advWarningText(code, 3);
