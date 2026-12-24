@@ -281,6 +281,7 @@ IconData _kindIcon(InboxItem x) => switch (x.kind) {
       'ad' => Icons.local_offer_rounded,
       'parent_link' => Icons.family_restroom_rounded,
       'exam' => Icons.event_note_rounded,
+      'gov_request' => Icons.assignment_rounded,
       _ => Icons.notifications_rounded,
     };
 
@@ -297,6 +298,7 @@ String _kindLabel(InboxItem x) => switch (x.kind) {
       'ad' => 'inbox_kind_ad'.tr,
       'parent_link' => 'inbox_kind_parent_link'.tr,
       'exam' => 'inbox_kind_exam'.tr,
+      'gov_request' => t('طلب بالكلية', 'Faculty request'),
       'showcase_consent' || 'showcase_endorse' => t('معرض المشاريع', 'Projects showcase'),
       _ => '',
     };
@@ -1216,6 +1218,9 @@ Future<bool> openInboxItem(BuildContext context, InboxItem x) async {
       return true;
     case 'approval':
       await openOrgApprovalDeferred(context, asInt(a['org_id']), '${a['what']}');
+      return true;
+    case 'gov_request':
+      await nav.push(MaterialPageRoute(builder: (_) => deferredGoRequest(orgId: asInt(a['org_id']), requestId: asInt(a['id']))));
       return true;
     case 'request':
       await _showRequest(context, x);

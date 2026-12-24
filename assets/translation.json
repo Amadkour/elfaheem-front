@@ -33656,7 +33656,7 @@
   "gov.p8_att_reopen_reason": {"en": "Reason for reopening", "ar": "سبب إعادة الفتح"},
   "gov.p8_att_sub": {"en": "Monthly sheet, exceptions and signature", "ar": "كشف الشهر واستثناءاته وتوقيع رئيس الوحدة"},
   "gov.p8_att_title": {"en": "Staff attendance", "ar": "حضور العاملين"},
-  "gov.p8_block_registration": {"en": "Block registration while the fee is unpaid", "ar": "منع التسجيل عند عدم سداد الرسوم"},
+  "gov.p8_block_registration": {"en": "Put services on hold while the fee is unpaid (results, late registration)", "ar": "حجب الخدمات عند عدم سداد الرسوم (النتيجة والتسجيل المتأخر)"},
   "gov.p8_blocks_registration": {"en": "Blocks registration", "ar": "تمنع التسجيل"},
   "gov.p8_cap": {"en": "Annual cap", "ar": "الحد الأقصى السنوي"},
   "gov.p8_capped": {"en": "Reduced to the cap", "ar": "خُفّض إلى الحد الأقصى"},
