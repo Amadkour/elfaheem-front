@@ -3102,6 +3102,7 @@
   "GET /api/v1/exam/exams/{exam_id:int}/proctoring",
   "GET /api/v1/exam/exams/{exam_id:int}/proctoring/attempts",
   "GET /api/v1/exam/exams/{exam_id:int}/reopen-preview",
+  "GET /api/v1/exam/exams/{exam_id:int}/results/student-fields",
   "GET /api/v1/exam/exams/{exam_id:int}/review",
   "GET /api/v1/exam/exams/{exam_id:int}/review-items",
   "GET /api/v1/exam/exams/{exam_id:int}/review-items/{item_id:int}",

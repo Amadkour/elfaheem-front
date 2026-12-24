@@ -22,7 +22,7 @@ import 'package:flutter_education_app/features/exams/hub/result/key_fix.dart';
 import 'package:flutter_education_app/features/exams/exam_quick.dart' show ResultRow;
 import 'package:flutter_education_app/features/exams/exam_rounds.dart';
 import 'package:flutter_education_app/features/exams/paper/review/omr_review.dart';
-import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show parseSharedInfo;
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedCourse, parseSharedInfo;
 
 const kResultsDataLabKey = 'exam.results.datalab';
 const kResultsImportKey = 'exam.results.import';
@@ -58,7 +58,11 @@ class ResultEntry {
     this.roundNo = 1,
     this.periodId = '',
     this.periodCount = 1,
+    this.submittedAt,
   });
+
+  /// When the attempt behind the line was handed in (null: an imported total, or still open).
+  final DateTime? submittedAt;
 
   final String key;
   final String name;
@@ -322,13 +326,15 @@ class ResultsBoard {
     };
 
     // the attempts' round / period (D-2807); a period chip of the current round narrows the rows on the device
-    final roundOf = <int, int>{}, periodOf = <int, String>{}, startOf = <int, DateTime>{};
+    final roundOf = <int, int>{}, periodOf = <int, String>{}, startOf = <int, DateTime>{}, doneOf = <int, DateTime>{};
     for (final a in asMapList(attempts?['items'])) {
       final id = asInt(a['id']);
       roundOf[id] = asInt(a['round_no'], 1);
       periodOf[id] = '${a['period_id'] ?? ''}';
       final s = examParseUtc(a['started_at']);
       if (s != null) startOf[id] = s;
+      final done = examParseUtc(a['submitted_at']);
+      if (done != null) doneOf[id] = done;
     }
     final allRows = attempts == null ? const <ResultRow>[] : ResultRow.fromAttempts(attempts, names);
     final rows = onlyPeriod == null ? allRows : [for (final r in allRows) if (periodOf[r.attemptId] == onlyPeriod) r];
@@ -378,6 +384,7 @@ class ResultsBoard {
         keyWaiting: _flagOn(flagsOf[r.attemptId]?['key_waiting']),
         roundNo: roundOf[r.attemptId] ?? 1,
         periodId: periodOf[r.attemptId] ?? '',
+        submittedAt: doneOf[r.attemptId],
         periodCount: r.studentId == null ? 1 : (seenIn[r.studentId!]?.length ?? 1),
       );
     });
@@ -616,6 +623,7 @@ class LabPreviewData {
     this.unchanged = 0,
     this.held = 0,
     this.unmatched = const [],
+    this.courses = const [],
   });
 
   /// null: a column still to create.
@@ -627,28 +635,47 @@ class LabPreviewData {
   final List<LabChange> changes;
   final List<String> unmatched;
 
+  /// Per course, when several were asked (empty: one course, the fields above are its own).
+  final List<LabCoursePreview> courses;
+
   int get overwrites => changes.where((c) => c.oldValue != null).length;
   bool get scaled => (scale - 1).abs() > 1e-4;
 
   /// The exam's own full mark, worked back from the column's and the scale.
   double? get examMax => max == null || scale <= 0 ? null : max! / scale;
 
+  /// One course's answer; several courses (`courses`, D-2890) are added up: every course's changes in one list, and
+  /// «not in the course» = the students in none of them (`unmatched_all`).
   factory LabPreviewData.fromJson(Map<String, dynamic> j) {
     final c = asMap(j['column']);
     final ar = '${c['label_ar'] ?? ''}'.trim(), en = '${c['label_en'] ?? ''}'.trim();
+    List<LabChange> changesOf(Map<String, dynamic> m) => [
+          for (final x in asMapList(m['changes']))
+            LabChange(_who(x), x['old'] == null ? null : asDouble(x['old']), x['new'] == null ? null : asDouble(x['new'])),
+        ];
+    final per = j['courses'] is List ? asMapList(j['courses']) : const <Map<String, dynamic>>[];
+    final many = per.length > 1;
+    int sum(String k) => many ? per.fold(0, (n, m) => n + asInt(m[k])) : asInt(j[k]);
     return LabPreviewData(
       key: c['key']?.toString(),
       label: t(ar.isNotEmpty ? ar : en, en.isNotEmpty ? en : ar),
       max: c['max'] == null ? null : asDouble(c['max']),
       scale: j['scale'] == null ? 1 : asDouble(j['scale']),
-      matched: asInt(j['matched']),
-      unchanged: asInt(j['unchanged']),
-      held: asInt(j['held']),
-      changes: [
-        for (final x in asMapList(j['changes']))
-          LabChange(_who(x), x['old'] == null ? null : asDouble(x['old']), x['new'] == null ? null : asDouble(x['new'])),
+      matched: sum('matched'),
+      unchanged: sum('unchanged'),
+      held: sum('held'),
+      changes: many ? [for (final m in per) ...changesOf(m)] : changesOf(j),
+      unmatched: [for (final x in asMapList(many ? j['unmatched_all'] : j['unmatched'])) _who(x)],
+      courses: [
+        if (many)
+          for (final m in per)
+            LabCoursePreview(
+              courseId: asInt(m['course_id']),
+              changes: asMapList(m['changes']).length,
+              overwrites: asMapList(m['changes']).where((x) => x['old'] != null).length,
+              newColumn: asMap(m['column'])['key'] == null,
+            ),
       ],
-      unmatched: [for (final x in asMapList(j['unmatched'])) _who(x)],
     );
   }
 }
@@ -658,11 +685,26 @@ String _who(Map<String, dynamic> x) {
   return n.isNotEmpty ? n : t('طالب #${asInt(x['student_id'])}', 'Student #${asInt(x['student_id'])}');
 }
 
-/// The body of preview and apply: exactly one of [columnKey] and a new column.
-Map<String, dynamic> labBody({String? columnKey, String? newLabel, double? newMax, double? roundingStep}) => {
+/// The body of preview and apply: exactly one of [columnKey] and a new column. [courseIds]: a shared exam's courses
+/// whose Data Lab gets the column (D-2890); null = the exam's own course, the body an older server knows.
+Map<String, dynamic> labBody({String? columnKey, String? newLabel, double? newMax, double? roundingStep, List<int>? courseIds}) => {
       if (columnKey != null) 'column_key': columnKey else 'new_column': {'label_ar': newLabel, 'label_en': newLabel, 'max': newMax},
       'rounding_step': ?roundingStep,
+      'course_ids': ?courseIds,
     };
+
+/// The courses the Data Lab sheet asks about: a shared exam's, when the person can name more than one.
+List<SharedCourse> labCourseChoices(ResultsBoard b, List<SharedCourse> courses) =>
+    b.shared && courses.length > 1 ? [for (final c in courses) if (b.courseIds.contains(c.id)) c] : const [];
+
+/// What one course of a shared exam gets in a preview.
+class LabCoursePreview {
+  const LabCoursePreview({required this.courseId, this.changes = 0, this.overwrites = 0, this.newColumn = false});
+  final int courseId, changes, overwrites;
+
+  /// The column does not exist in this course yet: it is created with the same name.
+  final bool newColumn;
+}
 
 /// The scope part of a Data Lab preview / apply (D-2809): nothing for the current round (the server's default), the
 /// selection of periods with its pick rule for a board opened from the archive.
@@ -735,8 +777,14 @@ String resultErrorText(EngineResult r) {
 const kExportQuestionsVisible = 20;
 
 /// The results table, with a column per question when the server gave them. Call inside `bilingualExport(() => …)`.
-AppTableExport examHubResultsExport(ResultsBoard b) {
+///
+/// [students]: the student data the person may add to the file (D-2890): the columns start unticked except the
+/// academic ID, the section and a shared exam's course, and the Export Studio's field step ticks the rest.
+AppTableExport examHubResultsExport(ResultsBoard b, {ResultStudentData? students}) {
   final s = b.stats;
+  final sf = b.anonymous ? null : students;
+  final withCourse = sf != null && b.shared && s.entries.any((e) => sf.courseOf(e.studentId).isNotEmpty);
+  final withDate = s.entries.any((e) => e.submittedAt != null);
   final numbers = <int>{for (final e in s.entries) for (final q in e.questions) q.n}.toList()..sort();
   final maxOf = <int, double>{for (final e in s.entries) for (final q in e.questions) q.n: q.max};
   final hasForms = s.entries.any((e) => e.form.isNotEmpty);
@@ -767,6 +815,8 @@ AppTableExport examHubResultsExport(ResultsBoard b) {
     ],
     columns: [
       AppExportColumn('student', b.anonymous ? t('الرمز', 'Code') : t('الطالب', 'Student'), locked: true),
+      for (final f in sf?.fields ?? const <ResultStudentField>[]) AppExportColumn('sf.${f.key}', f.label, visible: !f.masked),
+      if (withCourse) AppExportColumn('course', t('الدورة', 'Course')),
       if (withRound) AppExportColumn('round', t('الدفعة', 'Round')),
       if (withPeriod) AppExportColumn('period', t('الفترة', 'Period')),
       if (hasForms) AppExportColumn('form', t('النموذج', 'Form')),
@@ -774,6 +824,7 @@ AppTableExport examHubResultsExport(ResultsBoard b) {
       AppExportColumn('score', t('الدرجة', 'Score'), type: AppColType.number, decimals: 2),
       AppExportColumn('max', t('من', 'Out of'), type: AppColType.number, decimals: 2),
       AppExportColumn('percentage', t('النسبة', 'Percent'), type: AppColType.percent, total: AppTotal.average),
+      if (withDate) AppExportColumn('submitted', t('تاريخ المحاولة', 'Attempt date'), type: AppColType.dateTime, visible: false),
       AppExportColumn('status', t('الحالة', 'Status'), type: AppColType.status, statusLabels: {
         'passed': t('ناجح', 'Passed'),
         'failed': t('لم ينجح', 'Not passed'),
@@ -792,6 +843,9 @@ AppTableExport examHubResultsExport(ResultsBoard b) {
       for (final e in s.entries)
         {
           'student': e.name,
+          for (final f in sf?.fields ?? const <ResultStudentField>[]) 'sf.${f.key}': sf!.valueOf(e.studentId, f.key),
+          if (withCourse) 'course': sf.courseOf(e.studentId),
+          if (withDate) 'submitted': e.submittedAt,
           if (withRound) 'round': e.imported ? '' : b.roundNameOf(e.roundNo),
           if (withPeriod) 'period': e.imported ? '' : b.periodNameOf(e.periodId),
           if (hasForms) 'form': e.form,
@@ -804,6 +858,58 @@ AppTableExport examHubResultsExport(ResultsBoard b) {
         },
     ],
   );
+}
+
+// ── the student data of an export (D-2890) ──────────────────────────────────────────────────────────────────────────
+
+class ResultStudentField {
+  const ResultStudentField(this.key, this.labelAr, this.labelEn, {this.masked = false});
+  final String key, labelAr, labelEn;
+
+  /// The server shows only the last characters (e-mail, phone).
+  final bool masked;
+  String get label => t(labelAr.isNotEmpty ? labelAr : labelEn, labelEn.isNotEmpty ? labelEn : labelAr);
+}
+
+/// `GET …/results/student-fields`: what the server holds about the exam's students, and each one's courses.
+class ResultStudentData {
+  const ResultStudentData({this.fields = const [], this.values = const {}, this.courseIds = const {}, this.courseTitles = const {}});
+  final List<ResultStudentField> fields;
+  final Map<int, Map<String, String>> values;
+  final Map<int, List<int>> courseIds;
+  final Map<int, String> courseTitles;
+
+  bool get isEmpty => fields.isEmpty && courseIds.isEmpty;
+  String valueOf(int? studentId, String key) => values[studentId]?[key] ?? '';
+
+  /// The courses of the exam this student studies, by name ('' when none has a name here).
+  String courseOf(int? studentId) =>
+      [for (final c in courseIds[studentId] ?? const <int>[]) if ((courseTitles[c] ?? '').isNotEmpty) courseTitles[c]!].join(t('، ', ', '));
+
+  factory ResultStudentData.fromJson(Map<String, dynamic> j, {Map<int, String> courseTitles = const {}}) => ResultStudentData(
+        fields: [
+          for (final f in asMapList(j['fields']))
+            ResultStudentField('${f['key']}', '${f['label_ar'] ?? ''}'.trim(), '${f['label_en'] ?? ''}'.trim(), masked: f['masked'] == true),
+        ],
+        values: {
+          for (final x in asMapList(j['students']))
+            asInt(x['student_id']): {for (final e in asMap(x['values']).entries) if (e.value != null) e.key: '${e.value}'},
+        },
+        courseIds: {
+          for (final x in asMapList(j['students'])) asInt(x['student_id']): [for (final c in (x['course_ids'] as List? ?? const [])) asInt(c)],
+        },
+        courseTitles: courseTitles,
+      );
+}
+
+/// The student data for [b]'s export; null when there is none to add (an anonymous exam, no course, an older server,
+/// a failed read: the file is then written without it, never refused).
+Future<ResultStudentData?> loadResultStudentData(ResultsBoard b, {ResultsHubApi? api, List<SharedCourse> courses = const []}) async {
+  if (b.anonymous || !b.hubServer || b.courseId == null || b.stats.entries.isEmpty) return null;
+  final r = await (api ?? ResultsHubApi()).studentFields(b.examId);
+  if (!r.ok) return null;
+  final d = ResultStudentData.fromJson(r.map, courseTitles: {for (final c in courses) if (!c.title.startsWith('#')) c.id: c.title});
+  return d.isEmpty ? null : d;
 }
 
 // ── calls ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -865,6 +971,7 @@ class ResultsHubApi {
   Future<EngineResult> rounds(int id) => ExamRoundsApi(_api).rounds(id);
   Future<EngineResult> renameRound(int id, int no, String label) => ExamRoundsApi(_api).renameRound(id, no, label);
 
+  Future<EngineResult> studentFields(int id) => engineCall(() => _api.get('$base/exams/$id/results/student-fields'));
   Future<EngineResult> labPreview(int id, Map<String, dynamic> body) => engineCall(() => _api.post('$base/exams/$id/results/data-lab/preview', body: body));
   Future<EngineResult> labApply(int id, Map<String, dynamic> body) => engineCall(() => _api.post('$base/exams/$id/results/data-lab/apply', body: body));
 }

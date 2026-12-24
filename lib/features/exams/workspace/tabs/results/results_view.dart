@@ -194,7 +194,7 @@ class _ResultsViewState extends State<ResultsView> {
         empty: none,
         columns: [
           AppTableColumn(key: 'name', label: xw('xw_p6_col_student'), primary: true, sortable: true, flex: 5, cell: (c, e) => _Who(entry: e)),
-          AppTableColumn(key: 'mark', label: xw('xw_p6_col_mark'), sortable: true, flex: 2, cell: (c, e) => ResultMark(entry: e)),
+          AppTableColumn(key: 'mark', label: xw('xw_p6_col_mark'), sortable: true, flex: 3, cell: (c, e) => ResultMark(entry: e, withPercent: true)),
           AppTableColumn(key: 'state', label: xw('xw_p6_col_state'), sortable: true, flex: 2, cell: (c, e) => ResultPill(entry: e)),
           AppTableColumn(
               key: 'key',
@@ -307,10 +307,11 @@ class ResultKpis extends StatelessWidget {
 String resultKeyText(ResultEntry e) =>
     xw(e.imported ? 'xw_p6_imported' : (e.keySent ? 'xw_p6_key_sent' : (e.keyWaiting ? 'xw_p6_key_waiting' : 'xw_p6_key_not_sent')));
 
-/// «١٧ / ٢٠».
+/// «١٧ / ٢٠ · ٨٥٪»: the mark out of the full mark, then the percentage ([withPercent]; the table's own column asks for it).
 class ResultMark extends StatelessWidget {
-  const ResultMark({super.key, required this.entry});
+  const ResultMark({super.key, required this.entry, this.withPercent = false});
   final ResultEntry entry;
+  final bool withPercent;
 
   @override
   Widget build(BuildContext context) {
@@ -320,8 +321,10 @@ class ResultMark extends StatelessWidget {
       TextSpan(children: [
         TextSpan(text: e.score == null ? appPercent(e.percent!.round()) : paperNum(e.score), style: AppType.bodyStrong(context)),
         if (e.score != null && e.maxScore != null) TextSpan(text: ' / ${paperNum(e.maxScore)}', style: AppType.meta(context)),
+        if (withPercent && e.score != null && e.percent != null) TextSpan(text: '  ·  ${appPercent(e.percent!.round())}', style: AppType.meta(context)),
       ]),
       maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       textDirection: TextDirection.ltr,
     );
   }

@@ -22,6 +22,7 @@ import 'package:flutter_education_app/features/exams/exam_answer_key_send_sheet.
 import 'package:flutter_education_app/features/exams/exam_grading.dart' show PublishOutcome, ReviewPending;
 import 'package:flutter_education_app/features/exams/exam_grading_widgets.dart' show PublishBlockedSheet, PublishChoice;
 import 'package:flutter_education_app/features/exams/hub/result/exam_result_data.dart';
+import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedCourse;
 import 'package:flutter_education_app/features/exams/workspace/sheets/key_send_sheet.dart';
 import 'package:flutter_education_app/features/exams/workspace/sheets/reopen_sheet.dart';
 import 'package:flutter_education_app/features/exams/workspace/sheets/ws_sheet_kit.dart';
@@ -69,9 +70,13 @@ Future<bool> unpublishResults(BuildContext context, {required int examId, int? r
   return r.ok;
 }
 
-/// The Export Studio over [board] (current round, or what the archive shows).
-Future<void> exportResults(BuildContext context, ResultsBoard board) =>
-    showAppExportSheet(context, bilingualExport(() => examHubResultsExport(board)));
+/// The Export Studio over [board] (current round, or what the archive shows). The student data the server holds
+/// (academic ID, section, e-mail, phone, a shared exam's course) is offered among the fields to tick (D-2890).
+Future<void> exportResults(BuildContext context, ResultsBoard board, {ResultsHubApi? api, List<SharedCourse> courses = const []}) async {
+  final students = await loadResultStudentData(board, api: api, courses: courses);
+  if (!context.mounted) return;
+  await showAppExportSheet(context, bilingualExport(() => examHubResultsExport(board, students: students)));
+}
 
 /// The studio's own page at its Design step (the older flow while `export.layout_v3` is off).
 Future<void> openResultsStudio(BuildContext context, AppTableExport export) async {
@@ -163,7 +168,7 @@ Future<bool> openResultsSheet(BuildContext context, ExamWsContext ws, WsSheet sh
     case WsSheet.export:
       try {
         final b = board ?? await ResultsOnScreen.of(f.id) ?? (await ResultsLoader(f.id, api: hub).load()).board();
-        if (context.mounted) await exportResults(context, b);
+        if (context.mounted) await exportResults(context, b, api: hub);
       } on ResultsFailure catch (e) {
         showAppNotice(e.message, error: true);
       }
