@@ -10,6 +10,8 @@
 // Plain values only: no provider, no API, so the layout harness renders every block as it is.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 
@@ -60,7 +62,7 @@ class GovStatusChip extends StatelessWidget {
 
 /// UX-R16 tile. [chip] is a [GovStatusChip] or an [AppStatusBadge]; [number] shows with its [numberLabel].
 class GovTile extends StatelessWidget {
-  const GovTile({super.key, required this.icon, required this.title, this.description, this.number, this.numberLabel, this.chip, this.onTap});
+  const GovTile({super.key, required this.icon, required this.title, this.description, this.number, this.numberLabel, this.chip, this.onTap, this.compact = false});
 
   final IconData icon;
   final String title;
@@ -70,9 +72,33 @@ class GovTile extends StatelessWidget {
   final Widget? chip;
   final VoidCallback? onTap;
 
+  /// A short count card: the icon and the number on one line, the title under them.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (compact) {
+      return Semantics(
+        button: onTap != null,
+        label: title,
+        child: AppCard(
+          onTap: onTap,
+          padding: const EdgeInsets.all(AppSpace.sm),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Icon(icon, size: AppIconSize.md, color: c.primary),
+              const Spacer(),
+              Text('${number ?? ''}', style: AppType.section(context)),
+            ]),
+            const SizedBox(height: AppSpace.xs),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context)),
+            if (description != null && description!.isNotEmpty)
+              Text(description!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+          ]),
+        ),
+      );
+    }
     return Semantics(
       button: onTap != null,
       label: title,
@@ -113,14 +139,17 @@ int govTileColumns(double width) => width >= 1100 ? 4 : width >= 800 ? 3 : width
 
 /// Tiles in rows of equal width and height.
 class GovTileGrid extends StatelessWidget {
-  const GovTileGrid({super.key, required this.children});
+  const GovTileGrid({super.key, required this.children, this.compact = false});
 
   final List<Widget> children;
+
+  /// Compact count cards go two to a row from a 360 px phone (a narrower one keeps a single column).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
-      final cols = govTileColumns(box.maxWidth);
+      final cols = compact && box.maxWidth >= 320 ? math.max(2, govTileColumns(box.maxWidth)) : govTileColumns(box.maxWidth);
       final rows = <Widget>[];
       for (var i = 0; i < children.length; i += cols) {
         final cells = <Widget>[];

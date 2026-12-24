@@ -15,6 +15,7 @@
 // Pure (unit-tested): MyExam · nextExam · groupExamsByDay · examCountdown · examPauseOn · activeExamPauses.
 library;
 
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'dart:async';
 
@@ -270,7 +271,7 @@ class _MyExamsViewState extends State<_MyExamsView> {
               for (final (day, items) in groupExamsByDay(list, AppTime.toZone)) ...[
                 AppSectionTitle(
                   _dayTitle(day),
-                  subtitle: t('${items.length} امتحان', items.length == 1 ? '1 exam' : '${items.length} exams'),
+                  subtitle: countText(items.length, ar1: 'امتحان واحد', ar2: 'امتحانان', arFew: '{n} امتحانات', arMany: '{n} امتحانًا', en1: '1 exam', en: '{n} exams'),
                 ),
                 for (final e in items) Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: _ExamCard(e: e)),
               ],

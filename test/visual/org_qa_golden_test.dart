@@ -505,7 +505,7 @@ void main() {
       }, dark: true));
 
   testWidgets('control_setup', (t) => _render(t, 'control_setup',
-      () => _page(GoCtlSetupBody(setup: GoCtlSetup.fromJson(p7setup), onScope: (_) {}, onDeclare: () {}, onTimetable: () {}, onRota: () {}))));
+      () => _page(GoCtlSetupBody(setup: GoCtlSetup.fromJson(p7setup), onScope: (_) {}, onDeclare: () {}, onTimetable: () {}, onRota: () {}, onCover: () {}))));
 
   testWidgets('tt_grid', (t) async {
     final c = GoTtController(_FakeApi(), 7);

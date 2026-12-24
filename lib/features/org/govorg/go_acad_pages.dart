@@ -130,7 +130,8 @@ class GoRegBody extends StatelessWidget {
     final load = validation?.load ?? me.available.where((a) => selected.contains(a.courseId)).fold<double>(0, (s, a) => s + a.credits);
     final max = validation?.max ?? me.max;
     final blocks = validation?.blocks ?? const <GoRuleBlock>[];
-    return ListView(padding: _pad, children: [
+    final sending = editable && me.holds.isEmpty;
+    final list = ListView(padding: _pad, children: [
       if (t != null)
         _chips([
           AppStatusBadge(label: '${gs('acad_term')} ${t.year}', icon: Icons.event_rounded, dense: true),
@@ -153,9 +154,6 @@ class GoRegBody extends StatelessWidget {
           child: me.available.isEmpty
               ? AppEmpty(icon: Icons.menu_book_rounded, title: gs('acad_no_courses'), message: gs('acad_no_courses_sub'))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('${gs('acad_load')}: ${_hours(load)} / $max ${gs('acad_hours')}',
-                      style: AppType.bodyStrong(context).copyWith(color: load > max ? context.colors.danger : null)),
-                  _gap,
                   for (final a in me.available)
                     AppSwitchTile(
                       title: [if (a.code.isNotEmpty) a.code, a.name].join(' · '),
@@ -173,14 +171,36 @@ class GoRegBody extends StatelessWidget {
         ),
         if (blocks.isNotEmpty) GoSection(title: gs('acad_blocks'), child: GoRuleList(items: blocks)),
         if ((validation?.warnings ?? const []).isNotEmpty) GoSection(title: gs('acad_warnings'), child: GoRuleList(items: validation!.warnings, warning: true)),
-        _gap,
-        AppButton(
-          label: gs(counter ? 'acad_counter_send' : 'acad_send'),
-          icon: Icons.send_rounded,
-          busy: busy,
-          onPressed: selected.isEmpty || blocks.isNotEmpty || onSubmit == null ? null : onSubmit,
-        ),
       ],
+    ]);
+    if (!sending) return list;
+    // the load, why it cannot be sent and the button stay in reach while the courses scroll
+    final c = context.colors;
+    final over = load > max;
+    final reason = blocks.isEmpty ? null : blocks.first.message;
+    return Column(children: [
+      Expanded(child: list),
+      Material(
+        color: c.surface,
+        elevation: 6,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('${gs('acad_load')}: ${_hours(load)} / $max ${gs('acad_hours')}', style: AppType.bodyStrong(context).copyWith(color: over ? c.danger : null)),
+              if (reason != null) Text(reason, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.danger)),
+              const SizedBox(height: AppSpace.xs),
+              AppButton(
+                label: gs(counter ? 'acad_counter_send' : 'acad_send'),
+                icon: Icons.send_rounded,
+                busy: busy,
+                onPressed: selected.isEmpty || blocks.isNotEmpty || onSubmit == null ? null : onSubmit,
+              ),
+            ]),
+          ),
+        ),
+      ),
     ]);
   }
 }

@@ -114,9 +114,12 @@ class GoCtlSessionsPage extends StatelessWidget {
 // ═════ setup + coverage map (CTL-AC1) ═════
 
 class GoCtlSetupBody extends StatelessWidget {
-  const GoCtlSetupBody({super.key, required this.setup, this.onScope, this.onDeclare, this.onTimetable, this.onRota, this.onCommittees, this.onPapers, this.onCheat});
+  const GoCtlSetupBody({super.key, required this.setup, this.onScope, this.onDeclare, this.onTimetable, this.onRota, this.onCommittees, this.onPapers, this.onCheat, this.onCover});
 
   final GoCtlSetup setup;
+
+  /// Gives the uncovered cohorts to a Control (the warning's own button).
+  final VoidCallback? onCover;
   final void Function(GoCtlScope s)? onScope;
   final VoidCallback? onDeclare;
   final VoidCallback? onTimetable;
@@ -135,6 +138,10 @@ class GoCtlSetupBody extends StatelessWidget {
         title: gs('ct_coverage'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (st.uncovered.isNotEmpty) GoNoticeLine(message: gs('ct_uncovered_n').replaceAll('{n}', st.uncovered.join('، ')), tone: AppTone.danger, icon: Icons.error_outline_rounded),
+          if (st.uncovered.isNotEmpty && st.scopes.isNotEmpty && onCover != null) ...[
+            _gap,
+            AppButton(label: t('تعيين كنترول لها', 'Assign a Control'), icon: Icons.add_task_rounded, onPressed: onCover),
+          ],
           if (st.overlaps.isNotEmpty) GoNoticeLine(message: gs('ct_overlap_n').replaceAll('{n}', st.overlaps.join('، ')), tone: AppTone.danger, icon: Icons.error_outline_rounded),
           _gap,
           for (final c in st.cohorts)
@@ -207,6 +214,23 @@ class GoCtlSetupPage extends StatelessWidget {
         builder: (context, st, reload) => GoCtlSetupBody(
           setup: st,
           onScope: (s) => goPush(context, GoCtlScopePage(orgId: orgId, scopeId: s.id, title: s.name)),
+          onCover: () async {
+            final s = await showAppSheet<GoCtlScope>(
+              context,
+              (sheet) => ListView(shrinkWrap: true, padding: const EdgeInsets.all(AppSpace.md), children: [
+                Text(t('أي كنترول يغطي: ${st.uncovered.join('، ')}؟', 'Which Control covers: ${st.uncovered.join(', ')}?'), style: AppType.section(sheet)),
+                _gap,
+                for (final s in st.scopes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                    child: AppActionCard(icon: Icons.fact_check_rounded, title: s.name, subtitle: s.levels.isEmpty ? gs('ct_no_levels') : s.levels.join('، '), onTap: () async => Navigator.of(sheet).pop(s)),
+                  ),
+              ]),
+            );
+            if (s == null) return;
+            final row = {'control_id': s.controlId, 'type': s.type, 'levels': [...s.levels, ...st.uncovered], 'programs': s.programs, 'depts': s.depts, 'clerks': s.clerks};
+            if ((await orgCall(() => api.putSetup(sessionId, [row]), ok: gs('saved'))).ok) await reload();
+          },
           onDeclare: () async {
             if ((await orgCall(() => api.declareNone(sessionId), ok: gs('saved'))).ok) await reload();
           },

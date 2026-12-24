@@ -9,6 +9,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
 import '../org_page_header.dart' show OrgPushedPage;
+import '../../admin/admin_common.dart' show t;
 import 'go_api.dart';
 import 'go_common.dart';
 import 'go_councils_pages.dart';
@@ -32,6 +33,11 @@ import 'timetable/go_tt_build.dart' show goTtS;
 import 'timetable/go_tt_page.dart' show openGoTtMyWeek;
 
 const _pad = EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xl);
+
+Widget _group(BuildContext context, String title) => Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.sm),
+      child: Semantics(header: true, child: Text(title, style: AppType.section(context))),
+    );
 
 /// The role home, the landing page of «الكلية». [embedded]: inside the org dashboard's own header.
 class GoHomePage extends StatelessWidget {
@@ -59,6 +65,8 @@ class GoHomePage extends StatelessWidget {
         ],
         GoSaJourneyCard(orgId: orgId),
         GoTtTurnCard(orgId: orgId),
+        // two named groups: the person's own things, then the faculty's
+        _group(context, t('خدماتي', 'Mine')),
         AppActionCard(icon: Icons.calendar_month_rounded, title: goTtS('gov_tt_my_title', 'جدولي', 'My timetable'), subtitle: goTtS('gov_tt_my_sub', 'محاضراتك هذا الأسبوع من الجدول المنشور', 'Your meetings this week from the published timetable'), onTap: () => openGoTtMyWeek(context, orgId)),
         const SizedBox(height: AppSpace.sm),
         // the planner's own work one tap from the faculty home, not three levels down in the unit (T11)
@@ -75,6 +83,7 @@ class GoHomePage extends StatelessWidget {
         GoPgHomeCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
         GoSlcHomeCards(orgId: orgId),
         GoOvStaffCards(orgId: orgId, staff: me.positions.isNotEmpty || me.units.isNotEmpty || me.canAdmin),
+        _group(context, t('الكلية', 'The faculty')),
         AppActionCard(icon: Icons.room_service_rounded, title: gs('services_title'), subtitle: gs('services_new_sub'), onTap: () => goPush(context, GoServicesPage(orgId: orgId))),
         const SizedBox(height: AppSpace.sm),
         AppActionCard(icon: Icons.account_tree_rounded, title: gs('hub_title'), subtitle: gs('hub_sub'), onTap: () => goPush(context, GoHubPage(orgId: orgId))),

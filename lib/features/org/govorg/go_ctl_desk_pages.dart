@@ -5,10 +5,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
-import '../../admin/admin_common.dart' show askText;
+import '../../admin/admin_common.dart' show askText, t;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall, orgParseUtc;
 import 'go_acad_pages.dart' show GoNoticeLine;
@@ -547,9 +548,17 @@ class GoCtlGrievanceBody extends StatelessWidget {
           Text(r.label, style: AppType.bodyStrong(context)),
           if (r.value != null) Text('${r.value}', style: AppType.meta(context)),
           _gap,
-          _chips([
-            if (onAssign != null) AppButton(label: gs('ct_gr_assign'), variant: AppButtonVariant.secondary, onPressed: () => onAssign!(r)),
-            if (onRetally != null) AppButton(label: gs('ct_gr_enter'), variant: AppButtonVariant.ghost, onPressed: () => onRetally!(r)),
+          Row(children: [
+            if (onAssign != null) Flexible(child: AppButton(label: gs('ct_gr_assign'), variant: AppButtonVariant.secondary, onPressed: () => onAssign!(r))),
+            if (onAssign != null && onRetally != null)
+              PopupMenuButton<String>(
+                tooltip: t('المزيد', 'More'),
+                icon: Icon(Icons.more_vert_rounded, color: context.colors.textMedium),
+                onSelected: (_) => onRetally!(r),
+                itemBuilder: (_) => [PopupMenuItem(value: 'enter', child: Text(gs('ct_gr_enter')))],
+              )
+            else if (onRetally != null)
+              Flexible(child: AppButton(label: gs('ct_gr_enter'), variant: AppButtonVariant.secondary, onPressed: () => onRetally!(r))),
           ]),
         ]),
     ]);
@@ -693,35 +702,52 @@ class GoExPapersBody extends StatelessWidget {
           _gap,
         ],
         if (papers.isEmpty) AppEmpty(icon: Icons.description_rounded, title: gs('ex_pp_none'), message: gs('ex_pp_none_sub')),
-        for (final p in papers)
-          _card([
-            Text(p.course, style: AppType.bodyStrong(context)),
-            _gap,
-            _chips([
-              GovStatusChip(label: p.statusAr.isEmpty ? _l('ex_pp_${p.status}', p.status) : p.statusAr, category: p.sealed ? GovChipCategory.positive : GovChipCategory.waitingApplicant),
-              if (p.score != null) AppStatusBadge(label: gs('ex_pp_score_n').replaceAll('{n}', '${p.score}'), dense: true),
-              if (p.committee.isNotEmpty) AppStatusBadge(label: p.committee.join('، '), dense: true),
-            ]),
-            if (p.gaps.isNotEmpty) ...[
-              _gap,
-              for (final g in p.gaps) GoNoticeLine(message: g, tone: AppTone.warning, icon: Icons.checklist_rounded),
-            ],
-            if (!p.sealed) ...[
-              _gap,
-              _chips([
-                if (onCommittee != null) AppButton(label: gs('ex_pp_committee'), variant: AppButtonVariant.ghost, onPressed: () => onCommittee!(p)),
-                if (onBlueprint != null) AppButton(label: gs('ex_pp_blueprint'), variant: AppButtonVariant.ghost, onPressed: () => onBlueprint!(p)),
-                if (onScore != null) AppButton(label: gs('ex_pp_score'), variant: AppButtonVariant.ghost, onPressed: () => onScore!(p)),
-                if (onModel != null) AppButton(label: gs(p.modelAnswer ? 'ex_pp_model_off' : 'ex_pp_model_on'), variant: AppButtonVariant.ghost, onPressed: () => onModel!(p)),
-                if (onSeal != null) AppButton(label: gs('ex_pp_seal'), icon: Icons.lock_rounded, onPressed: p.gaps.isEmpty ? () => onSeal!(p) : null),
-              ]),
-            ],
-            if (p.nextStep != null && onStep != null) ...[
-              _gap,
-              AppButton(label: _l('ex_pp_step_${p.nextStep}', p.nextStep!), variant: AppButtonVariant.secondary, onPressed: () => onStep!(p, p.nextStep!)),
-            ],
-          ]),
+        for (final p in papers) _paper(context, p),
       ]);
+
+  /// One paper: the thing it waits for is the card's one button; everything else sits in its ⋮ menu.
+  Widget _paper(BuildContext context, GoPaper p) {
+    final actions = <({String label, VoidCallback? run})>[
+      if (p.nextStep != null && onStep != null) (label: _l('ex_pp_step_${p.nextStep}', p.nextStep!), run: () => onStep!(p, p.nextStep!)),
+      if (!p.sealed) ...[
+        if (onCommittee != null) (label: gs('ex_pp_committee'), run: () => onCommittee!(p)),
+        if (onBlueprint != null) (label: gs('ex_pp_blueprint'), run: () => onBlueprint!(p)),
+        if (onScore != null) (label: gs('ex_pp_score'), run: () => onScore!(p)),
+        if (onModel != null) (label: gs(p.modelAnswer ? 'ex_pp_model_off' : 'ex_pp_model_on'), run: () => onModel!(p)),
+        if (onSeal != null) (label: gs('ex_pp_seal'), run: p.gaps.isEmpty ? () => onSeal!(p) : null),
+      ],
+    ];
+    // the next step, else sealing once nothing is missing, else the first thing to fill in
+    final seal = gs('ex_pp_seal');
+    final main = p.nextStep != null && onStep != null
+        ? actions.first
+        : actions.where((x) => x.label == seal && x.run != null).firstOrNull ?? actions.firstOrNull;
+    final rest = [for (final x in actions) if (x != main) x];
+    return _card([
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Text(p.course, style: AppType.bodyStrong(context))),
+        if (rest.isNotEmpty)
+          PopupMenuButton<int>(
+            key: ValueKey('ex_pp_menu_${p.course}'),
+            tooltip: t('المزيد', 'More'),
+            icon: Icon(Icons.more_vert_rounded, color: context.colors.textMedium),
+            onSelected: (i) => rest[i].run?.call(),
+            itemBuilder: (_) => [for (final (i, x) in rest.indexed) PopupMenuItem(value: i, enabled: x.run != null, child: Text(x.label))],
+          ),
+      ]),
+      _gap,
+      _chips([
+        GovStatusChip(label: p.statusAr.isEmpty ? _l('ex_pp_${p.status}', p.status) : p.statusAr, category: p.sealed ? GovChipCategory.positive : GovChipCategory.waitingApplicant),
+        if (p.score != null) AppStatusBadge(label: gs('ex_pp_score_n').replaceAll('{n}', '${p.score}'), dense: true),
+        if (p.committee.isNotEmpty) AppStatusBadge(label: p.committee.join('، '), dense: true),
+      ]),
+      if (p.gaps.isNotEmpty) ...[
+        _gap,
+        for (final g in p.gaps) GoNoticeLine(message: g, tone: AppTone.warning, icon: Icons.checklist_rounded),
+      ],
+      if (main != null) ...[_gap, AppButton(label: main.label, onPressed: main.run)],
+    ]);
+  }
 }
 
 class GoExPapersPage extends StatelessWidget {

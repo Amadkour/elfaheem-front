@@ -110,9 +110,10 @@ class GoSaHomeBody extends StatelessWidget {
     return ListView(padding: _pad, children: [
       AppActionCard(icon: Icons.point_of_sale_rounded, title: gs('sa_desk'), subtitle: gs('sa_desk_sub'), onTap: onDesk),
       const SizedBox(height: AppSpace.md),
-      GovTileGrid(children: [
+      GovTileGrid(compact: true, children: [
         for (final t in home.tiles)
           GovTile(
+            compact: true,
             icon: _tileIcon(t.key),
             title: t.label.isEmpty ? gs('sa_tile_${t.key}') : t.label,
             number: t.count,
@@ -816,6 +817,20 @@ class GoSaFileBody extends StatelessWidget {
       ]),
       const SizedBox(height: AppSpace.sm),
       GoSaReadinessStrip(readiness: f.readiness),
+      if (todo.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.sm),
+        Row(children: [
+          Expanded(child: AppButton(label: gs('sa_flag_${todo.first}'), icon: Icons.check_circle_outline_rounded, onPressed: () => onFlag!(todo.first))),
+          if (todo.length > 1)
+            PopupMenuButton<String>(
+              key: const ValueKey('sa_flag_menu'),
+              tooltip: gs('sa_manual'),
+              icon: Icon(Icons.more_vert_rounded, color: c.textMedium),
+              onSelected: onFlag,
+              itemBuilder: (_) => [for (final k in todo.skip(1)) PopupMenuItem(value: k, child: Text(gs('sa_flag_$k')))],
+            ),
+        ]),
+      ],
       const SizedBox(height: AppSpace.md),
       GoSection(
         title: gs('sa_data'),
@@ -840,14 +855,6 @@ class GoSaFileBody extends StatelessWidget {
           for (final it in f.items) GoSaItemCard(item: it, onWaive: onWaive != null && it.review != 'accepted' && it.review != 'waived' ? () => onWaive!(it) : null),
         ]),
       ),
-      if (onFlag != null)
-        GoSection(
-          title: gs('sa_manual'),
-          child: _chips([
-            for (final k in const ['medical', 'fees', 'fees_relief'])
-              if (f.readiness.flags[k] != true) AppButton(label: gs('sa_flag_$k'), variant: AppButtonVariant.secondary, icon: Icons.check_circle_outline_rounded, onPressed: () => onFlag!(k)),
-          ]),
-        ),
       if (f.pocket.isNotEmpty)
         GoSection(
           title: gs('sa_pocket'),

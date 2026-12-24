@@ -368,7 +368,7 @@ class GoTtPublishBody extends StatelessWidget {
         return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (var i = 0; i < goTtStages.length; i++)
             AppStatusBadge(
-              label: _status(goTtStages[i]),
+              label: _short(goTtStages[i]),
               dense: true,
               tone: i == at ? AppTone.brand : (i < at ? AppTone.success : AppTone.neutral),
               icon: i < at ? Icons.check_rounded : (i == at ? Icons.radio_button_checked_rounded : null),
@@ -378,13 +378,20 @@ class GoTtPublishBody extends StatelessWidget {
     );
   }
 
+  /// The stage's name in the steps bar: one word each, so the five fit a line.
+  String _short(String stage) => switch (stage) {
+        'department_review' => t('الأقسام', 'Departments'),
+        'committee_review' => t('اللجنة', 'Committee'),
+        _ => _status(stage),
+      };
+
   Widget _progressNarrow(BuildContext context, int at) {
     final n = goTtStages.length;
-    final next = at + 1 < n ? _status(goTtStages[at + 1]) : null;
+    final next = at + 1 < n ? _short(goTtStages[at + 1]) : null;
     final place = t('المرحلة ${at + 1} من $n', 'Stage ${at + 1} of $n');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Flexible(child: AppStatusBadge(label: _status(goTtStages[at]), dense: true, tone: AppTone.brand, icon: Icons.radio_button_checked_rounded)),
+        Flexible(child: AppStatusBadge(label: _short(goTtStages[at]), dense: true, tone: AppTone.brand, icon: Icons.radio_button_checked_rounded)),
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Text(appDigits(next == null ? place : '$place · ${t('التالي', 'Next')}: $next'), textAlign: TextAlign.end, style: AppType.meta(context)),

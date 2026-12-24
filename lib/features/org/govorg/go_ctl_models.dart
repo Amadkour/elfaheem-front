@@ -30,7 +30,7 @@ class GoExamSession {
 
 /// One Control's scope in a session (CTL-R13).
 class GoCtlScope {
-  const GoCtlScope({required this.id, this.controlId = 0, this.name = '', this.type = 'regular', this.levels = const [], this.head, this.mine = false, this.gridStatus = 'draft'});
+  const GoCtlScope({required this.id, this.controlId = 0, this.name = '', this.type = 'regular', this.levels = const [], this.head, this.mine = false, this.gridStatus = 'draft', this.programs = const [], this.depts = const [], this.clerks = const []});
 
   final int id;
   final int controlId;
@@ -41,6 +41,11 @@ class GoCtlScope {
   final bool mine;
   final String gridStatus;
 
+  /// Sent back unchanged when the levels are edited: the server replaces the whole row.
+  final List<Object?> programs;
+  final List<Object?> depts;
+  final List<Object?> clerks;
+
   factory GoCtlScope.fromJson(Map<String, dynamic> j) => GoCtlScope(
         id: asInt(j['id']),
         controlId: asInt(j['control_id']),
@@ -50,6 +55,9 @@ class GoCtlScope {
         head: asStrOrNull(asMap(j['head'])['name']),
         mine: asBool(j['mine']),
         gridStatus: asStr(j['grid_status'], 'draft'),
+        programs: [if (j['programs'] is List) ...(j['programs'] as List)],
+        depts: [if (j['depts'] is List) ...(j['depts'] as List)],
+        clerks: [if (j['clerks'] is List) ...(j['clerks'] as List)],
       );
 }
 
