@@ -356,6 +356,16 @@ class _PlanCard extends StatelessWidget {
       padding: AppSpace.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(advModeHint(r.mode), style: AppType.body(context)),
+        if (r.mode == 'rebalance') ...[
+          const SizedBox(height: AppSpace.sm),
+          AppSwitchTile(
+            title: t('توزيع متوازن', 'Even out'),
+            subtitle: t('يشمل المرشدين الجدد حتى تتساوى الأحمال. تظهر المعاينة قبل التطبيق.',
+                'Includes new advisors until the loads are level. You see the preview before applying.'),
+            value: r.even,
+            onChanged: set == null ? null : (v) => set(r.copyWith(even: v)),
+          ),
+        ],
         if (r.mode == 'reassign') ...[
           const SizedBox(height: AppSpace.md),
           AdvPersonField(

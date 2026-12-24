@@ -1238,9 +1238,13 @@ class AdvPlanRequest {
     this.from,
     this.to,
     this.memberIds,
+    this.even = false,
   });
 
   final String mode;
+
+  /// Rebalance only: even the loads out, new advisors included («توزيع متوازن»).
+  final bool even;
 
   /// null = the effective settings' strategy.
   final String? strategy;
@@ -1261,6 +1265,7 @@ class AdvPlanRequest {
     AdvRef? Function()? from,
     AdvRef? Function()? to,
     List<int>? Function()? memberIds,
+    bool? even,
   }) =>
       AdvPlanRequest(
         mode: mode ?? this.mode,
@@ -1272,6 +1277,7 @@ class AdvPlanRequest {
         from: from == null ? this.from : from(),
         to: to == null ? this.to : to(),
         memberIds: memberIds == null ? this.memberIds : memberIds(),
+        even: even ?? this.even,
       );
 
   bool get hasScope => deptId != null || programId != null || level != null || cohort != null;
@@ -1286,6 +1292,7 @@ class AdvPlanRequest {
         'from_advisor_user_id': mode == 'reassign' ? from?.userId : null,
         'to_advisor_user_id': mode == 'reassign' ? to?.userId : null,
         'member_ids': mode == 'reassign' ? memberIds : null,
+        if (mode == 'rebalance' && even) 'even': true,
       };
 }
 

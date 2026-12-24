@@ -119,6 +119,7 @@ class AdvHubView extends StatelessWidget {
     this.onBook,
     this.onMessage,
     this.onThreads,
+    this.onWrite,
     this.onSurvey,
     this.onAllAppointments,
     this.onSupport,
@@ -132,6 +133,9 @@ class AdvHubView extends StatelessWidget {
   final String? errorText;
   final DateTime? now;
   final VoidCallback? onRetry, onThreads, onAllAppointments;
+
+  /// A student with no advisor yet writes to the advising unit.
+  final VoidCallback? onWrite;
 
   /// Phase 7: the requests filed for me, my support plans and accommodations (AdvStudentSupportPage).
   final VoidCallback? onSupport;
@@ -154,7 +158,14 @@ class AdvHubView extends StatelessWidget {
       return AppEmpty(
         icon: Icons.person_search_rounded,
         title: t('لم يُسند إليك مرشد أكاديمي بعد', 'No academic advisor is assigned to you yet'),
-        message: t('يسند مدير الإرشاد مرشداً لكل طالب، وتصلك رسالة حين يحدث ذلك.', 'The advising director assigns an advisor to every student; you are told when it happens.'),
+        message: h.threads.open > 0 || h.threads.unread > 0
+            ? t('رسالتك لدى مدير الإرشاد، وسيُسند إليك مرشداً.', 'Your message is with the advising director, who will assign you an advisor.')
+            : t('يسند مدير الإرشاد مرشداً لكل طالب، وتصلك رسالة حين يحدث ذلك. يمكنك مراسلة وحدة الإرشاد الآن.',
+                'The advising director assigns an advisor to every student; you are told when it happens. You can write to the advising unit now.'),
+        actionLabel: h.threads.open > 0 || h.threads.unread > 0
+            ? (onThreads == null ? null : t('رسائلي', 'My messages'))
+            : (onWrite == null ? null : t('مراسلة وحدة الإرشاد', 'Write to the advising unit')),
+        onAction: h.threads.open > 0 || h.threads.unread > 0 ? onThreads : onWrite,
       );
     }
     final blocked = h.bookBlocked;
@@ -370,7 +381,7 @@ class _AdvHubBodyState extends State<_AdvHubBody> {
     if (made != null && mounted) _reload();
   }
 
-  Future<void> _message(AdvHubAdvisor a) async {
+  Future<void> _message([AdvHubAdvisor? a]) async {
     final made = await showAdvNewThreadSheet(context, _api, advisors: _advisors);
     if (made == null || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdvThreadPage(orgId: widget.orgId, threadId: made.id, student: true, subject: made.subjectShown)));
@@ -401,6 +412,7 @@ class _AdvHubBodyState extends State<_AdvHubBody> {
       onBook: _book,
       onMessage: _message,
       onThreads: _threads,
+      onWrite: _message,
       onSurvey: _survey,
       onAllAppointments: () async {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdvAppointmentsPage(orgId: widget.orgId, student: true, onChat: (_) => _threads())));

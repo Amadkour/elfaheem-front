@@ -32,6 +32,7 @@ import 'adv_draft_store.dart' show AdvSendState;
 import 'adv_message_store.dart';
 import 'adv_models.dart' show advPriorityLabel;
 import 'adv_parts.dart';
+import 'adv_student_page.dart' show AdvStudentPage;
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  The list (plain values)
@@ -90,6 +91,8 @@ class AdvThreadCard extends StatelessWidget {
                   AdvThreadStatusPill(status: x.status, overdue: x.overdue, staff: staff),
                   if (x.kind == 'complaint') AppBadgePill(x.kindLabel, color: c.warning, icon: Icons.report_outlined),
                   if (x.priority != 'normal') AdvPriorityPill(priority: x.priority),
+                  if (x.sensitive) AppBadgePill(t('سرّية', 'Confidential'), color: c.warning, icon: Icons.lock_outline_rounded),
+                  if (staff && x.unassigned) AppBadgePill(t('بلا مرشد', 'No advisor'), color: c.danger, icon: Icons.person_search_rounded),
                   if (x.escalated) AppBadgePill(t('معاملة #${x.workItemId}', 'Work item #${x.workItemId}'), color: c.danger, icon: Icons.account_tree_outlined),
                   AdvCountDot(count: x.unread),
                 ]),
@@ -395,9 +398,13 @@ class AdvMessageBubble extends StatelessWidget {
 
 /// The thread's head: subject, kind, status, priority, the reply-by time, the work item it was escalated to.
 class AdvThreadHeader extends StatelessWidget {
-  const AdvThreadHeader({super.key, required this.thread, this.staff = true});
+  const AdvThreadHeader({super.key, required this.thread, this.staff = true, this.steps = const [], this.onAssign});
   final AdvThread thread;
   final bool staff;
+  final List<AdvThreadStep> steps;
+
+  /// Staff, a student with no advisor: open the student's record to assign one.
+  final VoidCallback? onAssign;
 
   @override
   Widget build(BuildContext context) {
@@ -413,7 +420,30 @@ class AdvThreadHeader extends StatelessWidget {
           AdvThreadStatusPill(status: x.status, overdue: x.overdue, staff: staff),
           AppBadgePill(x.kindLabel, color: x.kind == 'complaint' ? c.warning : c.primary, icon: x.kind == 'complaint' ? Icons.report_outlined : Icons.forum_outlined),
           if (x.priority != 'normal') AdvPriorityPill(priority: x.priority),
+          if (x.sensitive) AppBadgePill(t('سرّية', 'Confidential'), color: c.warning, icon: Icons.lock_outline_rounded),
         ]),
+        if (x.sensitive)
+          AdvInfoLine(
+              icon: Icons.lock_outline_rounded,
+              text: staff
+                  ? t('سرّية: يقرؤها المرشد الأساسي ومديرو الإرشاد فقط', 'Confidential: only the primary advisor and the advising directors read it')
+                  : t('سرّية: يقرؤها مرشدك الأساسي ومدير الإرشاد فقط', 'Confidential: only your primary advisor and the advising director read it')),
+        if (x.unassigned)
+          AdvInfoLine(
+              icon: Icons.person_search_rounded,
+              text: staff
+                  ? t('الطالب بلا مرشد بعد: المحادثة في طابور مديري الإرشاد', 'The student has no advisor yet: the conversation waits for the advising directors')
+                  : t('لم يُسند إليك مرشد بعد: تصل رسالتك إلى مدير الإرشاد', 'You have no advisor yet: your message goes to the advising director')),
+        if (staff && x.unassigned && onAssign != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(0, AppTouch.min)),
+              onPressed: onAssign,
+              icon: const Icon(Icons.person_add_alt_rounded, size: AppIconSize.sm),
+              label: Text(t('تعيين مرشد', 'Assign an advisor')),
+            ),
+          ),
         if (staff && x.slaDueAt != null && !x.closed)
           AdvInfoLine(
             icon: Icons.alarm_rounded,
@@ -430,6 +460,19 @@ class AdvThreadHeader extends StatelessWidget {
             color: c.danger,
             text: [t('صُعّدت إلى المعاملة #${x.workItemId}', 'Escalated to work item #${x.workItemId}'), if (advWorkItemStatusLabel(x.workItemStatus).isNotEmpty) advWorkItemStatusLabel(x.workItemStatus)].join(' · '),
           ),
+        if (steps.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.xs),
+          AdvFieldLabel(t('مسار التصعيد', 'Escalation path')),
+          for (final s in steps)
+            AdvInfoLine(
+              icon: Icons.north_rounded,
+              text: [
+                advStepLabel(s.step),
+                if (s.at != null) AppTime.dateTime(s.at!),
+                s.manual ? t('رفعها شخص', 'raised by hand') : t('انقضت المهلة', 'time limit passed'),
+              ].join(' · '),
+            ),
+        ],
       ]),
     );
   }
@@ -540,8 +583,12 @@ class AdvThreadView extends StatelessWidget {
     this.onDiscardQueued,
     this.onReopenQueued,
     this.scroll,
+    this.steps = const [],
+    this.onAssign,
   });
 
+  final List<AdvThreadStep> steps;
+  final VoidCallback? onAssign;
   final AdvLoad load;
   final AdvThread? thread;
   final List<AdvMessage> messages;
@@ -570,7 +617,7 @@ class AdvThreadView extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 880),
             child: ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.md), children: [
-              AdvThreadHeader(thread: x, staff: staff),
+              AdvThreadHeader(thread: x, staff: staff, steps: steps, onAssign: onAssign),
               const SizedBox(height: AppSpace.sm),
               if (hasOlder && onOlder != null)
                 Align(
@@ -689,7 +736,8 @@ class _AdvThreadBodyState extends State<_AdvThreadBody> {
   StreamSubscription<LiveEvent>? _live;
   AdvThread? _thread;
   final List<AdvMessage> _messages = [];
-  String? _next;
+  String? _next, _nextStep;
+  List<AdvThreadStep> _steps = const [];
   AdvLoad _load = AdvLoad.loading;
   String? _error, _composeError;
   List<AdvAttachment> _attachments = const [];
@@ -744,6 +792,8 @@ class _AdvThreadBodyState extends State<_AdvThreadBody> {
           ..clear()
           ..addAll(d.messages);
         _next = d.next;
+        _steps = d.steps;
+        _nextStep = d.nextStep;
         _load = AdvLoad.ready;
       } else if (_thread == null) {
         _load = advFailLoad(r);
@@ -958,6 +1008,28 @@ class _AdvThreadBodyState extends State<_AdvThreadBody> {
     showAppNotice(t('صُعّدت المحادثة إلى المعاملة #${done.workItemId}', 'Escalated to work item #${done.workItemId}'));
   }
 
+  Future<void> _raise(String step) async {
+    final yes = await appConfirm(context,
+        confirmLabel: t('رفع', 'Raise'),
+        message: t('رفع المعاملة إلى ${advStepLabel(step)}؟ لا تُنقل إليه رسائل المحادثة.', 'Raise the work item to ${advStepLabel(step)}? The messages are not copied to it.'));
+    if (!yes || !mounted) return;
+    final r = await orgCall(() => _api.escalate(_tid, null, up: true), quiet: true);
+    if (!mounted) return;
+    if (!r.ok) {
+      showAppNotice(advCommErrorText(r.error!), error: true);
+      return;
+    }
+    showAppNotice(t('رُفعت إلى ${advStepLabel(step)}', 'Raised to ${advStepLabel(step)}'));
+    _reload();
+  }
+
+  Future<void> _assign() async {
+    final x = _thread;
+    if (x == null) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdvStudentPage(orgId: _org, memberId: x.memberId, name: x.studentName)));
+    if (mounted) _reload();
+  }
+
   Future<void> _reopenQueued(AdvQueuedMessage q) async {
     final d = await _store.reopen(q);
     if (!mounted) return;
@@ -974,12 +1046,15 @@ class _AdvThreadBodyState extends State<_AdvThreadBody> {
     final menu = <OrgMenuItem>[
       if (x != null && !x.closed) OrgMenuItem(icon: Icons.lock_outline_rounded, label: t('إغلاق المحادثة', 'Close the conversation'), onTap: () => _setStatus('closed')),
       if (x != null && _staff && !x.escalated && !x.closed) OrgMenuItem(icon: Icons.north_rounded, label: t('تصعيد إلى معاملة', 'Escalate to a work item'), danger: true, onTap: _escalate),
+      if (x != null && _staff && _nextStep != null) OrgMenuItem(icon: Icons.north_rounded, label: t('رفع إلى ${advStepLabel(_nextStep!)}', 'Raise to ${advStepLabel(_nextStep!)}'), danger: true, onTap: () => _raise(_nextStep!)),
     ];
     return OrgPageBody(
       more: menu,
       child: AdvThreadView(
         load: _load,
         thread: x,
+        steps: _steps,
+        onAssign: _staff ? _assign : null,
         messages: _messages,
         queued: _queued,
         staff: _staff,
@@ -1067,6 +1142,7 @@ class AdvNewThreadForm extends StatelessWidget {
     this.onAbout,
     this.onAboutUser,
     this.onPriority,
+    this.onSensitive,
     this.onAttach,
     this.onRemoveAttachment,
     this.onSubmit,
@@ -1083,6 +1159,7 @@ class AdvNewThreadForm extends StatelessWidget {
   final String? error;
   final ValueChanged<String>? onKind, onAbout, onPriority;
   final ValueChanged<int>? onAboutUser;
+  final ValueChanged<bool>? onSensitive;
   final VoidCallback? onAttach, onSubmit;
   final ValueChanged<AdvAttachment>? onRemoveAttachment;
 
@@ -1133,6 +1210,13 @@ class AdvNewThreadForm extends StatelessWidget {
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           for (final p in advThreadPriorities) AppChoiceChip(label: advPriorityLabel(p), selected: d.priority == p, onTap: busy || onPriority == null ? () {} : () => onPriority!(p)),
         ]),
+        const SizedBox(height: AppSpace.xs),
+        AppSwitchTile(
+          title: t('سرّية', 'Confidential'),
+          subtitle: t('يقرؤها مرشدك الأساسي ومدير الإرشاد فقط', 'Only your primary advisor and the advising director read it'),
+          value: d.sensitive,
+          onChanged: busy || onSensitive == null ? null : onSensitive,
+        ),
       ],
       const SizedBox(height: AppSpace.sm),
       if (d.attachments.isNotEmpty) ...[
@@ -1223,6 +1307,7 @@ Future<AdvThread?> showAdvNewThreadSheet(BuildContext context, AdvCommApi api, {
               onAbout: (a) => set(() => draft = draft.copyWith(about: a)),
               onAboutUser: (u) => set(() => draft = draft.copyWith(aboutUserId: () => u)),
               onPriority: (p) => set(() => draft = draft.copyWith(priority: p)),
+              onSensitive: (v) => set(() => draft = draft.copyWith(sensitive: v)),
               onAttach: attach,
               onRemoveAttachment: (a) => set(() => draft = draft.copyWith(attachments: [for (final x in draft.attachments) if (x.id != a.id) x])),
               onSubmit: submit,

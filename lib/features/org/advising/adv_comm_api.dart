@@ -122,8 +122,9 @@ class AdvCommApi {
       await _api.post('$base/threads/$threadId/status', body: {'status': status, 'note': (note ?? '').trim().isEmpty ? null : note!.trim()})));
 
   /// Staff: a governance complaint work item (409 `advising_already_escalated`).
-  Future<AdvThread> escalate(int threadId, String? note) async =>
-      AdvThread.fromJson(asMap(await _api.post('$staffBase/threads/$threadId/escalate', body: {'note': (note ?? '').trim().isEmpty ? null : note!.trim()})));
+  /// [up]: the director raises an already escalated one a rung (vice dean, then dean).
+  Future<AdvThread> escalate(int threadId, String? note, {bool up = false}) async => AdvThread.fromJson(
+      asMap(await _api.post('$staffBase/threads/$threadId/escalate', body: {'note': (note ?? '').trim().isEmpty ? null : note!.trim(), if (up) 'up': true})));
 
   /// Where [AdvCommApi] uploads (multipart `file`).
   String get uploadPath => '$base/attachments';
