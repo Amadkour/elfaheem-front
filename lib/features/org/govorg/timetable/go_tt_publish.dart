@@ -10,6 +10,7 @@ import 'package:flutter_education_app/config/app_config.dart' show translate;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_badges.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 import '../../../../core/api_client.dart';
 import '../../../admin/admin_common.dart' show t, asInt, asMap, asMapList, asStr;
@@ -355,22 +356,43 @@ class GoTtPublishBody extends StatelessWidget {
     );
   }
 
-  /// One progress line: the five stages, the current one marked (icon + text, never colour alone).
+  /// The five stages, the current one marked (icon + text, never colour alone). On phones the five chips do not fit
+  /// one line, so the current stage stands alone over a bar, with its place and the next stage in words.
   Widget _progress(BuildContext context, String status) {
     final at = goTtStages.indexOf(status == 'superseded' ? 'published' : status);
     return Semantics(
       container: true,
       label: _s('gov_tt_pub_stage', 'المرحلة', 'Stage') + ': ${_status(status)}',
-      child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-        for (var i = 0; i < goTtStages.length; i++)
-          AppStatusBadge(
-            label: _status(goTtStages[i]),
-            dense: true,
-            tone: i == at ? AppTone.brand : (i < at ? AppTone.success : AppTone.neutral),
-            icon: i < at ? Icons.check_rounded : (i == at ? Icons.radio_button_checked_rounded : null),
-          ),
-      ]),
+      child: LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < 480) return _progressNarrow(context, at < 0 ? 0 : at);
+        return Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+          for (var i = 0; i < goTtStages.length; i++)
+            AppStatusBadge(
+              label: _status(goTtStages[i]),
+              dense: true,
+              tone: i == at ? AppTone.brand : (i < at ? AppTone.success : AppTone.neutral),
+              icon: i < at ? Icons.check_rounded : (i == at ? Icons.radio_button_checked_rounded : null),
+            ),
+        ]);
+      }),
     );
+  }
+
+  Widget _progressNarrow(BuildContext context, int at) {
+    final n = goTtStages.length;
+    final next = at + 1 < n ? _status(goTtStages[at + 1]) : null;
+    final place = t('المرحلة ${at + 1} من $n', 'Stage ${at + 1} of $n');
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Flexible(child: AppStatusBadge(label: _status(goTtStages[at]), dense: true, tone: AppTone.brand, icon: Icons.radio_button_checked_rounded)),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Text(appDigits(next == null ? place : '$place · ${t('التالي', 'Next')}: $next'), textAlign: TextAlign.end, style: AppType.meta(context)),
+        ),
+      ]),
+      const SizedBox(height: AppSpace.xs),
+      AppProgressBar(value: (at + 1).toDouble(), max: n.toDouble(), height: 6),
+    ]);
   }
 
   Widget _draft(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
