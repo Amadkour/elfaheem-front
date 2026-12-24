@@ -332,7 +332,13 @@ class _ToneTitle extends StatelessWidget {
             ),
           ),
         ),
-        Expanded(child: AppSectionTitle(title)),
+        // tight above and below: the groups sit close (owner 2026-12-23)
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.xxs),
+            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+          ),
+        ),
       ]);
 }
 
@@ -345,7 +351,7 @@ Widget _well(BuildContext context, IconData icon, Color tone) {
     height: moreWell,
     decoration: BoxDecoration(
       color: Color.alphaBlend(tone.withValues(alpha: c.isDark ? .18 : .10), c.cardBg),
-      borderRadius: BorderRadius.circular(AppRadius.glyph),
+      borderRadius: BorderRadius.circular(AppRadius.moreWell),
     ),
     child: kitIcon(icon, size: AppIconSize.md, color: c.blockAccentInk(tone, c.cardBg)),
   );
@@ -475,6 +481,7 @@ class _MoreBoxView extends StatelessWidget {
     final c = context.colors;
     return AppCard(
       variant: AppCardVariant.tint,
+      radius: AppRadius.moreBox,
       tone: moreBoxTone(context, tone),
       onTap: box.onTap,
       padding: moreBoxPadding,
@@ -488,13 +495,13 @@ class _MoreBoxView extends StatelessWidget {
     final c = context.colors;
     final fill = appToneTint(context, AppTone.danger);
     final ink = ensureContrast(appToneInk(context, AppTone.danger), [fill]);
-    final radius = BorderRadius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width));
+    const radius = BorderRadius.all(Radius.circular(AppRadius.moreBox));
     final well = Container(
       width: moreWell,
       height: moreWell,
       decoration: BoxDecoration(
         color: Color.alphaBlend(c.danger.withValues(alpha: c.isDark ? .18 : .10), fill),
-        borderRadius: BorderRadius.circular(AppRadius.glyph),
+        borderRadius: BorderRadius.circular(AppRadius.moreWell),
       ),
       child: kitIcon(box.icon, size: AppIconSize.md, color: ink),
     );

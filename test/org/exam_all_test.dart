@@ -127,7 +127,7 @@ void main() {
 
     test('the menu offers «الدورات» to an online exam this person manages, with a course to add or links to remove', () {
       expect(examCoursesMenuOn(shared, 3), isTrue);
-      expect(examCoursesMenuOn(AllExam(_exam(1, 'A', course: 10)), 1), isFalse);   // a lone course
+      expect(examCoursesMenuOn(AllExam(_exam(1, 'A', course: 10)), 1), isTrue);   // a lone course: more can be added
       expect(examCoursesMenuOn(AllExam(_exam(1, 'A', course: 10)), 2), isTrue);
       expect(examCoursesMenuOn(AllExam({..._exam(1, 'A', course: 10), 'can_manage': false}), 2), isFalse);
       expect(examCoursesMenuOn(AllExam(_exam(1, 'A', course: 10, settings: {'role': 'entry'})), 2), isFalse);

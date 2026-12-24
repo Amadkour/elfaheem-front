@@ -185,8 +185,8 @@ void _grandMain() {
     await tester.pumpWidget(layoutHost(SingleChildScrollView(child: StudentShelfWall(books: [StudentShelfBook(title: 'كتاب', onOpen: () {})]))));
     await tester.pump();
     expect(find.byKey(const ValueKey('home.shelf.gilt')), findsOneWidget);
-    // and a teacher's draft course, in both directions: the strip hugs the physical left edge over the whole height,
-    // the status at its head and the kind under it; the title has the rest of the width; no figure on the spine
+    // and a teacher's draft course, in both directions: the kind flag hangs at the physical left, the status flag at the right;
+    // the title runs the whole height between them; no figure on the spine
     for (final dir in TextDirection.values) {
       await tester.pumpWidget(layoutHost(Directionality(
           textDirection: dir, child: SingleChildScrollView(child: StudentShelfWall(books: _teacher(1, 0))))));
@@ -194,14 +194,18 @@ void _grandMain() {
       final spine = tester.getRect(find.byType(InkWell).first);
       final status = tester.getRect(find.byKey(const ValueKey('home.shelf.status')));
       final kind = tester.getRect(find.byKey(const ValueKey('home.shelf.kind')));
-      expect(status.left, closeTo(spine.left, 1.5));
-      expect(kind.left, closeTo(spine.left, 1.5));
+      // the kind flag hangs at the physical left, its twin (the status) at the physical right, both from the head
+      expect(kind.left, greaterThan(spine.left));
+      expect(kind.left, lessThan(spine.left + spine.width / 4));
+      expect(status.right, lessThan(spine.right));
+      expect(status.right, greaterThan(spine.right - spine.width / 4));
       expect(status.top, closeTo(spine.top, 1.5));
-      expect(kind.bottom, closeTo(spine.bottom, 1.5));
-      expect(status.bottom, lessThanOrEqualTo(kind.top + .5));
+      expect(kind.top, closeTo(spine.top, 1.5));
+      expect(kind.bottom, lessThan(spine.top + spine.height / 2));
       expect(kind.width, lessThan(spine.width / 2));
-      final title = tester.getRect(find.byType(RotatedBox).last);
+      final title = tester.getRect(find.descendant(of: find.byType(InkWell).first, matching: find.byType(RotatedBox)).first);
       expect(title.left, greaterThanOrEqualTo(kind.right - .5));
+      expect(title.right, lessThanOrEqualTo(status.left + .5));
       expect(title.height, greaterThan(spine.height * .8));
       expect(find.text('0'), findsNothing);
     }

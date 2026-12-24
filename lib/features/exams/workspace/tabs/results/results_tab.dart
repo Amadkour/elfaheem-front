@@ -218,7 +218,7 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
   Future<void> _dataLab() async {
     final b = _archive ? _selBoard : _board;
     if (b == null) return;
-    if (await showResultDataLabSheet(context, board: b, columns: _columns, api: _api) && mounted) {
+    if (await showResultDataLabSheet(context, board: b, columns: _columns, api: _api, courses: _loader.courses) && mounted) {
       _columns = const [];
       await _load();
     }
@@ -391,8 +391,9 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
   Future<void> _exportFile({bool studio = false}) async {
     setState(() => _exporting = true);
     final b = await _loadSelected();
+    final students = b == null ? null : await loadResultStudentData(b, api: _api, courses: _loader.courses);
     if (b != null && mounted) {
-      final x = bilingualExport(() => archiveExport(b, _cols));
+      final x = bilingualExport(() => archiveExport(b, _cols, students: students));
       studio ? await openResultsStudio(context, x) : await exportAppTable(x, _format);
     }
     if (mounted) setState(() => _exporting = false);
@@ -577,7 +578,7 @@ class _ResultsTabBodyState extends State<ResultsTabBody> {
             query: _search.text,
             onOpen: (e, order) => _open(e, order, from: _selSrc),
             tools: [
-              ResultTool(id: 'export', icon: Icons.download_rounded, label: xw('xw_p6_arc_go'), action: xw('xw_act_export'), onTap: () => exportResults(context, b)),
+              ResultTool(id: 'export', icon: Icons.download_rounded, label: xw('xw_p6_arc_go'), action: xw('xw_act_export'), onTap: () => exportResults(context, b, api: _api, courses: _loader.courses)),
               if (_lab(b) == LabAccess.ready)
                 ResultTool(
                     id: 'lab', icon: Icons.table_chart_outlined, label: xw('xw_p6_tool_lab'), action: xw('xw_p6_tool_lab_pick'), accent: AppAccent.mint, onTap: _dataLab),

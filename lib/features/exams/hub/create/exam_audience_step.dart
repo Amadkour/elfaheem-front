@@ -3,12 +3,15 @@
 // student search is a callback), so every widget here is pumped by the layout harness as it is.
 library;
 
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/exams/hub/create/exam_audience.dart';
+import 'package:flutter_education_app/features/exams/hub/create/exam_invite_file.dart';
 import 'package:flutter_education_app/features/exams/shared/exam_shared.dart' show SharedCourse;
 
 const _gap = SizedBox(height: AppSpace.sm);
@@ -129,6 +132,7 @@ class AudiencePicker extends StatefulWidget {
     this.groups,
     this.guestsOn = false,
     this.studentsOnly = false,
+    this.pickFile,
   });
 
   final ExamAudience audience;
@@ -147,6 +151,9 @@ class AudiencePicker extends StatefulWidget {
   /// The hub's «إضافة طلاب»: only the people part (no "who can take it" choice).
   final bool studentsOnly;
 
+  /// The bytes of the file the teacher picked for «استيراد من ملف» (null = nothing picked); tests pass their own.
+  final Future<Uint8List?> Function()? pickFile;
+
   @override
   State<AudiencePicker> createState() => _AudiencePickerState();
 }
@@ -157,6 +164,10 @@ class _AudiencePickerState extends State<AudiencePicker> {
   bool _searching = false;
   String _q = '';
   String? _emailError;
+  bool _importing = false;
+
+  /// A long imported list shows its first addresses and a count: hundreds of chips are not a list anyone reads.
+  static const _shownEmails = 12;
 
   @override
   void dispose() {
@@ -175,6 +186,53 @@ class _AudiencePickerState extends State<AudiencePicker> {
       _found = got;
       _searching = false;
     });
+  }
+
+  static Future<Uint8List?> _pickFromDevice() async {
+    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: kInviteFileExtensions);
+    return f == null ? null : await f.readAsBytes();
+  }
+
+  /// «استيراد من ملف»: read the file, show what it holds, add the valid addresses once the teacher agrees.
+  Future<void> _import() async {
+    setState(() {
+      _importing = true;
+      _emailError = null;
+    });
+    InviteFile? file;
+    String? error;
+    try {
+      final bytes = await (widget.pickFile ?? _pickFromDevice)();
+      if (bytes != null) file = readInviteFile(bytes, existing: widget.audience.emails);
+    } on InviteFileError catch (e) {
+      error = inviteFileErrorText(e.code);
+    } catch (_) {
+      error = inviteFileErrorText('not_a_sheet');
+    }
+    if (!mounted) return;
+    setState(() {
+      _importing = false;
+      _emailError = error;
+    });
+    if (file == null) return;
+    final ok = await showAppDialog<bool>(
+      context,
+      title: t('عناوين الملف', 'The addresses of the file'),
+      icon: Icons.upload_file_rounded,
+      body: InviteFilePreview(file: file),
+      actions: [
+        Builder(builder: (ctx) => AppButton.ghost(label: t('إلغاء', 'Cancel'), onPressed: () async => Navigator.pop(ctx, false))),
+        if (file.valid.isNotEmpty)
+          Builder(
+            builder: (ctx) => AppButton.primary(key: const ValueKey('audience.import.add'), label: t('أضف العناوين', 'Add the addresses'), onPressed: () async => Navigator.pop(ctx, true)),
+          ),
+      ],
+    );
+    if (ok != true || !mounted) return;
+    final a = widget.audience;
+    a.emails.addAll(file.valid.where((e) => !a.emails.contains(e)));
+    setState(() {});
+    widget.onChanged();
   }
 
   void _addEmail() {
@@ -278,6 +336,17 @@ class _AudiencePickerState extends State<AudiencePicker> {
             onSubmitted: (_) => _addEmail(),
             suffix: IconButton(tooltip: t('إضافة', 'Add'), icon: const Icon(Icons.add_rounded), onPressed: _addEmail),
           ),
+          const SizedBox(height: AppSpace.xs),
+          AppButton.secondary(
+            key: const ValueKey('audience.import'),
+            label: t('استيراد من ملف', 'Import from a file'),
+            icon: Icons.upload_file_rounded,
+            expand: true,
+            busy: _importing,
+            onPressed: _importing ? null : _import,
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(t('ملف Excel أو CSV فيه عمود واحد من عناوين البريد، وصف العنوان اختياري.', 'An Excel or CSV file with one column of e-mail addresses; a header row is optional.'), style: AppType.meta(context)),
         ],
         if (a.students.isNotEmpty || a.emails.isNotEmpty) ...[
           _gap,
@@ -285,8 +354,15 @@ class _AudiencePickerState extends State<AudiencePicker> {
           const SizedBox(height: AppSpace.xs),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             for (final s in a.students) _Person(label: s.name, onRemove: () => _remove(() => a.students.remove(s))),
-            for (final e in a.emails) _Person(label: e, guest: true, onRemove: () => _remove(() => a.emails.remove(e))),
+            for (final e in a.emails.take(_shownEmails)) _Person(label: e, guest: true, onRemove: () => _remove(() => a.emails.remove(e))),
           ]),
+          if (a.emails.length > _shownEmails) ...[
+            const SizedBox(height: AppSpace.xs),
+            Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(moreAddressesText(a.emails.length - _shownEmails), key: const ValueKey('audience.more'), style: AppType.meta(context)),
+              AppButton.ghost(label: t('إزالة كل العناوين', 'Remove every address'), size: AppButtonSize.sm, onPressed: () async => _remove(a.emails.clear)),
+            ]),
+          ],
         ],
         const SizedBox(height: AppSpace.xs),
         Text(t('تصل كلَّ واحد منهم دعوة بالبريد وإشعار في التطبيق عند النشر، ويمكنك إضافة غيرهم لاحقًا.',
@@ -300,6 +376,35 @@ class _AudiencePickerState extends State<AudiencePicker> {
     fn();
     widget.onChanged();
     setState(() {});
+  }
+}
+
+/// What a picked file holds, before it is added: the counts, then the first cells that are not an address.
+class InviteFilePreview extends StatelessWidget {
+  const InviteFilePreview({super.key, required this.file});
+  final InviteFile file;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final lines = inviteFileSummary(file);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(lines.first, style: AppType.body(context).copyWith(color: file.valid.isEmpty ? c.danger : c.textDark)),
+      for (final l in lines.skip(1)) Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(l, style: AppType.meta(context))),
+      if (file.invalid.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.sm),
+        for (final bad in file.invalid.take(5))
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(bad, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.danger)),
+          ),
+      ],
+      const SizedBox(height: AppSpace.sm),
+      Text(
+          t('اللي له حساب ينضاف به، واللي ما له حساب توصله دعوة يؤدي فيها الاختبار من غير تسجيل.',
+              'Someone with an account is added by it; someone without one gets an invitation and takes the exam without signing up.'),
+          style: AppType.meta(context)),
+    ]);
   }
 }
 

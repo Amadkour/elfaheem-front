@@ -234,7 +234,7 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: Color.alphaBlend(col.withValues(alpha: c.isDark ? .18 : .10), c.cardBg),
-        borderRadius: BorderRadius.circular(AppRadius.glyph),
+        borderRadius: BorderRadius.circular(AppRadius.moreWell),
       ),
       child: _glyph() != null
           ? KitLineIcon(_glyph()!, size: AppIconSize.md, color: ink)
@@ -267,6 +267,7 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
     final box = AppCard(
       variant: AppCardVariant.tint,
       tone: moreBoxTone(context, col),
+      radius: AppRadius.moreBox,
       onTap: tap,
       padding: moreBoxPadding,
       child: ConstrainedBox(constraints: const BoxConstraints(minHeight: AppTouch.min - 2 * AppSpace.xs), child: face),

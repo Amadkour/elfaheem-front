@@ -100,6 +100,10 @@ abstract final class AppRadius {
   /// A tile, a stat tile, a rule row.
   static const double tile = 18;
 
+  /// A box of the More page: just the corners broken (owner 2026-12-23), and its icon well inside it.
+  static const double moreBox = 8;
+  static const double moreWell = 6;
+
   /// A card from 700 px.
   static const double cardWide = 24;
 
@@ -343,21 +347,25 @@ abstract final class AppSideTab {
   static const double compactFrom = 700;
 }
 
-/// The course desk's book box (COURSE_PROFILE_PLAN §1.5, R2 B1): on a phone the closed cover is [phoneShare] of the
-/// box's width, kept between [phoneMin] and [phoneMax]; wide pages use `kSubjectBookWide` (290 x 400) at the box's
-/// end. Open, the wide spread is an overlay over the text whose page is half the box, kept between [spreadMinPage]
-/// and [spreadPage]; the phone's page is an overlay card as wide as the box, at most [phonePageMax] of the screen.
+/// The course desk's book box (COURSE_PROFILE_PLAN §1.5, R2 B1; the owner made it bigger): on a phone the closed
+/// cover is [phoneShare] of the box's width, kept between [phoneMin] and [phoneMax]; wide pages draw it [wideMax]
+/// wide at the box's end. Open, the wide spread is an overlay over the text whose page is half the box, kept between
+/// [spreadMinPage] and [spreadPage]; the phone's book opens the same way (the cover turns on its spine) into one
+/// page as wide as the screen allows, at most [phonePage], over a scrim.
 abstract final class AppBookBox {
-  static const double phoneShare = 0.62;
-  static const double phoneMin = 170;
-  static const double phoneMax = 230;
+  static const double phoneShare = 0.72;
+  static const double phoneMin = 180;
+  static const double phoneMax = 270;
+
+  /// The wide closed book's width at most (the student's reference book is 290).
+  static const double wideMax = 340;
 
   /// The open wide spread's page: at most [spreadPage], never under [spreadMinPage].
-  static const double spreadPage = 340;
-  static const double spreadMinPage = 290;
+  static const double spreadPage = 430;
+  static const double spreadMinPage = 340;
 
-  /// The phone's open page: at most this share of the screen's height (it scrolls inside beyond it).
-  static const double phonePageMax = 0.8;
+  /// The phone's open page: its width at most this (it fills the screen's width up to it).
+  static const double phonePage = 420;
 
   /// The scrim under the phone's open page (over `textDark`).
   static const double phoneScrim = 0.32;

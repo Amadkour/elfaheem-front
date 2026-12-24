@@ -40,6 +40,33 @@ enum OrgMoreState { none, pending, member }
   return (state: OrgMoreState.none, org: null, count: 0);
 }
 
+/// A member's or a pending request's organization as a box of the More grid (the join prompt stays a card).
+AppMoreBox? orgMoreBox({
+  required OrgMoreState state,
+  String? orgName,
+  IconData? orgIcon,
+  int orgCount = 0,
+  required VoidCallback onTap,
+}) {
+  if (state == OrgMoreState.none) return null;
+  final member = state == OrgMoreState.member;
+  var sub = member ? 'stu_more_org_member_sub'.tr : 'stu_more_org_pending_sub'.tr;
+  if (member && orgCount > 1) {
+    final n = countText(orgCount,
+        ar1: 'مؤسسة واحدة', ar2: 'مؤسستان', arFew: '{n} مؤسسات', arMany: '{n} مؤسسة', en1: '1 organization', en: '{n} organizations');
+    sub = '${appDigits(n)} · $sub';
+  }
+  return AppMoreBox(
+    id: 'org',
+    key: const ValueKey('more.org.row'),
+    icon: member ? (orgIcon ?? Icons.account_balance_outlined) : Icons.hourglass_top_rounded,
+    title: member ? (orgName ?? '') : 'stu_more_org_pending_title'.tr,
+    meta: sub,
+    featureKeys: const ['student_home.org'],
+    onTap: onTap,
+  );
+}
+
 class OrgMoreCard extends StatelessWidget {
   const OrgMoreCard({
     super.key,

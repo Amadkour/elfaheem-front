@@ -101,7 +101,6 @@ import 'package:flutter_education_app/features/org/org_access_joining.dart' show
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
 import 'package:flutter_education_app/features/profile/student_profile_view.dart';
-import 'package:flutter_education_app/features/profile/course_book_shelf.dart';
 import 'package:flutter_education_app/features/engagement/nudges_tile.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -1045,11 +1044,22 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
     ];
     // the join-your-university card (it left the home), under the same kill switch
     Widget? orgCard;
+    AppMoreBox? orgBox;
     var orgProminent = false;
     if (_orgs != null) {
       final orgs = _orgs!;
       final o = orgMoreOf(loaded: orgs.loaded, mine: orgs.mine, seed: AppModeController.instance.liveEntries);
       orgProminent = o.state == OrgMoreState.none;
+      void openOrg() => o.state == OrgMoreState.none && orgs.loaded
+          ? openOrgJoin(context, onDone: orgs.loadMine)
+          : _push(deferredOrgMemberships()).then((_) => orgs.loadMine());
+      orgBox = orgMoreBox(
+        state: o.state,
+        orgName: o.org == null ? null : OrgSession.nameOf(o.org!),
+        orgIcon: o.org == null ? null : orgTypeIcons[o.org!['type']],
+        orgCount: o.count,
+        onTap: openOrg,
+      );
       orgCard = ParentComponent(
         featureKey: 'student_home.org',
         child: OrgMoreCard(
@@ -1091,8 +1101,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
     Widget inMe(Widget page) => SdArea(area: AppArea.me, child: page);
     final sectionsOn = moreTilesOn;
     final extra = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // V5 B3: the course books shelf (hidden while empty)
-      const ProfileCourseBookShelf(padding: EdgeInsets.only(top: AppSpace.lg)),
+      // the course books shelf is not on the More page (owner 2026-12-23: the home's bookcase already shows it)
       ProfileRecommendations(role: auth.currentUser?.role, padding: const EdgeInsets.only(top: AppSpace.lg)),
     ]);
     final studentPage = SdArea(
@@ -1104,20 +1113,22 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
         child: StudentProfileView(
           hero: StudentProfileHero(name: p.name, username: p.username, role: appRoleLabel('student'), stats: stats, onEdit: editAccount, onRefresh: () async => _refresh(context)),
           shortcuts: shortcuts,
-          org: orgCard,
+          // with the sections on, a member's organization is a box of the first section; the join prompt stays a card
+          org: sectionsOn && orgBox != null ? null : orgCard,
           orgProminent: orgProminent,
           categories: sectionsOn ? const [] : categories,
           onOpenCategory: (g) => openSettingsCategory(context, g, wrap: inMe),
           exits: moreTilesOn ? const [] : exits,
           exitBox: exitBox,
           extra: sectionsOn ? null : extra,
-          primary: sectionsOn ? studentPrimaryCard(context, push: _push) : null,
+          primary: null,
           sections: sectionsOn
               ? MoreSectionsBody(
                   teacher: false,
                   role: auth.currentUser?.role,
                   push: _push,
                   logoutBox: exitBox,
+                  leadBoxes: [?studentGradesBox(context, push: _push), ?orgBox],
                   deleteRow: deleteRow,
                   between: extra,
                   wrap: inMe,

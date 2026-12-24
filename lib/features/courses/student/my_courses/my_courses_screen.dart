@@ -33,14 +33,20 @@ import 'package:flutter_education_app/design/master_detail/master_detail_scaffol
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/home/student/record/student_record_pages.dart';
 import 'package:flutter_education_app/core/home/me_home.dart' show MeHomeService;
-import 'package:flutter_education_app/features/courses/student/student_course_facts.dart' show studentNextLessonOf;
+import 'package:flutter_education_app/features/courses/student/my_courses/my_library_parts.dart';
+import 'package:flutter_education_app/features/home/student/home_sections.dart' show StudentShelfBook, StudentShelfWall;
+import 'package:flutter_education_app/features/home/student/library_saves.dart' show HomeSavedItem;
+import 'package:flutter_education_app/design/app_infinite_scroll.dart';
+import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
+
+export 'package:flutter_education_app/features/courses/student/my_courses/my_library_parts.dart' show MyCoursesContinueCard;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 
 /// The student's "My courses": which side (scope chips, only when the courses live on several), then ONE calm
-/// toolbar (search · All / In progress / Completed with their counts · Left), then the shared course cards
-/// (course_list_card.dart: rows on a phone, a grid of tiles wider). A card opens the course's panel, the student's
-/// own story in it (progress, what is due, lessons, grades, history; if they left, the date and reason), and
-/// Continue learning its page.
+/// toolbar (search · All / In progress / Completed with their counts · Left), then the library: the home's
+/// bookcase (StudentShelfWall, grand) with every course face-out, its progress at the foot, and the courses I
+/// saved after them; "Add" over the case opens the courses recommended for me (my_library_parts.dart). The switch
+/// beside it brings back the shared course cards (course_list_card.dart) for whoever wants the details in a list.
 /// A course card opens the course itself, never the summary sheet / side panel first (the owner, D-1929).
 void _openCoursePage(BuildContext context, CourseModel c) => Navigator.push(
     context,
@@ -145,6 +151,9 @@ class MyCoursesBody extends StatefulWidget {
 class _MyCoursesBodyState extends State<MyCoursesBody> {
   bool _folded = false;
 
+  /// The bookcase (else the list of cards); the page opens on the bookcase.
+  bool _shelves = true;
+
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical || n.depth > 1) return false;
     final fold = n.metrics.pixels > AppSpace.xl;
@@ -174,7 +183,12 @@ class _MyCoursesBodyState extends State<MyCoursesBody> {
         Expanded(
           child: NotificationListener<ScrollNotification>(
             onNotification: _onScroll,
-            child: _CourseList(controller: widget.controller, panel: widget.panel),
+            child: _CourseList(
+              controller: widget.controller,
+              panel: widget.panel,
+              shelves: _shelves,
+              onToggleView: () => setState(() => _shelves = !_shelves),
+            ),
           ),
         ),
       ],
@@ -279,72 +293,6 @@ class _HeroBone extends StatelessWidget {
       );
 }
 
-/// "Pick up where you stopped": the subject glyph, the course and how far it is, and the forward button.
-class MyCoursesContinueCard extends StatelessWidget {
-  const MyCoursesContinueCard({super.key, required this.course, this.onContinue, this.onTap});
-
-  /// From this width the card is one row (glyph · text · ring · button).
-  static const double _rowMin = 640;
-
-  /// "الرياضيات ٢ ثانوي، الفصل الأول" → "الرياضيات" (the subject part of a course name).
-  static String _subjectOf(String title) => title.split(RegExp(r'[:،,]')).first.trim().split(RegExp(r'\s+[0-9٠-٩]')).first.trim();
-
-  final CourseModel course;
-  final VoidCallback? onContinue;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final ar = AppConfig.lang == 'ar';
-    final title = (ar ? course.titleAr ?? course.titleEn : course.titleEn ?? course.titleAr) ?? '';
-    final key = courseSubjectKeyOf(title);
-    final s = c.kit.subject(key);
-    // the lesson I am on ("Lesson 8 of 24") when the course counts its lessons, else how far I am
-    final next = studentNextLessonOf(course);
-    final total = course.materialsTotal > 0 ? course.materialsTotal : course.sessionsCount;
-    final at = (course.materialsCompleted + 1).clamp(1, total < 1 ? 1 : total);
-    final line = total > 0
-        ? 'sa_my_lesson_of'.tr.replaceAll('{n}', appNumber(at)).replaceAll('{t}', appNumber(total))
-        : 'sa_my_progress_line'.tr.replaceAll('{n}', appNumber(course.progress));
-    final head = next == null || next.isEmpty ? title : '${_subjectOf(title)}: $next';
-    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text('sa_home_cont_card'.tr, style: AppType.label(context).copyWith(color: s.tone.ink, fontWeight: FontWeight.w700)),
-      const SizedBox(height: AppSpace.xxs),
-      Text(head, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
-      const SizedBox(height: AppSpace.xxs),
-      Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
-    ]);
-    final glyph = AppIconBox(icon: courseSubjectIcon(key), tone: s.tone, solid: true, size: AppDashSize.avatarSm);
-    final button = onContinue == null
-        ? null
-        : AppButton.hot(label: 'sa_my_continue'.tr, icon: Icons.arrow_right_rounded, onPressed: onContinue);
-    return AppCard(
-      variant: AppCardVariant.tint,
-      tone: s.tone,
-      onTap: onTap,
-      child: LayoutBuilder(
-        builder: (context, box) => box.maxWidth >= _rowMin
-            ? Row(children: [
-                glyph,
-                const SizedBox(width: AppSpace.sm),
-                Expanded(child: text),
-                const SizedBox(width: AppSpace.md),
-                AppProgressRing(value: course.progress / 100, tone: s.tone, size: AppDashSize.avatarSm),
-                if (button != null) ...[const SizedBox(width: AppSpace.md), button],
-              ])
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                Row(children: [glyph, const SizedBox(width: AppSpace.sm), Expanded(child: text)]),
-                if (button != null) ...[
-                  const SizedBox(height: AppSpace.md),
-                  AppButton.hot(expand: true, label: 'sa_my_continue'.tr, icon: Icons.arrow_right_rounded, onPressed: onContinue),
-                ],
-              ]),
-      ),
-    );
-  }
-}
-
 // ── Scope chips ───────────────────────────────────────────────────────────────
 
 /// All · Personal · each organization, with counts — drawn only when the student's courses live on more than one
@@ -416,10 +364,14 @@ class _Toolbar extends StatelessWidget {
 // ── Course list ───────────────────────────────────────────────────────────────
 
 class _CourseList extends StatelessWidget {
-  const _CourseList({required this.controller, this.panel});
+  const _CourseList({required this.controller, required this.shelves, required this.onToggleView, this.panel});
 
   final TextEditingController controller;
   final EntityPanelController? panel;
+
+  /// The bookcase, or the list of cards.
+  final bool shelves;
+  final VoidCallback onToggleView;
 
   EntityRef _refOf(CourseModel c) => EntityRef(EntityKind.course, int.tryParse('${c.id}') ?? 0, label: c.titleAr, labelEn: c.titleEn, imageUrl: c.imageUrl);
 
@@ -466,21 +418,76 @@ class _CourseList extends StatelessWidget {
               ? _empty(context, provider, scope)
               : ParentComponent(
                   featureKey: 'my_courses.list',
-                  child: HomeCourseList(
-                    hasMore: provider.hasMore,
-                    courses: courses,
-                    loadingMore: provider.isLoadingMore,
-                    loadFailed: provider.pageFailed,
-                    onLoadMore: provider.loadMore,
-                    onRetry: () => provider.loadMore(retry: true),
-                    onRefresh: provider.refresh,
-                    onTap: (CourseModel c) => _openCoursePage(context, c),
-                    isTeacher: false,
-                    pageName: 'My-courses-profile-filtered',
-                    maxWidth: AppWidth.wide.max,
-                    badgeFor: mixed ? (c) => CourseOrgBadge(org: c.org) : null,
-                    // Stu1Discover: "Add a new course" closes the list (the catalogue)
-                    trailing: provider.hasMore || scope.isOrg ? null : _AddCourseCard(onTap: () => _browseCourses(context)),
+                  child: ListenableBuilder(
+                    listenable: MeHomeService.instance,
+                    builder: (context, _) {
+                      // what I saved to my library without attending it stands after my courses (from the home's
+                      // payload, no request), unless a search, a filter or an organization narrowed the list
+                      final plain = controller.text.trim().isEmpty && provider.activeFilter == CourseStatus.all;
+                      final saved = !plain || scope.isOrg || provider.hasMore
+                          ? const <HomeSavedItem>[]
+                          : [
+                              for (final x in HomeSavedItem.listOf(MeHomeService.instance.home?.librarySaved ?? const []))
+                                if (x.isCourse && !provider.allCourses.any((c) => c.id == '${x.id}')) x,
+                            ];
+                      final recs = !scope.isOrg && libraryAddAllowed(context.read<MyAuthProvider>().currentUser?.role);
+                      final head = Padding(
+                        padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xs),
+                        child: MyLibraryHead(
+                          // a search or a filter: what it found; else every course of this side
+                          count: plain ? total : courses.length,
+                          saved: saved.length,
+                          shelves: shelves,
+                          onToggleView: onToggleView,
+                          // an organization's side: its own catalogue; no recommendations: the catalogue
+                          addLabel: scope.isOrg
+                              ? 'sv_course_scope_browse_org'.tr
+                              : (recs ? null : 'sv_course_list_browse'.tr),
+                          onAdd: scope.isOrg
+                              ? () => _browseOrg(context, scope.orgId!)
+                              : (recs
+                                  ? () => showLibraryAddSheet(context, onBrowse: () => _browseCourses(context))
+                                  : () => _browseCourses(context)),
+                        ),
+                      );
+                      if (shelves) {
+                        return _Bookcase(
+                          provider: provider,
+                          head: head,
+                          books: [
+                            for (final c in courses)
+                              myCourseBook(c,
+                                  onOpen: () => _openCoursePage(context, c),
+                                  orgName: mixed ? (AppConfig.lang == 'ar' ? c.org?.nameAr ?? c.org?.nameEn : c.org?.nameEn ?? c.org?.nameAr) : null),
+                            for (final x in saved)
+                              StudentShelfBook(
+                                title: x.title,
+                                course: true,
+                                saved: true,
+                                subject: x.programKind == 'subject',
+                                onOpen: () => AppNavigator.openCourse(x.id),
+                              ),
+                          ],
+                        );
+                      }
+                      return HomeCourseList(
+                        hasMore: provider.hasMore,
+                        courses: courses,
+                        loadingMore: provider.isLoadingMore,
+                        loadFailed: provider.pageFailed,
+                        onLoadMore: provider.loadMore,
+                        onRetry: () => provider.loadMore(retry: true),
+                        onRefresh: provider.refresh,
+                        onTap: (CourseModel c) => _openCoursePage(context, c),
+                        isTeacher: false,
+                        pageName: 'My-courses-profile-filtered',
+                        maxWidth: AppWidth.wide.max,
+                        leading: head,
+                        badgeFor: mixed ? (c) => CourseOrgBadge(org: c.org) : null,
+                        // Stu1Discover: "Add a new course" closes the list (the catalogue)
+                        trailing: provider.hasMore || scope.isOrg ? null : _AddCourseCard(onTap: () => _browseCourses(context)),
+                      );
+                    },
                   ),
                 ),
         ),
@@ -515,6 +522,66 @@ class _CourseList extends StatelessWidget {
       message: 'sv_course_list_empty'.tr,
       actionLabel: 'sv_course_list_browse'.tr,
       onAction: () => _browseCourses(context),
+    );
+  }
+}
+
+/// The library: [head], then every book of [books] face-out in ONE case, in the list's own scroll (the next page
+/// when the end is near, pull to refresh, the "all loaded" footer).
+class _Bookcase extends StatefulWidget {
+  const _Bookcase({required this.provider, required this.head, required this.books});
+
+  final MyCoursesProvider provider;
+  final Widget head;
+  final List<StudentShelfBook> books;
+
+  @override
+  State<_Bookcase> createState() => _BookcaseState();
+}
+
+class _BookcaseState extends State<_Bookcase> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.provider;
+    return AppInfiniteScroll(
+      controller: _scroll,
+      hasMore: p.hasMore,
+      loading: p.isLoadingMore,
+      failed: p.pageFailed,
+      onLoadMore: p.loadMore,
+      onRetry: () => p.loadMore(retry: true),
+      child: AppRefresh(
+        onRefresh: p.refresh,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: AppWidth.wide.max),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              widget.head,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                child: StudentShelfWall(key: const ValueKey('my_courses.library'), grand: true, books: widget.books),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                child: PagedListFooter(loadingMore: p.isLoadingMore, hasMore: p.hasMore),
+              ),
+            ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

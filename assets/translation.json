@@ -35988,5 +35988,16 @@
   "th_c1_add_book": {"en": "New book", "ar": "كتاب جديد"},
   "th_c1_add_book_hint": {"en": "Add a book to the book store", "ar": "ضيف كتاب لمتجر الكتب"},
   "sr_ach_certs": {"en": "Certificates", "ar": "الشهادات"},
-  "sr_ach_done": {"en": "Completed courses", "ar": "دورات مكتملة"}
+  "sr_ach_done": {"en": "Completed courses", "ar": "دورات مكتملة"},
+  "ms_add": {"en": "Add", "ar": "أضف"},
+  "ms_lib_saved": {"en": "{n} saved", "ar": "{n} محفوظة"},
+  "ms_view_list": {"en": "Show as a list", "ar": "عرض في قائمة"},
+  "ms_view_shelves": {"en": "Show on the shelves", "ar": "عرض على الرفوف"},
+  "ms_add_title": {"en": "Add to your library", "ar": "أضف إلى مكتبتك"},
+  "ms_add_sub": {"en": "Valuable courses chosen for your interests", "ar": "دورات قيّمة اخترناها لك حسب اهتماماتك"},
+  "ms_add_failed": {"en": "The suggestions could not be loaded", "ar": "ما قدرنا نحمّل المقترحات"},
+  "ms_add_empty": {"en": "No suggestions right now", "ar": "ما فيه مقترحات الحين"},
+  "ms_add_off": {"en": "Suggestions are turned off", "ar": "المقترحات متوقفة"},
+  "ms_add_empty_hint": {"en": "Choose your interests and we will suggest courses that suit you.", "ar": "اختر اهتماماتك وراح نقترح لك دورات تناسبك."},
+  "ms_interests": {"en": "My interests", "ar": "اهتماماتي"}
 }

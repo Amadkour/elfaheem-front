@@ -277,6 +277,92 @@ void main() {
     expect(many.columns.firstWhere((c) => c.id == 'q1').visible, isFalse);
   });
 
+  group('student data in the export, and the Data Lab of several courses (D-2890)', () {
+    const fields = {
+      'fields': [
+        {'key': 'academic_id', 'label_ar': 'الرقم الأكاديمي', 'label_en': 'Academic ID', 'masked': false},
+        {'key': 'email', 'label_ar': 'البريد الإلكتروني', 'label_en': 'Email', 'masked': true},
+      ],
+      'students': [
+        {'student_id': 11, 'course_ids': [7], 'values': {'academic_id': 'A-11', 'email': '•••••.com'}},
+        {'student_id': 12, 'course_ids': [8, 7], 'values': {'academic_id': 'A-12'}},
+      ],
+    };
+    ResultsBoard board({bool shared = true, bool anon = false}) => ResultsBoard.fromSources(exam: {
+          ..._exam(anon: anon),
+          if (shared) 'course_ids': [7, 8]
+        }, attempts: {
+          'items': [
+            {..._attempt(1, 11, 'graded', score: 18, passed: true), 'submitted_at': '2026-12-20T09:30:00'},
+            _attempt(2, 12, 'graded', score: 8, passed: false),
+          ]
+        }, names: const {11: 'Sara', 12: 'Omar'});
+
+    test('the export offers the server\'s fields: plain ones ticked, masked ones and the date left to the person', () {
+      final d = ResultStudentData.fromJson(fields, courseTitles: const {7: 'Math', 8: 'Physics'});
+      final x = examHubResultsExport(board(), students: d);
+      final ids = [for (final c in x.columns) c.id];
+      expect(ids.take(4), ['student', 'sf.academic_id', 'sf.email', 'course']);
+      expect(x.columns.firstWhere((c) => c.id == 'sf.academic_id').visible, isTrue);
+      expect(x.columns.firstWhere((c) => c.id == 'sf.email').visible, isFalse);
+      expect(x.columns.firstWhere((c) => c.id == 'submitted').visible, isFalse);
+      final sara = x.rows.firstWhere((r) => r['student'] == 'Sara'), omar = x.rows.firstWhere((r) => r['student'] == 'Omar');
+      expect(sara['sf.academic_id'], 'A-11');
+      expect(sara['sf.email'], '•••••.com');
+      expect(sara['course'], 'Math');
+      expect(sara['submitted'], isA<DateTime>());
+      expect(omar['sf.email'], '');
+      expect(omar['course'], 'Physics, Math');
+      expect(omar['submitted'], isNull);
+    });
+
+    test('no student data: the file is as before; one course has no course column; an anonymous exam never gets any', () {
+      final d = ResultStudentData.fromJson(fields, courseTitles: const {7: 'Math', 8: 'Physics'});
+      expect([for (final c in examHubResultsExport(board()).columns) c.id].where((i) => i.startsWith('sf.') || i == 'course'), isEmpty);
+      expect([for (final c in examHubResultsExport(board(shared: false), students: d).columns) c.id], isNot(contains('course')));
+      expect([for (final c in examHubResultsExport(board(anon: true), students: d).columns) c.id].where((i) => i.startsWith('sf.') || i == 'course'), isEmpty);
+    });
+
+    test('the student data is read from the server once per export, and never for an anonymous exam', () async {
+      final api = FakeApi({'GET /api/v1/exam/exams/9/results/student-fields': (_) => fields}, latency: const Duration(milliseconds: 1))..install();
+      addTearDown(api.uninstall);
+      await ApiClient().primeSession();
+      final d = await loadResultStudentData(board(), courses: const [SharedCourse(id: 7, title: 'Math', home: true), SharedCourse(id: 8, title: '#8')]);
+      expect(d!.courseOf(12), 'Math');
+      expect(await loadResultStudentData(board(anon: true)), isNull);
+      expect(api.calls.length, 1);
+    });
+
+    test('the course question shows only for a shared exam with named courses; the body carries the ticked ones', () {
+      const courses = [SharedCourse(id: 7, title: 'Math', home: true), SharedCourse(id: 8, title: 'Physics'), SharedCourse(id: 99, title: 'Gone')];
+      expect([for (final c in labCourseChoices(board(), courses)) c.id], [7, 8]);
+      expect(labCourseChoices(board(shared: false), courses), isEmpty);
+      expect(labCourseChoices(board(), const []), isEmpty);
+      expect(labBody(columnKey: 'a', courseIds: [7, 8]), {'column_key': 'a', 'course_ids': [7, 8]});
+      expect(labBody(columnKey: 'a').containsKey('course_ids'), isFalse);
+    });
+
+    test('a preview of several courses adds them up', () {
+      final p = LabPreviewData.fromJson({
+        'column': {'key': 'mid', 'label_ar': 'النصفي', 'label_en': 'Midterm', 'max': 20},
+        'scale': 1,
+        'matched': 1,
+        'changes': [{'student_id': 11, 'name': 'Sara', 'old': null, 'new': 18}],
+        'unmatched': [{'student_id': 12, 'name': 'Omar'}, {'student_id': 13, 'name': 'Hana'}],
+        'unmatched_all': [{'student_id': 13, 'name': 'Hana'}],
+        'courses': [
+          {'course_id': 7, 'column': {'key': 'mid'}, 'matched': 1, 'unchanged': 0, 'held': 0, 'changes': [{'student_id': 11, 'name': 'Sara', 'old': null, 'new': 18}]},
+          {'course_id': 8, 'column': {'key': null}, 'matched': 1, 'unchanged': 0, 'held': 0, 'changes': [{'student_id': 12, 'name': 'Omar', 'old': 5, 'new': 8}]},
+        ],
+      });
+      expect([for (final c in p.changes) c.name], ['Sara', 'Omar']);
+      expect(p.matched, 2);
+      expect(p.unmatched, ['Hana']);
+      expect(p.overwrites, 1);
+      expect([for (final c in p.courses) (c.courseId, c.changes, c.newColumn)].toString(), '[(7, 1, false), (8, 1, true)]');
+    });
+  });
+
   test('the parent link opens the named child, else the only child, else asks', () {
     final one = [<String, dynamic>{'id': 5, 'name': 'A'}];
     final two = [...one, <String, dynamic>{'id': 6, 'name': 'B'}];
@@ -402,6 +488,29 @@ void main() {
         unmatched: [for (var i = 0; i < 8; i++) 'Student number $i'],
       );
       await expectNoLayoutErrors(tester, () => ListView(padding: const EdgeInsets.all(16), children: [ResultLabDiff(preview: p)]));
+    });
+
+    testWidgets('the course question of a shared exam, and what each course gets', (tester) async {
+      final courses = [for (var i = 0; i < 5; i++) SharedCourse(id: i, title: 'دورة الفيزياء المتقدمة للصف الثالث الثانوي العام والأزهري $i', home: i == 0)];
+      var picked = {0, 1, 2, 3, 4};
+      await expectNoLayoutErrors(tester, () => StatefulBuilder(builder: (_, set) => ListView(padding: const EdgeInsets.all(16), children: [
+            ResultLabCourses(courses: courses, selected: picked, onChanged: (v) => set(() => picked = v)),
+            ResultLabCourseLines(
+              preview: LabPreviewData(label: 'النصفي', max: 20, courses: [for (var i = 0; i < 5; i++) LabCoursePreview(courseId: i, changes: i * 7, newColumn: i.isOdd)]),
+              courses: courses,
+            ),
+          ])), act: (t) async {
+        await t.tap(find.byKey(const ValueKey('result.lab.course.2')));
+        await t.pump();
+        expect(picked.contains(2), isFalse);
+        await t.tap(find.byKey(const ValueKey('result.lab.course.all')));
+        await t.pump();
+        expect(picked.length, 5);
+        await t.tap(find.byKey(const ValueKey('result.lab.course.all')));
+        await t.pump();
+        expect(picked, isEmpty);
+        picked = {0, 1, 2, 3, 4};
+      });
     });
 
     testWidgets('the published state keeps its status and export card', (tester) async {

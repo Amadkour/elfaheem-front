@@ -209,6 +209,7 @@ class MoreSectionsBody extends StatefulWidget {
     required this.push,
     this.logoutBox,
     this.profileBox,
+    this.leadBoxes = const [],
     this.firstOnHero = false,
     this.deleteRow,
     this.between,
@@ -226,6 +227,10 @@ class MoreSectionsBody extends StatefulWidget {
 
   /// The personal profile as the first box of the first section (the teacher's; the student's is in [_studyBoxes]).
   final AppMoreBox? profileBox;
+
+  /// Boxes right after the student's profile box (grades and certificates, the organization): boxes like the
+  /// others, not wide cards (owner 2026-12-23).
+  final List<AppMoreBox> leadBoxes;
 
   /// The first section rides over the caller's hero (the teacher's page): its title is drawn in the on-hero ink.
   final bool firstOnHero;
@@ -564,7 +569,10 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
       tiles('work', t('عملي', 'My work'), [?profile, ..._teacherWork(off)]);
       tiles('learn', t('تعلّم والعب', 'Learn and play'), _teacherLearn());
     } else {
-      tiles('study', widget.role == 'student' ? t('دراستي', 'My study') : t('عملي', 'My work'), _studyBoxes(off));
+      final study = _studyBoxes(off);
+      final at = study.isEmpty ? 0 : 1;
+      tiles('study', widget.role == 'student' ? t('دراستي', 'My study') : t('عملي', 'My work'),
+          [...study.take(at), ...widget.leadBoxes, ...study.skip(at)]);
       tiles('pay', t('المدفوعات والمكافآت', 'Payments and rewards'), _payBoxes());
     }
     final settings = _settingsRows(off);
@@ -580,7 +588,7 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
     var betweenDone = widget.between == null;
     for (final (i, (id, part)) in parts.indexed) {
       if (!betweenDone && (id == 'settings' || id == 'account' || id == 'help')) {
-        out..add(widget.between!)..add(const SizedBox(height: AppSpace.sm));
+        out..add(widget.between!)..add(const SizedBox(height: AppSpace.xs));
         betweenDone = true;
       }
       final w = part is AppMoreSection
@@ -588,7 +596,7 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
           : part as Widget;
       out
         ..add(KeyedSubtree(key: _key(id), child: w))
-        ..add(const SizedBox(height: AppSpace.sm));
+        ..add(const SizedBox(height: AppSpace.xs));
     }
     if (!betweenDone) out.add(widget.between!);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -634,6 +642,13 @@ AppMoreBox? teacherProfileBox(BuildContext context, {required Future<void> Funct
     featureKeys: const ['profile.account'],
     onTap: card.onTap,
   );
+}
+
+/// The student's grades and certificates as a box of the first section; null when switched off.
+AppMoreBox? studentGradesBox(BuildContext context, {required Future<void> Function(Widget) push}) {
+  final card = studentPrimaryCard(context, push: push);
+  if (card == null) return null;
+  return AppMoreBox(id: 'grades', icon: card.icon, title: card.title, meta: card.meta, onTap: card.onTap);
 }
 
 /// The student's primary card: grades and certificates.
