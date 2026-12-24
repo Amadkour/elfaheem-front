@@ -23,6 +23,10 @@ class GoSaApi {
   Future<dynamic> createCycle(Map<String, dynamic> body) => _api.post('$base/cycles', body: body);
   Future<dynamic> openCycle(int id) => _api.post('$base/cycles/$id/open', body: const {});
   Future<dynamic> closeCycle(int id) => _api.post('$base/cycles/$id/close', body: const {});
+  Future<dynamic> setSelfApply(int cycleId, bool on) => _api.put('$base/cycles/$cycleId/self-apply', body: {'on': on});
+  /// The desk's answer to a public application (F1-00); a refusal carries its [reason].
+  Future<dynamic> verifyApplication(int fileId, {required bool accept, String? reason}) =>
+      _api.post('$base/files/$fileId/verify', body: {'accept': accept, 'reason': ?reason});
   Future<Map<String, dynamic>> confirmEnrollment(int cycleId, {List<int>? fileIds}) async =>
       asMap(await _api.post('$base/cycles/$cycleId/confirm-enrollment', body: {'file_ids': ?fileIds}));
 
@@ -106,7 +110,14 @@ class GoSaApi {
   Future<dynamic> uploadMine(String key, String fileUrl) => _api.post('$base/me/items/$key', body: {'file_url': fileUrl});
   Future<Map<String, dynamic>> book(String onIso) async => asMap(await _api.post('$base/me/appointment', body: {'on': onIso}));
   /// [code] = the activation code of the nomination letter (Q-27), when the person came through it.
-  Future<dynamic> activate({required String nationalId, required String seatNo, required String total, required String mobile, String? code}) =>
+  Future<dynamic> activate({required String nationalId, required String seatNo, required String total, required String mobile, required String otp, String? code}) =>
       _api.post('$orgBase/public/$orgId/govorg/sa/activate',
-          body: {'national_id': nationalId, 'seat_no': seatNo, 'total': total, 'mobile': mobile, if (code != null && code.isNotEmpty) 'code': code});
+          body: {..._actBody(nationalId, seatNo, total, mobile, code), 'otp': otp});
+
+  /// Sends the one-time code (Q-28): `{channel: sms | whatsapp | email, target, expires_in, resend_in}`.
+  Future<Map<String, dynamic>> activationCode({required String nationalId, required String seatNo, required String total, required String mobile, String? code}) async =>
+      asMap(await _api.post('$orgBase/public/$orgId/govorg/sa/activate/otp', body: _actBody(nationalId, seatNo, total, mobile, code)));
+
+  static Map<String, dynamic> _actBody(String nid, String seat, String total, String mobile, String? code) =>
+      {'national_id': nid, 'seat_no': seat, 'total': total, 'mobile': mobile, if (code != null && code.isNotEmpty) 'code': code};
 }

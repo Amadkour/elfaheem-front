@@ -52,7 +52,8 @@ class GoSaHome {
 }
 
 class GoSaCycle {
-  const GoSaCycle({required this.id, this.year = '', this.startsOn, this.status = 'draft', this.files = 0, this.deskCapacity});
+  const GoSaCycle({required this.id, this.year = '', this.startsOn, this.status = 'draft', this.files = 0, this.deskCapacity,
+      this.selfApply = false, this.joinLink = '', this.pending = 0});
 
   factory GoSaCycle.fromJson(Map<String, dynamic> j) => GoSaCycle(
         id: asInt(j['id']),
@@ -61,6 +62,9 @@ class GoSaCycle {
         status: asStr(j['status'], 'draft'),
         files: asInt(j['files']),
         deskCapacity: _intOrNull(j['desk_capacity']),
+        selfApply: asBool(j['self_apply']),
+        joinLink: asStr(j['join_link']),
+        pending: asInt(j['pending']),
       );
 
   final int id;
@@ -69,6 +73,11 @@ class GoSaCycle {
   final String status;
   final int files;
   final int? deskCapacity;
+
+  /// Public applications are on (F1-00), the faculty's shareable page and the applications waiting for the desk.
+  final bool selfApply;
+  final String joinLink;
+  final int pending;
 }
 
 class GoSaStation {
@@ -299,6 +308,9 @@ class GoSaFile {
     this.items = const [],
     this.readiness = const GoSaReadiness(),
     this.flags = const {},
+    this.seatNo,
+    this.total,
+    this.mobile,
   });
 
   factory GoSaFile.fromJson(Map<String, dynamic> j) => GoSaFile(
@@ -315,6 +327,9 @@ class GoSaFile {
         items: [for (final i in asMapList(j['items'])) GoSaItem.fromJson(i)],
         readiness: GoSaReadiness.fromJson(asMap(j['readiness'])),
         flags: asMap(j['flags']),
+        seatNo: asStrOrNull(j['seat_no']),
+        total: asStrOrNull(j['total']),
+        mobile: asStrOrNull(j['mobile']),
       );
 
   final int id;
@@ -325,6 +340,11 @@ class GoSaFile {
   final String nidMasked;
   final int? userId;
   final String? level;
+
+  /// What the desk checks on a public application (staff payload only).
+  final String? seatNo;
+  final String? total;
+  final String? mobile;
   final bool frozen;
   final List<GoSaField> fields;
   final List<GoSaItem> items;

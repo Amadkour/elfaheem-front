@@ -12,6 +12,7 @@ import 'dart:convert' show utf8;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -151,6 +152,10 @@ class _GoSaAdmissionPageState extends State<GoSaAdmissionPage> {
     if ((await orgCall(() => _api.openCycle(c.id), ok: gs('saved'))).ok) await _reload();
   }
 
+  Future<void> _selfApply(GoSaCycle c, bool on) async {
+    if ((await orgCall(() => _api.setSelfApply(c.id, on), ok: gs('saved'))).ok) await _reload();
+  }
+
   Future<void> _close(GoSaCycle c) async {
     if (!await confirm(context, message: gs('sa_close_confirm'), danger: true)) return;
     if ((await orgCall(() => _api.closeCycle(c.id), ok: gs('saved'))).ok) await _reload();
@@ -179,6 +184,11 @@ class _GoSaAdmissionPageState extends State<GoSaAdmissionPage> {
           onNewCycle: _newCycle,
           onOpen: _open,
           onClose: _close,
+          onSelfApply: _selfApply,
+          onPending: () async {
+            await goPush(context, GoSaFilesPage(orgId: widget.orgId, status: 'applied', title: gs('sa_applications')));
+            await _reload();
+          },
           onEnrol: _enrol,
           onImport: b.cycle == null
               ? null
@@ -197,8 +207,23 @@ class _GoSaAdmissionPageState extends State<GoSaAdmissionPage> {
   }
 }
 
+IconData _stationIcon(String key) => switch (key) {
+      'nominated' => Icons.person_add_alt_1_rounded,
+      'account_activated' => Icons.how_to_reg_rounded,
+      'data_completed' => Icons.edit_note_rounded,
+      'ready_for_desk' => Icons.point_of_sale_rounded,
+      'enrolled' => Icons.school_rounded,
+      'no_show' => Icons.person_off_rounded,
+      _ => Icons.flag_circle_rounded,
+    };
+
 class GoSaBoardBody extends StatelessWidget {
-  const GoSaBoardBody({super.key, required this.board, this.onNewCycle, this.onOpen, this.onClose, this.onEnrol, this.onImport, this.onStation, this.onQueue});
+  const GoSaBoardBody({super.key, required this.board, this.onNewCycle, this.onOpen, this.onClose, this.onEnrol, this.onImport, this.onStation, this.onQueue, this.onSelfApply, this.onPending});
+
+  final void Function(GoSaCycle c, bool on)? onSelfApply;
+
+  /// Opens the public applications waiting for the desk.
+  final VoidCallback? onPending;
 
   final GoSaBoard board;
   final VoidCallback? onNewCycle;
@@ -237,15 +262,37 @@ class GoSaBoardBody extends StatelessWidget {
           ]),
         ]),
         const SizedBox(height: AppSpace.sm),
+        if (c.status != 'closed' && onSelfApply != null) ...[
+          _card(context, [
+            AppSwitchTile(title: gs('sa_self_apply'), subtitle: gs('sa_self_apply_body'), value: c.selfApply, onChanged: (v) => onSelfApply!(c, v)),
+            if (c.joinLink.isNotEmpty)
+              Row(children: [
+                Expanded(child: Text(c.joinLink, textDirection: TextDirection.ltr, style: AppType.meta(context))),
+                IconButton(
+                  tooltip: gs('sa_copy_link'),
+                  icon: const Icon(Icons.copy_rounded),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: c.joinLink));
+                    showAppNotice(gs('sa_link_copied'));
+                  },
+                ),
+              ]),
+          ]),
+          _gap,
+        ],
+        if (c.pending > 0 && onPending != null) ...[
+          AppActionCard(icon: Icons.how_to_reg_rounded, title: gs('sa_applications'), subtitle: countText(c.pending, ar1: 'طلب واحد', ar2: 'طلبان', arFew: '{n} طلبات', arMany: '{n} طلبًا', en1: '1 application', en: '{n} applications'), onTap: () async => onPending!()),
+          _gap,
+        ],
         if (board.queue > 0 && onQueue != null) ...[
           AppActionCard(icon: Icons.fact_check_rounded, title: gs('sa_queue_waiting').replaceAll(':', ''), subtitle: countText(board.queue, ar1: 'ورقة واحدة', ar2: 'ورقتان', arFew: '{n} أوراق', arMany: '{n} ورقة', en1: '1 paper', en: '{n} papers'), onTap: () async => onQueue!()),
           _gap,
         ],
         GoSection(
           title: gs('sa_stations'),
-          child: GovTileGrid(children: [
+          child: GovTileGrid(compact: true, children: [
             for (final s in board.stations.where((s) => s.count > 0 || const ['nominated', 'account_activated', 'data_completed', 'ready_for_desk', 'enrolled'].contains(s.key)))
-              GovTile(icon: Icons.flag_circle_rounded, title: s.label.isEmpty ? s.key : s.label, number: s.count, onTap: onStation == null ? null : () => onStation!(s)),
+              GovTile(compact: true, icon: _stationIcon(s.key), title: s.label.isEmpty ? s.key : s.label, number: s.count, onTap: onStation == null ? null : () => onStation!(s)),
           ]),
         ),
         if (board.queue > 0 && onQueue == null) GoQuiet('${gs('sa_queue_waiting')} ${board.queue}', icon: Icons.fact_check_outlined),
@@ -274,6 +321,7 @@ class _CycleSheetState extends State<_CycleSheet> {
   final _year = TextEditingController(text: '${DateTime.now().year}/${DateTime.now().year + 1}');
   final _cap = TextEditingController(text: '150');
   DateTime _start = DateTime.now();
+  bool _selfApply = false;
 
   @override
   void dispose() {
@@ -299,6 +347,8 @@ class _CycleSheetState extends State<_CycleSheet> {
       ),
       _gap,
       AppField(controller: _cap, label: gs('sa_capacity'), keyboard: TextInputType.number),
+      _gap,
+      AppSwitchTile(title: gs('sa_self_apply'), subtitle: gs('sa_self_apply_body'), value: _selfApply, onChanged: (v) => setState(() => _selfApply = v)),
       const SizedBox(height: AppSpace.md),
       AppButtonRow(
         primary: AppButton(
@@ -307,6 +357,7 @@ class _CycleSheetState extends State<_CycleSheet> {
             'year': _year.text.trim(),
             'starts_on': _iso(_start),
             'desk_capacity': int.tryParse(_cap.text.trim()),
+            'self_apply': _selfApply,
           }),
         ),
         secondary: [AppButton(label: gs('sa_cancel'), variant: AppButtonVariant.ghost, onPressed: () => Navigator.of(context).pop())],
@@ -609,6 +660,15 @@ class _GoSaFilePageState extends State<GoSaFilePage> {
     if ((await orgCall(() => _api.releaseOriginals(widget.fileId, signature: sig), ok: gs('sa_released'))).ok) await _key.currentState?.reload();
   }
 
+  Future<void> _verify(bool accept) async {
+    String? why;
+    if (!accept) {
+      why = await askText(context, title: gs('sa_app_reject'), hint: gs('sa_reason'));
+      if (why == null || why.isEmpty) return;
+    }
+    if ((await orgCall(() => _api.verifyApplication(widget.fileId, accept: accept, reason: why), ok: gs('saved'))).ok) await _key.currentState?.reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     return OrgPushedPage(
@@ -617,9 +677,60 @@ class _GoSaFilePageState extends State<GoSaFilePage> {
       child: GoLoader<GoSaFile>(
         key: _key,
         load: () => _api.file(widget.fileId),
-        builder: (context, f, _) => GoSaFileBody(file: f, onFlag: _flag, onWaive: _waive, onRelease: f.pocket.isEmpty ? null : _release),
+        builder: (context, f, _) => f.status == 'applied'
+            ? GoSaApplicationBody(file: f, onAccept: () => _verify(true), onReject: () => _verify(false))
+            : GoSaFileBody(file: f, onFlag: _flag, onWaive: _waive, onRelease: f.pocket.isEmpty ? null : _release),
       ),
     );
+  }
+}
+
+/// A public application waiting for the desk (F1-00): what was typed, one primary answer, the refusal in the menu.
+class GoSaApplicationBody extends StatelessWidget {
+  const GoSaApplicationBody({super.key, required this.file, this.onAccept, this.onReject});
+
+  final GoSaFile file;
+  final VoidCallback? onAccept;
+  final VoidCallback? onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = file;
+    return ListView(padding: _pad, children: [
+      _card(context, [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: _chips([
+              Text(f.name, style: AppType.section(context)),
+              GovStatusChip(label: f.statusAr.isEmpty ? f.status : f.statusAr, category: goSaChip(f.status)),
+            ]),
+          ),
+          PopupMenuButton<String>(
+            tooltip: t('المزيد', 'More'),
+            icon: Icon(Icons.more_vert_rounded, color: context.colors.textMedium),
+            onSelected: (_) => onReject?.call(),
+            itemBuilder: (_) => [PopupMenuItem(value: 'reject', child: Text(gs('sa_app_reject')))],
+          ),
+        ]),
+        const SizedBox(height: AppSpace.sm),
+        for (final (label, value) in [
+          (gs('sa_f_national_id'), f.nidMasked),
+          (gs('sa_f_seat_no'), f.seatNo ?? ''),
+          (gs('sa_f_total'), f.total ?? ''),
+          (gs('sa_mobile'), f.mobile ?? ''),
+        ])
+          if (value.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.xs),
+              child: Row(children: [
+                Expanded(flex: 2, child: Text(label, style: AppType.meta(context).copyWith(color: context.colors.textMedium))),
+                Expanded(flex: 3, child: Text(value, style: AppType.body(context))),
+              ]),
+            ),
+        const SizedBox(height: AppSpace.sm),
+        AppButton(label: gs('sa_app_accept'), icon: Icons.check_rounded, onPressed: onAccept),
+      ]),
+    ]);
   }
 }
 
@@ -694,6 +805,8 @@ class GoSaFileBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = file;
     final c = context.colors;
+    // ONE next step: the first record still missing; the others wait in the ⋮ menu beside it
+    final todo = onFlag == null ? const <String>[] : [for (final k in const ['medical', 'fees', 'fees_relief']) if (f.readiness.flags[k] != true && !(k == 'fees_relief' && f.readiness.flags['fees'] == true)) k];
     return ListView(padding: _pad, children: [
       _chips([
         Text(f.name, style: AppType.pageTitle(context)),
@@ -1698,8 +1811,12 @@ class GoSaActivatePage extends StatelessWidget {
     return OrgPushedPage(
       title: gs('sa_activate'),
       child: GoSaActivateBody(
-        onSubmit: (nid, seat, total, mobile) async {
-          final r = await orgCall(() => GoSaApi(orgId).activate(nationalId: nid, seatNo: seat, total: total, mobile: mobile), ok: gs('sa_activated'));
+        onSendCode: (nid, seat, total, mobile) async {
+          final r = await orgCall(() => GoSaApi(orgId).activationCode(nationalId: nid, seatNo: seat, total: total, mobile: mobile));
+          return r.ok ? r.map : null;
+        },
+        onSubmit: (nid, seat, total, mobile, otp) async {
+          final r = await orgCall(() => GoSaApi(orgId).activate(nationalId: nid, seatNo: seat, total: total, mobile: mobile, otp: otp), ok: gs('sa_activated'));
           if (r.ok && context.mounted) Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GoSaJourneyPage(orgId: orgId)));
         },
       ),
@@ -1707,10 +1824,13 @@ class GoSaActivatePage extends StatelessWidget {
   }
 }
 
+/// The nomination details, then the one-time code (Q-28): one primary action at a time.
 class GoSaActivateBody extends StatefulWidget {
-  const GoSaActivateBody({super.key, this.onSubmit});
+  const GoSaActivateBody({super.key, this.onSendCode, this.onSubmit});
 
-  final Future<void> Function(String nid, String seat, String total, String mobile)? onSubmit;
+  /// Returns the server's `{channel, target}`, or null when the code was not sent.
+  final Future<Map<String, dynamic>?> Function(String nid, String seat, String total, String mobile)? onSendCode;
+  final Future<void> Function(String nid, String seat, String total, String mobile, String otp)? onSubmit;
 
   @override
   State<GoSaActivateBody> createState() => _GoSaActivateBodyState();
@@ -1721,47 +1841,69 @@ class _GoSaActivateBodyState extends State<GoSaActivateBody> {
   final _seat = TextEditingController();
   final _total = TextEditingController();
   final _mobile = TextEditingController();
+  final _otp = TextEditingController();
+  Map<String, dynamic>? _sent;
   bool _busy = false;
 
   @override
   void dispose() {
-    _nid.dispose();
-    _seat.dispose();
-    _total.dispose();
-    _mobile.dispose();
+    for (final c in [_nid, _seat, _total, _mobile, _otp]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   bool get _ok => _nid.text.trim().length >= 6 && _seat.text.trim().isNotEmpty && _total.text.trim().isNotEmpty && _mobile.text.trim().isNotEmpty;
 
+  Future<void> _run(Future<void> Function() job) async {
+    setState(() => _busy = true);
+    try {
+      await job();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _send() => _run(() async {
+        final r = await widget.onSendCode!(_nid.text.trim(), _seat.text.trim(), _total.text.trim(), _mobile.text.trim());
+        if (r != null && mounted) setState(() => _sent = r);
+      });
+
   @override
   Widget build(BuildContext context) {
     void touch(String _) => setState(() {});
+    // a changed detail belongs to another request: the code is asked again
+    void edit(String _) => setState(() => _sent = null);
+    final sent = _sent;
     return ListView(padding: _pad, children: [
       Text(gs('sa_activate_body'), style: AppType.body(context)),
       const SizedBox(height: AppSpace.md),
-      AppField(controller: _nid, label: gs('sa_f_national_id'), keyboard: TextInputType.number, onChanged: touch),
+      AppField(controller: _nid, label: gs('sa_f_national_id'), keyboard: TextInputType.number, onChanged: edit),
       _gap,
-      AppField(controller: _seat, label: gs('sa_f_seat_no'), onChanged: touch),
+      AppField(controller: _seat, label: gs('sa_f_seat_no'), onChanged: edit),
       _gap,
-      AppField(controller: _total, label: gs('sa_f_total'), keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: touch),
+      AppField(controller: _total, label: gs('sa_f_total'), keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: edit),
       _gap,
-      AppField(controller: _mobile, label: gs('sa_mobile'), keyboard: TextInputType.phone, onChanged: touch),
+      AppField(controller: _mobile, label: gs('sa_mobile'), keyboard: TextInputType.phone, onChanged: edit),
+      if (sent != null) ...[
+        _gap,
+        Text(gs(sent['channel'] == 'email' ? 'sa_otp_sent_email' : 'sa_otp_sent').replaceAll('{to}', '${sent['target'] ?? ''}'), style: AppType.meta(context)),
+        _gap,
+        AppField(controller: _otp, label: gs('sa_otp'), keyboard: TextInputType.number, onChanged: touch),
+      ],
       const SizedBox(height: AppSpace.md),
-      AppButton(
-        label: gs('sa_activate'),
-        busy: _busy,
-        onPressed: !_ok || _busy || widget.onSubmit == null
-            ? null
-            : () async {
-                setState(() => _busy = true);
-                try {
-                  await widget.onSubmit!(_nid.text.trim(), _seat.text.trim(), _total.text.trim(), _mobile.text.trim());
-                } finally {
-                  if (mounted) setState(() => _busy = false);
-                }
-              },
-      ),
+      if (sent == null)
+        AppButton(label: gs('sa_otp_send'), busy: _busy, onPressed: !_ok || _busy || widget.onSendCode == null ? null : _send)
+      else ...[
+        AppButton(
+          label: gs('sa_activate'),
+          busy: _busy,
+          onPressed: _otp.text.trim().isEmpty || _busy || widget.onSubmit == null
+              ? null
+              : () => _run(() => widget.onSubmit!(_nid.text.trim(), _seat.text.trim(), _total.text.trim(), _mobile.text.trim(), _otp.text.trim())),
+        ),
+        AppButton(label: gs('sa_otp_again'), variant: AppButtonVariant.ghost, onPressed: _busy || widget.onSendCode == null ? null : _send),
+      ],
     ]);
   }
 }
