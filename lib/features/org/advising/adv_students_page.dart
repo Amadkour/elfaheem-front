@@ -221,7 +221,7 @@ class AdvHistoryList extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.sm),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${list[i].name.isEmpty ? '#${list[i].userId}' : list[i].name} · ${advAdvisorTypeLabel(list[i].type)}',
+                    Text('${list[i].name.isEmpty ? '#${list[i].userId}' : list[i].name} · ${advAdvisorTypeLabel(list[i].type)}${list[i].former ? ' · ${t('عضو سابق', 'Former member')}' : ''}',
                         style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
                     Text(_line(list[i]), style: AppType.meta(context)),
                   ]),

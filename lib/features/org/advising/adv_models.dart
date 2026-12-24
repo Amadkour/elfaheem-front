@@ -1195,11 +1195,15 @@ class AdvHistoryEntry {
     this.endedAt,
     this.endReason,
     this.actor,
+    this.former = false,
   });
 
   final int userId;
   final String name, type, status, source;
   final bool locked;
+
+  /// The advisor is no longer a member of the organization.
+  final bool former;
   final DateTime? startedAt, endedAt;
   final String? endReason, actor;
 
@@ -1214,6 +1218,7 @@ class AdvHistoryEntry {
         endedAt: orgParseUtc(j['ended_at']),
         endReason: _text(j['end_reason']),
         actor: _text(j['actor']),
+        former: asBool(j['former']),
       );
 
   bool get active => status == 'active' && endedAt == null;
