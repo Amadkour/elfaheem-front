@@ -455,7 +455,7 @@ class GoSaPreviewBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = batch;
-    final shown = b.rows.where((r) => r.match != 'new').take(200).toList();
+    final shown = b.rows.where((r) => r.match != 'new' || r.messages.isNotEmpty).take(200).toList();
     return ListView(padding: _pad, children: [
       _chips([
         for (final m in const ['new', 'updated', 'duplicate', 'moved_out', 'error'])
