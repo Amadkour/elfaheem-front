@@ -13,6 +13,9 @@
 //                         request's contact prefills it after a decline) → confirm → the request is sent, or the
 //                         payment page opens (openPointsPaymentPage), or the seat is booked (free).
 // The booking is the child's; the parent pays (D-2942). Every call carries `student_id`.
+// Fix round 2: «ادفع الحين» first says the amount the checkout charges (price_due) and posts `intent: 'pay'`; a
+// request the teacher answered meanwhile (409 request_closed) reloads and says «المعلم اعتذر: السبب»; asking again
+// after a decline or an expiry is its own button, opening the course's packages for this child.
 library;
 
 import 'dart:async';
@@ -54,6 +57,27 @@ Future<bool> paAfterEnroll(BuildContext context, PackageEnrollResult r) async {
     showAppNotice('pkp_st_active'.tr);
   }
   return true;
+}
+
+/// Asks before paying, with the amount the checkout charges. A free seat has nothing to confirm.
+Future<bool> paConfirmPay(BuildContext context, {required String title, required double amount, required String currency, required String childName}) {
+  if (amount <= 0) return Future.value(true);
+  return appConfirm(
+    context,
+    message: paFmt(childName.trim().isEmpty ? 'pkp_pay_confirm_plain' : 'pkp_pay_confirm', {
+      'amount': paPackagePrice(amount, currency),
+      'title': title,
+      'name': childName.trim(),
+    }),
+    confirmLabel: 'pkp_pay_now'.tr,
+  );
+}
+
+/// Why a payment was refused because the request is no longer open (read after the reload): the teacher's reason
+/// when he declined, else a plain "it changed".
+String paRequestClosedText(String? status, String? reason) {
+  if (status == 'declined') return reason == null ? 'pkp_st_declined'.tr : paFmt('pkp_st_declined_reason', {'reason': reason});
+  return 'pkp_err_request_closed'.tr;
 }
 
 /// The linked children as switcher chips (the page's own list when no dashboard is above it).
@@ -116,6 +140,9 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
   String? _error;
   bool _loading = false;
   EventOrPoll? _watch;
+
+  /// The picked child's name (the pay confirmation and the course page say it).
+  String _childName = '';
 
   @override
   void initState() {
@@ -187,13 +214,34 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
   Future<void> _pay(PaChildBooking b) async {
     final id = _child;
     if (id == null) return;
+    final ok = await paConfirmPay(context, title: b.package.title, amount: b.amount, currency: b.package.currency, childName: _childName);
+    if (!ok || !mounted) return;
+    var closed = false;
     try {
-      final r = await _api.enroll(b.package.id, id);
+      final r = await _api.enroll(b.package.id, id, pay: true);
       if (!mounted) return;
       await paAfterEnroll(context, r);
     } catch (e) {
-      showAppNotice(paPackagesErrorText(e), error: true);
+      if (e is ApiException && e.code == 'request_closed') {
+        closed = true;
+      } else {
+        showAppNotice(paPackagesErrorText(e), error: true);
+      }
     }
+    if (!mounted) return;
+    await _load(quiet: true);
+    if (closed && mounted) {
+      final now = _data?.items.where((x) => x.enrollmentId == b.enrollmentId).firstOrNull;
+      showAppNotice(paRequestClosedText(now?.status, now?.declineReason), error: true);
+    }
+  }
+
+  /// Asks for the package again: the course's packages for this child, the declined one among them.
+  Future<void> _askAgain(PaChildBooking b) async {
+    final id = _child;
+    final course = b.courseId;
+    if (id == null || course == null) return;
+    await paPush<void>(context, PaCoursePackagesPage(courseId: course, courseName: b.courseName, childId: id, childName: _childName, api: _api));
     if (mounted) await _load(quiet: true);
   }
 
@@ -248,6 +296,7 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
       });
     }
     final kid = kids.where((k) => k.id == _child).firstOrNull;
+    _childName = kid?.name ?? '';
     final shared = PaKids.maybeOf(context);
     return BasePage(
       appBar: ScreenAppBar(title: 'pkp_title'.tr, actions: paBarTools(context), onRefresh: _load),
@@ -265,6 +314,7 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
             onPay: _pay,
             onCancel: _cancel,
             onEditContact: _editContact,
+            onAskAgain: _askAgain,
             onBook: _book,
           ),
         ),
@@ -287,6 +337,7 @@ class PaPackagesView extends StatelessWidget {
     this.onPay,
     this.onCancel,
     this.onEditContact,
+    this.onAskAgain,
     this.onBook,
   });
 
@@ -297,7 +348,7 @@ class PaPackagesView extends StatelessWidget {
   final String? error;
   final VoidCallback? onRetry, onBook;
   final Future<void> Function()? onRefresh;
-  final Future<void> Function(PaChildBooking b)? onPay, onCancel, onEditContact;
+  final Future<void> Function(PaChildBooking b)? onPay, onCancel, onEditContact, onAskAgain;
 
   @override
   Widget build(BuildContext context) {
@@ -359,6 +410,7 @@ class PaPackagesView extends StatelessWidget {
             onPay: onPay == null ? null : () => onPay!(b),
             onCancel: onCancel == null ? null : () => onCancel!(b),
             onEditContact: onEditContact == null ? null : () => onEditContact!(b),
+            onAskAgain: onAskAgain == null ? null : () => onAskAgain!(b),
           ),
       ];
       body = PaStack(children: [
@@ -413,17 +465,29 @@ class _PaCoursePackagesPageState extends State<PaCoursePackagesPage> {
   }
 
   Future<void> _go(PaOfferPackage p) async {
+    var closed = false;
     if (paOfferAction(p) == PaOfferAction.pay) {
+      final ok = await paConfirmPay(context, title: p.title, amount: p.amount, currency: p.currency, childName: widget.childName);
+      if (!ok || !mounted) return;
       try {
-        final r = await _api.enroll(p.id, widget.childId);
+        final r = await _api.enroll(p.id, widget.childId, pay: true);
         if (mounted) await paAfterEnroll(context, r);
       } catch (e) {
-        showAppNotice(paPackagesErrorText(e), error: true);
+        if (e is ApiException && e.code == 'request_closed') {
+          closed = true;
+        } else {
+          showAppNotice(paPackagesErrorText(e), error: true);
+        }
       }
     } else {
       await paPush<bool>(context, PaPackageBookPage(package: p, childId: widget.childId, childName: widget.childName, api: _api));
     }
-    if (mounted) await _load();
+    if (!mounted) return;
+    await _load();
+    if (closed && mounted) {
+      final now = _items?.where((x) => x.id == p.id).firstOrNull;
+      showAppNotice(paRequestClosedText(now?.myStatus, now?.myDeclineReason), error: true);
+    }
   }
 
   @override

@@ -8,6 +8,10 @@
 //   PUT  /api/v1/packages/{id}/enrollment/contact {…, student_id}  edit who the teacher calls (and the home address)
 //
 // The reads are defensive: the package's new `offer` block (D-2930) wins, the older top-level fields fill in.
+// Fix round 2 (D-2965): the amount is the booking's `price_due` (the checkout's own price, the same the child sees),
+// else the package's final price; `times_changed` (the teacher confirmed other times); `payable` / `pay_blocked`
+// (a seat that cannot be paid now, e.g. the group filled: Pay drawn off with the reason); Pay posts `intent: 'pay'`;
+// an agreed place has no address at all.
 // `day` 0..6 is Monday-based (RecurrenceRule.weekdays) and `start` "HH:MM" is the platform's wall time.
 library;
 
@@ -142,7 +146,7 @@ class PaBookedPackage {
       price: price,
       finalPrice: j['final_price'] == null ? price : _d(j['final_price']),
       currency: _s(j['currency']),
-      placeAddress: _sn(j['place_address'] ?? _map(j['offer'])['place_address']),
+      placeAddress: _shape(j).place == 'agreed' ? null : _sn(j['place_address'] ?? _map(j['offer'])['place_address']),
     );
   }
 
@@ -184,6 +188,10 @@ class PaChildBooking {
     this.bookedByName,
     this.payBy,
     this.position,
+    this.priceDue,
+    this.timesChanged = false,
+    this.payable,
+    this.payBlocked,
   });
 
   factory PaChildBooking.fromJson(Object? raw) {
@@ -217,6 +225,10 @@ class PaChildBooking {
       bookedByName: _sn(j['booked_by_name']),
       payBy: parseUtc(_sn(j['pay_by'])),
       position: _i(j['position'] ?? j['waitlist_position']),
+      priceDue: j['price_due'] is num || _s(j['price_due']).isNotEmpty ? _d(j['price_due']) : null,
+      timesChanged: j['times_changed'] == true,
+      payable: j['payable'] is bool ? j['payable'] as bool : null,
+      payBlocked: _sn(j['pay_blocked']),
     );
   }
 
@@ -250,6 +262,22 @@ class PaChildBooking {
 
   /// The child's place in the waiting list (waitlisted only).
   final int? position;
+
+  /// What the checkout charges (the server's `price_due`: an open checkout keeps the price it was opened at, D-2972).
+  final double? priceDue;
+
+  /// The teacher confirmed other times than the ones asked for.
+  final bool timesChanged;
+
+  /// The server's word that the seat can be paid now (null = not sent) and, when not, why (`full`, …).
+  final bool? payable;
+  final String? payBlocked;
+
+  /// The amount the parent pays: [priceDue], else the package's final price.
+  double get amount => priceDue ?? package.finalPrice;
+
+  /// A payable status whose payment the server refuses now (the group filled, …): Pay is drawn off with the reason.
+  bool get payStopped => const {'approved', 'pending_payment', 'offered'}.contains(status) && (payable == false || payBlocked != null);
 
   /// Still open: the contact can be edited and the booking cancelled.
   bool get isOpen => const {'requested', 'approved', 'pending_payment', 'offered', 'active', 'waitlisted'}.contains(status);
@@ -328,6 +356,10 @@ class PaOfferPackage {
     this.myTimes = const [],
     this.myDeclineReason,
     this.myContact,
+    this.myPriceDue,
+    this.myTimesChanged = false,
+    this.myPayable,
+    this.myPayBlocked,
   });
 
   factory PaOfferPackage.fromJson(Object? raw) {
@@ -354,14 +386,18 @@ class PaOfferPackage {
       seatsLeft: _i(j['seats_left']),
       full: j['full'] == true || state == 'full',
       isOpen: j['is_open'] != false && !const {'closed', 'paused', 'draft', 'ended'}.contains(state),
-      areaName: _sn(_ar() ? area['name_ar'] ?? area['name'] : area['name_en'] ?? area['name']),
-      placeAddress: o['place_address_hidden'] == true ? null : _sn(o['place_address']),
+      areaName: _shape(j).place == 'agreed' ? null : _sn(_ar() ? area['name_ar'] ?? area['name'] : area['name_en'] ?? area['name']),
+      placeAddress: o['place_address_hidden'] == true || _shape(j).place == 'agreed' ? null : _sn(o['place_address']),
       teacherName: _s(teacher['name']),
       teacherAvatar: _sn(teacher['avatar_url']),
       myStatus: mine.isEmpty ? null : _sn(mine['status']),
       myTimes: PaTime.listOf(mine['times']),
       myDeclineReason: _sn(mine['decline_reason']),
       myContact: paContactOf(mine['contact']),
+      myPriceDue: mine['price_due'] is num || _s(mine['price_due']).isNotEmpty ? _d(mine['price_due']) : null,
+      myTimesChanged: mine['times_changed'] == true,
+      myPayable: mine['payable'] is bool ? mine['payable'] as bool : null,
+      myPayBlocked: _sn(mine['pay_blocked'] ?? o['pay_blocked']),
     );
   }
 
@@ -384,6 +420,18 @@ class PaOfferPackage {
 
   /// The contact the child's last request carried (prefills the form after a decline).
   final SeatContact? myContact;
+
+  /// The child's open checkout amount (`my_enrollment.price_due`), the teacher's other times, payable now and why not.
+  final double? myPriceDue;
+  final bool myTimesChanged;
+  final bool? myPayable;
+  final String? myPayBlocked;
+
+  /// What paying costs now: the child's open amount for an accepted or held seat, else the package's price.
+  double get amount => myPriceDue != null && const {'approved', 'pending_payment', 'offered'}.contains(myStatus) ? myPriceDue! : finalPrice;
+
+  /// The child's accepted / held seat cannot be paid now (the group filled, …).
+  bool get payStopped => const {'approved', 'pending_payment', 'offered'}.contains(myStatus) && (myPayable == false || myPayBlocked != null);
 
   bool get isFree => finalPrice <= 0;
 
@@ -462,12 +510,19 @@ String paPackagesErrorText(Object e) {
     'time_taken' => 'pkp_err_time_taken',
     'package_full' => 'pkp_err_full',
     'contact_required' => 'pkp_err_contact',
-    'request_closed' => 'pkp_err_closed',
+    'request_closed' => 'pkp_err_request_closed',
+    'package_closed' || 'booking_closed' => 'pkp_err_closed',
     'contact_not_needed' => 'pkp_err_contact_not_needed',
     _ => null,
   };
   return key == null ? teachersErrorText(e) : key.tr;
 }
+
+/// Why a seat cannot be paid now, in words (the group filled, or a plain "not now").
+String paPayBlockedText(String? reason) => switch (reason) {
+      'full' || 'package_full' || 'group_full' => 'pkp_pay_blocked_full'.tr,
+      _ => 'pkp_pay_blocked'.tr,
+    };
 
 class PaPackagesApi {
   PaPackagesApi([ApiClient? api]) : _api = api ?? ApiClient();
@@ -499,9 +554,11 @@ class PaPackagesApi {
   Future<List<PaPackageCourse>> packageCourses({int? gradeId, int? subjectId}) async =>
       PaPackageCourse.listOf(await _api.get('/api/v1/courses', queryParams: {'grade_id': ?gradeId, 'subject_id': ?subjectId, 'limit': 30}));
 
-  Future<PackageEnrollResult> enroll(int packageId, int childId, {List<PaTime>? times, SeatContact? contact, String? couponCode}) async =>
+  /// [pay]: paying an accepted or held seat (`intent: 'pay'`), never a new request.
+  Future<PackageEnrollResult> enroll(int packageId, int childId, {List<PaTime>? times, SeatContact? contact, String? couponCode, bool pay = false}) async =>
       PackageEnrollResult.fromJson(await _api.post('/api/v1/packages/$packageId/enroll', body: {
         'student_id': childId,
+        if (pay) 'intent': 'pay',
         if (times != null && times.isNotEmpty) 'times': [for (final t in times) t.toJson()],
         if (contact != null) 'contact': contact.toJson(),
         if (couponCode != null && couponCode.isNotEmpty) 'coupon_code': couponCode,

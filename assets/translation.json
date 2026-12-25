@@ -36536,5 +36536,12 @@
   "pkd_r2_stat_accepted": {"en": "Accepted, not paid", "ar": "قبلتهم وما دفعوا"},
   "pkd_r2_accepted_unpaid": {"en": "{n} accepted, not paid yet", "ar": "{n} مقبول وما دفع للحين"},
   "pkd_r2_paying_line": {"en": "{n} paying now", "ar": "{n} يدفعون الحين"},
-  "pkd_r2_blocked_line": {"en": "{n} accepted but cannot pay now", "ar": "{n} مقبول بس ما يقدر يدفع الحين"}
+  "pkd_r2_blocked_line": {"en": "{n} accepted but cannot pay now", "ar": "{n} مقبول بس ما يقدر يدفع الحين"},
+  "pkp_times_changed": {"en": "The teacher changed the times", "ar": "المعلم غيّر المواعيد"},
+  "pkp_pay_blocked_full": {"en": "The group is full: you can't pay for this seat now", "ar": "المجموعة اكتملت، وما يمديك تدفع الحين"},
+  "pkp_pay_blocked": {"en": "Payment isn't available for this booking right now", "ar": "الدفع مو متاح لهذا الحجز الحين"},
+  "pkp_request_again": {"en": "Ask again", "ar": "اطلب مرة ثانية"},
+  "pkp_err_request_closed": {"en": "This request changed; the page is up to date now", "ar": "الطلب تغيّرت حالته، وحدّثنا لك الصفحة"},
+  "pkp_pay_confirm": {"en": "You'll pay {amount} for «{title}» for {name}.", "ar": "بتدفع {amount} عن «{title}» لـ{name}."},
+  "pkp_pay_confirm_plain": {"en": "You'll pay {amount} for «{title}».", "ar": "بتدفع {amount} عن «{title}»."}
 }
