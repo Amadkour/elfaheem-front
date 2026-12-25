@@ -4,6 +4,9 @@
 //                 a request or a home visit). Only a home package draws the area / address / landmark fields.
 //   3 confirm     the package, the place, the times, the price (the coupon box on a direct paid booking) and ONE
 //                 primary button: «أرسل الطلب» (approval) or «كمّل للدفع» / «احجز» (direct)
+// D-3101 / D-3102 (w27): times belong to the package. Only an individual package left to the student (slots, agreed)
+// has the times step (`bkStudentPicksTimes`); a group (the teacher's weekly schedule) and an individual `fixed`
+// (the teacher imposed the times) show them read only, «مواعيدك» (`BkImposedTimesBlock`), and never send times.
 // An accepted request goes straight to step 3 (times and details were sent with it). The sheet sends the booking
 // itself, so a 409 `time_taken` reloads the package, marks the times that went and returns to step 1 without
 // closing; every other refusal stays on screen as one line. It resolves the server's answer (null = closed).
@@ -31,7 +34,7 @@ import 'package:flutter_education_app/features/teachers/booking/package_times_pi
 import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teachersErrorCode;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
-import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show minutesText, sessionsText;
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show minutesText, packageScheduleText, sessionsText;
 
 enum BkStep { times, details, confirm }
 
@@ -41,6 +44,50 @@ class BkBookingChoice {
   final List<PackageTime> times;
   final SeatContact? contact;
   final String? couponCode;
+}
+
+/// The student picks (slots) or proposes (agreed) the weekly times when he books: an individual package whose times
+/// the teacher left to the student. A group, an individual `fixed`, a recorded package or an older one without an
+/// offer: never (D-3101). The ONE rule for the times step and for sending `times`, here and on the parent's pages.
+bool bkStudentPicksTimes(BkPackage p) {
+  final o = p.offer;
+  return o != null && o.isIndividual && (o.timeMode == 'slots' || o.timeMode == 'agreed');
+}
+
+/// The times the teacher set for a package, read only: an individual `fixed` package's imposed times, or a group's
+/// weekly schedule in one sentence; [announced] = a group published without a schedule (D-3102).
+class BkImposedTimes {
+  const BkImposedTimes({this.times = const [], this.schedule});
+
+  /// An individual `fixed` package: each weekly time.
+  final List<PackageTime> times;
+
+  /// A group: its weekly schedule in words.
+  final String? schedule;
+
+  /// Nothing set yet: «المواعيد يعلنها المعلم قبل البدء».
+  bool get announced => times.isEmpty && schedule == null;
+
+  /// One line: the times joined, the schedule, or the announced line.
+  String get line => times.isNotEmpty ? [for (final t in sortPackageTimes(times)) bkTimeLabel(t)].join('، ') : (schedule ?? 'w27b_times_announced'.tr);
+}
+
+/// The times the teacher set for [p] (null = the student picks them, a recorded package, or an older package
+/// without an offer and without a schedule).
+BkImposedTimes? bkImposedTimes(BkPackage p) {
+  final o = p.offer;
+  final pk = p.package;
+  if (pk.isRecorded || bkStudentPicksTimes(p)) return null;
+  final schedule = packageScheduleText(pk.schedule, pk.sessionsCount);
+  if (o == null) return schedule == null ? null : BkImposedTimes(schedule: schedule);
+  if (o.isIndividual && o.timeMode == 'fixed') {
+    final listed = [for (final s in o.timeSlots) s.copyWith(taken: false)];
+    final mine = p.mine?.times ?? const <PackageTime>[];
+    // the imposed times (the offer's), else the ones the server copied into my booking; a schedule as the last word
+    return BkImposedTimes(times: listed.isNotEmpty ? listed : mine, schedule: listed.isEmpty && mine.isEmpty ? schedule : null);
+  }
+  if (o.isGroup) return BkImposedTimes(schedule: schedule);
+  return null;
 }
 
 /// The place of a package: center | home | agreed (null = not in person). The offer's, else the legacy fields.
@@ -74,12 +121,15 @@ String? bkTypeLabel(BkPackage p) {
   return l.isEmpty ? null : l;
 }
 
-/// The times in one line: the group's schedule, «تختار ٢ أوقات من المتاح» or «تحدد أوقاتك مع المعلم».
+/// The times in one line (D-3101): a group's schedule (or «المواعيد يعلنها المعلم قبل البدء»), a fixed package's imposed
+/// times, «تختار ٢ من أوقات المعلم» (slots) or «تقترح أوقاتك» (agreed). [schedule]: the caller's schedule text.
 String? bkTimesSummary(BkPackage p, {String? schedule}) {
   final o = p.offer;
-  if (o != null && o.picksSlots) return 'pkb_times_slots'.tr.replaceAll('{n}', appNumber(o.timesNeeded));
-  if (o != null && o.proposesTimes) return 'pkb_times_agreed'.tr;
-  return schedule;
+  if (o != null && o.picksSlots) return 'w27b_times_slots'.tr.replaceAll('{n}', appNumber(o.timesNeeded));
+  if (o != null && o.proposesTimes) return 'w27b_times_agreed'.tr;
+  if (o == null || p.package.isRecorded) return schedule;
+  if (o.isGroup && schedule != null) return schedule;
+  return bkImposedTimes(p)?.line ?? schedule;
 }
 
 /// The contact box of an in-person package agrees only what is really open (D-2957): the place when it is by
@@ -88,6 +138,7 @@ String? bkTimesSummary(BkPackage p, {String? schedule}) {
 (bool place, bool time) bkContactOpen(BkPackage? p, {bool schedule = false}) {
   final o = p?.offer;
   final place = p != null && bkPlaceOf(p) == 'agreed';
+  // fixed (the teacher imposed them), slots (picked) and a group's schedule are never "agreed" for time
   final time = o == null ? !schedule : (o.isIndividual && o.timeMode == 'agreed');
   return (place, time);
 }
@@ -112,7 +163,7 @@ List<BkStep> bkStepsFor(BkPackage p) {
   // accepted (or a seat already held): the times and the details went with the request — pay only
   if (st == 'approved' || st == 'pending_payment' || st == 'offered') return const [BkStep.confirm];
   return [
-    if (p.offer?.studentPicksTimes ?? false) BkStep.times,
+    if (bkStudentPicksTimes(p)) BkStep.times,
     if (p.asksDetails) BkStep.details,
     BkStep.confirm,
   ];
@@ -224,7 +275,12 @@ class PackageBookingController extends ChangeNotifier {
           // not a home visit: the name and the phone only (no area, address or landmark is drawn or sent)
           : SeatContact(name: name.text, phone: phone.text, notes: notes.text);
 
-  BkBookingChoice get choice => BkBookingChoice(times: picked, contact: contact, couponCode: coupon?.coupon.code);
+  /// Times go only with a package whose times the student picks (a group or a fixed package sends none, D-3101).
+  BkBookingChoice get choice =>
+      BkBookingChoice(times: bkStudentPicksTimes(_p) ? picked : const [], contact: contact, couponCode: coupon?.coupon.code);
+
+  /// The times the teacher set (read only), shown on the first step and in the summary; null = the student picks.
+  BkImposedTimes? get imposed => bkImposedTimes(_p);
 
   /// Next step, or on the last one the booking itself; resolves the server's answer once it went through.
   Future<PackageEnrollResult?> next() async {
@@ -389,6 +445,8 @@ class PackageBookingSheetView extends StatelessWidget {
         switch (k.step) {
           BkStep.times => PackageTimesPicker(offer: p.offer ?? const PackageOffer(), times: k.times, refused: k.refused, onChanged: k.setTimes),
           BkStep.details => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              // the first step of a package whose times the teacher set: they are said before anything is asked
+              if (k.imposed case final im? when k.first) ...[BkImposedTimesBlock(times: im), AppSpace.gapMd],
               Text((k.addressRequired ? 'pkb_details_home' : 'pkb_details_hint').tr, style: AppType.meta(context)),
               AppSpace.gapSm,
               SeatContactFields(
@@ -418,7 +476,8 @@ class PackageBookingSheetView extends StatelessWidget {
     final p = k.package;
     final pk = p.package;
     final place = bkPlaceText(p);
-    final times = k.picked.isNotEmpty ? k.picked : (p.mine?.times ?? const <PackageTime>[]);
+    final imposed = k.imposed;
+    final times = imposed != null ? const <PackageTime>[] : (k.picked.isNotEmpty ? k.picked : (p.mine?.times ?? const <PackageTime>[]));
     final q = k.coupon;
     // an accepted request or a held seat pays what the server says it owes (`price_due`)
     final price = q == null ? packagePriceLabel(p.shownPrice, pk.currency) : packagePriceLabel(q.priceAfter, pk.currency);
@@ -444,6 +503,11 @@ class PackageBookingSheetView extends StatelessWidget {
         ]),
         AppSpace.gapXs,
       ],
+      if (imposed != null) ...[
+        AppSpace.gapXs,
+        BkImposedTimesBlock(times: imposed),
+        AppSpace.gapSm,
+      ],
       if (place != null && p.addressHidden) ...[
         Text('pkb_address_after'.tr, style: AppType.meta(context)),
         AppSpace.gapXs,
@@ -455,5 +519,41 @@ class PackageBookingSheetView extends StatelessWidget {
         coupon ?? CouponField(key: const ValueKey('pkb.coupon'), target: CouponTarget.package, targetId: pk.id, onChanged: k.setCoupon),
       ],
     ]);
+  }
+}
+
+/// «مواعيدك», read only (D-3101 / D-3102): each weekly time the teacher set, or the group's schedule, then «المعلم
+/// حدّد المواعيد»; a group without a schedule says «المواعيد يعلنها المعلم قبل البدء». Plain values (the layout tests').
+class BkImposedTimesBlock extends StatelessWidget {
+  const BkImposedTimesBlock({super.key, required this.times});
+
+  final BkImposedTimes times;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final body = AppType.body(context).copyWith(color: c.textDark);
+    return Container(
+      key: const ValueKey('pkb.imposed'),
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.06), borderRadius: AppRadius.cardAll),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          ExcludeSemantics(child: Icon(Icons.event_available_rounded, size: AppIconSize.sm, color: c.primary)),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text('w27b_your_times'.tr, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+        ]),
+        AppSpace.gapXs,
+        if (times.times.isNotEmpty)
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final t in sortPackageTimes(times.times))
+              AppStatusBadge(key: ValueKey('pkb.imposed.${t.day}@${t.start}'), label: bkTimeLabel(t), tone: AppTone.brand, dense: true),
+          ])
+        else
+          Text(times.line, key: const ValueKey('pkb.imposed.line'), style: body),
+        AppSpace.gapXs,
+        Text((times.announced ? 'w27b_times_announced_body' : 'w27b_teacher_set_times').tr, style: AppType.meta(context)),
+      ]),
+    );
   }
 }

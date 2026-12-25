@@ -7,6 +7,8 @@
 //
 // One primary «اقبل وأكّد المواعيد». Unchanged times are sent as no times at all (the same accept as before); a
 // refusal (409 time_taken, 422 times_invalid, any other) is shown under the times and the sheet stays open.
+// A package whose times the teacher set (an individual `fixed`, a group, D-3101) never opens it: Accept is one tap
+// (`pkdAcceptAsksTimes`).
 library;
 
 import 'package:flutter/material.dart';
@@ -19,6 +21,10 @@ import 'package:flutter_education_app/features/teachers/offer/offer_times_editor
 
 /// Sends the accept: [times] null = the student's times unchanged. Resolves to the text of a refusal, null = done.
 typedef PkdAcceptSubmit = Future<String?> Function(List<PkdTime>? times);
+
+/// Accept opens this sheet only for times the student chose (slots) or proposed (agreed); `fixed` and a group's
+/// schedule are the teacher's own, accepted in one tap (D-3101).
+bool pkdAcceptAsksTimes(String? timeMode) => timeMode == 'slots' || timeMode == 'agreed';
 
 /// [a] and [b] hold the same weekly times (in any order).
 bool pkdSameTimes(List<PkdTime> a, List<PkdTime> b) => a.length == b.length && a.toSet().containsAll(b) && b.toSet().containsAll(a);

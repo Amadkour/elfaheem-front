@@ -72,7 +72,10 @@ class PackageBookingStatus extends StatelessWidget {
     }
     final status = p.package.myEnrollment?.status ?? p.mine?.status ?? '';
     if (!kBkStatusShown.contains(status)) return const SizedBox.shrink();
-    final times = sortPackageTimes(p.mine?.times ?? const <PackageTime>[]);
+    // a fixed package (D-3101): the teacher's times are mine even before the server copied them into my booking
+    final fixed = (p.offer?.isIndividual ?? false) && p.offer?.timeMode == 'fixed';
+    final mineTimes = p.mine?.times ?? const <PackageTime>[];
+    final times = sortPackageTimes(fixed && mineTimes.isEmpty ? [for (final s in p.offer!.timeSlots) s.copyWith(taken: false)] : mineTimes);
     final place = bkPlaceText(p);
     final hidden = p.addressHidden;
     final reason = status == 'declined' ? p.mine?.declineReason : null;
@@ -116,7 +119,7 @@ class PackageBookingStatus extends StatelessWidget {
         if (reason != null)
           row(Icons.chat_bubble_outline_rounded, 'pkb_reason'.tr, UserText(reason, key: const ValueKey('pkb.status.reason'), style: body)),
         if (times.isNotEmpty)
-          row(Icons.schedule_rounded, (status == 'requested' ? 'pkb_times_proposed' : 'pkb_times_mine').tr,
+          row(Icons.schedule_rounded, (status == 'requested' && !fixed ? 'pkb_times_proposed' : 'pkb_times_mine').tr,
               Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text([for (final t in times) bkTimeLabel(t)].join('، '), key: const ValueKey('pkb.status.times'), style: body),
                 if (changed) Text('pkb_times_changed'.tr, key: const ValueKey('pkb.status.changed'), style: AppType.meta(context).copyWith(color: c.warning)),

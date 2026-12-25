@@ -11,7 +11,8 @@
 //                         the child picks or proposes; nothing is prefilled, Next waits for every weekly time) → who
 //                         the teacher calls (name + phone; at home also the address, landmark and notes; the last
 //                         request's contact prefills it after a decline) → confirm → the request is sent, or the
-//                         payment page opens (openPointsPaymentPage), or the seat is booked (free).
+//                         payment page opens (openPointsPaymentPage), or the seat is booked (free). A group or an
+//                         individual `fixed` package has no times step: its times are said read only (D-3101).
 // The booking is the child's; the parent pays (D-2942). Every call carries `student_id`.
 // Fix round 2: «ادفع الحين» first says the amount the checkout charges (price_due) and posts `intent: 'pay'`; a
 // request the teacher answered meanwhile (409 request_closed) reloads and says «المعلم اعتذر: السبب»; asking again
@@ -539,7 +540,7 @@ class PaPackageBookPage extends StatefulWidget {
 class _PaPackageBookPageState extends State<PaPackageBookPage> {
   late final PaPackagesApi _api = widget.api ?? PaPackagesApi();
   late final List<_Step> _steps = [
-    if (widget.package.shape.needsTimes) _Step.times,
+    if (paChildPicksTimes(widget.package)) _Step.times,
     if (widget.package.asksDetails) _Step.details,
     _Step.confirm,
   ];
@@ -598,7 +599,8 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
       final r = await _api.enroll(
         _p.id,
         widget.childId,
-        times: _p.shape.needsTimes ? _picked : null,
+        // a group or a fixed package sends no times (the teacher set them)
+        times: paChildPicksTimes(_p) ? _picked : null,
         contact: _p.asksDetails ? _contact.value(home: _home) : null,
       );
       if (!mounted) return;
@@ -637,6 +639,7 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
       _Step.details => _details(context),
       _Step.confirm => _confirm(context),
     };
+    final imposed = paImposedTimesLine(_p);
     final title = switch (step) {
       _Step.times => _p.shape.timeMode == 'slots' ? 'pkp_step_slots'.tr : 'pkp_step_agreed'.tr,
       _Step.details => 'pkp_step_details'.tr,
@@ -653,6 +656,8 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
               child: PaStack(children: [
                 if (_steps.length > 1)
                   Text(paFmt('pkp_step_of', {'n': appNumber(_at + 1), 'm': appNumber(_steps.length)}), style: AppType.meta(context)),
+                // the first step of a package whose times the teacher set: said before anything is asked
+                if (imposed != null && _at == 0 && step != _Step.confirm) PaImposedTimesNote(package: _p),
                 AppCard(title: title, child: content),
                 AppButton.primary(
                   key: const ValueKey('pkp.book.next'),
@@ -686,7 +691,8 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
       _SumRow(label: 'pkp_sum_package'.tr, value: p.title),
       if (p.teacherName.isNotEmpty) _SumRow(label: 'pkp_teacher'.tr, value: p.teacherName),
       PaShapeChips(shape: p.shape),
-      if (p.shape.needsTimes && _picked.isNotEmpty) _SumRow(label: 'pkp_sum_times'.tr, value: paTimesLabel(_picked)),
+      if (paChildPicksTimes(p) && _picked.isNotEmpty) _SumRow(label: 'pkp_sum_times'.tr, value: paTimesLabel(_picked)),
+      if (paImposedTimesLine(p) != null) PaImposedTimesNote(package: p),
       if (p.asksDetails)
         _SumRow(
           label: 'pkp_sum_contact'.tr,
@@ -972,4 +978,39 @@ class _SumRow extends StatelessWidget {
           child: Text(value, textAlign: TextAlign.end, style: strong ? AppType.tileTitle(context) : AppType.row(context)),
         ),
       ]);
+}
+
+/// «مواعيد طفلك», read only, for a package whose times the teacher set (D-3101): an individual `fixed` package's
+/// times, or a group's fixed schedule; then «المعلم حدّد المواعيد». Plain values.
+class PaImposedTimesNote extends StatelessWidget {
+  const PaImposedTimesNote({super.key, required this.package});
+
+  final PaOfferPackage package;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fixed = paImposedTimes(package);
+    return Container(
+      key: ValueKey('pkp.imposed.${package.id}'),
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(color: c.primary.withValues(alpha: 0.06), borderRadius: AppRadius.cardAll),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          ExcludeSemantics(child: Icon(Icons.event_available_rounded, size: AppIconSize.sm, color: c.primary)),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text('w27b_child_times'.tr, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+        ]),
+        AppSpace.gapXs,
+        if (fixed.isNotEmpty)
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final t in fixed) AppStatusBadge(label: t.label, tone: AppTone.brand, dense: true),
+          ])
+        else
+          Text('w27b_parent_group_line'.tr, style: AppType.body(context).copyWith(color: c.textDark)),
+        AppSpace.gapXs,
+        Text('w27b_teacher_set_times'.tr, style: AppType.meta(context)),
+      ]),
+    );
+  }
 }
