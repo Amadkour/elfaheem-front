@@ -1158,11 +1158,13 @@ class MyAuthProvider extends BaseProvider {
     return PendingIntent.resume((i) async {
       switch (i.kind) {
         case PendingIntentKind.bookCourse:
+          // only a student's course page takes the handed-over package (its booking sheet): any other role drops it
+          // here, so it never stays in memory for a later course page (F17)
+          if (!student) PendingIntent.takeResumedPackage(i.id);
           final id = int.tryParse(i.id);
           if (id == null || !nav.mounted) return;
           // D-2958: a parent who was booking a package books it for a linked child (never a 403 students_only)
           if (parent && i.packageId != null) {
-            PendingIntent.takeResumedPackage(i.id); // the course page is not opened: drop the handed-over package
             await openParentCoursePackages(nav, id);
             return;
           }

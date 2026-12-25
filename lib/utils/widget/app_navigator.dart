@@ -597,7 +597,7 @@ class AppNavigator {
           await nav.pushNamed('/notifications');
           return;
         }
-        final child = int.tryParse('${data['student_id'] ?? data['child_id'] ?? ''}');
+        final child = parentChildOf(data);
         await _deferred('pa_packages_page', pa_packages_page.loadLibrary, () => nav.push(MaterialPageRoute<void>(
             settings: RouteSettings(name: child == null ? '/parent/packages' : '/parent/children/$child/packages'),
             builder: (_) => pa_packages_page.PaPackagesPage(childId: child))));
@@ -624,9 +624,8 @@ class AppNavigator {
           return;
         }
         // the teacher (or an admin): the course's bookings, on the waiting requests when that is what it is about
-        final waiting = module != 'package' || '${data['status'] ?? ''}' == 'requested';
         await _deferred('package_bookings', package_bookings.loadLibrary,
-            () => package_bookings.openPackageBookingsLink(nav, courseId: courseId, packageId: packageId, status: waiting ? 'requested' : 'open'));
+            () => package_bookings.openPackageBookingsLink(nav, courseId: courseId, packageId: packageId, status: packageBookingsFilterOf(data)));
         return;
       case 'teacher_profile': // V5: my teacher card changed state → my teacher profile and packages
       case 'teacher_review': // V5: a teacher card waits for review (admins) → the review queue
@@ -719,6 +718,35 @@ class AppNavigator {
     final t = '${data['type'] ?? ''}';
     final pkg = n(data['package_id']) ?? (t == 'package' || t == 'package_request_updated' ? n(data['id']) : null) ?? (course == null ? targetId : null);
     return (packageId: pkg, courseId: course);
+  }
+
+  /// The fields of a link: its own keys, then those of a nested `data` / `target` / `action` map (a push's payload,
+  /// the target answer's action) for the keys the top level does not carry.
+  static Object? _linkField(Map<String, dynamic> data, String key) {
+    final v = data[key];
+    if (v != null && '$v'.isNotEmpty) return v;
+    for (final k in const ['data', 'target', 'action']) {
+      final m = data[k];
+      if (m is Map && m[key] != null && '${m[key]}'.isNotEmpty) return m[key];
+    }
+    return null;
+  }
+
+  /// The linked child a parent's package link names, as the server sent it: `child_id`, else `student_id`
+  /// (B3 #3; null = every child's bookings).
+  @visibleForTesting
+  static int? parentChildOf(Map<String, dynamic> data) {
+    final id = int.tryParse('${_linkField(data, 'child_id') ?? _linkField(data, 'student_id') ?? ''}');
+    return id != null && id > 0 ? id : null;
+  }
+
+  /// The filter the teacher's course bookings open on (F15): the waiting requests when the link is about a request
+  /// (`status: requested`) or names no status (the «طلبات حجز» item, a plain notification); every open booking when it
+  /// is about a payment, a cancellation, an expiry … (`status` anything else).
+  @visibleForTesting
+  static String packageBookingsFilterOf(Map<String, dynamic> data) {
+    final status = '${_linkField(data, 'status') ?? ''}'.trim();
+    return status.isEmpty || status == 'requested' ? 'requested' : 'open';
   }
 
   /// The hubs' notification types when the server names no module for them.

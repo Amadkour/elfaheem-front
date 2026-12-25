@@ -1009,6 +1009,11 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
       case 'quran.teacher':
         final teacherId = page!.intParam('teacherId');
         if (teacherId != null && !quranOff()) return _fade(_Guard(child: deferredQuranTeacherPage(teacherId)), settings);
+      case 'package.page': // a teacher's package by URL / a reload / the browser's Forward (F17): the package itself
+        final packageId = page!.intParam('packageId');
+        if (packageId != null && packageId > 0 && !AppConfig.disableList.contains('packages')) {
+          return _fade(_Guard(child: deferredPackagePage(packageId)), settings);
+        }
       case 'course':
         final id = page!.intParam('courseId');
         if (id != null) return _fade(_Guard(child: CoursePageLoader(courseId: id)), settings); // the one course page (D-111)
@@ -1028,7 +1033,7 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
         }
     }
     // an inner page of a learning hub with no page of its own (`/games/wardrobe`, `/quran/teachers/5`, `/teachers/7`,
-    // `/packages/3`): a reload opens the hub's tab, not the "page loading" fallback
+    // `/teachers/<id>/...`): a reload opens the hub's tab, not the "page loading" fallback
     final hubTab = AppRoutes.hubTabOf(settings.name);
     final hubRole = context.read<MyAuthProvider>().currentUser?.role;
     final hubSection = hubRole == 'teacher' ? learningSectionOfTab(hubTab) : null;
