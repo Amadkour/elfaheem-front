@@ -1,0 +1,417 @@
+// lib/features/teachers/booking/package_booking_sheet.dart — booking ONE package, in one sheet (D-2955):
+//   1 times       an individual package whose times the student picks (slots) or proposes (agreed)
+//   2 my details  the teacher approves first, or the package is at the student's home (name, phone, the address)
+//   3 confirm     the package, the place, the times, the price (the coupon box on a direct paid booking) and ONE
+//                 primary button: «أرسل الطلب» (approval) or «كمّل للدفع» / «احجز» (direct)
+// An accepted request goes straight to step 3 (times and details were sent with it). The sheet sends the booking
+// itself, so a 409 `time_taken` reloads the package, marks the times that went and returns to step 1 without
+// closing; every other refusal stays on screen as one line. It resolves the server's answer (null = closed).
+//
+//   showPackageBookingSheet(context, package, enroll:, reload:)  the sheet
+//   PackageBookingController                                     the steps and the answers (plain, testable)
+//   PackageBookingSheetView                                      the drawing from a controller (the layout tests')
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduArea;
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/edu_pickers.dart' show EduAreaLoader;
+import 'package:flutter_education_app/features/courses/seats/seat_contact_form.dart' show SeatContactFields, seatAreaLoader;
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
+import 'package:flutter_education_app/features/rewards/coupon_field.dart';
+import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponQuote, CouponTarget, couponsOff;
+import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
+import 'package:flutter_education_app/features/teachers/booking/package_times_picker.dart';
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teachersErrorCode;
+import 'package:flutter_education_app/features/teachers/teachers_models.dart';
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show minutesText, sessionsText;
+
+enum BkStep { times, details, confirm }
+
+/// What the student sends.
+class BkBookingChoice {
+  const BkBookingChoice({this.times = const [], this.contact, this.couponCode});
+  final List<BkTime> times;
+  final SeatContact? contact;
+  final String? couponCode;
+}
+
+/// The place of a package in the student's words («في المركز» / «في بيتك» / «بالاتفاق مع المعلم»); null = online.
+String? bkPlaceLabel(BkPackage p) {
+  final pk = p.package;
+  final place = p.offer?.place ?? (pk.mode == 'in_person' ? (pk.hub.arrangeWithStudent ? 'agreed' : pk.place) : null);
+  return switch (place) {
+    'center' => 'pkb_place_center'.tr,
+    'home' => 'pkb_place_home'.tr,
+    'agreed' => 'pkb_place_agreed'.tr,
+    _ => null,
+  };
+}
+
+/// Who it is for («انفرادي» / «جماعي»); null for a recorded package or an older server.
+String? bkTypeLabel(BkPackage p) => switch (p.offer?.groupType) {
+      'individual' => 'pkb_type_individual'.tr,
+      'group' => 'pkb_type_group'.tr,
+      _ => null,
+    };
+
+/// The times in one line: the group's schedule, «تختار ٢ أوقات من المتاح» or «تحدد أوقاتك مع المعلم».
+String? bkTimesSummary(BkPackage p, {String? schedule}) {
+  final o = p.offer;
+  if (o != null && o.picksSlots) return 'pkb_times_slots'.tr.replaceAll('{n}', appNumber(o.timesNeeded));
+  if (o != null && o.proposesTimes) return 'pkb_times_agreed'.tr;
+  return schedule;
+}
+
+/// Is a step needed for this package and this booking?
+List<BkStep> bkStepsFor(BkPackage p) {
+  final st = p.package.myEnrollment?.status;
+  // accepted (or a seat already held): the times and the details went with the request — pay only
+  if (st == 'approved' || st == 'pending_payment' || st == 'offered') return const [BkStep.confirm];
+  return [
+    if (p.offer?.studentPicksTimes ?? false) BkStep.times,
+    if (p.approves || p.package.asksAddress) BkStep.details,
+    BkStep.confirm,
+  ];
+}
+
+class PackageBookingController extends ChangeNotifier {
+  PackageBookingController(
+    BkPackage package, {
+    this.enroll,
+    this.reload,
+    String prefillName = '',
+    String prefillPhone = '',
+    this.loadAreas,
+    this.closesOn,
+    List<BkTime?>? times,
+  })  : _p = package,
+        times = times ?? [...package.mine?.times ?? const []] {
+    final c = package.package.myEnrollment?.contact;
+    name = TextEditingController(text: (c?.name ?? '').isNotEmpty ? c!.name : prefillName);
+    phone = TextEditingController(text: (c?.phone ?? '').isNotEmpty ? c!.phone : prefillPhone);
+    address = TextEditingController(text: c?.address ?? '');
+    landmark = TextEditingController(text: c?.landmark ?? '');
+    notes = TextEditingController(text: c?.notes ?? '');
+    areaId = c?.areaId;
+    if (c?.areaId != null && c?.areaName != null) area1 = EduArea(id: c!.areaId!, key: '', nameAr: c.areaName!, nameEn: c.areaName!);
+    steps = bkStepsFor(package);
+  }
+
+  final Future<PackageEnrollResult> Function(BkBookingChoice choice)? enroll;
+  final Future<BkPackage?> Function()? reload;
+  final EduAreaLoader? loadAreas;
+
+  /// A refusal the PAGE answers (429 seat_hold_limit: its countdown): the sheet closes on it.
+  final bool Function(Object error)? closesOn;
+
+  /// The last refusal was one of [closesOn].
+  bool closed = false;
+
+  BkPackage _p;
+  BkPackage get package => _p;
+  late List<BkStep> steps;
+  int index = 0;
+  List<BkTime?> times;
+
+  /// Times the server refused (409 time_taken), marked on the picker until picked again.
+  List<BkTime> refused = const [];
+  late final TextEditingController name, phone, address, landmark, notes;
+  EduArea? area1, area2;
+  int? areaId;
+  CouponQuote? coupon;
+  bool tried = false, busy = false;
+  String? error;
+
+  BkStep get step => steps[index.clamp(0, steps.length - 1)];
+  bool get first => index == 0;
+  bool get addressRequired => _p.package.asksAddress;
+
+  List<BkTime> get picked => [for (final t in times) ?t];
+
+  /// What the step still lacks (null = may go on).
+  String? get problem => switch (step) {
+        BkStep.times => _p.offer == null ? null : bkTimesProblem(_p.offer!, times),
+        BkStep.details => name.text.trim().isEmpty || phone.text.trim().isEmpty || (addressRequired && address.text.trim().isEmpty) ? 'r2_seat_contact_required'.tr : null,
+        BkStep.confirm => null,
+      };
+
+  /// The confirm step's button: a request, or the payment / the seat.
+  String get primaryLabel {
+    if (step != BkStep.confirm) return 'continue'.tr;
+    final st = _p.package.myEnrollment?.status;
+    if (_p.approves && st != 'approved' && st != 'pending_payment' && st != 'offered') return 'pkb_send_request'.tr;
+    if (_p.package.isFree) return 'pkb_book_free'.tr;
+    return 'pkb_go_pay'.tr;
+  }
+
+  /// A direct paid booking shows the coupon box.
+  bool get showsCoupon => step == BkStep.confirm && !_p.package.isFree && !primaryIsRequest && !couponsOff();
+  bool get primaryIsRequest => primaryLabel == 'pkb_send_request'.tr;
+
+  void setTimes(List<BkTime?> next) {
+    times = next;
+    refused = [for (final r in refused) if (!next.contains(r)) r];
+    error = null;
+    notifyListeners();
+  }
+
+  void setArea(EduArea a, EduArea? b) {
+    area1 = a;
+    area2 = b;
+    areaId = (b ?? a).id;
+    notifyListeners();
+  }
+
+  void setCoupon(CouponQuote? q) {
+    coupon = q;
+    notifyListeners();
+  }
+
+  void back() {
+    if (index > 0) index--;
+    error = null;
+    notifyListeners();
+  }
+
+  SeatContact? get contact => steps.contains(BkStep.details)
+      ? SeatContact(name: name.text, phone: phone.text, address: address.text, landmark: landmark.text, notes: notes.text, areaId: areaId)
+      : null;
+
+  BkBookingChoice get choice => BkBookingChoice(times: picked, contact: contact, couponCode: coupon?.coupon.code);
+
+  /// Next step, or on the last one the booking itself; resolves the server's answer once it went through.
+  Future<PackageEnrollResult?> next() async {
+    if (busy) return null;
+    if (problem != null) {
+      tried = true;
+      error = step == BkStep.details ? null : problem;
+      notifyListeners();
+      return null;
+    }
+    if (index < steps.length - 1) {
+      index++;
+      tried = false;
+      error = null;
+      notifyListeners();
+      return null;
+    }
+    final send = enroll;
+    if (send == null) return null;
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      return await send(choice);
+    } catch (e) {
+      if (closesOn?.call(e) ?? false) {
+        closed = true;
+        return null;
+      }
+      await _refused(e);
+      return null;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _refused(Object e) async {
+    error = bkBookingErrorText(e);
+    if (teachersErrorCode(e) != 'time_taken') return;
+    // another student took a time meanwhile: read the package again, drop the lost times and go back to the picker
+    final lost = bkTakenTimes(e);
+    final fresh = reload == null ? null : await reload!();
+    if (fresh != null) _p = fresh;
+    final gone = {...lost, for (final s in _p.offer?.slots ?? const <BkSlot>[]) if (s.taken) s.time};
+    refused = [...gone];
+    times = [for (final t in times) if (t != null && !gone.contains(t)) t];
+    steps = bkStepsFor(_p);
+    final at = steps.indexOf(BkStep.times);
+    if (at >= 0) index = at;
+  }
+
+  @override
+  void dispose() {
+    for (final c in [name, phone, address, landmark, notes]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+}
+
+/// Opens the sheet; resolves the server's answer (null = closed without booking).
+Future<PackageEnrollResult?> showPackageBookingSheet(
+  BuildContext context,
+  BkPackage package, {
+  required Future<PackageEnrollResult> Function(BkBookingChoice choice) enroll,
+  Future<BkPackage?> Function()? reload,
+  bool Function(Object error)? closesOn,
+  String prefillName = '',
+  String prefillPhone = '',
+  String? country,
+}) =>
+    showAppSheet<PackageEnrollResult>(
+      context,
+      (_) => _PackageBookingSheet(
+        controller: PackageBookingController(package,
+            enroll: enroll, reload: reload, closesOn: closesOn, prefillName: prefillName, prefillPhone: prefillPhone, loadAreas: seatAreaLoader(country)),
+      ),
+    );
+
+class _PackageBookingSheet extends StatefulWidget {
+  const _PackageBookingSheet({required this.controller});
+  final PackageBookingController controller;
+
+  @override
+  State<_PackageBookingSheet> createState() => _PackageBookingSheetState();
+}
+
+class _PackageBookingSheetState extends State<_PackageBookingSheet> {
+  PackageBookingController get _c => widget.controller;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _next() async {
+    final r = await _c.next();
+    if ((r != null || _c.closed) && mounted) Navigator.of(context).pop(r);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _c,
+        builder: (context, _) => PackageBookingSheetView(controller: _c, onNext: () => unawaited(_next())),
+      );
+}
+
+/// The sheet's drawing, from the controller.
+class PackageBookingSheetView extends StatelessWidget {
+  const PackageBookingSheetView({super.key, required this.controller, this.onNext, this.coupon});
+
+  final PackageBookingController controller;
+  final VoidCallback? onNext;
+
+  /// The coupon box (tests pass a plain one); null = the real CouponField.
+  final Widget? coupon;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = controller;
+    final c = context.colors;
+    final p = k.package;
+    final steps = k.steps;
+    final title = switch (k.step) {
+      BkStep.times => 'pkb_step_times'.tr,
+      BkStep.details => 'pkb_step_details'.tr,
+      BkStep.confirm => 'pkb_step_confirm'.tr,
+    };
+    final progress = steps.length > 1
+        ? 'pkb_step_of'.tr.replaceAll('{n}', appNumber(k.index + 1)).replaceAll('{m}', appNumber(steps.length))
+        : null;
+    return AppSheetContent(
+      key: ValueKey('pkb.sheet.${k.step.name}'),
+      title: title,
+      subtitle: [?progress, p.package.title].join(' · '),
+      icon: switch (k.step) {
+        BkStep.times => Icons.schedule_rounded,
+        BkStep.details => Icons.person_outline_rounded,
+        BkStep.confirm => Icons.fact_check_outlined,
+      },
+      footer: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (k.error != null) ...[
+          Text(k.error!, key: const ValueKey('pkb.error'), style: AppType.meta(context).copyWith(color: c.danger)),
+          AppSpace.gapXs,
+        ],
+        AppButton.primary(
+          key: const ValueKey('pkb.next'),
+          label: k.primaryLabel,
+          icon: k.step != BkStep.confirm ? null : (k.primaryIsRequest ? Icons.send_rounded : Icons.lock_rounded),
+          busy: k.busy,
+          expand: true,
+          onPressed: k.busy ? null : onNext,
+        ),
+        if (!k.first) ...[
+          AppSpace.gapXs,
+          AppButton.ghost(key: const ValueKey('pkb.back'), label: 'pkb_back'.tr, size: AppButtonSize.sm, onPressed: k.busy ? null : k.back),
+        ],
+      ]),
+      children: [
+        switch (k.step) {
+          BkStep.times => PackageTimesPicker(offer: p.offer ?? const BkOffer(), times: k.times, refused: k.refused, onChanged: k.setTimes),
+          BkStep.details => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text((k.addressRequired ? 'pkb_details_home' : 'pkb_details_hint').tr, style: AppType.meta(context)),
+              AppSpace.gapSm,
+              SeatContactFields(
+                name: k.name,
+                phone: k.phone,
+                address: k.address,
+                landmark: k.landmark,
+                notes: k.notes,
+                loadAreas: k.loadAreas ?? seatAreaLoader(null),
+                area1: k.area1,
+                area2: k.area2,
+                onArea: k.setArea,
+                showErrors: k.tried,
+                addressRequired: k.addressRequired,
+              ),
+            ]),
+          BkStep.confirm => _summary(context, k),
+        },
+        AppSpace.gapSm,
+      ],
+    );
+  }
+
+  Widget _summary(BuildContext context, PackageBookingController k) {
+    final c = context.colors;
+    final p = k.package;
+    final pk = p.package;
+    final place = bkPlaceLabel(p);
+    final address = p.offer?.placeAddress;
+    final times = k.picked.isNotEmpty ? k.picked : (p.mine?.times ?? const <BkTime>[]);
+    final q = k.coupon;
+    final price = q == null ? packagePriceLabel(pk.finalPrice, pk.currency) : packagePriceLabel(q.priceAfter, pk.currency);
+    final rows = <(IconData, String, String)>[
+      (Icons.inventory_2_outlined, 'pkb_sum_package'.tr, pk.title),
+      if (bkTypeLabel(p) case final t?) (Icons.person_outline_rounded, 'pkb_sum_type'.tr, t),
+      if (place != null) (Icons.place_outlined, 'pkb_sum_place'.tr, [place, ?address ?? p.offer?.area].join(' · ')),
+      if (times.isNotEmpty) (Icons.schedule_rounded, 'pkb_sum_times'.tr, [for (final t in [...times]..sort((a, b) => a.order.compareTo(b.order))) t.label].join('، ')),
+      if (!pk.isRecorded) (Icons.event_repeat_rounded, 'pkb_sum_sessions'.tr, '${sessionsText(pk.sessionsCount)} × ${minutesText(pk.sessionMinutes)}'),
+      (Icons.payments_outlined, 'pkb_sum_price'.tr, price),
+    ];
+    return Column(key: const ValueKey('pkb.summary'), crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (final (icon, label, value) in rows) ...[
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: AppIconSize.sm, color: c.textMedium),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: '$label: ', style: AppType.meta(context)),
+              TextSpan(text: value, style: AppType.body(context).copyWith(color: c.textDark)),
+            ])),
+          ),
+        ]),
+        AppSpace.gapXs,
+      ],
+      if (place != null && address == null && (p.offer?.place == 'center')) ...[
+        Text('pkb_address_after'.tr, style: AppType.meta(context)),
+        AppSpace.gapXs,
+      ],
+      AppSpace.gapXs,
+      Text(k.primaryIsRequest ? 'pkb_request_note'.tr : (pk.isFree ? 'pkb_free_note'.tr : 'pkb_pay_note'.tr), style: AppType.meta(context)),
+      if (k.showsCoupon) ...[
+        AppSpace.gapSm,
+        coupon ?? CouponField(key: const ValueKey('pkb.coupon'), target: CouponTarget.package, targetId: pk.id, onChanged: k.setCoupon),
+      ],
+    ]);
+  }
+}

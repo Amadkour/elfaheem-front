@@ -6,6 +6,10 @@
 //
 // D-2920 pending → payment: while a card says «قيد الانتظار» the section watches `package_request_updated` (EventOrPoll,
 // a slow poll only as the fallback); the moment the teacher accepts, the package page opens on the payment by itself.
+//
+// D-2955: the list is read with each package's `offer` (BkPackagesApi), so a card says who it is for (انفرادي /
+// جماعي), where (في المركز / في بيتك / بالاتفاق) and how the times go, and the course page learns the cheapest open
+// price (`onLoaded`) for its header. A course sold by package with nothing open says «المعلم ما فتح الحجز للحين».
 library;
 
 import 'dart:async';
@@ -20,10 +24,12 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredPackagePage;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel;
+import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart' show bkPlaceLabel, bkTimesSummary, bkTypeLabel;
+import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
-import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show UserText;
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show UserText, packageScheduleText;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -47,7 +53,7 @@ class CoursePackagesPage extends StatelessWidget {
 
   final int courseId;
   final String title;
-  final TeachersApi? api;
+  final BkPackagesApi? api;
 
   @override
   Widget build(BuildContext context) => BasePage(
@@ -66,13 +72,16 @@ class CoursePackagesPage extends StatelessWidget {
 /// The section: loads the course's packages once; draws nothing when there are none (and the course is not sold by
 /// package) or while the kill switch is off.
 class CoursePackagesSection extends StatefulWidget {
-  const CoursePackagesSection({super.key, required this.courseId, this.api, this.heading = true, this.showNote = true, this.onBook});
+  const CoursePackagesSection({super.key, required this.courseId, this.api, this.heading = true, this.showNote = true, this.onBook, this.onLoaded});
+
+  /// The list arrived (the course page's header price «من …», D-2955).
+  final ValueChanged<BkCoursePackages>? onLoaded;
 
   /// false: the page already says why booking is shut (its call to action carries the note).
   final bool showNote;
 
   final int courseId;
-  final TeachersApi? api;
+  final BkPackagesApi? api;
   final bool heading;
 
   /// Default: the package's own page (the existing booking flow).
@@ -83,8 +92,8 @@ class CoursePackagesSection extends StatefulWidget {
 }
 
 class _CoursePackagesSectionState extends State<CoursePackagesSection> {
-  late final TeachersApi _api = widget.api ?? TeachersApi();
-  CoursePackagesList? _list;
+  late final BkPackagesApi _api = widget.api ?? BkPackagesApi();
+  BkCoursePackages? _list;
   bool _loading = true;
   String? _error;
 
@@ -119,7 +128,8 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
         _list = r;
         _loading = false;
       });
-      _afterLoad(r);
+      widget.onLoaded?.call(r);
+      _afterLoad(r.list);
     } catch (e) {
       if (quiet) return;
       if (!mounted) return;
@@ -177,16 +187,19 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
       if (_loading) return const AppListSkeleton(items: 2, withAvatar: false);
       return AppCard(child: AppErrorState(message: _error, onRetry: _load));
     }
-    if (l.items.isEmpty && !l.sellsByPackage) return const SizedBox.shrink();
-    return CoursePackagesView(list: l, heading: widget.heading, showNote: widget.showNote, onBook: _book);
+    if (l.list.items.isEmpty && !l.list.sellsByPackage) return const SizedBox.shrink();
+    return CoursePackagesView(list: l.list, offers: l.byId, heading: widget.heading, showNote: widget.showNote, onBook: _book);
   }
 }
 
 /// Plain values: the list and what a tap does (the layout test's subject).
 class CoursePackagesView extends StatelessWidget {
-  const CoursePackagesView({super.key, required this.list, this.heading = true, this.showNote = true, this.onBook});
+  const CoursePackagesView({super.key, required this.list, this.heading = true, this.showNote = true, this.onBook, this.offers = const {}});
 
   final bool showNote;
+
+  /// Each package's offer and my booking's extras by package id (D-2955); a missing one draws the older card.
+  final Map<int, BkPackage> offers;
 
   final CoursePackagesList list;
   final bool heading;
@@ -210,9 +223,12 @@ class CoursePackagesView extends StatelessWidget {
     final any = items.any((p) => !closed && p.state == 'open');
     final note = closed
         ? _t('الحجز مغلق', 'Booking is closed')
-        : (!any && list.bookingState != 'open') || (!any && list.sellsByPackage)
-            ? 'pkr_none'.tr
-            : null;
+        : !any && list.sellsByPackage
+            // D-2955: a course sold by package with nothing open: the teacher has not opened booking yet
+            ? 'pkb_not_open'.tr
+            : !any && list.bookingState != 'open'
+                ? 'pkr_none'.tr
+                : null;
     return Column(
       key: const ValueKey('course.packages'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -235,7 +251,7 @@ class CoursePackagesView extends StatelessWidget {
           if (items.isNotEmpty) AppSpace.gapSm,
         ],
         for (final p in items) ...[
-          CoursePackageCard(package: p, canBook: bookable(p, closed), closed: closed, onBook: onBook == null ? null : () => onBook!(p)),
+          CoursePackageCard(package: p, booking: offers[p.id], canBook: bookable(p, closed), closed: closed, onBook: onBook == null ? null : () => onBook!(p)),
           AppSpace.gapSm,
         ],
       ],
@@ -245,7 +261,10 @@ class CoursePackagesView extends StatelessWidget {
 
 /// One package for a student.
 class CoursePackageCard extends StatelessWidget {
-  const CoursePackageCard({super.key, required this.package, this.canBook = true, this.closed = false, this.onBook});
+  const CoursePackageCard({super.key, required this.package, this.canBook = true, this.closed = false, this.onBook, this.booking});
+
+  /// The offer (type, place, times) and my booking's extras (the decline reason); null = an older server.
+  final BkPackage? booking;
 
   /// The course is closed: no booking button (a package the student already holds still opens).
   final bool closed;
@@ -260,13 +279,21 @@ class CoursePackageCard extends StatelessWidget {
     final p = package;
     final mine = p.myEnrollment?.status == 'active';
     final held = p.myEnrollment?.live ?? false;
-    final req = packageRequestState(p);
+    final bk = booking ?? BkPackage(p);
+    var req = packageRequestState(p);
+    // the offer says the teacher approves first although an older field does not (D-2938)
+    if (req == null && bk.approves && !mine && !held && p.myEnrollment?.status != 'refund_due') req = PackageRequestState.ask;
     final waiting = req == PackageRequestState.waiting;
     final full = p.state == 'full' || p.isFull;
     final left = p.seatsLeft;
+    final reason = req == PackageRequestState.declined ? bk.mine?.declineReason : null;
+    final place = bkPlaceLabel(bk);
+    final times = p.isRecorded ? null : bkTimesSummary(bk, schedule: bk.offer == null || bk.offer!.group ? packageScheduleText(p.schedule, p.sessionsCount) : null);
     final facts = [
       if (p.mode != null) packageModeLabel(p.mode!),
-      if (p.mode == 'in_person' && p.place != null) packagePlaceLabel(p.place!, forStudent: true),
+      ?bkTypeLabel(bk),
+      if (place != null) place else if (p.mode == 'in_person' && p.place != null) packagePlaceLabel(p.place!, forStudent: true),
+      ?times,
       countText(p.sessionsCount, ar1: 'حصة واحدة', ar2: 'حصتان', arFew: '${appNumber(p.sessionsCount)} حصص', arMany: '${appNumber(p.sessionsCount)} حصة', en1: '1 session', en: '${p.sessionsCount} sessions'),
       _t('${appNumber(p.sessionMinutes)} دقيقة', '${p.sessionMinutes} min'),
       if (p.durationWeeks != null) countText(p.durationWeeks!, ar1: 'أسبوع واحد', ar2: 'أسبوعان', arFew: '${appNumber(p.durationWeeks!)} أسابيع', arMany: '${appNumber(p.durationWeeks!)} أسبوعاً', en1: '1 week', en: '${p.durationWeeks} weeks'),
@@ -299,9 +326,14 @@ class CoursePackageCard extends StatelessWidget {
         if (waiting || req == PackageRequestState.declined || req == PackageRequestState.ask) ...[
           AppSpace.gapXs,
           Text(
-            waiting ? 'pkr_waiting_body'.tr : req == PackageRequestState.declined ? 'pkr_declined_title'.tr : 'pkr_ask_note'.tr,
+            waiting ? 'pkb_waiting_line'.tr : req == PackageRequestState.declined ? 'pkr_declined_title'.tr : 'pkr_ask_note'.tr,
             style: AppType.meta(context).copyWith(color: waiting ? c.textDark : c.textMedium),
           ),
+        ],
+        // D-2940: the teacher's reason, under the title
+        if (reason != null) ...[
+          AppSpace.gapXs,
+          UserText(reason, key: ValueKey('course.package.reason.${p.id}'), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.body(context).copyWith(color: c.textDark)),
         ],
         AppSpace.gapSm,
         LayoutBuilder(builder: (context, box) {
@@ -319,10 +351,12 @@ class CoursePackageCard extends StatelessWidget {
           final Widget? action = waiting
               ? AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: _t('عرض', 'View'), expand: stacked, onPressed: tap)
               : req == PackageRequestState.approved
-                  ? AppButton.primary(key: ValueKey('course.package.pay.${p.id}'), label: 'pkr_pay_now'.tr, expand: stacked, onPressed: tap)
+                  ? AppButton.primary(key: ValueKey('course.package.pay.${p.id}'), label: 'pkb_pay_now'.tr, expand: stacked, onPressed: tap)
                   : mine || held
-                      ? AppButton.secondary(
-                          key: ValueKey('course.package.open.${p.id}'), label: mine ? _t('عرض', 'View') : _t('أكمل الحجز', 'Continue'), expand: stacked, onPressed: tap)
+                      ? (mine || p.myEnrollment?.status == 'waitlisted'
+                          ? AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: _t('عرض', 'View'), expand: stacked, onPressed: tap)
+                          // a seat held for my payment: finish paying
+                          : AppButton.primary(key: ValueKey('course.package.hold.${p.id}'), label: 'pkb_continue_pay'.tr, expand: stacked, onPressed: tap))
                       : !closed && (req == PackageRequestState.ask || req == PackageRequestState.declined) && !full
                           ? AppButton.primary(
                               key: ValueKey('course.package.ask.${p.id}'),

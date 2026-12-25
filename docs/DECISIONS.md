@@ -6908,3 +6908,40 @@ lock it ON with a helper line; with `courses.seat_requests` off it is hidden and
 always sends `approval`. Server errors land on their block: 422 `bad_value {field}` on that field, 400
 `package_locked {fields}` marks each field and shows the banner, 409 `slot_in_use {slots}` puts the booked times back
 as locked chips. The seat policy page says its choice is the default of new packages.
+
+**D-2955 (the student books the teacher's real packages, in one sheet).** A course sold by package shows only its
+teacher's packages, read with their `offer` (`lib/features/teachers/booking/package_offer_read.dart`, parsed from the
+same JSON as TeacherPackage; to be swapped for the shared `teachers/offer/package_offer.dart` at integration). The card
+says who it is for (انفرادي / جماعي), where (في المركز / في بيتك / المكان بالاتفاق) and how the times go (the group's
+schedule, «تختار N من الأوقات المتاحة», «تحدد أوقاتك مع المعلم») and has ONE button by state: احجز · اطلب الحجز ·
+ادفع الآن · أكمل الدفع · عرض · قائمة الانتظار; a declined request shows the teacher's reason and «اطلب مرة ثانية». Every
+booking (except a waiting-list place and a refunded seat, which keep their flow) goes through one sheet: times (an
+individual package whose times the student picks), my details (the teacher approves first, or the classes are at home),
+confirm (package, place, times, price, the coupon box on a direct paid booking) with ONE primary button «أرسل الطلب» or
+«أكمل للدفع». The sheet sends the booking itself, so a refusal stays on screen.
+
+**D-2956 (409 time_taken never leaves the sheet).** When another student took a picked time meanwhile, the sheet reads
+the package again, marks the lost times as taken, keeps the other picks and returns to the times step with one line
+saying what happened. 429 `seat_hold_limit` closes the sheet: the package page's countdown answers it, as before.
+
+**D-2957 (my booking's details on the package page).** Under the state box: the chosen (or proposed) times, the place
+with the exact centre address only once the server sends it (accepted or holding a seat), else the area and «العنوان
+يظهر لك بعد قبول المعلم», the decline reason, and a line when a parent booked it. Cancelling stays the state box's link
+(«ألغِ الطلب» for requested / approved, the leave sheet with its no-automatic-refund warning for a held or paid seat).
+The `package_request_updated` watch is unchanged: accepted while the page is open opens the payment; declined shows the
+reason.
+
+**D-2958 (a guest's "book this package").** The guest guard saves `bookCourse` for the package's course with
+`plan: 'package:<id>'` (`PendingIntent.forPackage`), not a new intent kind: the consumer's switch in auth_provider knows
+two kinds and is exhaustive. Taking the intent remembers that package in memory; the course page opened by the resume
+asks for it once (`PendingIntent.takeResumedPackage`) and opens that package's page with the booking sheet, instead of
+the course checkout. A sign-out or a new guest session drops it with the intent.
+
+**D-2959 (the subject page of a course sold by package).** The platform's subject booking («مع مجموعة / فردي مع
+المعلم», platform prices, «شهرياً») is never loaded nor offered on a course sold by package (D-2932): BookingApi options /
+mine are not called, and the primary action comes from `subjectPrimaryAction` (unit-tested): «اختر باقة» while a package
+is open, which scrolls to the packages section drawn on the subject page itself (the packages page when the section is
+not on screen); the header price is «من» the cheapest open package; nothing open = no primary button and the section's
+one note «المعلم ما فتح الحجز إلى الآن». Courses that are not sold by package keep the old order exactly. Arabic note:
+the owner's «ادفع الحين» / «كمّل للدفع» are written «ادفع الآن» / «أكمل للدفع» because the dialect test bans الحين and
+كمّل in translation.json.

@@ -179,6 +179,9 @@ void main() {
       await pump(tester, const PackagePage(packageId: 11));
       await tester.tap(find.byKey(const ValueKey('package.join.pay')));
       await _frames(tester);
+      // D-2955: the booking sheet confirms first; the refusal closes it and the page counts down
+      await tester.tap(find.byKey(const ValueKey('pkb.next')));
+      await _frames(tester);
       expect(find.text('u6_limit_title'.tr), findsOneWidget);
       expect(find.text('u6_limit_body'.tr), findsOneWidget);
       expect(find.byKey(const ValueKey('package.join.pay')), findsNothing);
