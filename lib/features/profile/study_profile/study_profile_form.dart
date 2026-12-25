@@ -264,7 +264,7 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
         label: v.stage == 'university' || v.stage == 'graduate'
             ? t('الجامعة أو الكلية', 'University or faculty')
             : t('اسم المدرسة', 'School name'),
-        hint: t('مثال: مدرسة السعيدية الثانوية', 'e.g. Saidia Secondary School'),
+        hint: t('مثل: ثانوية الملك عبدالعزيز', 'e.g. King Abdulaziz Secondary School'),
         icon: Icons.apartment_rounded,
         required: _req('school_name'),
         maxLength: 150,
@@ -315,10 +315,10 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
         if (missing.contains('governorate')) _ErrorLine(_requiredText),
       ] else
       AppPicker<String>(
-        label: t('المحافظة', 'Governorate') + (_req('governorate') ? ' *' : ''),
+        label: t('المنطقة', 'Region') + (_req('governorate') ? ' *' : ''),
         value: v.governorate,
         icon: Icons.place_rounded,
-        hint: t('اختر المحافظة', 'Pick your governorate'),
+        hint: t('اختر منطقتك', 'Pick your region'),
         allowNone: !_req('governorate'),
         options: {for (final k in kGovernorates.keys) k: studyGovernorateLabel(k)},
         onChanged: (g) => widget.onChanged(StudyProfile(
@@ -461,7 +461,7 @@ class _StudyProfileFormState extends State<StudyProfileForm> {
               key: const ValueKey('study.more'),
               onPressed: () => setState(() => _more = true),
               style: TextButton.styleFrom(minimumSize: const Size(AppTouch.min, AppTouch.min), padding: EdgeInsets.zero),
-              child: Text(t('أضف المدرسة والمحافظة (اختياري)', 'Add school and governorate (optional)'),
+              child: Text(t('أضف المدرسة والمنطقة (اختياري)', 'Add school and region (optional)'),
                   style: AppType.label(context).copyWith(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppAreaScope.of(context).ink)),
             ),
           ),

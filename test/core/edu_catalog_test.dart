@@ -35,12 +35,12 @@ void main() {
   });
 
   test('geo labels default and parse', () {
-    expect(const EduGeoLabels().level1, 'Governorate');
+    expect(const EduGeoLabels().level1, 'Region');
     final l = EduGeoLabels.fromJson({
       '1': {'ar': 'ولاية', 'en': 'State'}
     });
     expect(l.level1, 'State');
-    expect(l.level2, 'City or district');
+    expect(l.level2, 'City');
   });
 
   test('loads once, stores a copy, then refetches without If-None-Match and keeps the stored copy offline', () async {
@@ -51,7 +51,7 @@ void main() {
           {
             'code': 'EG',
             'geo_labels': {
-              '1': {'ar': 'محافظة', 'en': 'Governorate'}
+              '1': {'ar': 'محافظة', 'en': 'Region'}
             }
           }
         ];
@@ -72,7 +72,7 @@ void main() {
     final b = await cat2.load('EG');
     expect(b!.stages.length, 3);
     expect(seen, isNull);
-    expect(b.geoLabels.level1, 'Governorate');
+    expect(b.geoLabels.level1, 'Region');
   });
 
   test('nothing stored and offline gives null; areas fail to empty', () async {

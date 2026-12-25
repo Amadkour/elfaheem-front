@@ -1005,5 +1005,44 @@
     "متوقفة على المنصة كلها": "موقوفة على المنصة كلها",
     "عند الإيقاف يطلب الرابط تسجيل الدخول أولًا": "إذا كان متوقف يطلب الرابط تسجيل الدخول أول",
     "المنصة: ${p.answerKeyLinkDays} يومًا": "المنصة: ${p.answerKeyLinkDays} يوم"
+  },
+  "lib/core/edu/edu_catalog.dart": {
+    "محافظة": "المنطقة",
+    "Governorate": "Region",
+    "مدينة أو منطقة": "المدينة",
+    "City or district": "City"
+  },
+  "lib/features/auth/additional_register_screen.dart": {
+    "EG": "SA"
+  },
+  "lib/features/teachers/teachers_parts.dart": {
+    "EG": "SA"
+  },
+  "lib/features/admin/edu/edu_levels_page.dart": {
+    "EG": "SA"
+  },
+  "lib/features/admin/admin_platform_settings_page.dart": {
+    "30.0444,31.2357,11": "24.7136,46.6753,11"
+  },
+  "lib/features/profile/study_profile/study_profile_pages.dart": {
+    "EG": "SA"
+  },
+  "lib/features/profile/study_profile/study_profile_model.dart": {
+    "المحافظة": "المنطقة",
+    "Governorate": "Region"
+  },
+  "lib/features/profile/study_profile/study_profile_form.dart": {
+    "مثال: مدرسة السعيدية الثانوية": "مثل: ثانوية الملك عبدالعزيز",
+    "e.g. Saidia Secondary School": "e.g. King Abdulaziz Secondary School",
+    "المحافظة": "المنطقة",
+    "Governorate": "Region",
+    "اختر المحافظة": "اختر منطقتك",
+    "Pick your governorate": "Pick your region",
+    "أضف المدرسة والمحافظة (اختياري)": "أضف المدرسة والمنطقة (اختياري)",
+    "Add school and governorate (optional)": "Add school and region (optional)"
+  },
+  "test/core/edu_catalog_test.dart": {
+    "Governorate": "Region",
+    "City or district": "City"
   }
 }
