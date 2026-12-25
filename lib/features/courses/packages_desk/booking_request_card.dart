@@ -28,6 +28,9 @@ AppTone pkdStatusTone(String s) => switch (s) {
       _ => AppTone.neutral,
     };
 
+/// The bookings the teacher may write to the student about (a live booking).
+const _chatStatuses = {'requested', 'approved', 'pending_payment', 'offered', 'active', 'waitlisted'};
+
 class BookingRequestCard extends StatelessWidget {
   const BookingRequestCard({
     super.key,
@@ -35,6 +38,7 @@ class BookingRequestCard extends StatelessWidget {
     this.onAccept,
     this.onDecline,
     this.onWithdraw,
+    this.onChat,
     this.busy = false,
     this.showPackage = true,
     this.courseId,
@@ -44,6 +48,9 @@ class BookingRequestCard extends StatelessWidget {
 
   final PkdBooking booking;
   final VoidCallback? onAccept, onDecline, onWithdraw;
+
+  /// «راسل الطالب» (POST …/enrollments/{eid}/chat, then the chat); null = hidden (chat off, or an older server).
+  final VoidCallback? onChat;
   final bool busy;
 
   /// The package's name in the meta line (off when the page is one package's).
@@ -102,6 +109,9 @@ class BookingRequestCard extends StatelessWidget {
           AppStatusBadge(key: ValueKey('pkd.booking.${b.enrollmentId}.status'), label: packageEnrollmentStatusLabel(b.status), tone: pkdStatusTone(b.status), dense: true),
           if (pkdGroupTypeLabel(b.groupType) case final g when g.isNotEmpty) AppStatusBadge(label: g, tone: AppTone.neutral, dense: true),
           if (pkdPlaceLabel(b.place) case final p when p.isNotEmpty) AppStatusBadge(label: p, tone: AppTone.neutral, dense: true),
+          // a one-to-one booking with no weekly times yet (the server's `needs_times`)
+          if (b.needsTimes && b.times.isEmpty)
+            AppStatusBadge(key: ValueKey('pkd.booking.${b.enrollmentId}.needs_times'), label: 'pkd_r2_needs_times'.tr, tone: AppTone.warning, dense: true),
         ]),
         if (b.times.isNotEmpty) ...[
           const SizedBox(height: AppSpace.sm),
@@ -113,6 +123,14 @@ class BookingRequestCard extends StatelessWidget {
           const SizedBox(height: AppSpace.xxs),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             for (final t in b.times) AppStatusBadge(label: t.label, tone: AppTone.brand, dense: true),
+          ]),
+        ],
+        if (b.clashes && const {'requested', 'approved'}.contains(b.status)) ...[
+          const SizedBox(height: AppSpace.sm),
+          Row(key: ValueKey('pkd.booking.${b.enrollmentId}.clash'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ExcludeSemantics(child: Icon(Icons.warning_amber_rounded, size: AppIconSize.sm, color: c.warning)),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: Text(pkdClashText(b), style: AppType.meta(context).copyWith(color: c.textDark))),
           ]),
         ],
         if (b.status == 'waitlisted' && b.queuePosition != null) ...[
@@ -146,6 +164,20 @@ class BookingRequestCard extends StatelessWidget {
         if (showContact) ...[
           const SizedBox(height: AppSpace.sm),
           SeatContactCard(contact: b.contact!, title: b.place == 'home' ? null : 'bkr_contact_card_title'.tr),
+        ],
+        // a quiet way to write to the student, next to the contact's call / copy
+        if (onChat != null && b.studentId != null && _chatStatuses.contains(b.status)) ...[
+          const SizedBox(height: AppSpace.xs),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton.ghost(
+              key: ValueKey('pkd.chat.${b.enrollmentId}'),
+              label: 'pkd_r2_chat'.tr,
+              icon: Icons.chat_bubble_outline_rounded,
+              size: AppButtonSize.sm,
+              onPressed: busy ? null : onChat,
+            ),
+          ),
         ],
         if (b.waiting && acceptBlocked != null) ...[
           const SizedBox(height: AppSpace.md),

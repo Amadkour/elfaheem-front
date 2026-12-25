@@ -7,6 +7,9 @@
 //                                                                      weekly times (D-2936; 409 time_taken, 422 times_invalid)
 //   package   GET  /api/v1/packages/{id}                              the package view: its `offer` (the free slots of a
 //                                                                      slots package) and its course (a notification tap)
+//   chat      POST /api/v1/packages/{id}/enrollments/{eid}/chat       opens (or finds) the teacher's chat with the booking's
+//                                                                      student: {peer_id?, conversation_id?}; 404 = an
+//                                                                      older server (the button hides)
 // Through ApiClient, or a [PkdTransport] in tests (the calls and their paths are what the tests check).
 library;
 
@@ -42,6 +45,16 @@ class PackagesDeskApi {
     final r = await _send('/api/v1/packages/$packageId', post: false);
     final m = r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
     return (offer: PackageOffer.fromJson(m), courseId: int.tryParse('${m['course_id'] ?? ''}'));
+  }
+
+  /// The chat with the booking's student (D-2940): the person to open it with (the server's `peer_id`, else null:
+  /// the caller uses the student's id) and the conversation, when the server names one.
+  Future<({int? peerId, int? conversationId})> chat(int packageId, int enrollmentId) async {
+    final r = await _send('/api/v1/packages/$packageId/enrollments/$enrollmentId/chat', post: true, body: const <String, dynamic>{});
+    final m = r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
+    final peer = m['peer_id'] ?? m['peer'] ?? m['user_id'];
+    final conv = m['conversation_id'] ?? m['id'];
+    return (peerId: peer is num ? peer.toInt() : int.tryParse('${peer ?? ''}'), conversationId: conv is num ? conv.toInt() : int.tryParse('${conv ?? ''}'));
   }
 
   /// [accept] false = decline (from `requested`) or withdraw (from `approved`, unpaid); [reason] ≤ 300, optional.

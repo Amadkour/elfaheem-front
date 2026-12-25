@@ -202,8 +202,13 @@ class TeachersApi {
 
   Future<List<TeacherPackage>> myPackages() async => packagesFromJson(await _api.get('/api/v1/me/packages'));
 
-  Future<TeacherPackage> createPackage(PackageDraft d) async =>
-      TeacherPackage.fromJson(await _api.post('/api/v1/packages', body: d.courseId == null ? d.toJson() : d.toLinkedJson()));
+  /// [serverApproval]: leave `approval` out of a course package's body, so the server applies the teacher's policy
+  /// (the form never showed or moved the switch: the requests are switched off, or the policy could not be read).
+  Future<TeacherPackage> createPackage(PackageDraft d, {bool serverApproval = false}) async {
+    final body = d.courseId == null ? d.toJson() : d.toLinkedJson();
+    if (serverApproval && d.courseId != null && !d.approvalForced) body.remove('approval');
+    return TeacherPackage.fromJson(await _api.post('/api/v1/packages', body: body));
+  }
 
   Future<TeacherPackage> updatePackage(int id, PackageDraft d) async =>
       TeacherPackage.fromJson(await _api.put('/api/v1/packages/$id', body: d.courseId == null ? d.toJson() : d.toLinkedJson(create: false)));

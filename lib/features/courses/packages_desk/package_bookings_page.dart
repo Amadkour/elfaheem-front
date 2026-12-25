@@ -33,7 +33,11 @@ String pkdDecideErrorText(Object e) {
   final x = ApiException.from(e);
   return switch (x.code) {
     'request_closed' => 'pkd_err_request_closed'.tr,
-    'time_taken' => 'pkd_err_time_taken'.tr,
+    // the times the server names, when it does: «الموعد الأحد ٤:٠٠ م صار محجوز لطالب ثاني»
+    'time_taken' => switch (pkdTakenTimes(x.detail['taken'])) {
+        final l when l.isNotEmpty => 'pkd_r2_time_taken_at'.tr.replaceAll('{times}', l.map((t) => t.label).join('، ')),
+        _ => 'pkd_err_time_taken'.tr,
+      },
     'times_invalid' => 'pkd_times_invalid'.tr,
     'times_required' => 'pkd_times_invalid'.tr,
     'package_full' => 'pkd_err_full'.tr,
@@ -65,6 +69,30 @@ class PackageBookingsController extends ChangeNotifier {
 
   /// The bookings being answered right now.
   final Set<int> busy = {};
+
+  /// «راسل الطالب» is offered: the chat is on (kill switch `chat`) and the server has the route (a 404 hides it).
+  bool chatOn = !AppConfig.disableList.contains('chat');
+
+  /// Opens (or finds) the chat with [b]'s student; resolves to the person to open it with, null = not now.
+  Future<int?> chatWith(PkdBooking b) async {
+    if (!chatOn || !busy.add(b.enrollmentId)) return null;
+    _tell();
+    int? peer;
+    try {
+      final r = await _api.chat(b.packageId, b.enrollmentId);
+      peer = r.peerId ?? b.studentId;
+    } catch (e) {
+      final x = ApiException.from(e);
+      if (x.statusCode == 404) {
+        chatOn = false; // an older server: no such route
+      } else {
+        showAppNotice(apiErrorText(x), error: true);
+      }
+    }
+    busy.remove(b.enrollmentId);
+    _tell();
+    return peer;
+  }
   bool _disposed = false;
   int _gen = 0;
 
@@ -263,6 +291,7 @@ class PackageBookingsList extends StatelessWidget {
   /// Accept: one tap, or (an individual booking with weekly times) the sheet where the teacher confirms them.
   Future<void> _accept(BuildContext context, PkdBooking b) async {
     if (!b.confirmsTimes) {
+      if (!await _clashOk(context, b)) return;
       await controller.decide(b, accept: true);
       return;
     }
@@ -275,12 +304,26 @@ class PackageBookingsList extends StatelessWidget {
     }
     final mode = offer.timeMode ?? b.timeMode;
     if (mode != 'slots' && mode != 'agreed') {
+      if (!context.mounted || !await _clashOk(context, b)) return;
       await controller.decide(b, accept: true);
       return;
     }
     if (!context.mounted) return;
     await showBookingAcceptTimes(context,
         booking: b, timeMode: mode!, freeSlots: offer.free, onSubmit: (times) => controller.tryDecide(b, accept: true, times: times));
+  }
+
+  /// A request whose times clash with another booking: the teacher confirms before a one-tap accept.
+  Future<bool> _clashOk(BuildContext context, PkdBooking b) async {
+    if (!b.clashes) return true;
+    return await appConfirm(context, message: pkdClashText(b), confirmLabel: 'pkd_accept'.tr) == true;
+  }
+
+  Future<void> _chat(BuildContext context, PkdBooking b) async {
+    final nav = Navigator.of(context);
+    final peer = await controller.chatWith(b);
+    if (peer == null) return;
+    await nav.pushNamed('/chat', arguments: {'peer_id': peer, 'course_id': controller.courseId});
   }
 
   Future<void> _decline(BuildContext context, PkdBooking b) async {
@@ -350,6 +393,7 @@ class PackageBookingsList extends StatelessWidget {
               onAccept: () => _accept(context, b),
               onDecline: () => _decline(context, b),
               onWithdraw: () => _decline(context, b),
+              onChat: p.chatOn ? () => _chat(context, b) : null,
             ),
             const SizedBox(height: AppSpace.sm),
           ],
@@ -377,7 +421,8 @@ class PackageBookingsList extends StatelessWidget {
 /// A package notification / the «طلبات حجز» attention item opened by the teacher (D-2962): the course's bookings page,
 /// on [packageId] when the notice names one. The package's course is asked when only the package is known; no
 /// course at all → the notifications list.
-Future<void> openPackageBookingsLink(NavigatorState nav, {int? courseId, int? packageId, String status = 'open', PackagesDeskApi? api}) async {
+Future<void> openPackageBookingsLink(NavigatorState nav,
+    {int? courseId, int? packageId, String? packageTitle, String status = 'open', PackagesDeskApi? api}) async {
   final a = api ?? PackagesDeskApi();
   var cid = courseId;
   if (cid == null && packageId != null) {
@@ -392,6 +437,6 @@ Future<void> openPackageBookingsLink(NavigatorState nav, {int? courseId, int? pa
   final course = cid;
   await nav.push<void>(MaterialPageRoute(
     settings: RouteSettings(name: '/teacher/courses/$course/bookings'),
-    builder: (_) => PackageBookingsPage(courseId: course, packageId: packageId, status: status, api: a),
+    builder: (_) => PackageBookingsPage(courseId: course, packageId: packageId, packageTitle: packageTitle, status: status, api: a),
   ));
 }

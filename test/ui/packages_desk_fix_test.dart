@@ -99,7 +99,7 @@ void main() {
   setUp(() => AppConfig.lang = 'ar');
 
   group('counts (issues 2, 3)', () {
-    test('every server status is read; open = the server OPEN filter; «بانتظار الدفع» = approved + paying + offered', () {
+    test('every server status is read; open = the server OPEN filter; «قبلتهم وما دفعوا» = approved (+ accepted checkouts)', () {
       final k = PkdCounts.fromJson({
         'requested': 1, 'approved': 2, 'pending_payment': 3, 'offered': 4, 'active': 5, 'waitlisted': 6,
         'declined': 7, 'cancelled': 8, 'expired': 9, 'refund_due': 10,
@@ -111,7 +111,9 @@ void main() {
       expect(k.of('offered'), 4);
       expect(k.of('refund_due'), 10);
       expect(k.all, 55, reason: 'all = every status once');
-      expect(k.acceptedUnpaid, 2 + 3 + 4);
+      // F11 (round 2): a plain auto checkout is not an acceptance; the server names the accepted ones
+      expect(k.acceptedUnpaid, 2);
+      expect(k.paying, 3);
       expect((k + k).offered, 8);
       expect((k + k).refundDue, 20);
     });
@@ -128,10 +130,10 @@ void main() {
       expect(noKey.counts.open, 7, reason: 'no bookings_open: summed from the statuses, not the package count');
     });
 
-    test('the unpaid number opens its biggest filter', () {
+    test('the accepted-not-paid number opens the accepted requests (the checkouts when all are there)', () {
       expect(pkdUnpaidFilter(const PkdCounts()), 'approved');
-      expect(pkdUnpaidFilter(const PkdCounts(approved: 1, pendingPayment: 3)), 'pending_payment');
-      expect(pkdUnpaidFilter(const PkdCounts(approved: 1, pendingPayment: 2, offered: 5)), 'offered');
+      expect(pkdUnpaidFilter(const PkdCounts(approved: 1, pendingPayment: 3)), 'approved');
+      expect(pkdUnpaidFilter(const PkdCounts(pendingPayment: 2, acceptedPaying: 1)), 'pending_payment');
     });
 
     test('the offered filter is a filter of the page', () {

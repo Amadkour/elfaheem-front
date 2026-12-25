@@ -36522,5 +36522,19 @@
   "pkb_leave_calendar": {"en": "Its classes leave your schedule.", "ar": "وحصصها تنشال من جدولك."},
   "pkb_row_free_pkg": {"en": "A free package", "ar": "فيه باقة مجانية"},
   "pkb_row_not_open": {"en": "Booking not open yet", "ar": "الحجز ما انفتح للحين"},
-  "pkb_row_closed": {"en": "Booking is closed", "ar": "الحجز مقفل"}
+  "pkb_row_closed": {"en": "Booking is closed", "ar": "الحجز مقفل"},
+  "pko_r2_home_off": {"en": "Home visits are switched off on the platform now: choose the centre or by agreement.", "ar": "الزيارات المنزلية موقّفة في المنصة الحين، اختر المركز أو بالاتفاق."},
+  "pko_r2_feature_off": {"en": "This option is switched off on the platform now.", "ar": "هالخيار موقّف في المنصة الحين."},
+  "pko_r2_currency_locked": {"en": "Students have paid: the currency no longer changes", "ar": "فيه طلاب دفعوا، فالعملة ما تتغيّر"},
+  "pko_r2_center_from_package": {"en": "From your last package; you can change it for this package.", "ar": "من آخر باقة لك، وتقدر تغيّره لهالباقة."},
+  "pkd_r2_time_taken_at": {"en": "{times} is now held by another student: pick another time", "ar": "{times} صار محجوز لطالب ثاني، اختر موعد ثاني"},
+  "pkd_r2_clash": {"en": "These times clash with another student's booking", "ar": "هالمواعيد تتعارض مع حجز طالب ثاني"},
+  "pkd_r2_clash_times": {"en": "Clashes with another student's booking: {times}", "ar": "يتعارض مع حجز طالب ثاني: {times}"},
+  "pkd_r2_clash_row": {"en": "This time clashes with another booking", "ar": "هالموعد يتعارض مع حجز ثاني"},
+  "pkd_r2_needs_times": {"en": "No times picked", "ar": "ما اختار مواعيد"},
+  "pkd_r2_chat": {"en": "Message the student", "ar": "راسل الطالب"},
+  "pkd_r2_stat_accepted": {"en": "Accepted, not paid", "ar": "قبلتهم وما دفعوا"},
+  "pkd_r2_accepted_unpaid": {"en": "{n} accepted, not paid yet", "ar": "{n} مقبول وما دفع للحين"},
+  "pkd_r2_paying_line": {"en": "{n} paying now", "ar": "{n} يدفعون الحين"},
+  "pkd_r2_blocked_line": {"en": "{n} accepted but cannot pay now", "ar": "{n} مقبول بس ما يقدر يدفع الحين"}
 }

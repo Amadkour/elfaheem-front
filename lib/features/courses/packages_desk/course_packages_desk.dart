@@ -2,8 +2,9 @@
 // (D-2960): the course's own packages, their prices and how many students asked and paid, from ONE server
 // computation (GET /courses/{id}/packages/desk, D-2944).
 //
-//   four numbers   new requests · waiting for payment (accepted + at the checkout + offered a seat) · paid · free
-//                  seats; each opens the bookings page filtered
+//   four numbers   new requests · accepted, not paid (approved + the checkouts that came from an acceptance) · paid ·
+//                  free seats; each opens the bookings page filtered. Under them: the plain auto checkouts («يدفعون
+//                  الحين») and the accepted students who cannot pay now (`approved_blocked`), when there are any
 //   one card       per package: name, type / place / times, price, seats bar, «N طلب · M دفعوا», the waiting list,
 //                  state (the admins' pause apart from the teacher's own), the open switch and Edit (the package
 //                  form); tapping it opens that package's students
@@ -275,6 +276,17 @@ class PackagesDeskView extends StatelessWidget {
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       PkdStatStrip(totals: t, onTile: onTile),
+      if (t.counts.paying > 0 || t.counts.approvedBlocked > 0) ...[
+        const SizedBox(height: AppSpace.xs),
+        Text(
+          [
+            if (t.counts.paying > 0) 'pkd_r2_paying_line'.tr.replaceAll('{n}', appNumber(t.counts.paying)),
+            if (t.counts.approvedBlocked > 0) 'pkd_r2_blocked_line'.tr.replaceAll('{n}', appNumber(t.counts.approvedBlocked)),
+          ].join(' · '),
+          key: const ValueKey('pkd.paying_line'),
+          style: AppType.meta(context),
+        ),
+      ],
       if (t.students > 0) ...[
         const SizedBox(height: AppSpace.xs),
         Text(
@@ -316,15 +328,8 @@ class PackagesDeskView extends StatelessWidget {
   }
 }
 
-/// The filter the «بانتظار الدفع» number opens: the one of approved / pending_payment / offered with the most rows
-/// (approved when none has any).
-String pkdUnpaidFilter(PkdCounts k) {
-  var best = 'approved';
-  var n = k.approved;
-  if (k.pendingPayment > n) (best, n) = ('pending_payment', k.pendingPayment);
-  if (k.offered > n) best = 'offered';
-  return best;
-}
+/// The filter the «قبلتهم وما دفعوا» number opens: approved, or the checkouts when every acceptance is already there.
+String pkdUnpaidFilter(PkdCounts k) => k.approved == 0 && k.acceptedPaying > 0 ? 'pending_payment' : 'approved';
 
 /// The four numbers: a strip of 4 on a wide box, 2 × 2 on a phone.
 class PkdStatStrip extends StatelessWidget {
@@ -348,7 +353,7 @@ class PkdStatStrip extends StatelessWidget {
       AppStatTile(
           key: const ValueKey('pkd.stat.accepted'),
           icon: Icons.how_to_reg_outlined,
-          label: 'pkd_stat_accepted'.tr,
+          label: 'pkd_r2_stat_accepted'.tr,
           value: appNumber(k.acceptedUnpaid),
           color: c.primary,
           onTap: onTile == null ? null : () => onTile!(pkdUnpaidFilter(k))),
@@ -446,7 +451,14 @@ class PkdPackageCard extends StatelessWidget {
             const SizedBox(height: AppSpace.xs),
             Text(counts, key: ValueKey('pkd.package.${p.id}.counts'), style: AppType.meta(context).copyWith(color: c.textDark)),
             if (p.counts.acceptedUnpaid > 0)
-              Text('pkd_accepted_unpaid'.tr.replaceAll('{n}', appNumber(p.counts.acceptedUnpaid)), style: AppType.meta(context)),
+              Text('pkd_r2_accepted_unpaid'.tr.replaceAll('{n}', appNumber(p.counts.acceptedUnpaid)),
+                  key: ValueKey('pkd.package.${p.id}.accepted'), style: AppType.meta(context)),
+            if (p.counts.paying > 0)
+              Text('pkd_r2_paying_line'.tr.replaceAll('{n}', appNumber(p.counts.paying)),
+                  key: ValueKey('pkd.package.${p.id}.paying'), style: AppType.meta(context)),
+            if (p.counts.approvedBlocked > 0)
+              Text('pkd_r2_blocked_line'.tr.replaceAll('{n}', appNumber(p.counts.approvedBlocked)),
+                  key: ValueKey('pkd.package.${p.id}.blocked'), style: AppType.meta(context).copyWith(color: c.textDark)),
             if (p.counts.waitlisted > 0)
               Text(pkdWaitlistedText(p.counts.waitlisted), key: ValueKey('pkd.package.${p.id}.waitlisted'), style: AppType.meta(context)),
             if (p.timeMode == 'slots' && p.slotsFree != null) Text(pkdSlotsFreeText(p.slotsFree!), style: AppType.meta(context)),
