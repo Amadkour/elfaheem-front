@@ -512,9 +512,9 @@ String apiErrorText(ApiException e) {
     case 'program_kind_locked':
       return _t('لا يمكن التحويل من برنامج القرآن أو إليه بعد تسجيل طلاب فيه',
           'A course with students cannot change to or from a Quran program');
-    // home v2: a study subject serves at least one grade
+    // home v2: a study subject serves at least one stage (a whole stage or one of its grades)
     case 'subject_target_required':
-      return _t('اختر المرحلة والصف اللذين تخدمهما المادة الدراسية', 'Pick the stage and grade this study subject serves');
+      return _t('اختر المرحلة أو الصف الذي تخدمه المادة الدراسية', 'Pick the stage or grade this study subject serves');
     // home v2: "Add to my library"
     case 'library_item_not_found':
       return _t('هذا العنصر لم يعد متاحًا', 'This item is no longer available');

@@ -42,9 +42,10 @@ IconData _deliveryIcon(String mode) => switch (mode) {
 /// The bilingual text of the server's 422 `course_area_required`.
 String courseAreaRequiredText() => _t('اختر المحافظة أو المنطقة للدورة الحضورية', 'Pick the area for an in-person course');
 
-/// The bilingual text of the server's 422 `subject_target_required`: a study subject serves at least one grade.
+/// The bilingual text of the server's 422 `subject_target_required`: a study subject serves at least one stage
+/// (a whole stage or one of its grades).
 String courseSubjectTargetRequiredText() =>
-    _t('اختر المرحلة والصف اللذين تخدمهما المادة الدراسية', 'Pick the stage and grade this study subject serves');
+    _t('اختر المرحلة أو الصف الذي تخدمه المادة الدراسية', 'Pick the stage or grade this study subject serves');
 
 /// A 48 px pill that is selected or not.
 class _Pick extends StatelessWidget {
@@ -262,7 +263,7 @@ class _CourseSetupSectionState extends State<CourseSetupSection> {
               _TargetChip(label: t.label, onRemove: () => widget.onToggleTarget(t)),
           ]),
         ],
-        if (widget.subjectTargetMissing && !widget.targets.any((t) => t.gradeId != null))
+        if (widget.subjectTargetMissing && !widget.targets.any((t) => t.stageId > 0))
           Padding(
             key: const ValueKey('course_setup.subject_target_missing'),
             padding: const EdgeInsets.only(top: AppSpace.xs),

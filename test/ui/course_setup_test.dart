@@ -117,7 +117,7 @@ void main() {
     expect(p.setupBodyForTest()['program_kind'], 'subject');
     expect(p.subjectTargetsValid, isFalse, reason: 'a subject with no target');
     p.toggleTarget(const CourseTarget(stageId: 1));
-    expect(p.subjectTargetsValid, isFalse, reason: 'a whole stage is not a grade');
+    expect(p.subjectTargetsValid, isTrue, reason: 'a whole stage serves every grade of it');
     p.toggleTarget(const CourseTarget(stageId: 1, gradeId: 11));
     expect(p.subjectTargetsValid, isTrue);
     expect(subjectTargetsOk('course', const []), isTrue);

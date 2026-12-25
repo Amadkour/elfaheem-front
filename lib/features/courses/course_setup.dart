@@ -10,10 +10,10 @@ String _s(dynamic v) => v == null ? '' : '$v';
 /// The server's `program_kind` as one of course | subject | quran (anything else is a course).
 String courseProgramKind(dynamic v) => v == 'quran' || v == 'subject' ? '$v' : 'course';
 
-/// A study subject must serve at least one grade (a stage AND a grade): the server answers 422
-/// `subject_target_required` otherwise.
+/// A study subject must serve at least one stage: one grade of it or the whole stage (every grade); the server
+/// answers 422 `subject_target_required` otherwise.
 bool subjectTargetsOk(String programKind, List<CourseTarget> targets) =>
-    programKind != 'subject' || targets.any((t) => t.gradeId != null);
+    programKind != 'subject' || targets.any((t) => t.stageId > 0);
 
 String _pick(String ar, String en) {
   final first = AppConfig.lang == 'ar' ? ar : en;
