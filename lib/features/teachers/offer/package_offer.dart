@@ -4,8 +4,10 @@
 //
 //   PackageTime    one weekly time {day 0..6 (0 = Monday, as RecurrenceRule.weekdays), start "HH:MM"} (+ taken)
 //   PackageOffer   group_type · place · address (hidden or not) · area · time_mode · weekly_sessions · time_slots ·
-//                  slots_free · approval · tz; [PackageOffer.fromJson] falls back to the legacy top-level keys
-//                  (mode / place / arrange_with_student / max_students / needs_approval) for an older server.
+//                  slots_free · approval (+ approval_stored) · tz · locked · bookable · contact;
+//                  [PackageOffer.fromJson] falls back to the legacy top-level keys (mode / place /
+//                  arrange_with_student / max_students / needs_approval) for an older server.
+//   PackageOfferContact  how the student reaches the teacher once allowed (name, phone).
 //
 // The wall time is the platform timezone's ([tz]); it is formatted, never converted (offer_labels.dart).
 library;
@@ -42,7 +44,7 @@ String? packageClock(Object? raw) {
 
 /// One weekly time: [day] 0..6 (0 = Monday), [start] "HH:MM" in the platform's wall time.
 class PackageTime {
-  const PackageTime({required this.day, required this.start, this.taken = false, this.takenBy});
+  const PackageTime({required this.day, required this.start, this.taken = false, this.takenBy, this.requested = false});
 
   final int day;
   final String start;
@@ -52,6 +54,10 @@ class PackageTime {
 
   /// The student holding it (owner view only).
   final int? takenBy;
+
+  /// An open request asked for it (owner view; the server marks it `requested` / `requested_count`): it is not held
+  /// yet, so the teacher may remove it, but the form warns first.
+  final bool requested;
 
   /// Minutes after midnight (for sorting and the time picker).
   int get minutes {
@@ -64,7 +70,7 @@ class PackageTime {
 
   Map<String, dynamic> toJson() => {'day': day, 'start': start};
 
-  PackageTime copyWith({bool? taken}) => PackageTime(day: day, start: start, taken: taken ?? this.taken, takenBy: takenBy);
+  PackageTime copyWith({bool? taken}) => PackageTime(day: day, start: start, taken: taken ?? this.taken, takenBy: takenBy, requested: requested);
 
   /// The times of a JSON list, tolerant: bad rows are skipped, duplicates dropped, sorted by day then start.
   static List<PackageTime> listFrom(Object? raw) {
@@ -75,7 +81,8 @@ class PackageTime {
       final day = _int(e['day']);
       final start = packageClock(e['start']);
       if (day == null || day < 0 || day > 6 || start == null) continue;
-      final t = PackageTime(day: day, start: start, taken: e['taken'] == true, takenBy: _int(e['taken_by']));
+      final asked = e['requested'] == true || (_int(e['requested_count']) ?? 0) > 0 || (_int(e['requests']) ?? 0) > 0;
+      final t = PackageTime(day: day, start: start, taken: e['taken'] == true, takenBy: _int(e['taken_by']), requested: asked);
       if (out.any(t.same)) continue;
       out.add(t);
     }
@@ -110,7 +117,13 @@ class PackageOffer {
     this.timeSlots = const [],
     this.slotsFree,
     this.approval = 'auto',
+    this.approvalStored,
+    this.approvalStoredKnown = false,
     this.tz = '',
+    this.locked,
+    this.lockedFields = const [],
+    this.bookable,
+    this.contact,
   });
 
   /// [raw] is the package JSON's `offer`, or the whole package JSON (its `offer` is read, and the legacy top-level
@@ -141,8 +154,11 @@ class PackageOffer {
       place = null;
     }
     final legacyTime = groupType == null ? null : (groupType == 'group' ? 'fixed' : 'agreed');
-    final area = o['area'] is Map ? m(o['area']) : (p['area'] is Map ? m(p['area']) : const <String, dynamic>{});
-    final areaAr = _str(area['name_ar']) ?? _str(area['name']), areaEn = _str(area['name_en']);
+    // the area: a map {id, name_ar, name_en} or its name alone (a string)
+    final rawArea = o.containsKey('area') ? o['area'] : p['area'];
+    final area = rawArea is Map ? m(rawArea) : const <String, dynamic>{};
+    final areaText = rawArea is Map ? null : _str(rawArea);
+    final areaAr = _str(area['name_ar']) ?? _str(area['name']) ?? areaText, areaEn = _str(area['name_en']);
     final approval = _str(o['approval']) ?? (p['needs_approval'] == true ? 'approve' : 'auto');
     return PackageOffer(
       groupType: kPackageGroupTypes.contains(groupType) ? groupType : null,
@@ -159,7 +175,13 @@ class PackageOffer {
       timeSlots: PackageTime.listFrom(o['time_slots']),
       slotsFree: _int(o['slots_free']),
       approval: approval == 'approve' ? 'approve' : 'auto',
+      approvalStored: switch (_str(o['approval_stored'])) { 'approve' => 'approve', 'auto' => 'auto', _ => null },
+      approvalStoredKnown: o.containsKey('approval_stored'),
       tz: _str(o['tz']) ?? '',
+      locked: switch (o['locked']) { final bool b => b, final List l => l.isNotEmpty, _ => null },
+      lockedFields: [if (o['locked'] case final List l) for (final f in l) if (_str(f is Map ? f['field'] : f) case final String s) s],
+      bookable: o['bookable'] is bool ? o['bookable'] as bool : null,
+      contact: PackageOfferContact.fromJson(o['contact']),
     );
   }
 
@@ -191,6 +213,21 @@ class PackageOffer {
   /// auto | approve (the effective value: agreed times always approve).
   final String approval;
 
+  /// What the package itself stores (owner view, `approval_stored`): auto | approve, null = not set (the teacher's
+  /// policy decides). [approvalStoredKnown] = the server sent the key (an older one does not).
+  final String? approvalStored;
+  final bool approvalStoredKnown;
+
+  /// The shape is locked (any live booking, D-2941): `locked` true or the list of locked fields; null = not sent.
+  final bool? locked;
+  final List<String> lockedFields;
+
+  /// The viewer may book it now (false = no: paused, closed, full, …); null = not sent (the older reading).
+  final bool? bookable;
+
+  /// How the student reaches the teacher (an agreed place), once allowed; null = none.
+  final PackageOfferContact? contact;
+
   /// The platform timezone of the times (IANA), '' when not sent.
   final String tz;
 
@@ -203,6 +240,23 @@ class PackageOffer {
   /// Booking sends a request the teacher accepts before payment.
   bool get needsApproval => approval == 'approve' || timeMode == 'agreed';
 
+  /// The listed times an open request asked for (owner view).
+  List<PackageTime> get requestedSlots => [for (final s in timeSlots) if (s.requested) s];
+
   /// The free listed times (slots mode).
   List<PackageTime> get freeSlots => [for (final s in timeSlots) if (!s.taken) s];
+}
+
+/// How the student reaches the teacher (`offer.contact`): a name and a phone, either may be missing.
+class PackageOfferContact {
+  const PackageOfferContact({this.name, this.phone});
+
+  /// null when [raw] is not a map or carries neither.
+  static PackageOfferContact? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final c = PackageOfferContact(name: _str(raw['name']), phone: _str(raw['phone'] ?? raw['whatsapp']));
+    return c.name == null && c.phone == null ? null : c;
+  }
+
+  final String? name, phone;
 }

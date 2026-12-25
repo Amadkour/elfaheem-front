@@ -238,24 +238,36 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
 
   bool get _editing => widget.initial != null;
   int get _booked => widget.initial?.seatsTaken ?? 0;
-  bool get _locked => _booked > 0;
 
-  /// The centre location of my teacher profile (its address, else its place), the default of a new centre package.
+  /// D-2941: the server locks the shape on any live booking (a waiting request included): its `offer.locked`, else
+  /// (an older server) a taken seat.
+  bool get _locked => widget.initial?.offerLocked ?? false;
+
+  /// My centre address (GET /me/teacher/center-address: the exact address only, never the city), the default of a
+  /// new centre package; null until the answer arrives.
   String? _defaultCenter;
+
+  /// The typed address may be saved as mine (the server's `can_save`); false until the answer arrives.
+  bool _canSaveCenter = false;
 
   Future<void> _loadDefaultCenter() async {
     try {
-      final me = await _api.myProfile();
-      final v = me.inpersonAddress.trim().isNotEmpty ? me.inpersonAddress.trim() : me.inpersonPlace.trim();
-      if (mounted && v.isNotEmpty) setState(() => _defaultCenter = v);
+      final a = await _api.centerAddress();
+      if (mounted) {
+        setState(() {
+          _defaultCenter = a.address.isEmpty ? null : a.address;
+          _canSaveCenter = a.canSave && a.address.isEmpty;
+        });
+      }
     } catch (_) {}
   }
 
-  /// D-2938: a new package's approval starts on the teacher's per-mode policy (none = the form's default).
+  /// D-2938: a new package's approval starts on the modes the teacher set in his policy (an unset mode = the form's
+  /// default: approve at home / by agreement, auto otherwise).
   Future<void> _loadPolicy() async {
     if (seatRequestsOff()) return;
     try {
-      final p = await (widget.seatsApi ?? SeatsApi()).policy();
+      final p = await (widget.seatsApi ?? SeatsApi()).explicitPolicy();
       if (mounted) setState(() => _d.approvalPolicy = p);
     } catch (_) {}
   }
@@ -444,6 +456,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
                   recurrenceSlot: widget.recurrenceSlot,
                   areas: TeacherAreas.platform,
                   defaultCenter: _defaultCenter,
+                  canSaveCenter: _canSaveCenter,
                   onSave: _save,
                 ),
         ),
@@ -477,12 +490,17 @@ class PackageWizardForm extends StatefulWidget {
     this.areas,
     this.moreOpen = false,
     this.defaultCenter,
+    this.canSaveCenter = false,
     this.pickTime,
   });
 
-  /// The teacher's default centre location (their profile's): a new package held at the centre starts on it. Null or
-  /// empty = the profile has none (the form offers to save the typed one there, D-2935).
+  /// The teacher's centre address (GET /me/teacher/center-address): a new package held at the centre starts on it.
+  /// Null or empty = none.
   final String? defaultCenter;
+
+  /// The server said the typed address may be saved as his centre address (`can_save`, D-2935): only then is the
+  /// switch shown.
+  final bool canSaveCenter;
 
   /// Picks a listed time (tests); null = the platform time picker.
   final PackageTimePicker? pickTime;
@@ -766,7 +784,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       onChanged: (v) => _set(() => _d.location = v),
       area: widget.areas == null ? null : _areaField(),
       fromProfile: profile.isNotEmpty && _location.text.trim() == profile,
-      canSave: profile.isEmpty,
+      canSave: widget.canSaveCenter && profile.isEmpty,
       save: _d.saveCenterAddress,
       onSave: (v) => _set(() => _d.saveCenterAddress = v),
       onMap: _openMap,
@@ -827,6 +845,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           weekly: weekly,
           error: _all['time_slots'],
           pickTime: widget.pickTime,
+          confirmRemove: (t) => appConfirm(context, message: 'pko_slot_requested_confirm'.tr.replaceAll('{t}', packageTimeText(t)), danger: true, confirmLabel: 'pko_remove_time'.tr),
           onChanged: (l) => _set(() => _d.timeSlots
             ..clear()
             ..addAll(l)),
@@ -835,11 +854,11 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     ]);
   }
 
-  /// «أوافق على كل طالب قبل الدفع» (D-2938): locked on when the student proposes the times; hidden when the
-  /// requests are switched off (kill switch `courses.seat_requests`) and nothing forces it.
+  /// «أوافق على كل طالب قبل الدفع» (D-2938): locked on when the student proposes the times; hidden for a recorded
+  /// package and when the requests are switched off (kill switch `courses.seat_requests`) and nothing forces it.
   Widget _approvalSwitch(BuildContext context) {
     final forced = _d.approvalForced;
-    if (!forced && seatRequestsOff()) return const SizedBox.shrink();
+    if (!_d.approvalShown) return const SizedBox.shrink();
     final on = _d.effectiveApproval == 'approve';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       AppSwitchTile(
@@ -848,7 +867,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         title: 'pko_approval'.tr,
         subtitle: forced ? 'pko_approval_forced'.tr : (on ? 'pko_approval_on' : 'pko_approval_off').tr,
         value: on,
-        onChanged: forced ? null : (v) => _set(() => _d.approval = v ? 'approve' : 'auto'),
+        onChanged: forced ? null : (v) => _set(() => _d.setApproval(v)),
       ),
       _err(context, 'approval'),
     ]);
@@ -1139,7 +1158,8 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         helper: _all['discount_percent'],
         onChanged: (v) => _set(() => _d.discountPercent = (v ?? 0).toInt()),
       ),
-      if (_d.mode != 'recorded') ...[
+      // D-2937: a one-to-one package has no waiting list (its seats and times say when it is full)
+      if (_d.mode != 'recorded' && !_d.isIndividual) ...[
         const SizedBox(height: AppSpace.sm),
         TeaGrid(min: 170, columns: 2, children: [
           for (final o in const ['none', 'waitlist'])

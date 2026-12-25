@@ -1,6 +1,9 @@
 // The package offer (D-2930 family, D-2950 .. D-2954): the shared model read from `offer` (and from the legacy keys
 // of an older server), the body each combination sends, the edit restoring every field, the locked package, and no
 // overflow for the form in its six states and the slots editor.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -9,10 +12,13 @@ import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart'
 import 'package:flutter_education_app/features/teachers/offer/offer_place_fields.dart';
 import 'package:flutter_education_app/features/teachers/offer/offer_times_editor.dart';
 import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatsApi;
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
+import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/fake_api.dart';
 import 'layout_harness.dart';
 import 'teachers_models_test.dart' show packageJson;
 
@@ -207,7 +213,7 @@ void main() {
       expect(b.containsKey('max_students'), isFalse);
     });
 
-    test('the approval: the teacher\'s policy, then the place; the requests switched off', () {
+    test('the approval: the teacher\'s policy, then the place; the requests switched off only hide the switch', () {
       final d = _draft(mode: 'live', groupType: 'group');
       expect(d.effectiveApproval, 'auto');
       d.approvalPolicy = const {'online': 'approve'};
@@ -215,13 +221,223 @@ void main() {
       d.approval = 'auto';
       expect(d.effectiveApproval, 'auto', reason: 'the teacher\'s own choice wins');
       AppConfig.setDisableList(const ['courses.seat_requests']);
-      expect(_draft(mode: 'in_person', groupType: 'group', place: 'agreed').effectiveApproval, 'auto');
-      expect(_draft(mode: 'in_person', groupType: 'individual', place: 'home', timeMode: 'agreed').effectiveApproval, 'approve', reason: 'agreed times always approve');
+      final agreedPlace = _draft(mode: 'in_person', groupType: 'group', place: 'agreed');
+      expect((agreedPlace.effectiveApproval, agreedPlace.approvalShown), ('approve', false), reason: 'F1-1: the kill switch hides the switch, the value is kept');
+      final agreedTimes = _draft(mode: 'in_person', groupType: 'individual', place: 'home', timeMode: 'agreed');
+      expect((agreedTimes.effectiveApproval, agreedTimes.approvalShown), ('approve', true), reason: 'agreed times always approve');
     });
 
     test('the centre needs its address; one-to-one needs 1..7 a week', () {
       expect(packageFormErrors(_draft(mode: 'in_person', groupType: 'group', place: 'center')..location = '').keys, ['location']);
       expect(packageFormErrors(_draft(mode: 'live', groupType: 'individual', weekly: 9)).keys, ['weekly_sessions']);
+    });
+  });
+
+  group('F1 round 1', () {
+    test('1: an edit sends the stored approval untouched unless the switch moved', () {
+      AppConfig.setDisableList(const ['courses.seat_requests']);
+      // the owner's view: effective approve (home), stored null (the policy decides)
+      final p = TeacherPackage.fromJson(_linked(place: 'home', offer: {
+        'group_type': 'individual', 'place': 'home', 'time_mode': 'slots', 'weekly_sessions': 1,
+        'time_slots': [{'day': 1, 'start': '16:00'}], 'approval': 'approve', 'approval_stored': null,
+      }));
+      final d = PackageDraft.of(p)..title = 'اسم جديد';
+      final b = d.toLinkedJson(create: false);
+      expect((b.containsKey('approval'), b['approval']), (true, null), reason: 'the stored null goes back, never "auto"');
+      final stored = PackageDraft.of(TeacherPackage.fromJson(_linked(mode: 'live', place: null, offer: {
+        'group_type': 'group', 'time_mode': 'fixed', 'approval': 'approve', 'approval_stored': 'approve',
+      })));
+      expect(stored.toLinkedJson(create: false)['approval'], 'approve');
+      // an older server (no approval_stored): the key is left out, the server keeps its value
+      final old = PackageDraft.of(TeacherPackage.fromJson(_linked(mode: 'live', place: null, offer: {'group_type': 'group', 'time_mode': 'fixed', 'approval': 'approve'})));
+      expect(old.toLinkedJson(create: false).containsKey('approval'), isFalse);
+      // the teacher moved the switch: his choice is sent
+      old.setApproval(false);
+      expect(old.toLinkedJson(create: false)['approval'], 'auto');
+      // a new package sends its effective value
+      expect(_draft(mode: 'live', groupType: 'group').toLinkedJson()['approval'], 'auto');
+    });
+
+    test('2: only the modes the teacher set are his policy', () {
+      final all = {'policy': {'online': 'approve', 'in_person': 'approve', 'home': 'approve'}};
+      expect(SeatsApi.explicitPolicyOf({...all, 'explicit': ['home']}), {'home': 'approve'});
+      expect(SeatsApi.explicitPolicyOf({...all, 'explicit': <String>[]}), isEmpty);
+      // an older server sends no list: only its "auto" answers are sure to be set
+      expect(SeatsApi.explicitPolicyOf({'policy': {'online': 'auto', 'in_person': 'approve', 'home': 'approve'}}), {'online': 'auto'});
+      // no policy: the D-2938 default (auto online and at the centre, approve at home)
+      final live = _draft(mode: 'live', groupType: 'group')..approvalPolicy = SeatsApi.explicitPolicyOf({...all, 'explicit': <String>[]});
+      expect(live.effectiveApproval, 'auto');
+      final home = _draft(mode: 'in_person', groupType: 'individual', place: 'home', timeMode: 'slots', weekly: 1)..approvalPolicy = const {};
+      expect(home.effectiveApproval, 'approve');
+    });
+
+    testWidgets('3: a recorded package has no approval switch and sends auto', (tester) async {
+      final d = _draft(mode: 'recorded')..approval = 'approve';
+      expect((d.approvalShown, d.toLinkedJson()['approval']), (false, 'auto'));
+      await tester.pumpWidget(layoutHost(PackageWizardForm(draft: d, course: _course, recurrenceSlot: packageRecurrencePlaceholder, onSave: () {})));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('package.approval')), findsNothing);
+      final live = _draft(mode: 'live', groupType: 'group');
+      await tester.pumpWidget(layoutHost(PackageWizardForm(draft: live, course: _course, recurrenceSlot: packageRecurrencePlaceholder, onSave: () {})));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('package.approval'), skipOffstage: false), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('4: the save-as-my-centre switch shows only when the server allows it', (tester) async {
+      expect(TeacherCenterAddress.fromJson({'address': ' حي الملقا ', 'source': 'profile', 'can_save': false}).address, 'حي الملقا');
+      for (final can in [false, true]) {
+        final d = _draft(mode: 'in_person', groupType: 'group', place: 'center')..location = '';
+        await tester.pumpWidget(layoutHost(PackageWizardForm(draft: d, course: _course, canSaveCenter: can, recurrenceSlot: packageRecurrencePlaceholder, onSave: () {})));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('package.save_center'), skipOffstage: false), can ? findsOneWidget : findsNothing, reason: 'can_save $can');
+      }
+      // the centre address prefills a new package; a city is never one (the server answers the address only)
+      final d = _draft(mode: 'in_person', groupType: 'group', place: 'center')..location = '';
+      await tester.pumpWidget(layoutHost(PackageWizardForm(draft: d, course: _course, defaultCenter: 'حي الملقا، شارع أنس', recurrenceSlot: packageRecurrencePlaceholder, onSave: () {})));
+      await tester.pump();
+      expect(d.location, 'حي الملقا، شارع أنس');
+      expect(find.byKey(const ValueKey('package.save_center'), skipOffstage: false), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    test('4: an older server: the profile\'s exact address only, saving only with a card', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      mockRequestPlugins();
+      for (final (profile, want) in [
+        (FakeResponse(200, {'status': 'approved', 'inperson_place': 'الرياض', 'inperson_address': ''}), ('', true)),
+        (FakeResponse(200, {'status': 'approved', 'inperson_place': 'الرياض', 'inperson_address': 'حي الملقا'}), ('حي الملقا', false)),
+        (const FakeResponse(404, {'detail': {'code': 'no_profile'}}), ('', false)),
+      ]) {
+        final api = FakeApi({'GET /api/v1/me/teacher-profile': (_) => profile}, latency: Duration.zero)..install();
+        try {
+          final a = await TeachersApi().centerAddress();
+          expect((a.address, a.canSave), want);
+        } finally {
+          api.uninstall();
+        }
+      }
+      final api = FakeApi({'GET /api/v1/me/teacher/center-address': (_) => {'address': 'حي النرجس', 'source': 'profile', 'can_save': false}}, latency: Duration.zero)
+        ..install();
+      try {
+        final a = await TeachersApi().centerAddress();
+        expect((a.address, a.source, a.canSave), ('حي النرجس', 'profile', false));
+        expect(api.calls.map((c) => c.path), ['/api/v1/me/teacher/center-address']);
+      } finally {
+        api.uninstall();
+      }
+    });
+
+    test('5: the lock follows the server\'s offer.locked', () {
+      expect(TeacherPackage.fromJson(_linked(seatsTaken: 0, offer: {'group_type': 'group', 'locked': true})).offerLocked, isTrue,
+          reason: 'a waiting request locks it too');
+      final listed = TeacherPackage.fromJson(_linked(seatsTaken: 0, offer: {'group_type': 'group', 'locked': ['mode', 'place']}));
+      expect(listed.offerLocked, isTrue);
+      expect(listed.offer.lockedFields, ['mode', 'place']);
+      expect(TeacherPackage.fromJson(_linked(seatsTaken: 2, offer: {'group_type': 'group', 'locked': false})).offerLocked, isFalse);
+      // an older server: a taken seat
+      expect(TeacherPackage.fromJson(_linked(seatsTaken: 2)).offerLocked, isTrue);
+      expect(TeacherPackage.fromJson(_linked(seatsTaken: 0)).offerLocked, isFalse);
+    });
+
+    testWidgets('6: a one-to-one package offers no waiting list; a requested time warns before it goes', (tester) async {
+      final d = _draft(mode: 'in_person', groupType: 'individual', place: 'center', timeMode: 'slots', weekly: 1,
+          slots: PackageTime.listFrom([{'day': 0, 'start': '17:00', 'requested': true}, {'day': 2, 'start': '18:00'}]))
+        ..overbook = 'waitlist';
+      expect(d.toLinkedJson()['overbook'], 'none');
+      expect(d.timeSlots.first.requested, isTrue);
+      expect(PackageTime.listFrom([{'day': 1, 'start': '10:00', 'requested_count': 2}]).single.requested, isTrue);
+      var answer = false;
+      final asked = <PackageTime>[];
+      tester.view.physicalSize = const Size(1400, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(layoutHost(StatefulBuilder(
+        builder: (context, setState) => SingleChildScrollView(
+          child: PackageSlotsEditor(
+            slots: d.timeSlots,
+            weekly: 1,
+            confirmRemove: (t) async {
+              asked.add(t);
+              return answer;
+            },
+            onChanged: (l) => setState(() => d.timeSlots
+              ..clear()
+              ..addAll(l)),
+          ),
+        ),
+      )));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('package.slot.0.17:00.requested')), findsOneWidget);
+      expect(find.byKey(const ValueKey('package.slots.requested')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('package.slot.0.17:00.remove')));
+      await tester.pump();
+      expect((asked.length, d.timeSlots.length), (1, 2), reason: 'kept when the teacher says no');
+      answer = true;
+      await tester.tap(find.byKey(const ValueKey('package.slot.0.17:00.remove')));
+      await tester.pump();
+      expect(d.timeSlots.map((t) => t.day), [2]);
+      // a time nobody asked for goes without a question
+      await tester.tap(find.byKey(const ValueKey('package.slot.2.18:00.remove')));
+      await tester.pump();
+      expect(asked.length, 2);
+      expect(d.timeSlots, isEmpty);
+      // the form: no waiting list choice for one-to-one, still there for a group
+      for (final (draft, shown) in [(d, false), (_draft(mode: 'in_person', groupType: 'group', place: 'center'), true)]) {
+        await tester.pumpWidget(layoutHost(PackageWizardForm(draft: draft, course: _course, moreOpen: true, recurrenceSlot: packageRecurrencePlaceholder, onSave: () {})));
+        await tester.pump();
+        expect(find.byKey(const ValueKey('package.overbook.waitlist'), skipOffstage: false), shown ? findsOneWidget : findsNothing);
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    test('7: the join state honours a closed course, bookable and an ended booking; the new view fields', () {
+      TeacherPackage pk({Map<String, dynamic>? mine, bool courseClosed = false, Map<String, dynamic>? offer, Object? ended, String status = 'published'}) =>
+          TeacherPackage.fromJson({
+            ..._linked(offer: offer),
+            'status': status,
+            'seats_taken': 0,
+            'my_enrollment': ?mine,
+            'course_closed': courseClosed,
+            'ended_booking': ?ended,
+          });
+      expect(packageJoinState(pk(courseClosed: true)), PackageJoinState.closed);
+      expect(packageJoinState(pk(courseClosed: true, mine: {'status': 'approved'})), PackageJoinState.pay, reason: 'an accepted request keeps Pay');
+      expect(packageJoinState(pk(courseClosed: true, mine: {'status': 'pending_payment'})), PackageJoinState.pendingPayment);
+      expect(packageJoinState(pk(courseClosed: true, mine: {'status': 'cancelled'})), PackageJoinState.closed);
+      expect(packageJoinState(pk(offer: {'group_type': 'group', 'bookable': false})), PackageJoinState.notOpen);
+      expect(packageJoinState(pk(offer: {'group_type': 'group', 'bookable': false}, mine: {'status': 'approved'})), PackageJoinState.pay);
+      expect(packageJoinState(pk(offer: {'group_type': 'group', 'bookable': true})), PackageJoinState.pay);
+      expect(packageJoinState(pk(status: 'closed', ended: {'status': 'cancelled', 'ended_at': '2026-12-20T10:00:00'})), PackageJoinState.ended);
+      expect(packageJoinActionable(PackageJoinState.ended), isFalse);
+      // an ended booking on a package still open: the student may book again
+      expect(packageJoinState(pk(ended: true)), PackageJoinState.pay);
+      final p = TeacherPackage.fromJson({
+        ..._linked(offer: {'group_type': 'group', 'contact': {'name': 'أ. خالد', 'phone': '0500000000'}, 'approval_stored': 'auto', 'area': 'حي الملقا'}),
+        'paused_by_admin': true,
+        'my_enrollment': {
+          'status': 'approved', 'pay_by': '2026-12-28T10:00:00', 'price_due': 250, 'times_changed': true,
+          'ended_booking': {'status': 'expired'},
+        },
+      });
+      final m = p.myEnrollment!;
+      expect((m.payBy!.isUtc, m.priceDue, m.timesChanged, m.endedBooking!.status), (true, 250.0, true, 'expired'));
+      expect((p.pausedByAdmin, p.endedBooking!.status, p.offer.contact!.phone, p.offer.approvalStored, p.offer.areaName), (true, 'expired', '0500000000', 'auto', 'حي الملقا'));
+      expect(PackageOffer.fromJson({'area': {'id': 4, 'name_ar': 'جدة'}}).areaId, 4);
+    });
+
+    test('8: the words', () {
+      final app = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
+      final alf = jsonDecode(File('sync/translation_alfaheem.json').readAsStringSync()) as Map<String, dynamic>;
+      expect((app['pko_time_agreed_sub'] as Map)['ar'], contains('تأكّدها'));
+      expect((alf['pko_time_agreed_sub'] as Map)['ar'], contains('تأكّدها'));
+      expect((app['pko_place_agreed_student'] as Map)['ar'], 'المكان بالاتفاق مع المعلم');
+      for (final k in ['pko_place_agreed_student', 'pko_booking_ended', 'pko_time_requested', 'pko_slot_requested_confirm', 'pko_slots_requested_note']) {
+        expect(((app[k] as Map)['en'] as String).isNotEmpty && ((alf[k] as Map)['base_ar'] as String).isNotEmpty, isTrue, reason: k);
+      }
+      expect(packagePlaceLabelV2('agreed', forStudent: true), 'pko_place_agreed_student'.tr);
+      expect(packagePlaceLabelV2('agreed'), 'pko_place_agreed_short'.tr);
+      expect(packageOfferChips(const PackageOffer(groupType: 'group', place: 'agreed'), forStudent: true), contains('pko_place_agreed_student'.tr));
     });
   });
 
@@ -234,7 +450,9 @@ void main() {
     expect((d.groupType, d.place, d.location, d.timeMode, d.weeklySessions, d.approval, d.timeSlots.length, d.timeSlots.first.taken),
         ('individual', 'center', 'حي الياسمين', 'slots', 3, 'approve', 4, true));
     final b = d.toLinkedJson(create: false);
-    expect((b['group_type'], b['time_mode'], b['weekly_sessions'], b['approval'], (b['time_slots'] as List).length), ('individual', 'slots', 3, 'approve', 4));
+    expect((b['group_type'], b['time_mode'], b['weekly_sessions'], (b['time_slots'] as List).length), ('individual', 'slots', 3, 4));
+    // D-2938 (F1-1): the approval is not re-sent untouched (this server tells no `approval_stored`)
+    expect(b.containsKey('approval'), isFalse);
     expect(b.containsKey('course_id'), isFalse);
     // an agreed place keeps its mirror
     final agreed = PackageDraft.of(TeacherPackage.fromJson(_linked(offer: {'group_type': 'group', 'place': 'agreed', 'time_mode': 'fixed', 'approval': 'auto'})));

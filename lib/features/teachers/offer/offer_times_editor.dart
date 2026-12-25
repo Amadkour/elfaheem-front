@@ -111,13 +111,17 @@ class PackageTimeModeQuestion extends StatelessWidget {
 
 /// The teacher's weekly times. [weekly] = how many each student picks.
 class PackageSlotsEditor extends StatefulWidget {
-  const PackageSlotsEditor({super.key, required this.slots, required this.weekly, required this.onChanged, this.error, this.pickTime});
+  const PackageSlotsEditor({super.key, required this.slots, required this.weekly, required this.onChanged, this.error, this.pickTime, this.confirmRemove});
 
   final List<PackageTime> slots;
   final int weekly;
   final ValueChanged<List<PackageTime>> onChanged;
   final String? error;
   final PackageTimePicker? pickTime;
+
+  /// Asked before a time an open request picked is removed (the request then has to choose again); null = removed
+  /// without asking.
+  final Future<bool> Function(PackageTime t)? confirmRemove;
 
   @override
   State<PackageSlotsEditor> createState() => _PackageSlotsEditorState();
@@ -147,8 +151,10 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
     }
   }
 
-  void _remove(PackageTime t) {
+  Future<void> _remove(PackageTime t) async {
     if (t.taken) return;
+    if (t.requested && widget.confirmRemove != null && !await widget.confirmRemove!(t)) return;
+    if (!mounted) return;
     widget.onChanged([for (final s in widget.slots) if (!s.same(t)) s]);
   }
 
@@ -156,7 +162,11 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
     final c = context.colors;
     final label = AppTime.clock(t.start);
     return Semantics(
-      label: t.taken ? '${packageTimeText(t)}. ${'pko_time_taken'.tr}' : packageTimeText(t),
+      label: t.taken
+          ? '${packageTimeText(t)}. ${'pko_time_taken'.tr}'
+          : t.requested
+              ? '${packageTimeText(t)}. ${'pko_time_requested'.tr}'
+              : packageTimeText(t),
       excludeSemantics: true,
       child: Container(
         key: ValueKey('package.slot.${t.day}.${t.start}'),
@@ -165,9 +175,16 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
         decoration: BoxDecoration(
           color: t.taken ? c.kit.well : c.inputBg,
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: c.kit.line, width: AppBorder.strong),
+          border: Border.all(color: t.requested && !t.taken ? c.primary : c.kit.line, width: AppBorder.strong),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (t.requested && !t.taken) ...[
+            Tooltip(
+              message: 'pko_time_requested'.tr,
+              child: Icon(Icons.mark_email_unread_outlined, key: ValueKey('package.slot.${t.day}.${t.start}.requested'), size: AppIconSize.sm, color: c.primary),
+            ),
+            const SizedBox(width: AppSpace.xxs),
+          ],
           Text(label, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
           if (t.taken)
             Tooltip(
@@ -223,6 +240,11 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
       ],
       const SizedBox(height: AppSpace.sm),
       Text(line, key: const ValueKey('package.slots.line'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+      if (widget.slots.any((s) => s.requested && !s.taken))
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xxs),
+          child: Text('pko_slots_requested_note'.tr, key: const ValueKey('package.slots.requested'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ),
       if (widget.error != null || (few && n > 0))
         Padding(
           padding: const EdgeInsets.only(top: AppSpace.xxs),

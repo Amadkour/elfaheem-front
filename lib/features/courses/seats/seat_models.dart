@@ -338,6 +338,22 @@ class SeatsApi {
   Future<Map<String, String>> setPolicy(String mode, String value) async =>
       _policyOf(await _api.put('/api/v1/me/teacher/seat-policy', body: {'policy': {mode: value}}));
 
+  /// The modes the teacher SET himself (the default of a new package's approval, D-2938): the server's `explicit`
+  /// list names them; a mode not in it has no policy (the package form's own default applies). An older server sends
+  /// no list and answers "approve" for an unset mode, so only its "auto" values are sure to be his.
+  Future<Map<String, String>> explicitPolicy() async => explicitPolicyOf(await _api.get('/api/v1/me/teacher/seat-policy'));
+
+  static Map<String, String> explicitPolicyOf(Object? raw) {
+    final j = _map(raw);
+    final all = _policyOf(j);
+    final ex = j['explicit'];
+    if (ex is List) {
+      final set = {for (final m in ex) '$m'};
+      return {for (final e in all.entries) if (set.contains(e.key)) e.key: e.value};
+    }
+    return {for (final e in all.entries) if (e.value == 'auto') e.key: e.value};
+  }
+
   static Map<String, String> _policyOf(Object? raw) {
     final p = _map(_map(raw)['policy']);
     return {for (final m in const ['in_person', 'home', 'online']) m: p[m] == 'auto' ? 'auto' : 'approve'};

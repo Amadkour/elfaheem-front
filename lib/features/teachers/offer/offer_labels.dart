@@ -16,11 +16,12 @@ String packageTypeLabel(String? groupType) => switch (groupType) {
       _ => '',
     };
 
-/// The place in a short chip: [forStudent] words the home visit for the person booking it («في بيتك»).
+/// The place in a short chip: [forStudent] words it for the person booking it (the home visit «في بيتك», an agreed
+/// place «المكان بالاتفاق مع المعلم»); the teacher's own reading is «المكان بالاتفاق».
 String packagePlaceLabelV2(String? place, {bool forStudent = false}) => switch (place) {
       'center' => 'pko_place_center'.tr,
       'home' => (forStudent ? 'pko_place_home_you' : 'pko_place_home').tr,
-      'agreed' => 'pko_place_agreed_short'.tr,
+      'agreed' => (forStudent ? 'pko_place_agreed_student' : 'pko_place_agreed_short').tr,
       _ => '',
     };
 

@@ -76,6 +76,20 @@ class TeachersApi {
     }
   }
 
+  /// The centre address a new centre package starts on (D-2935): GET /me/teacher/center-address
+  /// {address, source, can_save}. An older server has no such route: the profile's exact address is read instead
+  /// (never its city), and saving is offered only to a teacher who has a card without an address.
+  Future<TeacherCenterAddress> centerAddress() async {
+    try {
+      return TeacherCenterAddress.fromJson(await _api.get('/api/v1/me/teacher/center-address'));
+    } on ApiException catch (e) {
+      if (e.statusCode != 404 && e.statusCode != 405) rethrow;
+    }
+    final me = await myProfile();
+    final addr = me.inpersonAddress.trim();
+    return TeacherCenterAddress(address: addr, source: addr.isEmpty ? null : 'profile', canSave: me.exists && addr.isEmpty);
+  }
+
   Future<TeacherProfile> saveProfile(TeacherProfileDraft d) async =>
       TeacherProfile.fromJson(await _api.put('/api/v1/me/teacher-profile', body: d.toJson()));
 

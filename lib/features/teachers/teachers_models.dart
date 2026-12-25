@@ -790,7 +790,20 @@ class PackageTeacher {
 }
 
 class PackageEnrollment {
-  const PackageEnrollment({required this.status, this.position, this.expiresAt, this.contact, this.times, this.declineReason, this.byParent = false, this.seriesId});
+  const PackageEnrollment({
+    required this.status,
+    this.position,
+    this.expiresAt,
+    this.contact,
+    this.times,
+    this.declineReason,
+    this.byParent = false,
+    this.seriesId,
+    this.payBy,
+    this.priceDue,
+    this.timesChanged = false,
+    this.endedBooking,
+  });
 
   static PackageEnrollment? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -806,8 +819,24 @@ class PackageEnrollment {
       declineReason: _strOrNull(j['decline_reason']),
       byParent: j['by_parent'] == true,
       seriesId: _intOrNull(j['series_id']),
+      payBy: teachersParseUtc(j['pay_by']),
+      priceDue: j['price_due'] == null ? null : _dbl(j['price_due']),
+      timesChanged: j['times_changed'] == true,
+      endedBooking: PackageEndedBooking.fromJson(j['ended_booking']),
     );
   }
+
+  /// An approved request: pay before this (the 72 h expiry, D-2939); null = not sent.
+  final DateTime? payBy;
+
+  /// What the student pays now (the price at payment time, D-2941); null = not sent (the package's price).
+  final double? priceDue;
+
+  /// The teacher confirmed other times than the ones asked for.
+  final bool timesChanged;
+
+  /// My last booking that ended (cancelled / expired / the package closed); null = none.
+  final PackageEndedBooking? endedBooking;
 
   /// D-2936: the weekly times this booking holds (individual packages; null = none chosen), the teacher's reason for
   /// a decline, booked by a linked parent, and the student's own calendar series once paid.
@@ -829,6 +858,44 @@ class PackageEnrollment {
 
   /// The seat is mine or held for me (expired / cancelled are not: the student may join again).
   bool get live => const {'pending_payment', 'active', 'waitlisted', 'offered'}.contains(status);
+}
+
+/// The teacher's centre address for a new package (GET /me/teacher/center-address, D-2935): [address] ('' = none),
+/// where it came from ([source]: profile | package | …), and whether a typed one may be saved as his ([canSave]:
+/// he has a teacher card and it has no address; the server ignores `save_center_address` otherwise).
+class TeacherCenterAddress {
+  const TeacherCenterAddress({this.address = '', this.source, this.canSave = false});
+
+  factory TeacherCenterAddress.fromJson(Object? raw) {
+    final j = _map(raw);
+    return TeacherCenterAddress(address: _str(j['address']).trim(), source: _strOrNull(j['source']), canSave: j['can_save'] == true);
+  }
+
+  final String address;
+  final String? source;
+  final bool canSave;
+}
+
+/// A booking of mine that ended (`ended_booking`): a map {status, ended_at, reason} or just `true`.
+class PackageEndedBooking {
+  const PackageEndedBooking({this.status, this.at, this.reason});
+
+  static PackageEndedBooking? fromJson(Object? raw) {
+    if (raw == true) return const PackageEndedBooking();
+    if (raw is String && raw.trim().isNotEmpty) return PackageEndedBooking(status: raw.trim());
+    if (raw is! Map) return null;
+    final j = Map<String, dynamic>.from(raw);
+    return PackageEndedBooking(
+      status: _strOrNull(j['status']),
+      at: teachersParseUtc(j['ended_at'] ?? j['at'] ?? j['updated_at']),
+      reason: _strOrNull(j['reason']),
+    );
+  }
+
+  /// cancelled | expired | closed | … (null = not said).
+  final String? status;
+  final DateTime? at;
+  final String? reason;
 }
 
 /// The course a package belongs to, as the package view carries it.
@@ -913,6 +980,8 @@ class TeacherPackage {
     this.courseClosed = false,
     this.deletable = false,
     this.offer = const PackageOffer(),
+    this.pausedByAdmin = false,
+    this.endedBooking,
   })  : _state = state,
         _isOpen = isOpen,
         _approved = approved,
@@ -977,8 +1046,19 @@ class TeacherPackage {
       courseClosed: j['course_closed'] == true,
       deletable: j['deletable'] == true,
       offer: PackageOffer.fromJson(j['offer'], package: j),
+      pausedByAdmin: j['paused_by_admin'] == true || _map(j['offer'])['paused_by_admin'] == true,
+      endedBooking: PackageEndedBooking.fromJson(j['ended_booking']) ?? PackageEndedBooking.fromJson(_map(j['my_enrollment'])['ended_booking']),
     );
   }
+
+  /// The super admin paused it (D-2930 post-moderation): the teacher cannot reopen it himself.
+  final bool pausedByAdmin;
+
+  /// My last booking of it that ended (the view's `ended_booking`, top level or in `my_enrollment`); null = none.
+  final PackageEndedBooking? endedBooking;
+
+  /// The shape is locked (D-2941): the server's `offer.locked`, else (an older server) a seat is taken.
+  bool get offerLocked => offer.locked ?? seatsTaken > 0;
 
   /// D-2930: what the package offers (type, place, times, approval), the same view for every reader.
   final PackageOffer offer;
@@ -1214,6 +1294,9 @@ enum PackageJoinState {
 
   /// its teacher or an admin looks at a package that is not approved yet
   underReview,
+
+  /// my booking ended and the package takes no new one (`ended_booking`)
+  ended,
 }
 
 PackageJoinState packageJoinState(TeacherPackage p) {
@@ -1230,8 +1313,15 @@ PackageJoinState packageJoinState(TeacherPackage p) {
   if (p.myEnrollment?.status == 'refund_due') {
     return p.status == 'published' && !p.isClosedFull ? PackageJoinState.refundSeatFree : PackageJoinState.refundDue;
   }
-  // expired / cancelled / none: the student may join again
-  if (p.status == 'closed') return PackageJoinState.closed;
+  // an accepted request keeps its payment whatever happened to booking since (D-2939: it holds the place)
+  final approved = p.myEnrollment?.status == 'approved';
+  // expired / cancelled / none: the student may join again, unless booking is shut
+  final shut = p.status == 'closed' || (p.courseClosed && !approved);
+  if (shut || (p.offer.bookable == false && !approved && p.status == 'published' && !p.isClosedFull)) {
+    if (p.endedBooking != null) return PackageJoinState.ended;
+    if (shut) return PackageJoinState.closed;
+    return PackageJoinState.notOpen;
+  }
   if (p.reviewStatus == 'pending' && !p.approved) return PackageJoinState.underReview;
   if (p.status != 'published') return PackageJoinState.notOpen;
   if (p.isClosedFull) return p.overbook == 'waitlist' ? PackageJoinState.joinWaitlist : PackageJoinState.full;
@@ -1257,6 +1347,7 @@ String packageJoinLabel(PackageJoinState s, {int? position}) => switch (s) {
       PackageJoinState.refundDue => 'u6_refund_chip'.tr,
       PackageJoinState.refundSeatFree => 'u6_refund_take'.tr,
       PackageJoinState.underReview => 'u6_review_chip'.tr,
+      PackageJoinState.ended => 'pko_booking_ended'.tr,
     };
 
 /// True when the state is a button the student can press (pending payment = "Pay now").
@@ -1712,6 +1803,10 @@ class PackageDraft {
   /// The offer's fields (D-2930): type, place (agreed included), time mode, weekly number, times, approval, the
   /// centre address. A recorded package has none.
   void _takeOffer(PackageOffer o, TeacherPackage p) {
+    editing = true;
+    // D-2938: what the package stores goes back untouched unless the teacher moves the switch
+    storedApproval = o.approvalStoredKnown ? o.approvalStored : o.approval;
+    sendStoredAsIs = o.approvalStoredKnown;
     if (p.isRecorded) return;
     groupType = o.groupType;
     if (p.mode == 'in_person' && o.place != null) place = o.place;
@@ -1773,6 +1868,21 @@ class PackageDraft {
   String? approval;
   bool saveCenterAddress;
 
+  /// An edit of a saved package ([PackageDraft.of]): its stored approval ([storedApproval], null = not set: the
+  /// teacher's policy decides) is sent back as it is until the teacher moves the switch ([approvalTouched]).
+  /// [sendStoredAsIs] = the server told the stored value (`offer.approval_stored`); otherwise the key is left out of
+  /// the PUT and the server keeps what it has.
+  bool editing = false;
+  String? storedApproval;
+  bool sendStoredAsIs = false;
+  bool approvalTouched = false;
+
+  /// The teacher moved the approval switch.
+  void setApproval(bool on) {
+    approval = on ? 'approve' : 'auto';
+    approvalTouched = true;
+  }
+
   /// The teacher's per-mode policy (GET /me/teacher/seat-policy: online | in_person | home → auto | approve), the
   /// default of a new package's approval. Never sent.
   Map<String, String> approvalPolicy = const {};
@@ -1797,12 +1907,17 @@ class PackageDraft {
   /// The policy mode of this package (the seat policy page's three cards).
   String get _policyMode => mode == 'in_person' ? (place == 'home' || place == 'agreed' ? 'home' : 'in_person') : 'online';
 
-  /// auto | approve as sent (D-2938): forced by agreed times; else the teacher's choice; else his policy for the mode;
-  /// else approve at home / by agreement and auto for the rest. With the requests switched off (kill switch
-  /// `courses.seat_requests`) only agreed times approve.
+  /// The approval switch is shown: not for a recorded package (it is booked at once), and not while the requests are
+  /// switched off (kill switch `courses.seat_requests`) unless agreed times force it.
+  bool get approvalShown => kind != null && (approvalForced || !seatRequestsOff());
+
+  /// auto | approve as shown (D-2938): a recorded package auto; forced by agreed times; else the teacher's choice
+  /// (an edit starts on the package's own value); else his policy for the mode (only the modes he set); else approve
+  /// at home / by agreement and auto for the rest. The kill switch `courses.seat_requests` only hides the switch:
+  /// the server ignores the value while it is off, and a package keeps its own for when it is on again.
   String get effectiveApproval {
+    if (kind == null) return 'auto';
     if (approvalForced) return 'approve';
-    if (seatRequestsOff()) return 'auto';
     if (approval == 'approve' || approval == 'auto') return approval!;
     final p = approvalPolicy[_policyMode];
     if (p == 'approve' || p == 'auto') return p!;
@@ -1869,7 +1984,25 @@ class PackageDraft {
     j['time_mode'] = tm;
     j['weekly_sessions'] = effectiveWeekly;
     j['time_slots'] = tm == 'slots' ? [for (final s in sortPackageTimes(timeSlots)) s.toJson()] : <Map<String, dynamic>>[];
-    j['approval'] = effectiveApproval;
+    // D-2938: an edit sends the stored approval untouched (or leaves it out) until the teacher moves the switch
+    if (kind == null) {
+      j['approval'] = 'auto';
+    } else if (approvalForced) {
+      j['approval'] = 'approve';
+    } else if (editing && !approvalTouched) {
+      if (sendStoredAsIs) {
+        j['approval'] = storedApproval;
+      } else {
+        j.remove('approval');
+      }
+    } else {
+      j['approval'] = effectiveApproval;
+    }
+    // D-2937: a one-to-one package has no waiting list (the times decide when it is full)
+    if (kind == 'individual') {
+      j['overbook'] = 'none';
+      j['overbook_limit'] = null;
+    }
     if (PackageSeatRule.usesSeats(mode)) {
       j['max_students'] = seats ?? maxStudents;
     } else {
