@@ -34,6 +34,8 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/hubs/packages_hub.dart' show packagesPhoneOff;
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/map_picker/app_map_picker.dart' show showAppMapPicker;
+import 'package:flutter_education_app/design/map_picker/maps_config.dart' show MapsConfig;
 import 'package:flutter_education_app/design/app_depth.dart' show AppExpandCard;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart' show RecurrencePicker;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule;
@@ -209,9 +211,21 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   int get _booked => widget.initial?.seatsTaken ?? 0;
   bool get _locked => _booked > 0;
 
+  /// The centre location of my teacher profile (its address, else its place), the default of a new centre package.
+  String? _defaultCenter;
+
+  Future<void> _loadDefaultCenter() async {
+    try {
+      final me = await _api.myProfile();
+      final v = me.inpersonAddress.trim().isNotEmpty ? me.inpersonAddress.trim() : me.inpersonPlace.trim();
+      if (mounted && v.isNotEmpty) setState(() => _defaultCenter = v);
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
+    if (!_editing) _loadDefaultCenter();
     _course = widget.course?.course;
     if (_course != null) {
       if (!_editing) _applyCourse(_course!);
@@ -368,6 +382,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
                   errors: _serverErrs,
                   recurrenceSlot: widget.recurrenceSlot,
                   areas: TeacherAreas.platform,
+                  defaultCenter: _defaultCenter,
                   onSave: _save,
                 ),
         ),
@@ -400,7 +415,11 @@ class PackageWizardForm extends StatefulWidget {
     this.onPickCover,
     this.areas,
     this.moreOpen = false,
+    this.defaultCenter,
   });
+
+  /// The teacher's default centre location (their profile's): a new package held at the centre starts on it.
+  final String? defaultCenter;
 
   /// Where the area picker reads from (the page gives the platform country's); null = no area field.
   final Future<TeacherAreas> Function()? areas;
@@ -479,8 +498,37 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     super.dispose();
   }
 
+  /// The default centre was put in the location once (a cleared field stays clear).
+  bool _adopted = false;
+
+  /// A new package held at the centre takes the teacher's default centre location while its own is empty.
+  void _adoptDefaultCenter() {
+    final v = widget.defaultCenter?.trim() ?? '';
+    if (_adopted || widget.package != null || v.isEmpty || !_atCenter || _location.text.trim().isNotEmpty) return;
+    _adopted = true;
+    _location.text = v;
+    _d.location = v;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _adoptDefaultCenter();
+  }
+
+  @override
+  void didUpdateWidget(covariant PackageWizardForm old) {
+    super.didUpdateWidget(old);
+    if (old.defaultCenter != widget.defaultCenter) _adoptDefaultCenter();
+  }
+
+  /// In person "by agreement with the student": no meeting place (a home visit, or the centre agreed case by case).
+  bool get _agreed => _d.place == 'home' || _d.arrangeWithStudent;
+  bool get _atCenter => _d.mode == 'in_person' && _d.place == 'center' && !_d.arrangeWithStudent;
+
   void _set(VoidCallback f) => setState(() {
         f();
+        _adoptDefaultCenter();
         if (_errs.isNotEmpty) _errs = packageFormErrors(_d, today: widget.today, locked: widget.locked, booked: widget.booked);
       });
 
@@ -566,6 +614,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     final modes = allowedPackageModes(course);
     final fixedMode = widget.locked && widget.package != null;
     final places = _d.mode == 'in_person' ? course.placesFor('in_person') : const <String>[];
+    final placeLocked = widget.locked && widget.package != null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (modes.length == 1 || fixedMode)
         TeaLabeled(
@@ -584,26 +633,89 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           ]),
           required: true,
         ),
-      if (_d.mode == 'in_person' && places.length > 1) ...[
+      // in person: at the centre (its location, the teacher's default first) or by agreement with the student (none)
+      if (_d.mode == 'in_person') ...[
         _gap(),
         TeaLabeled(
-          t('وين تلتقون؟', 'Where do you meet?'),
+          'pkg_place_q'.tr,
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             TeaGrid(min: 200, children: [
-              for (final p in places)
+              if (places.contains('center'))
                 TeaOption(
-                  key: ValueKey('package.place.$p'),
-                  title: packagePlaceLabel(p),
-                  selected: _d.place == p,
-                  onTap: widget.locked && widget.package != null ? () {} : () => _set(() => _setPlace(course, p)),
+                  key: const ValueKey('package.place.center'),
+                  title: 'ip_at_center'.tr,
+                  hint: 'pkg_place_center_sub'.tr,
+                  selected: _d.place == 'center' && !_agreed,
+                  onTap: placeLocked ? () {} : () => _set(() => _setAgreed(course, false)),
                 ),
+              TeaOption(
+                key: const ValueKey('package.place.agree'),
+                title: 'pkg_place_agree'.tr,
+                hint: 'pkg_place_agree_sub'.tr,
+                selected: _d.place != null && _agreed,
+                onTap: placeLocked ? () {} : () => _set(() => _setAgreed(course, true)),
+              ),
             ]),
             _err(context, 'place'),
           ]),
           required: true,
         ),
+        if (_atCenter) ...[_gap(), _centerFields(context)],
       ],
     ]);
+  }
+
+  /// "At the centre" (false) or "by agreement with the student" (true): the agreed case is a home visit when the course
+  /// offers one, else the centre with the place agreed with each student.
+  void _setAgreed(CourseBrief c, bool agree) {
+    final places = c.placesFor('in_person');
+    _setPlace(c, agree ? (places.contains('home') ? 'home' : places.first) : 'center');
+    _d.arrangeWithStudent = agree;
+  }
+
+  /// The centre's area and location: the location starts on the teacher's default centre, editable, with the map.
+  Widget _centerFields(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        TeaGrid(min: 220, gap: AppSpace.md, children: [
+          if (widget.areas != null)
+            TeacherAreaField(
+              key: const ValueKey('package.area'),
+              areas: widget.areas!,
+              label: 'u6_area_wz'.tr,
+              value: _d.area,
+              onChanged: (a) => _set(() => _d.area = a),
+            ),
+          ListenableBuilder(
+            listenable: MapsConfig.instance,
+            builder: (context, _) => AppField(
+              key: const ValueKey('package.location'),
+              controller: _location,
+              label: 'pkg_center_location'.tr,
+              hint: 'pkg_center_location_hint'.tr,
+              icon: Icons.place_rounded,
+              maxLength: 300,
+              suffix: MapsConfig.instance.available
+                  ? IconButton(
+                      key: const ValueKey('package.location.map'),
+                      tooltip: 'pkg_pick_on_map'.tr,
+                      constraints: const BoxConstraints(minWidth: AppTouch.min, minHeight: AppTouch.min),
+                      onPressed: _openMap,
+                      icon: Icon(Icons.map_outlined, size: AppIconSize.md, color: context.colors.primary),
+                    )
+                  : null,
+              onChanged: (v) => _set(() => _d.location = v),
+            ),
+          ),
+        ]),
+        _err(context, 'area'),
+      ]);
+
+  Future<void> _openMap() async {
+    final r = await showAppMapPicker(context, typed: _location.text);
+    if (r == null || !mounted) return;
+    _set(() {
+      _location.text = r.address;
+      _d.location = r.address;
+    });
   }
 
   void _setPlace(CourseBrief c, String p) {
@@ -910,41 +1022,6 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             TeaOption(
                 key: ValueKey('package.overbook.$o'), title: packageOverbookLabel(o), hint: packageOverbookHelp(o), selected: _d.overbook == o, onTap: () => _set(() => _d.overbook = o)),
         ]),
-      ],
-      if (_d.mode == 'in_person') ...[
-        _gap(),
-        label(t('المكان', 'Place')),
-        TeaGrid(min: 220, gap: AppSpace.md, children: [
-          if (widget.areas != null)
-            TeacherAreaField(
-              key: const ValueKey('package.area'),
-              areas: widget.areas!,
-              label: _d.place == 'home' ? 'ip_visit_area'.tr : 'u6_area_wz'.tr,
-              value: _d.area,
-              onChanged: (a) => _set(() => _d.area = a),
-            ),
-          // a home visit has no meeting address: the student gives theirs when they book
-          if (_d.place != 'home')
-          AppField(
-            key: const ValueKey('package.location'),
-            controller: _location,
-            label: 'u6_wz_address'.tr,
-            hint: t('المسجد أو المركز والحي', 'The mosque or centre and the area'),
-            icon: Icons.place_rounded,
-            maxLength: 300,
-            onChanged: (v) => _set(() => _d.location = v),
-          ),
-        ]),
-        _err(context, 'area'),
-        const SizedBox(height: AppSpace.xs),
-        AppSwitchTile(
-          key: const ValueKey('package.arrange'),
-          icon: Icons.handshake_outlined,
-          title: 'u6_wz_arrange'.tr,
-          subtitle: 'u6_wz_arrange_sub'.tr,
-          value: _d.arrangeWithStudent,
-          onChanged: (v) => _set(() => _d.arrangeWithStudent = v),
-        ),
       ],
       if (!packagesPhoneOff()) ...[
         const SizedBox(height: AppSpace.xs),

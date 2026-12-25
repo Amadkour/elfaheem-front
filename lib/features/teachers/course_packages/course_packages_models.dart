@@ -247,7 +247,12 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
   if (d.mode == null || !kPackageModes.contains(d.mode)) e['mode'] = t('اختر طريقة التدريس', 'Choose how it is taught');
   if (d.mode == 'in_person' && (d.place == null || !kPackagePlaces.contains(d.place))) e['place'] = t('اختر مكان اللقاء', 'Choose where you meet');
   // a home visit covers an area: the server checks the student's against it
-  if (d.mode == 'in_person' && d.place == 'home' && d.area == null) e['area'] = t('اختر المنطقة اللي تزورها', 'Choose the area you visit');
+  // (by agreement with the student: no area, no location)
+  if (d.mode == 'in_person' && d.place == 'home' && !d.arrangeWithStudent && d.area == null) e['area'] = t('اختر المنطقة اللي تزورها', 'Choose the area you visit');
+  // at the centre: its location or its area
+  if (d.mode == 'in_person' && d.place == 'center' && !d.arrangeWithStudent && d.location.trim().isEmpty && d.area == null) {
+    e['area'] = 'pkg_center_required'.tr;
+  }
   final title = d.title.trim();
   if (title.length < 3) e['title'] = t('اكتب اسم من 3 أحرف على الأقل', 'Write a name of at least 3 characters');
   if (title.length > 200) e['title'] = t('الاسم أطول من 200 حرف', 'The name is longer than 200 characters');
