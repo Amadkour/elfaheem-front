@@ -2632,3 +2632,7 @@
   line-height: 1.6;
   color: var(--pp-muted, var(--pp-text));
 }
+
+/* the main page's finder: the matching courses under its button (persona.ts finder) */
+.pp-find__out { display: grid; gap: 10px; }
+.pp-find__out .pp-res__empty { padding: 10px 14px; border-radius: 14px; background: var(--pp-well); }

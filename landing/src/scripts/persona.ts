@@ -6,6 +6,10 @@ import { makeApi } from './api';
 type Lv = { id: string | number; name_ar: string; name_en: string; courses?: number };
 // key: the subject's demand key (edu_subjects key, GET /options), null when the category has none
 type Subj = Lv & { key?: string | null; levels?: Lv[] };
+// a real school subject (GET /options study_subjects): one per subject, the delivery modes and stages / grades of
+// its public courses (stage_id / grade_id null = a whole stage / no target)
+type Scope = { stage_id: number | null; grade_id: number | null; modes: string[] };
+type Study = Lv & { key: string; modes?: string[]; scopes?: Scope[] };
 type Plural = { one: string; two: string; few: string; many: string; other: string };
 type Course = {
   id: number;
@@ -23,6 +27,7 @@ type Course = {
 };
 type Grade = Lv & { number?: number };
 type Stage = Lv & { grades?: Grade[]; contact_only?: boolean };
+type Opts = { subjects?: Subj[]; study_subjects?: Study[]; stages?: Stage[] };
 type Row = { id: number; title: string; title_en?: string | null; price?: number | null; currency?: string | null; teacher?: string | null };
 type Tch = { name?: string; first_name?: string; subject_ar?: string; subject_en?: string; years?: number | null; avatar_url?: string | null };
 type Review = { name: string; stars: number; text: string; lang: string; kind: string; course: string | null; teacher: string | null };
@@ -53,6 +58,10 @@ function init(root: HTMLElement) {
     demand: { waiting: string; booked: string; groups: string };
     teachers: Plural;
     result: string;
+    modes: Record<string, string>;
+    noMatch?: string;
+    wholeStage: string;
+    more?: string;
     years?: string;
     view?: string;
     empty?: string;
@@ -66,8 +75,6 @@ function init(root: HTMLElement) {
     return e;
   };
   const name = (x: Lv) => (lang === 'ar' ? x.name_ar : x.name_en) || x.name_ar || x.name_en || '';
-  const countText = (n: number, forms: Plural) =>
-    forms[plural.select(n) as keyof Plural].replace('{n}', fmt.format(n));
   const approx = (n: unknown): string => {
     if (typeof n !== 'number' || !isFinite(n) || n <= 0) return '';
     if (n < 10) return fmt.format(n);
@@ -104,48 +111,22 @@ function init(root: HTMLElement) {
   };
   getJson<Record<string, number>>('/stats').then(paintStats);
 
-  // ---- options: grade chips (student, parent), subject chips (teacher), the subjects marquee
+  // ---- options: the study finder (main page, student, parent), subject chips (teacher), the subjects marquee
   const chipsWrap = $('pp-chips-wrap');
   const chips = $('pp-chips');
   const go = $<HTMLAnchorElement>('pp-go');
   let subjects: Subj[] = [];
+  let studies: Study[] = [];
   let picked = '';
 
-  const levelsOf = () => {
-    const seen = new Map<string, Lv & { courses: number }>();
-    subjects.forEach((s) =>
-      (s.levels || []).forEach((l) => {
-        const k = String(l.id);
-        const cur = seen.get(k);
-        if (cur) cur.courses += l.courses || 0;
-        else seen.set(k, { ...l, courses: l.courses || 0 });
-      }),
-    );
-    return Array.from(seen.values());
-  };
-
-  let keyH: ((e: KeyboardEvent) => void) | null = null;
-  const paintChips = (items: Lv[], onPick: (id: string) => void) => {
-    if (!chips || !chipsWrap || !items.length) return;
-    chips.textContent = '';
-    items.forEach((it) => {
-      const b = h('button', 'pp-chip m-jelly', name(it));
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.dataset.id = String(it.id);
-      b.addEventListener('click', () => {
-        chips.querySelectorAll('[role=radio]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
-        picked = String(it.id);
-        onPick(picked);
-      });
-      chips.append(b);
-    });
-    // roving arrows inside the radio group (added once; the grade chips repaint when the stage changes)
-    if (keyH) chips.removeEventListener('keydown', keyH);
-    keyH = (e: KeyboardEvent) => {
-      const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
-      if (!keys.includes(e.key)) return;
-      const all = Array.from(chips.querySelectorAll<HTMLButtonElement>('[role=radio]'));
+  // roving arrows inside a radio group (wired once per group; the chips repaint)
+  const wired = new WeakSet<HTMLElement>();
+  const arrows = (group: HTMLElement) => {
+    if (wired.has(group)) return;
+    wired.add(group);
+    group.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      const all = Array.from(group.querySelectorAll<HTMLButtonElement>('[role=radio]'));
       const i = all.indexOf(document.activeElement as HTMLButtonElement);
       if (i < 0) return;
       e.preventDefault();
@@ -153,16 +134,37 @@ function init(root: HTMLElement) {
       const n = all[(i + (fwd ? 1 : -1) + all.length) % all.length];
       n.focus();
       n.click();
-    };
-    chips.addEventListener('keydown', keyH);
-    const first = chips.querySelector<HTMLButtonElement>('[role=radio]');
-    first?.setAttribute('aria-checked', 'true');
-    chips.querySelectorAll('[role=radio]').forEach((x) => x !== first && x.setAttribute('aria-checked', 'false'));
+    });
+  };
+  // one radio group of chips: `sel` is checked; a tap checks the chip and calls onPick with its id
+  const radios = (group: HTMLElement, items: { id: string; label: string }[], sel: string, onPick: (id: string) => void) => {
+    group.textContent = '';
+    items.forEach((it) => {
+      const b = h('button', 'pp-chip m-jelly', it.label);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(it.id === sel));
+      b.dataset.id = it.id;
+      b.addEventListener('click', () => {
+        group.querySelectorAll('[role=radio]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+        onPick(it.id);
+      });
+      group.append(b);
+    });
+    arrows(group);
+  };
+
+  // teacher: the subject chips of the demand card
+  const paintChips = (items: Lv[], onPick: (id: string) => void) => {
+    if (!chips || !chipsWrap || !items.length) return;
     picked = String(items[0].id);
+    radios(chips, items.map((it) => ({ id: String(it.id), label: name(it) })), picked, (id) => {
+      picked = id;
+      onPick(id);
+    });
     chipsWrap.hidden = false;
   };
 
-  // student / parent: the results card for one grade
   const res = $('pp-res');
   const resT = $('pp-res-t');
   const resSubj = $('pp-res-subj');
@@ -175,31 +177,9 @@ function init(root: HTMLElement) {
   // one course for a student: the app's explore entry opens the student's course page with its booking (a guest
   // too, signing in only to book), never /courses/<id>, which opens the course's own settings for its teacher
   const courseHref = (id: number) => explore({ course: String(id) });
-  const showResults = (levelId: string, scroll: boolean) => {
-    if (!res || !resT || !resSubj) return;
-    const lv = levelsOf().find((l) => String(l.id) === levelId);
-    if (!lv) return;
-    resT.textContent = name(lv);
-    resSubj.textContent = '';
-    subjects.forEach((s, i) => {
-      const l = (s.levels || []).find((x) => String(x.id) === levelId);
-      if (!l) return;
-      const a = h('a', `pp-subj pp-sc${i % 7}`);
-      a.href = explore({ subject: String(s.id), level: levelId });
-      a.append(h('b', '', name(s)));
-      if (l.courses && l.courses > 0) a.append(h('span', '', countText(l.courses, dict.courses)));
-      resSubj.append(a);
-    });
-    if (resAll) resAll.href = explore({ level: levelId });
-    res.hidden = false;
-    res.classList.remove('pp-in');
-    void res.offsetWidth;
-    res.classList.add('pp-in');
-    if (scroll) res.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
-  };
   $('pp-res-change')?.addEventListener('click', () => {
     if (res) res.hidden = true;
-    chips?.querySelector<HTMLButtonElement>('[aria-checked=true]')?.focus();
+    document.querySelector<HTMLButtonElement>('#book [aria-checked=true]')?.focus();
   });
 
   // teacher: the demand card
@@ -252,72 +232,6 @@ function init(root: HTMLElement) {
     return true;
   };
 
-  // ---- the main page's course finder: subject chips (from /options) x mode chips -> /match counts + the explore link
-  const finder = () => {
-    const fs = $('pp-fs');
-    const fsWrap = $('pp-fs-wrap');
-    const fm = $('pp-fm');
-    const res = $('pp-find-res');
-    const go = $<HTMLAnchorElement>('pp-find-go');
-    if (!fs || !fm || !go) return;
-    let subject = '';
-    let mode = 'any';
-    let req = 0;
-    const sync = async () => {
-      const p: Record<string, string> = {};
-      if (subject) p.subject = subject;
-      if (mode !== 'any') p.mode = mode;
-      if (!go.dataset.fixed) go.href = explore(p); // fixed: the landing editor chose where it leads
-      const id = ++req;
-      const q = new URLSearchParams({ mode });
-      if (subject) q.set('subject', subject);
-      const m = await getJson<{ courses: number; teachers: number }>('/match?' + q.toString());
-      if (id !== req || !res) return;
-      if (!m || typeof m.courses !== 'number' || typeof m.teachers !== 'number') {
-        if (!blocked()) res.hidden = true; // rate limited: keep what is shown
-        return;
-      }
-      res.textContent = dict.result
-        .replace('{courses}', countText(m.courses, dict.courses))
-        .replace('{teachers}', countText(m.teachers, dict.teachers));
-      res.hidden = false;
-    };
-    const radio = (group: HTMLElement, onPick: (id: string) => void) => {
-      group.addEventListener('click', (e) => {
-        const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[role=radio]');
-        if (!b) return;
-        group.querySelectorAll('[role=radio]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
-        onPick(b.dataset.id || '');
-      });
-      group.addEventListener('keydown', (e) => {
-        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-        const all = Array.from(group.querySelectorAll<HTMLButtonElement>('[role=radio]'));
-        const i = all.indexOf(document.activeElement as HTMLButtonElement);
-        if (i < 0) return;
-        e.preventDefault();
-        const fwd = e.key === 'ArrowDown' || e.key === (lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
-        const n = all[(i + (fwd ? 1 : -1) + all.length) % all.length];
-        n.focus();
-        n.click();
-      });
-    };
-    radio(fs, (id) => ((subject = id), sync()));
-    radio(fm, (id) => ((mode = id || 'any'), sync()));
-    return (list: Subj[]) => {
-      list.slice(0, 10).forEach((s) => {
-        const b = h('button', 'pp-chip m-jelly', name(s));
-        b.type = 'button';
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', 'false');
-        b.dataset.id = String(s.id);
-        fs.append(b);
-      });
-      if (fsWrap) fsWrap.hidden = false;
-      sync();
-    };
-  };
-  const paintFinder = who === 'all' ? finder() : undefined;
-
   const covers = 7;
   const money = (n: unknown, cur?: string | null) => {
     if (typeof n !== 'number' || !isFinite(n) || n <= 0) return '';
@@ -331,18 +245,164 @@ function init(root: HTMLElement) {
       return fmt.format(n);
     }
   };
+  // the matching courses: title, teacher, price, each opening the course's student page in the app
+  const paintRows = (ul: HTMLElement, list: Row[]) => {
+    ul.textContent = '';
+    list.forEach((r) => {
+      const li = h('li');
+      const a = h('a', 'pp-crow');
+      a.href = courseHref(r.id);
+      const tt = h('span', 'pp-crow__tt');
+      tt.append(h('span', `pp-crow__th pp-cv${r.id % covers}`));
+      const t = h('span', 'pp-crow__t', (lang === 'en' && r.title_en) || r.title);
+      t.dir = 'auto';
+      const tx = h('span', 'pp-crow__tx');
+      tx.append(t);
+      if (r.teacher) {
+        const s = h('span', 'pp-crow__s', r.teacher);
+        s.dir = 'auto';
+        tx.append(s);
+      }
+      tt.append(tx);
+      const e = h('span', 'pp-crow__e');
+      const pr = money(r.price, r.currency);
+      if (pr) e.append(h('b', 'pp-crow__p', pr));
+      if (dict.view) e.append(h('span', 'pp-crow__go', dict.view));
+      a.append(tt, e);
+      li.append(a);
+      ul.append(li);
+    });
+    ul.hidden = !list.length;
+  };
 
-  // student / parent with the country's stages: stage chips -> grade chips -> /match for the grade (count + optional course rows)
+  // ---- the study finder. A subject is one real school subject (/options study_subjects: one per subject, however
+  // many teachers teach it); its chips follow the chosen stage / grade (null grade = the whole stage), its mode chips
+  // the delivery modes its courses really have there; the button lists the matching courses (/match subject_key).
+  const MODES = ['online', 'in_person'];
+  const inScope = (sc: Scope, stage: number | null, grade: number | null) =>
+    stage == null || (sc.stage_id === stage && (grade == null || sc.grade_id === grade || sc.grade_id == null));
+  const scopesOf = (s: Study, stage: number | null, grade: number | null) =>
+    Array.isArray(s.scopes) ? s.scopes.filter((sc) => inScope(sc, stage, grade)) : null;
+  const studiesFor = (stage: number | null, grade: number | null) =>
+    studies.filter((s) => {
+      const sc = scopesOf(s, stage, grade);
+      return sc ? sc.length > 0 : stage == null; // an older server: no scopes, the subject is offered without a grade
+    });
+  const modesOf = (s: Study | null, stage: number | null, grade: number | null): string[] => {
+    if (!s) return MODES;
+    const sc = scopesOf(s, stage, grade);
+    const got = new Set<string>();
+    (sc || [{ modes: s.modes || MODES }]).forEach((x) => (x.modes || []).forEach((m) => got.add(m)));
+    const out = MODES.filter((m) => got.has(m));
+    return out.length ? out : MODES;
+  };
+  const matchQuery = (subj: Study | null, delivery: string, stage: number | null, grade: number | null) => {
+    const q = new URLSearchParams();
+    if (subj) {
+      if (subj.key.startsWith('cat:')) q.set('subject', subj.key.slice(4));
+      else q.set('subject_key', subj.key);
+    }
+    if (delivery) q.set('delivery', delivery);
+    if (stage != null) q.set('stage_id', String(stage));
+    if (grade != null) q.set('grade_id', String(grade));
+    return q.toString();
+  };
+  const SHOWN = 8;
+
+  // the main page: subject chips (+ any subject) x the subject's mode chips -> the button lists the courses below it
+  const finder = () => {
+    const fs = $('pp-fs');
+    const fsWrap = $('pp-fs-wrap');
+    const fm = $('pp-fm');
+    const goF = $<HTMLAnchorElement>('pp-find-go');
+    const out = $('pp-find-out');
+    const rows = $('pp-find-rows');
+    const empty = $('pp-find-empty');
+    const all = $<HTMLAnchorElement>('pp-find-all');
+    if (!fs || !fm || !goF) return undefined;
+    let subj: Study | null = null;
+    let delivery = '';
+    let forced = false;
+    let req = 0;
+    const paintModes = () => {
+      const ms = modesOf(subj, null, null);
+      // a mode the subject has no course in, or one the last subject forced (its only mode), is not a choice
+      if ((delivery && !ms.includes(delivery)) || forced) delivery = '';
+      forced = ms.length === 1;
+      if (forced) delivery = ms[0];
+      const items = (ms.length > 1 ? ['any', ...ms] : ms).map((m) => ({ id: m, label: dict.modes[m] || m }));
+      radios(fm, items, delivery || 'any', (id) => {
+        delivery = id === 'any' ? '' : id;
+        refresh();
+      });
+    };
+    const refresh = () => {
+      if (out && !out.hidden) show(false);
+    };
+    const show = async (scroll: boolean) => {
+      if (!out || !rows || !empty) return;
+      const id = ++req;
+      out.setAttribute('aria-busy', 'true');
+      const m = await getJson<{ courses?: number; items?: Row[] }>('/match?' + matchQuery(subj, delivery, null, null));
+      if (id !== req) return;
+      out.removeAttribute('aria-busy');
+      if (!m || !Array.isArray(m.items)) {
+        if (!blocked()) window.location.href = goF.href; // no answer: the app's explore page lists them
+        return;
+      }
+      const list = m.items.filter((r) => r && r.id != null && r.title);
+      paintRows(rows, list.slice(0, SHOWN));
+      empty.hidden = list.length > 0;
+      if (all) all.hidden = !(typeof m.courses === 'number' && m.courses > SHOWN);
+      out.hidden = false;
+      if (scroll) out.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+    };
+    goF.addEventListener('click', (e) => {
+      if (goF.dataset.fixed) return; // the landing editor chose where it leads
+      e.preventDefault();
+      show(true);
+    });
+    return (list: Study[]) => {
+      const items = [{ id: '', label: (fs.querySelector('[data-id=""]')?.textContent || '').trim() }].concat(
+        list.slice(0, 16).map((s) => ({ id: s.key, label: name(s) })),
+      );
+      radios(fs, items, '', (k) => {
+        subj = list.find((s) => s.key === k) || null;
+        paintModes();
+        refresh();
+      });
+      paintModes();
+      if (fsWrap) fsWrap.hidden = false;
+    };
+  };
+  const paintFinder = who === 'all' ? finder() : undefined;
+
+  // student / parent: stage chips -> grade chips (+ the whole stage) -> subject chips -> mode chips -> the courses card
   const stageFlow = (stages: Stage[]): boolean => {
     const sw = $('pp-stages-wrap');
     const sl = $('pp-stages');
+    const ssWrap = $('pp-ss-wrap');
+    const ss = $('pp-ss');
+    const ssEmpty = $('pp-ss-empty');
+    const smWrap = $('pp-sm-wrap');
+    const sm = $('pp-sm');
     const rows = $('pp-res-rows');
-    if (!sw || !sl || !res || !resT || !resSubj || !stages.length) return false;
-    // the first stage that has grades: kindergarten alone would open the card on an empty choice
-    const first = stages.find((s) => (s.grades || []).length > 1) || stages[0];
-    let stage = first;
-    let grade: Grade | null = null;
+    if (!res || !resT || !resSubj || !ss || !sm || !rows) return false;
+    const usable = stages.filter((s) => s && s.id != null && name(s));
+    // the first stage that has a subject (else one with grades): kindergarten alone would open on an empty choice
+    const first =
+      usable.find((s) => studiesFor(Number(s.id), null).length > 0) ||
+      usable.find((s) => (s.grades || []).length > 1) ||
+      usable[0] ||
+      null;
+    let stage: Stage | null = first;
+    let grade: Grade | null = null; // null = the whole stage
+    let subj: Study | null = null;
+    let delivery = '';
+    let forced = false;
     let req = 0;
+    const sid = () => (stage ? Number(stage.id) : null);
+    const gid = () => (grade ? Number(grade.id) : null);
     const reveal = (scroll: boolean) => {
       res.hidden = false;
       res.classList.remove('pp-in');
@@ -352,88 +412,82 @@ function init(root: HTMLElement) {
     };
     const show = async (scroll: boolean) => {
       const id = ++req;
-      const here = grade || stage;
-      // the card answers the tap at once (its title, scrolled into view), the courses follow: the card sits below
-      // the chips, off screen on a phone, so a choice used to look like it did nothing
-      resT.textContent = name(here);
+      const where = grade || stage;
+      // the card answers the tap at once (its title, scrolled into view), the courses follow
+      resT.textContent = [subj ? name(subj) : '', where ? name(where) : ''].filter(Boolean).join(' · ');
       res.setAttribute('aria-busy', 'true');
       reveal(scroll);
-      const q = new URLSearchParams({ stage_id: String(stage.id) });
-      if (grade) q.set('grade_id', String(grade.id));
-      const m = await getJson<{ courses?: number; items?: Row[] }>('/match?' + q.toString());
+      const m = await getJson<{ courses?: number; items?: Row[] }>('/match?' + matchQuery(subj, delivery, sid(), gid()));
       if (id !== req) return;
       res.removeAttribute('aria-busy');
       resSubj.textContent = '';
-      // no answer (rate limited, timed out): the count /options already gave for this grade
-      const known = typeof here.courses === 'number' ? here.courses : null;
-      const total = m && typeof m.courses === 'number' ? m.courses : known;
-      if (total && total > 0) {
-        const a = h('span', 'pp-subj pp-sc0');
-        a.append(h('b', '', countText(total, dict.courses)));
-        resSubj.append(a);
-      } else if (total === 0 && dict.empty) {
-        resSubj.append(h('p', 'pp-res__empty', dict.empty));
-      }
-      if (rows) {
-        rows.textContent = '';
-        const list = m && Array.isArray(m.items) ? m.items.filter((r) => r && r.id != null && r.title).slice(0, 6) : [];
-        list.forEach((r) => {
-          const li = h('li');
-          const a = h('a', 'pp-crow');
-          a.href = courseHref(r.id);
-          const tt = h('span', 'pp-crow__tt');
-          tt.append(h('span', `pp-crow__th pp-cv${r.id % covers}`));
-          const t = h('span', 'pp-crow__t', (lang === 'en' && r.title_en) || r.title);
-          t.dir = 'auto';
-          const tx = h('span', 'pp-crow__tx');
-          tx.append(t);
-          if (r.teacher) tx.append(h('span', 'pp-crow__s', r.teacher));
-          tt.append(tx);
-          const e = h('span', 'pp-crow__e');
-          const pr = money(r.price, r.currency);
-          if (pr) e.append(h('b', 'pp-crow__p', pr));
-          if (dict.view) e.append(h('span', 'pp-crow__go', dict.view));
-          a.append(tt, e);
-          li.append(a);
-          rows.append(li);
-        });
-        rows.hidden = !list.length;
-      }
+      const list = m && Array.isArray(m.items) ? m.items.filter((r) => r && r.id != null && r.title) : [];
+      paintRows(rows, list.slice(0, SHOWN));
+      if (m && !list.length && dict.empty) resSubj.append(h('p', 'pp-res__empty', dict.empty));
+      resSubj.hidden = !resSubj.childElementCount;
       if (resAll) {
-        const p: Record<string, string> = { stage_id: String(stage.id) };
+        const p: Record<string, string> = {};
+        if (stage) p.stage_id = String(stage.id);
         if (grade) p.grade_id = String(grade.id);
         resAll.href = explore(p);
       }
     };
-    const pickStage = (s: Stage, scroll = false) => {
-      stage = s;
-      const gr = (s.grades || []).filter((g) => g && g.id != null && name(g));
-      if (gr.length) {
-        paintChips(gr, (id) => {
-          grade = gr.find((g) => String(g.id) === id) || null;
-          show(true);
-        });
-        grade = gr[0];
-      } else {
-        grade = null;
-        picked = '';
-        if (chipsWrap) chipsWrap.hidden = true;
-      }
-      show(scroll);
+    const refresh = () => {
+      if (!res.hidden) show(false);
     };
-    sl.textContent = '';
-    stages.forEach((s) => {
-      const b = h('button', 'pp-chip m-jelly', name(s));
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(s === first));
-      b.addEventListener('click', () => {
-        sl.querySelectorAll('[role=radio]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
-        pickStage(s);
+    const paintModes = () => {
+      const ms = modesOf(subj, sid(), gid());
+      if (!subj || !smWrap) {
+        if (smWrap) smWrap.hidden = true;
+        delivery = '';
+        forced = false;
+        return;
+      }
+      // a mode the subject has no course in, or one the last subject forced (its only mode), is not a choice
+      if ((delivery && !ms.includes(delivery)) || forced) delivery = '';
+      forced = ms.length === 1;
+      if (forced) delivery = ms[0];
+      const items = (ms.length > 1 ? ['any', ...ms] : ms).map((m) => ({ id: m, label: dict.modes[m] || m }));
+      radios(sm, items, delivery || 'any', (id) => {
+        delivery = id === 'any' ? '' : id;
+        refresh();
       });
-      sl.append(b);
-    });
-    sw.hidden = false;
+      smWrap.hidden = false;
+    };
+    const paintSubjects = () => {
+      const list = studiesFor(sid(), gid());
+      if (!subj || !list.some((s) => s.key === subj!.key)) subj = list[0] || null;
+      if (ssWrap) ssWrap.hidden = !list.length;
+      if (ssEmpty) ssEmpty.hidden = list.length > 0;
+      radios(ss, list.map((s) => ({ id: s.key, label: name(s) })), subj ? subj.key : '', (k) => {
+        subj = list.find((s) => s.key === k) || null;
+        paintModes();
+        refresh();
+      });
+      paintModes();
+    };
+    const pickStage = (s: Stage | null) => {
+      stage = s;
+      grade = null;
+      const gr = (s?.grades || []).filter((g) => g && g.id != null && name(g));
+      if (chips && chipsWrap && gr.length) {
+        const items = [{ id: '', label: dict.wholeStage }].concat(gr.map((g) => ({ id: String(g.id), label: name(g) })));
+        radios(chips, items, '', (id) => {
+          grade = gr.find((g) => String(g.id) === id) || null;
+          paintSubjects();
+          refresh();
+        });
+        chipsWrap.hidden = false;
+      } else if (chipsWrap) chipsWrap.hidden = true;
+      paintSubjects();
+      refresh();
+    };
+    if (sw && sl && usable.length) {
+      radios(sl, usable.map((s) => ({ id: String(s.id), label: name(s) })), first ? String(first.id) : '', (id) =>
+        pickStage(usable.find((s) => String(s.id) === id) || null),
+      );
+      sw.hidden = false;
+    }
     pickStage(first);
     go?.addEventListener('click', (e) => {
       e.preventDefault();
@@ -442,12 +496,21 @@ function init(root: HTMLElement) {
     return true;
   };
 
-  const setOptions = (o: { subjects?: Subj[]; stages?: Stage[] } | null) => {
+  // an older server has no study_subjects: its subject categories stand in (keyed cat:<id>, the old /match subject)
+  const studyList = (o: Opts | null): Study[] => {
+    if (o && Array.isArray(o.study_subjects))
+      return o.study_subjects.filter((s) => s && typeof s.key === 'string' && s.key && name(s));
+    return (o && Array.isArray(o.subjects) ? o.subjects : [])
+      .filter((s) => s && s.id != null && name(s))
+      .map((s) => ({ ...s, key: `cat:${s.id}` }));
+  };
+
+  const setOptions = (o: Opts | null) => {
     subjects = (o && Array.isArray(o.subjects) ? o.subjects : []).filter((s) => s && s.id != null && name(s));
-    if (!subjects.length) return;
+    studies = studyList(o);
     paintMarquee();
     if (paintFinder) {
-      paintFinder(subjects);
+      if (studies.length) paintFinder(studies);
       return;
     }
     if (who === 'teacher') {
@@ -469,17 +532,7 @@ function init(root: HTMLElement) {
       return;
     }
     const stages = (o && Array.isArray(o.stages) ? o.stages : []).filter((x) => x && x.id != null && name(x) && !x.contact_only);
-    if (stageFlow(stages)) return;
-    const levels = levelsOf();
-    if (!levels.length) return;
-    paintChips(levels, () => {
-      if (res) res.hidden = true;
-    });
-    showResults(picked, false);
-    go?.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (picked) showResults(picked, true);
-    });
+    stageFlow(stages);
   };
 
   // a subject's line glyph, by its key and its names; a book for one we have no picture for
@@ -503,16 +556,19 @@ function init(root: HTMLElement) {
   const paintMarquee = () => {
     const sec = $('pp-subjects');
     const m = $('pp-marq');
-    if (!sec || !m || subjects.length < 3) return;
+    // the real school subjects when there are enough of them, else the subject categories
+    const real = studies.length >= 3 && !studies[0].key.startsWith('cat:');
+    const src: Subj[] = real ? studies : subjects;
+    if (!sec || !m || src.length < 3) return;
     m.textContent = '';
-    const list = subjects.slice(0, 14);
+    const list = src.slice(0, 14);
     [0, 1].forEach((row) => {
       const rowEl = h('div', `pp-mrow${row ? ' is-rev' : ''}`);
       const items = row ? list.slice().reverse() : list;
       [0, 1].forEach((copy) => {
         items.forEach((s, i) => {
           const a = h('a', `pp-mpill pp-sc${(i + row * 3) % 7}`);
-          a.href = explore({ subject: String(s.id) });
+          a.href = real ? explore({}) : explore({ subject: String(s.id) });
           const ic = h('span', 'pp-mpill__i');
           ic.setAttribute('aria-hidden', 'true');
           ic.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${subjGlyph(s)}</svg>`;
@@ -529,15 +585,19 @@ function init(root: HTMLElement) {
     sec.hidden = false;
   };
 
+  // the live /options first (a new or removed course shows at once); the copy baked in at build time only when the
+  // API does not answer
   const baked = $('pp-options');
-  let bakedOpts: { subjects?: Subj[]; stages?: Stage[] } | null = null;
+  let bakedOpts: Opts | null = null;
   try {
     bakedOpts = baked?.textContent ? JSON.parse(baked.textContent) : null;
   } catch {
     bakedOpts = null;
   }
-  if (bakedOpts?.subjects?.length) setOptions(bakedOpts);
-  else getJson<{ subjects: Subj[]; stages?: Stage[] }>('/options').then((o) => o && setOptions(o));
+  getJson<Opts>('/options').then((o) => {
+    const use = o && Array.isArray(o.subjects) ? o : bakedOpts;
+    if (use) setOptions(use);
+  });
 
   // ---- /highlights: the course wave in the hero and the live reviews
   const wave = $('pp-wave');

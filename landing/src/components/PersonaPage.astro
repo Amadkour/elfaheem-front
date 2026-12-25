@@ -117,6 +117,10 @@ const dictForScript = {
   demand: { waiting: t.demand.waiting, booked: t.demand.booked, groups: t.demand.groups },
   teachers: t.teachers,
   result: t.find.result,
+  modes: t.find.modes,
+  noMatch: t.find.noMatch,
+  wholeStage: t.wholeStage,
+  more: t.browseAll,
   years: t.yearsExp,
   view: t.viewCourse,
   empty: t.noCourses,
@@ -268,20 +272,24 @@ const dictForScript = {
                   <div class="pp-pick__grp">
                     <span id="pp-fm-l" class="pp-pick__l">{t.find.mode}</span>
                     <div role="radiogroup" aria-labelledby="pp-fm-l" class="pp-chips" id="pp-fm">
-                      {(['any', 'online', 'center'] as const).map((m, i) => (
+                      {(['any', 'online', 'in_person'] as const).map((m, i) => (
                         <button type="button" class="pp-chip m-jelly" role="radio" aria-checked={i === 0 ? 'true' : 'false'} data-id={m}>
                           {t.find.modes[m]}
                         </button>
                       ))}
                     </div>
                   </div>
-                  <p class="pp-find__res" id="pp-find-res" aria-live="polite" aria-atomic="true" hidden />
                   <a id="pp-find-go" class="pp-btn m-jelly" href={exploreHref} data-signup={joinHref} data-courses={exploreHref}>
                     <span id="lc-button">{v.cta}</span>
                     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
                       <path d={ICON.arrow} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                   </a>
+                  <div id="pp-find-out" class="pp-find__out" aria-live="polite" hidden>
+                    <p class="pp-res__empty" id="pp-find-empty" hidden>{t.find.noMatch}</p>
+                    <ul class="pp-crows" id="pp-find-rows" hidden />
+                    <a class="pp-res__all" id="pp-find-all" href={exploreHref} hidden>{t.browseAll}</a>
+                  </div>
                   <span class="pp-pick__note">{v.formNote}</span>
                 </form>
               )
@@ -295,6 +303,21 @@ const dictForScript = {
                 <span id="pp-chips-l" class="pp-pick__l">{v.pickLabel}</span>
                 <div role="radiogroup" aria-labelledby="pp-chips-l" class="pp-chips" id="pp-chips"></div>
               </div>
+              {
+                !isTeacher && (
+                  <Fragment>
+                    <div class="pp-pick__grp" id="pp-ss-wrap" hidden>
+                      <span id="pp-ss-l" class="pp-pick__l">{t.find.subject}</span>
+                      <div role="radiogroup" aria-labelledby="pp-ss-l" class="pp-chips" id="pp-ss" />
+                    </div>
+                    <p class="pp-res__empty" id="pp-ss-empty" aria-live="polite" hidden>{t.noSubjects}</p>
+                    <div class="pp-pick__grp" id="pp-sm-wrap" hidden>
+                      <span id="pp-sm-l" class="pp-pick__l">{t.find.mode}</span>
+                      <div role="radiogroup" aria-labelledby="pp-sm-l" class="pp-chips" id="pp-sm" />
+                    </div>
+                  </Fragment>
+                )
+              }
               <a id="pp-go" class="pp-btn m-jelly" href={isTeacher ? joinHref : exploreHref}
                 >{v.cta}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
                   ><path d={ICON.arrow} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
