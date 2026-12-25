@@ -2,11 +2,14 @@
 // weekly times picker (slots + agreed), the booking sheet's steps and its 409 time_taken recovery, the status block,
 // the subject page's one primary action (a course sold by package never offers the platform booking) and the guest's
 // "book this package" intent. Plain values; every screen size, ar / en, text scale 1.3.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
-import 'package:flutter_education_app/design/app_kit.dart' show AppButton;
+import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppButtonVariant;
 import 'package:flutter_education_app/features/courses/seats/seat_contact_form.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart' show GuestGuard;
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' show PackageView;
@@ -81,6 +84,8 @@ Map<String, dynamic> pkgJson(int id, String shape, {Map<String, dynamic>? mine, 
 BkPackage bk(int id, String shape, {Map<String, dynamic>? mine, String state = 'open'}) => BkPackage.fromJson(pkgJson(id, shape, mine: mine, state: state));
 
 void main() {
+  // the product's words (pkb_ keys, F10): the cards and the package page read them
+  setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   setUp(() => AppConfig.lang = 'en');
 
   group('the offer', () {
@@ -383,7 +388,10 @@ void main() {
       await t.pumpWidget(layoutHost(SingleChildScrollView(child: CoursePackagesView(list: allFull.list, offers: allFull.byId, onBook: (_) {})), scale: 1));
       expect(find.byKey(const ValueKey('course.package.1')), findsOneWidget);
       expect(find.byKey(const ValueKey('course.package.2')), findsNothing, reason: 'closed: not listed');
-      expect(t.widget<AppButton>(find.byKey(const ValueKey('course.package.book.1'))).label, 'View');
+      // F10: a full package is looked at: the quiet button, keyed open (never book)
+      final view = t.widget<AppButton>(find.byKey(const ValueKey('course.package.open.1')));
+      expect((view.label, view.variant), ('View', AppButtonVariant.secondary));
+      expect(find.byKey(const ValueKey('course.package.book.1')), findsNothing);
       expect(find.text('Full'), findsOneWidget);
       expect(find.text('pkb_not_open'.tr), findsNothing, reason: 'a published (full) package exists');
       final none = BkCoursePackages.fromJson({'sells_by_package': true, 'items': [pkgJson(1, 'group_center', state: 'closed')]});
@@ -397,7 +405,7 @@ void main() {
       final p = BkPackage.fromJson({...pkgJson(1, 'ind_center_slots', state: 'full'), 'overbook': 'waitlist', 'full': true});
       expect(bkJoinState(p), PackageJoinState.full);
       await t.pumpWidget(layoutHost(SingleChildScrollView(child: CoursePackageCard(package: p.package, booking: p, onBook: () {})), scale: 1));
-      expect(t.widget<AppButton>(find.byKey(const ValueKey('course.package.book.1'))).label, 'View', reason: 'never «قائمة الانتظار»');
+      expect(t.widget<AppButton>(find.byKey(const ValueKey('course.package.open.1'))).label, 'View', reason: 'never «قائمة الانتظار»');
       final g = BkPackage.fromJson({...pkgJson(2, 'group_center', state: 'full'), 'overbook': 'waitlist', 'full': true});
       expect(bkJoinState(g), PackageJoinState.joinWaitlist, reason: 'a group still queues');
     });

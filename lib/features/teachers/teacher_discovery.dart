@@ -1044,9 +1044,12 @@ class TeacherProfileView extends StatelessWidget {
 // ── a package's page ─────────────────────────────────
 
 class PackagePage extends StatefulWidget {
-  const PackagePage({super.key, required this.packageId, this.initial, this.api, this.hubApi, this.fromTeacher = false, this.autoJoin = false});
+  const PackagePage({super.key, required this.packageId, this.initial, this.api, this.hubApi, this.bkApi, this.fromTeacher = false, this.autoJoin = false});
 
   final PackagesHubApi? hubApi;
+
+  /// The package read with its offer and the booking calls (tests pass a fake).
+  final BkPackagesApi? bkApi;
 
   /// Opened from a package card's button (the course page, D-2920): the booking starts at once (my details for a
   /// request, the payment for an accepted or a direct one), so the tap is one step, not two.
@@ -1070,7 +1073,7 @@ class _PackagePageState extends State<PackagePage> {
 
   /// The same package with its offer and my booking's times (D-2955).
   BkPackage? _bk;
-  late final BkPackagesApi _bkApi = BkPackagesApi();
+  late final BkPackagesApi _bkApi = widget.bkApi ?? BkPackagesApi();
   bool _loading = true, _busy = false, _contacting = false;
 
   /// Back from the payment page and the bank has not answered yet.
@@ -1107,7 +1110,10 @@ class _PackagePageState extends State<PackagePage> {
     _syncWatch(kBkLiveStatuses.contains(now));
     if (was == 'requested' && now == 'approved') {
       showAppNotice('pkr_accepted_notice'.tr);
-      unawaited(_join());
+      // F03: the payment opens by itself only while this page is the one in front (a sheet, a dialog or another page
+      // on top keeps it: the notice says it, the Pay button waits), as the course page's list does
+      final route = mounted ? ModalRoute.of(context) : null;
+      if (route == null || route.isCurrent) unawaited(_join());
       return;
     }
     if ((was == 'requested' || was == 'approved') && now == 'declined') showAppNotice('pkr_declined_notice'.tr, error: true);
@@ -1203,8 +1209,14 @@ class _PackagePageState extends State<PackagePage> {
     final req = packageRequestState(p);
     if (req == PackageRequestState.waiting) return;
     // D-2955: every booking but a waiting-list place and a refunded seat goes through the one booking sheet
-    final js = bkJoinState(_bk?.id == p.id ? _bk! : BkPackage(p));
+    final bk = _bk?.id == p.id ? _bk! : BkPackage(p);
+    final js = bkJoinState(bk);
     if (!packageJoinActionable(js)) return; // a closed course, a paused or full individual package: nothing to start
+    // B1 #6: accepted, but the group filled up meanwhile: nothing to pay now
+    if (bk.notPayable && (p.myEnrollment?.status == 'approved')) {
+      showAppNotice('pkb_not_payable'.tr, error: true);
+      return;
+    }
     if (js != PackageJoinState.joinWaitlist && js != PackageJoinState.refundSeatFree) return _book(p);
     // Games v3: a paid package asks once, with the coupon box (one coupon off the price before fees)
     String? coupon;
@@ -1268,12 +1280,21 @@ class _PackagePageState extends State<PackagePage> {
       country = u?.country;
     } catch (_) {}
     final bk = _bk?.id == p.id ? _bk! : BkPackage(p);
+    // B1 #4: a Pay / continue-pay says so, so the server never turns it into a new request
+    final intent = bk.paysNow ? 'pay' : null;
+    var changed = false;
     final r = await showPackageBookingSheet(
       context,
       bk,
-      enroll: (c) => _bkApi.enroll(p.id, couponCode: c.couponCode, contact: c.contact, times: c.times),
+      enroll: (c) => _bkApi.enroll(p.id, couponCode: c.couponCode, contact: c.contact, times: c.times, intent: intent),
       // a seat held again and again without paying (B8): the page shows when booking opens again
       closesOn: (e) {
+        // 409 request_closed: my booking changed meanwhile (declined, expired, withdrawn): close, read it again and
+        // let the page say where it stands now
+        if (teachersErrorCode(e) == 'request_closed') {
+          changed = true;
+          return true;
+        }
         if (teachersErrorCode(e) != 'seat_hold_limit') return false;
         final wait = e is ApiException ? apiRetryAfter(e) ?? const Duration(hours: 1) : const Duration(hours: 1);
         if (mounted) setState(() => _holdUntil = AppTime.now().add(wait));
@@ -1288,6 +1309,7 @@ class _PackagePageState extends State<PackagePage> {
       country: country,
     );
     if (r == null || !mounted) {
+      if (mounted && changed) showAppNotice('pkb_err_state_changed'.tr, error: true);
       if (mounted) unawaited(_load());
       return;
     }
@@ -1589,7 +1611,9 @@ class PackageView extends StatelessWidget {
   /// The leave sheet (Stu2Teachers `sheet=leave`): what leaving costs, "Stay" as the forward button.
   Future<void> _confirmLeave(BuildContext context) async {
     final p = package;
-    final paid = p.myEnrollment?.status == 'active' && !p.isFree;
+    // F12: the refund warning follows what I PAID (my booking), never the package's price now (a free seat of a package
+    // that has a price since, or a paid seat of one made free)
+    final paid = booking?.paidSomething ?? (p.myEnrollment?.status == 'active' && !p.isFree);
     final waiting = p.myEnrollment?.status == 'waitlisted';
     final go = await showAppSheet<bool>(
       context,
@@ -1600,8 +1624,14 @@ class PackageView extends StatelessWidget {
         children: [
           Text(
             (paid ? 'pkb_leave_paid_body' : waiting ? 'pkb_leave_wait_body' : 'pkb_leave_body').tr,
+            key: ValueKey('package.leave.body.${paid ? 'paid' : waiting ? 'wait' : 'free'}'),
             style: AppType.body(ctx).copyWith(color: ctx.colors.textDark),
           ),
+          // a seat I leave takes its classes out of my schedule (a waiting-list place has none)
+          if (!waiting && !p.isRecorded) ...[
+            AppSpace.gapXs,
+            Text('pkb_leave_calendar'.tr, key: const ValueKey('package.leave.calendar'), style: AppType.body(ctx).copyWith(color: ctx.colors.textDark)),
+          ],
           AppSpace.gapLg,
           AppButtonRow(
             primary: AppButton.hot(key: const ValueKey('package.leave.stay'), label: (waiting ? 'pkb_leave_wait_stay' : 'pkb_leave_stay').tr, onPressed: () => Navigator.of(ctx).pop(false)),
@@ -1642,12 +1672,18 @@ class PackageView extends StatelessWidget {
     final limited = holdUntil != null && (state == PackageJoinState.pay || state == PackageJoinState.retryPayment);
     final until = limited ? holdUntil : p.myEnrollment?.expiresAt;
     final counting = until != null && (limited || state == PackageJoinState.pendingPayment || state == PackageJoinState.offered);
-    final place = packagePlaceText(inPerson: p.inPerson, location: p.location, area: TeacherArea.of(p.hub), arrange: p.hub.arrangeWithStudent);
+    // the place line is the card's and the sheet's: the area while the centre address is hidden, never an address on a
+    // place by agreement (D-2935, F02, F07); an older server's package keeps its own words
+    final place = bk != null && bk.offer != null
+        ? bkPlaceText(bk)
+        : packagePlaceText(inPerson: p.inPerson, location: p.location, area: TeacherArea.of(p.hub), arrange: p.hub.arrangeWithStudent);
     final first = packageFirstDay(p.schedule, p.startDate);
     final teacher = (p.teacher?.name ?? '').trim();
     // a checkout open now says its own amount (a price that changed meanwhile, a coupon)
-    final due = state == PackageJoinState.pendingPayment || state == PackageJoinState.offered ? bk?.mine?.priceDue : null;
+    final due = state == PackageJoinState.pendingPayment || state == PackageJoinState.offered || (bk?.pricedForMe ?? false) ? bk?.mine?.priceDue : null;
     final price = packagePriceLabel(due ?? p.finalPrice, p.currency);
+    // B1 #6: accepted, and the group filled up meanwhile: Pay is off and the box says why
+    final notPayable = (bk?.notPayable ?? false) && p.myEnrollment?.status == 'approved';
     final hero = AppHero(
       aboveTitle: teacher.isEmpty
           ? null
@@ -1696,9 +1732,9 @@ class PackageView extends StatelessWidget {
     final canAct = packageJoinActionable(state) && !joinOff && state != PackageJoinState.waitlisted && !waiting;
     final payable = !limited && !asking && !waiting && (state == PackageJoinState.pay || state == PackageJoinState.retryPayment || state == PackageJoinState.pendingPayment || state == PackageJoinState.offered) && !p.isFree;
     final String primaryLabel = asking ? (askAgain ? 'pkr_ask_again' : 'pkr_ask').tr : switch (state) {
-      PackageJoinState.pay || PackageJoinState.pendingPayment || PackageJoinState.offered => t('أكّد وادفع $price', 'Confirm and pay $price'),
-      PackageJoinState.join => t('انضم', 'Join'),
-      PackageJoinState.joinWaitlist => t('انضم لقائمة الانتظار', 'Join the waiting list'),
+      PackageJoinState.pay || PackageJoinState.pendingPayment || PackageJoinState.offered => 'pkb_pv_confirm_pay'.tr.replaceAll('{price}', price),
+      PackageJoinState.join => 'pkb_join_join'.tr,
+      PackageJoinState.joinWaitlist => 'pkb_join_waitlist'.tr,
       _ => packageJoinLabel(state, position: p.myEnrollment?.position),
     };
     // a state with nothing to press has no dead button: its box says what to do
@@ -1714,7 +1750,7 @@ class PackageView extends StatelessWidget {
         : mySchedule
         ? AppButton.hot(
             key: const ValueKey('package.schedule'),
-            label: t('افتح جدولي', 'Open my schedule'),
+            label: 'pkb_pv_open_schedule'.tr,
             expand: true,
             onPressed: () => Navigator.of(context).pushNamed('/calendar'))
         : paused && approvedReq
@@ -1728,7 +1764,7 @@ class PackageView extends StatelessWidget {
             icon: asking ? Icons.send_rounded : payable ? null : Icons.add_rounded,
             busy: busy,
             expand: true,
-            onPressed: canAct && !busy ? onJoin : null,
+            onPressed: canAct && !busy && !notPayable ? onJoin : null,
           );
     final seats = packageSeatsText(p);
     final (PackageBoxTone tone, String headline, IconData? headIcon, Color headColor, String? message) = switch (state) {
@@ -1747,29 +1783,29 @@ class PackageView extends StatelessWidget {
       PackageJoinState.underReview => (PackageBoxTone.wait, 'u6_review_chip'.tr, Icons.hourglass_top_rounded, k.accent(AppAccent.sky).ink, 'u6_review_body'.tr),
       PackageJoinState.active => (
           PackageBoxTone.ok,
-          t('أنت مشترك', 'You are in'),
+          'pkb_join_active'.tr,
           Icons.check_circle_rounded,
           k.ok.ink,
           p.isRecorded
-              ? t('تجد الدروس في صفحة الدورة.', 'Find the lessons on the course page.')
+              ? 'pkb_pv_lessons_on_course'.tr
               : seriesId != null
-                  ? t('تجد الحصص في جدولك.', 'The classes are in your schedule.')
+                  ? 'pkb_pv_in_schedule'.tr
                   : (bk?.mine?.times.isNotEmpty ?? false) || (bk?.offer?.timeMode == 'fixed')
                       // times fixed or picked already: never "the teacher agrees the times with you"
                       ? 'pkb_active_times_set'.tr
-                      : t('يتفق معك المعلم على مواعيد الحصص.', 'The teacher agrees the class times with you.'),
+                      : 'pkb_pv_agree_times'.tr,
         ),
       PackageJoinState.waitlisted => (
           PackageBoxTone.wait,
           packageJoinLabel(state, position: p.myEnrollment?.position),
           Icons.hourglass_top_rounded,
           k.accent(AppAccent.sky).ink,
-          p.isFree ? t('سنخبرك عندما يتوفر مقعد.', 'We will tell you when a seat frees.') : t('سنخبرك عندما يتوفر مقعد، ولن تدفع قبل ذلك.', 'We will tell you when a seat frees; you pay nothing before that.'),
+          (p.isFree ? 'pkb_pv_wait_free' : 'pkb_pv_wait_paid').tr,
         ),
-      PackageJoinState.pendingPayment => (PackageBoxTone.on, t('مقعدك محجوز لك', 'Your seat is held'), null, k.warmTone.ink, (unconfirmed ? 'u6_hold_wait' : 'u6_hold_body').tr),
-      PackageJoinState.offered => (PackageBoxTone.on, t('تحرر مقعد لك', 'A seat is yours'), null, k.warmTone.ink, null),
+      PackageJoinState.pendingPayment => (PackageBoxTone.on, 'pkb_pv_held'.tr, null, k.warmTone.ink, (unconfirmed ? 'u6_hold_wait' : 'u6_hold_body').tr),
+      PackageJoinState.offered => (PackageBoxTone.on, 'pkb_pv_offered'.tr, null, k.warmTone.ink, null),
       PackageJoinState.full => (PackageBoxTone.plain, 'u6_full'.tr, null, c.textMedium, [if (p.hub.retryPayment) 'u6_full_after_decline'.tr, 'u6_full_body'.tr].join(' ')),
-      PackageJoinState.joinWaitlist => (PackageBoxTone.plain, 'u6_full'.tr, null, c.textMedium, '${p.hub.retryPayment ? '${'u6_full_after_decline'.tr} ' : ''}${t('انضم لقائمة الانتظار ولن تدفع إلا إذا عُرض عليك مقعد.', 'Join the waiting list: you only pay if a seat is offered.')}'),
+      PackageJoinState.joinWaitlist => (PackageBoxTone.plain, 'u6_full'.tr, null, c.textMedium, '${p.hub.retryPayment ? '${'u6_full_after_decline'.tr} ' : ''}${'pkb_pv_join_wait_body'.tr}'),
       PackageJoinState.closed || PackageJoinState.notOpen => (PackageBoxTone.plain, packageJoinLabel(state), Icons.block_rounded, c.textMedium, null),
       _ => (PackageBoxTone.on, seats.isEmpty ? 'u6_open'.tr : seats, null, k.ok.ink, null),
     };
@@ -1815,12 +1851,12 @@ class PackageView extends StatelessWidget {
         headline: headline,
         headlineIcon: headIcon,
         headlineColor: headColor,
-        message: message,
+        message: notPayable ? 'pkb_not_payable'.tr : message,
         countUntil: counting ? until : null,
-        countLabel: limited ? 'u6_limit_count'.tr : counting ? (state == PackageJoinState.offered ? t('ثبّته قبل أن ينتهي الوقت', 'Keep it before the time runs out') : t('أكمل الدفع خلال', 'Finish paying within')) : null,
+        countLabel: limited ? 'u6_limit_count'.tr : counting ? (state == PackageJoinState.offered ? 'pkb_pv_keep_it' : 'pkb_pv_finish_within').tr : null,
         onCountDone: onRefresh,
         total: payable || asking ? price : null,
-        totalNote: payable && p.sessionsCount > 1 ? t('${packagePriceLabel(p.finalPrice / p.sessionsCount, p.currency)} للحصة', '${packagePriceLabel(p.finalPrice / p.sessionsCount, p.currency)} per class') : null,
+        totalNote: payable && p.sessionsCount > 1 ? 'pkb_pv_per_class'.tr.replaceAll('{price}', packagePriceLabel((due ?? p.finalPrice) / p.sessionsCount, p.currency)) : null,
         primary: bar ? null : primary,
         link: payAgain == null ? leave : Wrap(spacing: AppSpace.xs, children: [payAgain, ?leave]),
       );
@@ -1871,7 +1907,7 @@ class PackageView extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(mySchedule ? t('مشترك', 'Joined') : packageAmountLabel(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
+                    Text(mySchedule ? 'pkb_card_joined'.tr : packageAmountLabel(), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
                     Text(mySchedule ? sessionsText(p.sessionsCount) : price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
                   ]),
                 ),

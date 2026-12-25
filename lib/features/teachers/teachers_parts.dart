@@ -47,14 +47,18 @@ String packageSeatsText(TeacherPackage p) => p.isRecorded
         ? ''
         : seatsLeftText(p.seatsLeft!);
 
-/// The taken seats for the seat squares, from the server's own words only; null = not said, draw no squares.
-int? packageSeatsShown(TeacherPackage p) => p.isRecorded
-    ? null
-    : p.isClosedFull
-    ? p.maxStudents
-    : p.seatsLeft == null
-        ? null
-        : (p.maxStudents - p.seatsLeft!).clamp(0, p.maxStudents);
+/// The taken seats for the seat squares, from the free seats the server says (never `seats_taken`, which only the owner
+/// gets, F18); null = draw no squares. A seat is drawn taken only when fewer than [TeacherPackage.maxStudents] remain
+/// (a free count limited by an overbooking or the times is not "taken"). An individual package whose student picks
+/// from the teacher's times draws no squares: its free count follows the times, so it says «N left» in words only.
+int? packageSeatsShown(TeacherPackage p) {
+  if (p.isRecorded) return null;
+  if (p.offer.isIndividual && p.offer.timeMode == 'slots') return null;
+  if (p.isClosedFull) return p.maxStudents;
+  final left = p.seatsLeft;
+  if (left == null) return null;
+  return left < p.maxStudents ? (p.maxStudents - left).clamp(0, p.maxStudents) : 0;
+}
 
 /// Where an in-person package is held: the address, the area, or "agreed with the teacher"; null for an online one.
 String? packagePlaceText({required bool inPerson, String? location, TeacherArea? area, bool arrange = false, bool teacherView = false}) {

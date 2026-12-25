@@ -413,7 +413,7 @@ void main() {
       // an ended booking on a package still open: the student may book again
       expect(packageJoinState(pk(ended: true)), PackageJoinState.pay);
       final p = TeacherPackage.fromJson({
-        ..._linked(offer: {'group_type': 'group', 'contact': {'name': 'أ. خالد', 'phone': '0500000000'}, 'approval_stored': 'auto', 'area': 'حي الملقا'}),
+        ..._linked(offer: {'group_type': 'group', 'contact': 'basic', 'approval_stored': 'auto', 'area': 'حي الملقا'}),
         'paused_by_admin': true,
         'my_enrollment': {
           'status': 'approved', 'pay_by': '2026-12-28T10:00:00', 'price_due': 250, 'times_changed': true,
@@ -422,7 +422,10 @@ void main() {
       });
       final m = p.myEnrollment!;
       expect((m.payBy!.isUtc, m.priceDue, m.timesChanged, m.endedBooking!.status), (true, 250.0, true, 'expired'));
-      expect((p.pausedByAdmin, p.endedBooking!.status, p.offer.contact!.phone, p.offer.approvalStored, p.offer.areaName), (true, 'expired', '0500000000', 'auto', 'حي الملقا'));
+      expect((p.pausedByAdmin, p.endedBooking!.status, p.offer.contact, p.offer.approvalStored, p.offer.areaName), (true, 'expired', 'basic', 'auto', 'حي الملقا'));
+      // F07: `offer.contact` is what a booking asks (none | basic | home), a string; anything else reads as not sent
+      expect(PackageOffer.fromJson({'contact': 'home'}).contact, 'home');
+      expect(PackageOffer.fromJson({'contact': {'name': 'x'}}).contact, isNull);
       expect(PackageOffer.fromJson({'area': {'id': 4, 'name_ar': 'جدة'}}).areaId, 4);
     });
 

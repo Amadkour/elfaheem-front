@@ -58,6 +58,16 @@ String? bkPlaceLabel(BkPackage p) {
   return l.isEmpty ? null : l;
 }
 
+/// The place with what may be said of where: «في المركز · <the address>» once I may see it, «في المركز · جدة» (the
+/// area) while the address is hidden (D-2935); a home or agreed place alone (never an address, F07). null = online.
+/// The SAME line on the card, the sheet, the status block and the package page.
+String? bkPlaceText(BkPackage p) {
+  final label = bkPlaceLabel(p);
+  if (label == null) return null;
+  if (bkPlaceOf(p) != 'center') return label;
+  return [label, ?(p.placeAddress ?? p.area)].join(' · ');
+}
+
 /// Who it is for («انفرادي» / «جماعي», the shared label); null for a recorded package or an older server.
 String? bkTypeLabel(BkPackage p) {
   final l = packageTypeLabel(p.offer?.groupType);
@@ -407,15 +417,15 @@ class PackageBookingSheetView extends StatelessWidget {
     final c = context.colors;
     final p = k.package;
     final pk = p.package;
-    final place = bkPlaceLabel(p);
-    final address = p.placeAddress;
+    final place = bkPlaceText(p);
     final times = k.picked.isNotEmpty ? k.picked : (p.mine?.times ?? const <PackageTime>[]);
     final q = k.coupon;
-    final price = q == null ? packagePriceLabel(pk.finalPrice, pk.currency) : packagePriceLabel(q.priceAfter, pk.currency);
+    // an accepted request or a held seat pays what the server says it owes (`price_due`)
+    final price = q == null ? packagePriceLabel(p.shownPrice, pk.currency) : packagePriceLabel(q.priceAfter, pk.currency);
     final rows = <(IconData, String, String)>[
       (Icons.inventory_2_outlined, 'pkb_sum_package'.tr, pk.title),
       if (bkTypeLabel(p) case final t?) (Icons.person_outline_rounded, 'pkb_sum_type'.tr, t),
-      if (place != null) (Icons.place_outlined, 'pkb_sum_place'.tr, [place, ?address ?? p.area].join(' · ')),
+      if (place != null) (Icons.place_outlined, 'pkb_sum_place'.tr, place),
       if (times.isNotEmpty) (Icons.schedule_rounded, 'pkb_sum_times'.tr, [for (final t in sortPackageTimes(times)) bkTimeLabel(t)].join('، ')),
       if (!pk.isRecorded) (Icons.event_repeat_rounded, 'pkb_sum_sessions'.tr, '${sessionsText(pk.sessionsCount)} × ${minutesText(pk.sessionMinutes)}'),
       (Icons.payments_outlined, 'pkb_sum_price'.tr, price),

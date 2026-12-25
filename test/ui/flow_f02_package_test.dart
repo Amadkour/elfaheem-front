@@ -27,6 +27,8 @@ Future<void> _pumpCard(WidgetTester t, BkPackage p) => t.pumpWidget(layoutHost(
     scale: 1));
 
 void main() {
+  // the product's words (pkb_ keys, F10): the cards and the package page read them
+  setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   setUp(() => AppConfig.lang = 'en');
 
   testWidgets('before booking: Book, group at the centre, 3 seats left, no address', (t) async {
@@ -74,6 +76,16 @@ void main() {
     await t.pumpWidget(layoutHost(PackageBookingStatus(package: p), scale: 1));
     expect(find.byKey(const ValueKey('pkb.status.active')), findsOneWidget);
     expect(find.textContaining(_edited), findsOneWidget);
+  });
+
+  // Round 2 (QA F02): before booking the server hides the exact address and sends the area instead (D-2935,
+  // offer.area = the teacher card's city here): the card names it next to «في المركز» (fixed in F1 round 2).
+  testWidgets('before booking: the area stands in for the hidden address', (t) async {
+    final p = _view('visitor_list_item');
+    expect(p.offer!.areaNameAr, 'جدة', reason: 'the server sends the area');
+    AppConfig.lang = 'ar';
+    await _pumpCard(t, p);
+    expect(find.textContaining('جدة'), findsOneWidget, reason: 'the card names the area of a hidden centre address');
   });
 
   testWidgets('no overflow: the card and the status at every step', (t) async {

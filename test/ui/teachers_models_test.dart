@@ -1,6 +1,9 @@
 // Learning Hub v2 teachers and packages (D-1620 .. D-1639): the contract shapes (CONTRACT.md §1, §2 + Corrections v2
 // C1 – C3), the wizard checks and the join-state mapping; plus the API calls over FakeApi (no_profile → empty,
 // the enrol answer, the review queue query).
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -90,6 +93,8 @@ Map<String, dynamic> packageJson({
 }
 
 void main() {
+  // the product's words (pkb_ keys, F10): the cards and the package page read them
+  setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   AppDigits.configure('latin'); // these expectations read Latin digits (the product default is Arabic-Indic, D-2020)
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => AppConfig.lang = 'en');

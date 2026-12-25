@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart' show bkPlaceLabel;
+import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart' show bkPlaceText;
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show packagePriceLabel;
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show UserText;
@@ -63,16 +63,17 @@ class PackageBookingStatus extends StatelessWidget {
             const SizedBox(height: AppSpace.xs),
             UserText(e.reason!, key: const ValueKey('pkb.status.ended.reason'), style: body),
           ],
-          const SizedBox(height: AppSpace.xs),
-          Text('pkb_ended_again'.tr, style: AppType.meta(context)),
+          if (e.againLine case final again?) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(again, key: const ValueKey('pkb.status.ended.again'), style: AppType.meta(context)),
+          ],
         ]),
       );
     }
     final status = p.package.myEnrollment?.status ?? p.mine?.status ?? '';
     if (!kBkStatusShown.contains(status)) return const SizedBox.shrink();
     final times = sortPackageTimes(p.mine?.times ?? const <PackageTime>[]);
-    final place = bkPlaceLabel(p);
-    final address = p.placeAddress;
+    final place = bkPlaceText(p);
     final hidden = p.addressHidden;
     final reason = status == 'declined' ? p.mine?.declineReason : null;
     final payBy = status == 'approved' ? p.mine?.payBy : null;
@@ -125,9 +126,15 @@ class PackageBookingStatus extends StatelessWidget {
             Icons.place_outlined,
             'pkb_sum_place'.tr,
             Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text([place, if (address != null) address else ?p.area].join(' · '), key: const ValueKey('pkb.status.place'), style: body),
+              Text(place, key: const ValueKey('pkb.status.place'), style: body),
               if (hidden) Text('pkb_address_after'.tr, key: const ValueKey('pkb.status.hidden'), style: AppType.meta(context)),
             ]),
+          ),
+        // B1 #6: accepted, but the group filled up meanwhile: no payment now
+        if (p.notPayable && status == 'approved')
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xs),
+            child: Text('pkb_not_payable'.tr, key: const ValueKey('pkb.status.not_payable'), style: AppType.meta(context).copyWith(color: c.warning)),
           ),
         if (p.mine?.byParent ?? false) row(Icons.family_restroom_rounded, 'pkb_by_parent'.tr, const SizedBox.shrink()),
       ]),

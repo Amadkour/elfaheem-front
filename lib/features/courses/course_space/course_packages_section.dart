@@ -33,7 +33,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel;
 import 'package:flutter_education_app/features/parent/pay/pa_book_page.dart' deferred as pa_book;
 import 'package:flutter_education_app/features/parent/pay/pa_packages_page.dart' deferred as pa_packages;
-import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart' show bkPlaceLabel, bkTimesSummary, bkTypeLabel;
+import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart' show bkPlaceText, bkTimesSummary, bkTypeLabel;
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
@@ -42,6 +42,14 @@ import 'package:flutter_education_app/features/teachers/teachers_parts.dart' sho
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
+
+/// A count from four pkb_ keys (`<prefix>_1`, `_2`, `_few`, `_many`; each `{n}`), so the Arabic is the product's own
+/// wording (Saudi in Alfaheem) and never a formal string written here (F10).
+String pkbCount(int n, String prefix) => countText(n,
+    ar1: '${prefix}_1'.tr, ar2: '${prefix}_2'.tr, arFew: '${prefix}_few'.tr, arMany: '${prefix}_many'.tr, en1: '${prefix}_1'.tr, en: '${prefix}_many'.tr);
+
+/// «باقي ٣ مقاعد» on a package card.
+String pkbSeatsLeftText(int n) => pkbCount(n, 'pkb_seats_left');
 
 /// What the booking says when the course cannot be booked right now: null = it can.
 String? courseBookingNote(CourseModel c) {
@@ -362,6 +370,9 @@ class CoursePackageCard extends StatelessWidget {
     final mine = p.myEnrollment?.status == 'active';
     final held = p.myEnrollment?.live ?? false;
     final bk = booking ?? BkPackage(p);
+    // F19: the server says this package can't be booked now (paused, the course closed, home visits off) and I hold
+    // nothing on it: the button is off and one line says why (the package page's packageJoinState says the same)
+    final notOpen = bk.bookableFlag == false && !bk.holdsSomething;
     var req = packageRequestState(p);
     // the offer says the teacher approves first although an older field does not (D-2938)
     if (req == null && bk.approves && !mine && !held && p.myEnrollment?.status != 'refund_due') req = PackageRequestState.ask;
@@ -373,30 +384,33 @@ class CoursePackageCard extends StatelessWidget {
     final again = bk.ended != null && req == PackageRequestState.ask;
     final left = p.seatsLeft;
     final reason = req == PackageRequestState.declined ? bk.mine?.declineReason : null;
-    final place = bkPlaceLabel(bk);
+    final place = bkPlaceText(bk);
+    // B1 #6: accepted, and the group filled up meanwhile: no payment now
+    final notPayable = req == PackageRequestState.approved && bk.notPayable;
+    final book = canBook && !notOpen;
     final times = p.isRecorded ? null : bkTimesSummary(bk, schedule: bk.offer == null || bk.offer!.isGroup ? packageScheduleText(p.schedule, p.sessionsCount) : null);
     final facts = [
       if (p.mode != null) packageModeLabel(p.mode!),
       ?bkTypeLabel(bk),
       if (place != null) place else if (p.mode == 'in_person' && p.place != null) packagePlaceLabel(p.place!, forStudent: true),
       ?times,
-      countText(p.sessionsCount, ar1: 'حصة واحدة', ar2: 'حصتان', arFew: '${appNumber(p.sessionsCount)} حصص', arMany: '${appNumber(p.sessionsCount)} حصة', en1: '1 session', en: '${p.sessionsCount} sessions'),
-      _t('${appNumber(p.sessionMinutes)} دقيقة', '${p.sessionMinutes} min'),
-      if (p.durationWeeks != null) countText(p.durationWeeks!, ar1: 'أسبوع واحد', ar2: 'أسبوعان', arFew: '${appNumber(p.durationWeeks!)} أسابيع', arMany: '${appNumber(p.durationWeeks!)} أسبوعاً', en1: '1 week', en: '${p.durationWeeks} weeks'),
+      pkbCount(p.sessionsCount, 'pkb_n_sessions'),
+      'pkb_n_minutes'.tr.replaceAll('{n}', appNumber(p.sessionMinutes)),
+      if (p.durationWeeks != null) pkbCount(p.durationWeeks!, 'pkb_n_weeks'),
     ].join(' · ');
     final seats = p.isRecorded
         ? null
         : full
-            ? _t('مكتملة', 'Full')
+            ? 'pkb_card_full'.tr
             : left == null
                 ? null
-                : countText(left, ar1: 'متبقٍّ مقعد واحد', ar2: 'متبقٍّ مقعدان', arFew: 'متبقٍّ ${appNumber(left)} مقاعد', arMany: 'متبقٍّ ${appNumber(left)} مقعداً', en1: '1 seat left', en: '$left seats left');
+                : pkbSeatsLeftText(left);
     return AppCard(
       key: ValueKey('course.package.${p.id}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: UserText(block: false, p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context))),
-          if (mine) ...[AppSpace.gapXs, AppStatusBadge(label: _t('مشترك', 'Joined'), tone: AppTone.success)],
+          if (mine) ...[AppSpace.gapXs, AppStatusBadge(label: 'pkb_card_joined'.tr, tone: AppTone.success)],
         ]),
         if (facts.isNotEmpty) Text(facts, style: AppType.meta(context)),
         // D-2920: where my request stands, on a line of its own (a badge never squeezes the title)
@@ -418,6 +432,11 @@ class CoursePackageCard extends StatelessWidget {
             style: AppType.meta(context).copyWith(color: waiting ? c.textDark : c.textMedium),
           ),
         ],
+        if (notOpen || notPayable) ...[
+          AppSpace.gapXs,
+          Text((notPayable ? 'pkb_not_payable' : 'pkb_card_not_open').tr,
+              key: ValueKey('course.package.${notPayable ? 'not_payable' : 'not_open'}.${p.id}'), style: AppType.meta(context).copyWith(color: c.warning)),
+        ],
         // D-2940: the teacher's reason, under the title
         if (reason != null) ...[
           AppSpace.gapXs,
@@ -431,36 +450,42 @@ class CoursePackageCard extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
-              child: Text(packagePriceLabel(p.finalPrice, p.currency), style: AppType.figure(context)),
+              // what I owe on an accepted request or a held seat (`price_due`), else the package's price now
+              child: Text(packagePriceLabel(bk.shownPrice, p.currency), key: ValueKey('course.package.price.${p.id}'), style: AppType.figure(context)),
             ),
             if (seats != null) Text(seats, style: AppType.meta(context).copyWith(color: full ? c.warning : c.textMedium)),
           ]);
           final tap = onBook == null ? null : () async => onBook!();
           final Widget? action = waiting
-              ? AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: _t('عرض', 'View'), expand: stacked, onPressed: tap)
+              ? AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: 'pkb_card_view'.tr, expand: stacked, onPressed: tap)
               : req == PackageRequestState.approved
-                  // an accepted request pays on a closed course too, never on a paused package
-                  ? AppButton.primary(key: ValueKey('course.package.pay.${p.id}'), label: 'pkb_pay_now'.tr, expand: stacked, onPressed: paused ? null : tap)
+                  // an accepted request pays on a closed course too, never on a paused package or a full group
+                  ? AppButton.primary(key: ValueKey('course.package.pay.${p.id}'), label: 'pkb_pay_now'.tr, expand: stacked, onPressed: paused || notPayable ? null : tap)
                   : mine || held
                       ? (mine || p.myEnrollment?.status == 'waitlisted'
-                          ? AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: _t('عرض', 'View'), expand: stacked, onPressed: tap)
+                          ? AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: 'pkb_card_view'.tr, expand: stacked, onPressed: tap)
                           // a seat held for my payment: finish paying
-                          : AppButton.primary(key: ValueKey('course.package.hold.${p.id}'), label: 'pkb_continue_pay'.tr, expand: stacked, onPressed: paused ? null : tap))
+                          : AppButton.primary(key: ValueKey('course.package.hold.${p.id}'), label: 'pkb_continue_pay'.tr, expand: stacked, onPressed: paused || bk.notPayable ? null : tap))
                       : !closed && (req == PackageRequestState.ask || req == PackageRequestState.declined) && !full
                           ? AppButton.primary(
                               key: ValueKey('course.package.ask.${p.id}'),
                               label: (req == PackageRequestState.declined || again ? 'pkr_ask_again' : 'pkr_ask').tr,
                               expand: stacked,
-                              onPressed: !canBook ? null : tap,
+                              onPressed: !book ? null : tap,
                             )
-                          : !closed
-                              ? AppButton.primary(
-                                  key: ValueKey('course.package.book.${p.id}'),
-                                  label: waitlist ? _t('قائمة الانتظار', 'Waiting list') : full ? _t('عرض', 'View') : _t('احجز', 'Book'),
-                                  expand: stacked,
-                                  onPressed: !canBook ? null : tap,
-                                )
-                              : null;
+                          : closed
+                              ? null
+                              // F10: a full package without a waiting list is looked at, not booked: the quiet button
+                              : full && !waitlist
+                                  ? AppButton.secondary(
+                                      key: ValueKey('course.package.open.${p.id}'), label: 'pkb_card_view'.tr, expand: stacked, onPressed: !book ? null : tap)
+                                  : AppButton.primary(
+                                      key: ValueKey('course.package.book.${p.id}'),
+                                      // a recorded package is joined, not booked (F09)
+                                      label: (waitlist ? 'pkb_card_waitlist' : p.isRecorded ? 'pkb_card_join' : 'pkb_card_book').tr,
+                                      expand: stacked,
+                                      onPressed: !book ? null : tap,
+                                    );
           if (action == null) return price;
           if (stacked) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [price, AppSpace.gapSm, action]);
           return Row(children: [Expanded(child: price), AppSpace.gapSm, action]);

@@ -10,7 +10,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart' show PackageSeatRule, packageModeLabel, packagePlaceLabel;
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
+import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseModel;
 import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageArea, PackageHubInfo, TeacherFromPrice, packageHubBody, packagesPhoneOff, teacherFromPrice;
@@ -1330,19 +1330,20 @@ PackageJoinState packageJoinState(TeacherPackage p) {
 }
 
 /// The words of a join state (a button label for the open ones, a status line for the others).
+/// The Arabic is the product's own (pkb_join_* keys: Saudi in Alfaheem, F10).
 String packageJoinLabel(PackageJoinState s, {int? position}) => switch (s) {
-      PackageJoinState.join => _t('انضم', 'Join'),
-      PackageJoinState.pay => _t('انضم وادفع', 'Join and pay'),
-      PackageJoinState.joinWaitlist => _t('انضم لقائمة الانتظار', 'Join the waiting list'),
-      PackageJoinState.full => _t('اكتملت المقاعد', 'Full'),
-      PackageJoinState.notOpen => _t('غير متاحة الآن', 'Not open now'),
-      PackageJoinState.closed => _t('أُغلقت الباقة', 'Closed'),
-      PackageJoinState.active => _t('أنت مشترك', 'You are in'),
+      PackageJoinState.join => 'pkb_join_join'.tr,
+      PackageJoinState.pay => 'pkb_join_pay'.tr,
+      PackageJoinState.joinWaitlist => 'pkb_join_waitlist'.tr,
+      PackageJoinState.full => 'pkb_join_full'.tr,
+      PackageJoinState.notOpen => 'pkb_join_not_open'.tr,
+      PackageJoinState.closed => 'pkb_join_closed'.tr,
+      PackageJoinState.active => 'pkb_join_active'.tr,
       PackageJoinState.waitlisted => position == null
-          ? _t('في قائمة الانتظار', 'On the waiting list')
-          : _t('في قائمة الانتظار: رقم $position', 'On the waiting list: number $position'),
-      PackageJoinState.pendingPayment => _t('ادفع الآن', 'Pay now'),
-      PackageJoinState.offered => _t('مقعد محجوز لك: ادفع الآن', 'A seat is offered to you: pay now'),
+          ? 'pkb_join_waitlisted'.tr
+          : 'pkb_join_waitlisted_n'.tr.replaceAll('{n}', appNumber(position)),
+      PackageJoinState.pendingPayment => 'pkb_join_pending'.tr,
+      PackageJoinState.offered => 'pkb_join_offered'.tr,
       PackageJoinState.retryPayment => 'u6_retry_action'.tr,
       PackageJoinState.refundDue => 'u6_refund_chip'.tr,
       PackageJoinState.refundSeatFree => 'u6_refund_take'.tr,
@@ -1727,7 +1728,8 @@ class PackageDraft {
     this.overbook = 'waitlist',
     this.overbookLimit,
     this.price = 0,
-    this.currency = 'EGP',
+    // F09: a new package takes its course's currency (the wizard sets it); before that, the riyal
+    this.currency = 'SAR',
     this.discountPercent = 0,
     this.durationWeeks,
     List<PackageOutlinePart>? outline,

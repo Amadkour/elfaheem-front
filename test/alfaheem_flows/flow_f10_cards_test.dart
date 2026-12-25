@@ -3,6 +3,9 @@
 // Expected by the flow: a full package without a waiting list stays on the course page as «مكتملة» with View only;
 // with a waiting list the button reads «قائمة الانتظار»; a waitlisted student sees his number; an offered seat asks
 // for the payment; a slots package with no free time reads full.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -45,6 +48,8 @@ const slotsOffer = {
 };
 
 void main() {
+  // the product's words (pkb_ keys, F10): the cards and the package page read them
+  setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   AppDigits.configure('latin');
   setUp(() => AppConfig.lang = 'en');
 

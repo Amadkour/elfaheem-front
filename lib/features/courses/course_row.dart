@@ -9,6 +9,17 @@ import 'package:flutter_education_app/features/courses/course_list_card.dart';
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePeriodLabel, coursePriceLabel;
 import 'package:flutter_education_app/design/app_kit.dart' show AppSpace, AppIconSize, AppType, appInk, appTintOn;
 
+/// The price line of a course sold by package (F17). Its price is the cheapest OPEN package's (the server keeps
+/// `fees` on it, course_link.refresh_price), so a paid one reads «من ٣٠٠ ر.س». The card never says a plain «مجاني»:
+/// the list does not say whether every package is free, so a free cheapest one reads «فيه باقة مجانية». Nothing open
+/// (`booking_state` unavailable / closed) says so instead of a stale price.
+String coursePackagesPriceLabel(CourseModel c) {
+  if (c.bookingClosed || c.bookingState == 'closed') return 'pkb_row_closed'.tr;
+  if (c.bookingState != 'open') return 'pkb_row_not_open'.tr;
+  if (c.effectivePrice <= 0) return 'pkb_row_free_pkg'.tr;
+  return 'pkb_from'.tr.replaceAll('{price}', coursePriceLabel(c.currency, c.effectivePrice));
+}
+
 class CoursesRow extends StatelessWidget {
   final List<CourseModel> courses;
   final bool isTeacher;
@@ -169,6 +180,8 @@ class CourseCard extends StatelessWidget {
         subject: courseSubjectKeyOf(title),
         certified: c.certificates.isNotEmpty,
       );
+    } else if (c.sellsByPackage) {
+      footer = CoursePriceFooter(price: coursePackagesPriceLabel(c), free: false);
     } else {
       final off = c.hasDiscount ? c.discountPercentage?.round() : null;
       footer = CoursePriceFooter(

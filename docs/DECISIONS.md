@@ -7025,3 +7025,21 @@ package closed or paused by the admins, or full. (6) Waiting requests are ordere
 request), student → the package page, parent → «حجوزات المعلمين». (8) My courses: a course with waiting requests wears
 them on its cover's sticker, from the attention item's `counts_by_course` (an older server: the oldest request's course,
 without a number).
+
+**D-2955 – D-2959, round 3 (the student's package after QA F02 – F19).** (1) The card follows the server's
+`offer.bookable`: false and nothing held = the button off and «مو متاحة للحجز الحين» (the package page's state says the
+same). (2) A hidden centre address shows the area beside «في المركز» on the card, the sheet, the status block and the
+page, from ONE helper `bkPlaceText`; the area keeps both languages and is picked when drawn; a place by agreement never
+shows an address and a home shows none. (3) An accepted request or a held seat shows `my_enrollment.price_due`. (4) An
+acceptance that arrives while another page is on top only tells (the payment opens only on the page in front, as the
+course list does). (5) `ended_booking` reads the server's `cause` (hold | acceptance | cancelled | closed), the status
+when it is missing, never «withdrawn» for these. (6) Every Pay / continue-pay sends `intent: pay`; 409 `request_closed`
+closes the sheet, reloads and says the booking changed. (7) `my_enrollment.payable` false = «المجموعة اكتملت، نبلغك لو
+فضى مقعد» and Pay off. (8) `offer.contact` is the string kind none | basic | home. (9) A recorded package is «اشترك», a full
+one is the quiet «عرض» (`course.package.open.*`). (10) The seat squares come from `seats_left` only (none taken while
+`seats_left` ≥ the size) and an individual slots package draws none, only «باقي N». (11) The leave sheet warns of a
+refund from what I paid (`paid` / `paid_at` / an amount due), not the package's price now, and says the classes leave
+my schedule. (12) The join words, the package page's state lines and the card's counts are pkb_ keys (Saudi in both
+translation files). (13) A new package and a course without a currency are in riyals. (14) A course card sold by
+package reads «من …», «فيه باقة مجانية» when the cheapest open package is free (the list does not say whether all are),
+and «الحجز ما انفتح للحين» / «الحجز مقفل» when nothing is open, never a stale price or a plain «مجاني».

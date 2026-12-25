@@ -4,10 +4,10 @@
 //
 //   PackageTime    one weekly time {day 0..6 (0 = Monday, as RecurrenceRule.weekdays), start "HH:MM"} (+ taken)
 //   PackageOffer   group_type · place · address (hidden or not) · area · time_mode · weekly_sessions · time_slots ·
-//                  slots_free · approval (+ approval_stored) · tz · locked · bookable · contact;
+//                  slots_free · approval (+ approval_stored) · tz · locked · bookable · contact (what a booking asks:
+//                  none | basic = name + phone | home = + the address);
 //                  [PackageOffer.fromJson] falls back to the legacy top-level keys (mode / place /
 //                  arrange_with_student / max_students / needs_approval) for an older server.
-//   PackageOfferContact  how the student reaches the teacher once allowed (name, phone).
 //
 // The wall time is the platform timezone's ([tz]); it is formatted, never converted (offer_labels.dart).
 library;
@@ -23,6 +23,9 @@ const List<String> kPackageOfferPlaces = ['center', 'home', 'agreed'];
 /// fixed = the group's weekly schedule; slots = the teacher lists his times, the student picks; agreed = the student
 /// proposes his own times and the teacher confirms.
 const List<String> kPackageTimeModes = ['fixed', 'slots', 'agreed'];
+
+/// What a booking asks (`offer.contact`): nothing, the name and phone, or those and the home address.
+const List<String> kPackageContactKinds = ['none', 'basic', 'home'];
 
 /// The server's limits (contract §2): at most 60 listed times, 1..7 sessions a week.
 const int kPackageMaxSlots = 60;
@@ -181,7 +184,7 @@ class PackageOffer {
       locked: switch (o['locked']) { final bool b => b, final List l => l.isNotEmpty, _ => null },
       lockedFields: [if (o['locked'] case final List l) for (final f in l) if (_str(f is Map ? f['field'] : f) case final String s) s],
       bookable: o['bookable'] is bool ? o['bookable'] as bool : null,
-      contact: PackageOfferContact.fromJson(o['contact']),
+      contact: switch (_str(o['contact'])) { final String k when kPackageContactKinds.contains(k) => k, _ => null },
     );
   }
 
@@ -225,8 +228,9 @@ class PackageOffer {
   /// The viewer may book it now (false = no: paused, closed, full, …); null = not sent (the older reading).
   final bool? bookable;
 
-  /// How the student reaches the teacher (an agreed place), once allowed; null = none.
-  final PackageOfferContact? contact;
+  /// What a booking asks of the student (the server's `offer.contact`, a string): none | basic (name + phone) | home
+  /// (+ the address); null = not sent (an older server).
+  final String? contact;
 
   /// The platform timezone of the times (IANA), '' when not sent.
   final String tz;
@@ -245,18 +249,4 @@ class PackageOffer {
 
   /// The free listed times (slots mode).
   List<PackageTime> get freeSlots => [for (final s in timeSlots) if (!s.taken) s];
-}
-
-/// How the student reaches the teacher (`offer.contact`): a name and a phone, either may be missing.
-class PackageOfferContact {
-  const PackageOfferContact({this.name, this.phone});
-
-  /// null when [raw] is not a map or carries neither.
-  static PackageOfferContact? fromJson(Object? raw) {
-    if (raw is! Map) return null;
-    final c = PackageOfferContact(name: _str(raw['name']), phone: _str(raw['phone'] ?? raw['whatsapp']));
-    return c.name == null && c.phone == null ? null : c;
-  }
-
-  final String? name, phone;
 }

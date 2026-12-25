@@ -53,7 +53,7 @@ class CourseBrief {
     this.isPublished = false,
     this.bookingClosed = false,
     this.sellsByPackage = false,
-    this.currency = 'EGP',
+    this.currency = 'SAR',
   });
 
   factory CourseBrief.fromJson(Object? raw) {
@@ -76,7 +76,8 @@ class CourseBrief {
       isPublished: published,
       bookingClosed: closed,
       sellsByPackage: j['sells_by_package'] == true,
-      currency: _s(j['currency']).isEmpty ? 'EGP' : _s(j['currency']).toUpperCase(),
+      // F09: a course that does not say its currency is priced in riyals (Alfaheem)
+      currency: _s(j['currency']).isEmpty ? 'SAR' : _s(j['currency']).toUpperCase(),
     );
   }
 

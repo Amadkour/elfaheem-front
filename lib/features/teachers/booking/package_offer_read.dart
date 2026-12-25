@@ -60,6 +60,9 @@ class BkMine {
     this.payBy,
     this.timesChanged = false,
     this.priceDue,
+    this.payable,
+    this.paid,
+    this.paidAt,
   });
 
   static BkMine? fromJson(Object? raw) {
@@ -75,6 +78,10 @@ class BkMine {
       payBy: teachersParseUtc(j['pay_by']),
       timesChanged: j['times_changed'] == true,
       priceDue: _num(j['price_due']),
+      payable: j['payable'] is bool ? j['payable'] as bool : null,
+      // what I paid: `paid` true/false or an amount, `paid_at` (or `paid_amount`)
+      paid: switch (j['paid']) { final bool b => b, final num n => n > 0, _ => switch (_num(j['paid_amount'])) { final double a => a > 0, _ => null } },
+      paidAt: teachersParseUtc(j['paid_at']),
     );
   }
 
@@ -94,43 +101,99 @@ class BkMine {
 
   /// The amount of the checkout open now (a price that changed meanwhile, a coupon); null = the package's price.
   final double? priceDue;
+
+  /// The server's `my_enrollment.payable`: false = my accepted request can't be paid now (the group filled up
+  /// meanwhile); null = not sent (payable).
+  final bool? payable;
+
+  /// I paid for this booking (the server's `paid` / `paid_amount`); null = not sent.
+  final bool? paid;
+
+  /// When I paid; null = not paid, or not sent.
+  final DateTime? paidAt;
 }
 
-/// An acceptance that ended without a payment (expired after 72 h, or withdrawn by the teacher): I may ask again.
+/// A booking of mine that ended (`ended_booking`): a seat hold that ran out, an acceptance that ran out unpaid or was
+/// withdrawn, my own cancel, or the teacher closed the package. The server's `cause` says which (B1 #23); an older
+/// server sends only the status (expired | cancelled | declined-by-close).
 class BkEnded {
-  const BkEnded({required this.status, this.reason});
+  const BkEnded({required this.status, this.reason, this.cause});
 
   static BkEnded? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final j = _map(raw);
-    return BkEnded(status: _str(j['status']) ?? 'expired', reason: _str(j['reason']) ?? _str(j['decline_reason']));
+    return BkEnded(status: _str(j['status']) ?? 'expired', reason: _str(j['reason']) ?? _str(j['decline_reason']), cause: _str(j['cause']));
   }
 
-  /// expired | withdrawn (| declined).
+  /// expired | cancelled | declined-by-close | withdrawn (| declined).
   final String status;
   final String? reason;
 
-  /// «انتهت مهلة الدفع بعد قبولك» / «المعلم سحب قبول طلبك».
-  String get line => status == 'expired' ? 'pkb_ended_expired'.tr : 'pkb_ended_withdrawn'.tr;
+  /// hold | acceptance | cancelled | left | closed | declined-by-close | withdrawn; null = not sent.
+  final String? cause;
+
+  /// What ended it, from the cause, else the status.
+  String get kind {
+    switch (cause) {
+      case 'hold':
+        return 'hold';
+      case 'acceptance' || 'approval' || 'accepted':
+        return 'acceptance';
+      case 'cancelled' || 'left' || 'leave':
+        return 'cancelled';
+      case 'closed' || 'declined-by-close' || 'package_closed':
+        return 'closed';
+      case 'withdrawn':
+        return 'withdrawn';
+    }
+    return switch (status) {
+      'cancelled' || 'left' => 'cancelled',
+      'declined-by-close' || 'closed' => 'closed',
+      'withdrawn' => 'withdrawn',
+      _ => 'acceptance',
+    };
+  }
+
+  /// «انتهت مهلة حجز المقعد، تقدر تحجز مرة ثانية» / «انتهت مهلة الدفع بعد ما انقبل طلبك» / «ألغيت حجزك» /
+  /// «المعلم قفل الباقة» / «المعلم سحب قبول طلبك».
+  String get line => switch (kind) {
+        'hold' => 'pkb_ended_hold'.tr,
+        'cancelled' => 'pkb_ended_cancelled'.tr,
+        'closed' => 'pkb_ended_closed'.tr,
+        'withdrawn' => 'pkb_ended_withdrawn'.tr,
+        _ => 'pkb_ended_expired'.tr,
+      };
+
+  /// The line under it: what I can do now; null = nothing (the hold line says it, a closed package takes no booking).
+  String? get againLine => switch (kind) {
+        'hold' || 'closed' => null,
+        'cancelled' => 'pkb_ended_book_again'.tr,
+        _ => 'pkb_ended_again'.tr,
+      };
 }
 
 /// A package as the student's booking screens read it: the existing model plus the shared offer and my extras.
 class BkPackage {
-  const BkPackage(this.package, {this.offer, this.mine, this.ended, this.contactKind, this.bookableFlag, this.area});
+  const BkPackage(this.package, {this.offer, this.mine, this.ended, this.contactKind, this.bookableFlag, this.areaAr, this.areaEn});
 
   factory BkPackage.fromJson(Object? raw) {
     final j = _map(raw);
     final o = j['offer'];
-    final contact = o is Map ? _str(o['contact']) : null;
-    final bookable = o is Map && o['bookable'] is bool ? o['bookable'] as bool : (j['bookable'] is bool ? j['bookable'] as bool : null);
     final offer = o is Map ? PackageOffer.fromJson(o, package: j) : null;
-    // the area of a hidden centre address: the offer's, else the package's own, else the city (a plain string too)
-    String? area = offer?.areaName;
-    if (area == null) {
+    // what a booking asks: none | basic | home (the shared offer's read; a kind it does not know is kept as sent)
+    final contact = offer?.contact ?? (o is Map ? _str(o['contact']) : null);
+    final bookable = o is Map && o['bookable'] is bool ? o['bookable'] as bool : (j['bookable'] is bool ? j['bookable'] as bool : null);
+    // the area of a hidden centre address (both languages, picked when drawn): the offer's, else the package's own,
+    // else the city (a plain string too)
+    String? ar = offer?.areaNameAr, en = offer?.areaNameEn;
+    if (ar == null && en == null) {
       final a = (o is Map ? o['area'] : null) ?? j['area'];
-      if (a is String) area = _str(a);
-      if (a is Map) area = AppConfig.lang == 'ar' ? (_str(a['name_ar']) ?? _str(a['name_en'])) : (_str(a['name_en']) ?? _str(a['name_ar']));
-      area ??= _str(o is Map ? o['city'] : null) ?? _str(j['city']);
+      if (a is String) ar = en = _str(a);
+      if (a is Map) {
+        ar = _str(a['name_ar']) ?? _str(a['name']);
+        en = _str(a['name_en']);
+      }
+      if (ar == null && en == null) ar = en = _str(o is Map ? o['city'] : null) ?? _str(j['city']);
     }
     return BkPackage(
       TeacherPackage.fromJson(j),
@@ -139,7 +202,8 @@ class BkPackage {
       ended: BkEnded.fromJson(j['ended_booking'] ?? _map(j['my_enrollment'])['ended_booking']),
       contactKind: contact,
       bookableFlag: bookable,
-      area: area,
+      areaAr: ar ?? en,
+      areaEn: en ?? ar,
     );
   }
 
@@ -156,16 +220,48 @@ class BkPackage {
   /// The server's `offer.bookable` (open, the course open, not paused); null = an older server.
   final bool? bookableFlag;
 
-  /// The area (or city) to show where the exact centre address is hidden.
-  final String? area;
+  /// The area (or city) to show where the exact centre address is hidden, in both languages.
+  final String? areaAr, areaEn;
+
+  /// The area in the app's language (null = none).
+  String? get area => AppConfig.lang == 'ar' ? (areaAr ?? areaEn) : (areaEn ?? areaAr);
 
   int get id => package.id;
 
-  /// The exact centre address when I may see it (D-2935); null while the server hides it.
-  String? get placeAddress => offer == null || offer!.placeAddressHidden ? null : offer!.placeAddress;
+  /// The exact centre address when I may see it (D-2935); null while the server hides it, and always for a place by
+  /// agreement (no place is fixed: an address there would be a stale one, F07).
+  String? get placeAddress => offer == null || offer!.placeAddressHidden || offer!.place == 'agreed' ? null : offer!.placeAddress;
 
   /// A centre whose exact address is still hidden from me (the area is shown instead).
   bool get addressHidden => offer?.place == 'center' && placeAddress == null;
+
+  /// I hold something here: a request, an acceptance, a seat (held, offered, paid), a waiting-list place or a refund.
+  bool get holdsSomething => const {'requested', 'approved', 'pending_payment', 'offered', 'active', 'waitlisted', 'refund_due'}
+      .contains(package.myEnrollment?.status ?? mine?.status);
+
+  /// My accepted request or held seat: the price I pay is the server's `price_due` (the checkout's, D-2972).
+  bool get pricedForMe => const {'approved', 'pending_payment', 'offered'}.contains(package.myEnrollment?.status ?? mine?.status);
+
+  /// The price to show me: what I owe on an accepted request or a held seat, else the package's price now.
+  double get shownPrice => pricedForMe ? (mine?.priceDue ?? package.finalPrice) : package.finalPrice;
+
+  /// I paid for my seat: the server's `paid`, else a payment date, else an active seat with an amount due (F12: what I
+  /// paid, never the package's price now). Only an active seat counts.
+  bool get paidSomething {
+    if ((package.myEnrollment?.status ?? mine?.status) != 'active') return false;
+    final m = mine;
+    if (m == null) return !package.isFree;
+    if (m.paid != null) return m.paid!;
+    if (m.paidAt != null) return true;
+    return (m.priceDue ?? 0) > 0;
+  }
+
+  /// My accepted request can't be paid now (`my_enrollment.payable` false: the group filled up meanwhile).
+  bool get notPayable => mine?.payable == false;
+
+  /// A Pay / continue-pay now (an accepted request, a held or offered seat, a retried payment): the enroll says
+  /// `intent: pay`, so the server never turns it into a new request (B1 #4).
+  bool get paysNow => pricedForMe || package.hub.retryPayment;
 
   /// The booking goes to the teacher first: the server's word, else the offer's.
   bool get approves => package.needsApproval || (offer?.needsApproval ?? false);
@@ -269,9 +365,11 @@ class BkPackagesApi {
 
   Future<BkPackage> package(int id) async => BkPackage.fromJson(await _api.get('/api/v1/packages/$id'));
 
-  /// POST /packages/{id}/enroll with the chosen [times] (an individual package), [contact] and [couponCode].
-  Future<PackageEnrollResult> enroll(int id, {String? couponCode, SeatContact? contact, List<PackageTime>? times}) async {
+  /// POST /packages/{id}/enroll with the chosen [times] (an individual package), [contact] and [couponCode];
+  /// [intent] `pay` on every Pay / continue-pay (an accepted request or a held seat, B1 #4).
+  Future<PackageEnrollResult> enroll(int id, {String? couponCode, SeatContact? contact, List<PackageTime>? times, String? intent}) async {
     final body = {
+      'intent': ?intent,
       'coupon_code': ?couponCode,
       if (contact != null) 'contact': contact.toJson(),
       if (times != null && times.isNotEmpty) 'times': [for (final t in times) t.toJson()],
@@ -297,7 +395,7 @@ String bkBookingErrorText(Object e) => switch (teachersErrorCode(e)) {
       'times_invalid' => 'pkb_err_times_invalid'.tr,
       'times_locked' => 'pkb_err_times_locked'.tr,
       'package_full' => 'pkb_err_full'.tr,
-      'request_closed' => 'pkb_err_request_closed'.tr,
+      'request_closed' => 'pkb_err_state_changed'.tr,
       'package_locked' => 'pkb_err_request_closed'.tr,
       'paused_by_admin' => 'pkb_err_paused'.tr,
       'course_closed' => 'pkb_err_course_closed'.tr,
