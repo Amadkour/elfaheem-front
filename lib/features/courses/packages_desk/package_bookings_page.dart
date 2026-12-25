@@ -1,7 +1,8 @@
 // lib/features/courses/packages_desk/package_bookings_page.dart — the students who booked a course's packages
 // (D-2961), pushed from the course page's «الباقات» block: filter chips with the server's counts, one card per booking
-// (BookingRequestCard), Accept / Decline on a waiting request, «سحب القبول» on an unpaid acceptance, paging with
-// «عرض المزيد». It follows `package_request_updated` of its course (EventOrPoll, a slow poll only as the fallback),
+// (BookingRequestCard), Accept / Decline on a waiting request (Accept on an individual booking with times opens
+// BookingAcceptTimesSheet: the teacher may confirm other times, D-2936), «سحب القبول» on an unpaid acceptance only,
+// no Accept (and the reason) while the package or the course cannot take the student, paging with «عرض المزيد». It follows `package_request_updated` of its course (EventOrPoll, a slow poll only as the fallback),
 // so a student's new request shows up while the page is open.
 //
 //   PackageBookingsController   the filter, the pages, the counts and the answers
@@ -18,6 +19,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/courses/packages_desk/booking_accept_times_sheet.dart';
 import 'package:flutter_education_app/features/courses/packages_desk/booking_request_card.dart';
 import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_api.dart';
 import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart';
@@ -32,6 +34,8 @@ String pkdDecideErrorText(Object e) {
   return switch (x.code) {
     'request_closed' => 'pkd_err_request_closed'.tr,
     'time_taken' => 'pkd_err_time_taken'.tr,
+    'times_invalid' => 'pkd_times_invalid'.tr,
+    'times_required' => 'pkd_times_invalid'.tr,
     'package_full' => 'pkd_err_full'.tr,
     _ => apiErrorText(x),
   };
@@ -55,6 +59,10 @@ class PackageBookingsController extends ChangeNotifier {
   bool loaded = false, loading = false, loadingMore = false;
   Object? error;
 
+  /// The course's desk, read only when the server's rows do not say whether a request can be accepted (an older
+  /// server without `can_accept`): the packages' states and the course's switch decide then.
+  PackagesDesk? desk;
+
   /// The bookings being answered right now.
   final Set<int> busy = {};
   bool _disposed = false;
@@ -71,11 +79,12 @@ class PackageBookingsController extends ChangeNotifier {
     try {
       final r = await _api.bookings(courseId, status: status, packageId: packageId);
       if (gen != _gen) return;
-      items = r.items;
+      items = pkdOrdered(r.items);
       total = r.total;
       counts = r.counts;
       loaded = true;
       error = null;
+      if ((desk == null || !quiet) && items.any((b) => b.waiting && b.canAccept == null)) await _loadDesk(gen);
     } catch (e) {
       if (gen != _gen) return;
       error = e;
@@ -93,7 +102,7 @@ class PackageBookingsController extends ChangeNotifier {
       final r = await _api.bookings(courseId, status: status, packageId: packageId, skip: items.length);
       if (gen == _gen) {
         final seen = {for (final b in items) b.enrollmentId};
-        items = [...items, for (final b in r.items) if (!seen.contains(b.enrollmentId)) b];
+        items = pkdOrdered([...items, for (final b in r.items) if (!seen.contains(b.enrollmentId)) b]);
         total = r.total;
         counts = r.counts;
       }
@@ -120,21 +129,51 @@ class PackageBookingsController extends ChangeNotifier {
     unawaited(load());
   }
 
-  /// Accept or decline / withdraw; always reloads, so the list and the counts are the server's.
-  Future<bool> decide(PkdBooking b, {required bool accept, String? reason}) async {
-    if (!busy.add(b.enrollmentId)) return false;
-    _tell();
-    var ok = false;
+  Future<void> _loadDesk(int gen) async {
     try {
-      await _api.decide(b.packageId, b.enrollmentId, accept: accept, reason: reason);
-      ok = true;
+      final d = await _api.desk(courseId);
+      if (gen == _gen) desk = d;
+    } catch (_) {} // the server answers a blocked accept itself then
+  }
+
+  /// Why [b] cannot be accepted now (a code for [pkdAcceptBlockText]); null = it can.
+  String? acceptBlock(PkdBooking b) {
+    if (!b.waiting) return null;
+    final d = desk;
+    return pkdAcceptBlock(b, package: d?.packages.where((p) => p.id == b.packageId).firstOrNull, courseClosed: d?.bookingClosed ?? false);
+  }
+
+  /// The package's offer (time mode, free slots) for the accept sheet.
+  Future<({String? timeMode, List<PkdTime> free})> offerOf(int packageId) async {
+    final r = await _api.package(packageId);
+    return (
+      timeMode: r.offer.timeMode,
+      free: [for (final t in r.offer.timeSlots) if (!t.taken) PkdTime(t.day, t.start)],
+    );
+  }
+
+  /// Accept or decline / withdraw. Resolves to the text of a refusal (null = done); always reloads, so the list and
+  /// the counts are the server's. [times]: the teacher confirms other weekly times on accept (D-2936).
+  Future<String?> tryDecide(PkdBooking b, {required bool accept, String? reason, List<PkdTime>? times}) async {
+    if (!busy.add(b.enrollmentId)) return null;
+    _tell();
+    String? failed;
+    try {
+      await _api.decide(b.packageId, b.enrollmentId, accept: accept, reason: reason, times: times);
       showAppNotice(accept ? 'pkd_accepted_done'.tr : (b.waiting ? 'pkd_declined_done'.tr : 'pkd_withdrawn_done'.tr));
     } catch (e) {
-      showAppNotice(pkdDecideErrorText(e), error: true);
+      failed = pkdDecideErrorText(e);
     }
     busy.remove(b.enrollmentId);
     await load(quiet: true);
-    return ok;
+    return failed;
+  }
+
+  /// [tryDecide] with the refusal as a notice.
+  Future<bool> decide(PkdBooking b, {required bool accept, String? reason, List<PkdTime>? times}) async {
+    final failed = await tryDecide(b, accept: accept, reason: reason, times: times);
+    if (failed != null) showAppNotice(failed, error: true);
+    return failed == null;
   }
 
   void _tell() {
@@ -221,6 +260,29 @@ class PackageBookingsList extends StatelessWidget {
   /// The clock of "x ago" (tests pin it).
   final DateTime? now;
 
+  /// Accept: one tap, or (an individual booking with weekly times) the sheet where the teacher confirms them.
+  Future<void> _accept(BuildContext context, PkdBooking b) async {
+    if (!b.confirmsTimes) {
+      await controller.decide(b, accept: true);
+      return;
+    }
+    ({String? timeMode, List<PkdTime> free}) offer;
+    try {
+      offer = await controller.offerOf(b.packageId);
+    } catch (e) {
+      showAppNotice(apiErrorText(ApiException.from(e)), error: true);
+      return;
+    }
+    final mode = offer.timeMode ?? b.timeMode;
+    if (mode != 'slots' && mode != 'agreed') {
+      await controller.decide(b, accept: true);
+      return;
+    }
+    if (!context.mounted) return;
+    await showBookingAcceptTimes(context,
+        booking: b, timeMode: mode!, freeSlots: offer.free, onSubmit: (times) => controller.tryDecide(b, accept: true, times: times));
+  }
+
   Future<void> _decline(BuildContext context, PkdBooking b) async {
     final reason = await showAppSheet<String>(
         context,
@@ -284,7 +346,8 @@ class PackageBookingsList extends StatelessWidget {
               showPackage: p.packageId == null,
               courseId: p.courseId,
               now: now,
-              onAccept: () => p.decide(b, accept: true),
+              acceptBlocked: p.acceptBlock(b),
+              onAccept: () => _accept(context, b),
               onDecline: () => _decline(context, b),
               onWithdraw: () => _decline(context, b),
             ),
@@ -309,4 +372,26 @@ class PackageBookingsList extends StatelessWidget {
       },
     );
   }
+}
+
+/// A package notification / the «طلبات حجز» attention item opened by the teacher (D-2962): the course's bookings page,
+/// on [packageId] when the notice names one. The package's course is asked when only the package is known; no
+/// course at all → the notifications list.
+Future<void> openPackageBookingsLink(NavigatorState nav, {int? courseId, int? packageId, String status = 'open', PackagesDeskApi? api}) async {
+  final a = api ?? PackagesDeskApi();
+  var cid = courseId;
+  if (cid == null && packageId != null) {
+    try {
+      cid = (await a.package(packageId)).courseId;
+    } catch (_) {} // the list then
+  }
+  if (cid == null) {
+    await nav.pushNamed('/notifications');
+    return;
+  }
+  final course = cid;
+  await nav.push<void>(MaterialPageRoute(
+    settings: RouteSettings(name: '/teacher/courses/$course/bookings'),
+    builder: (_) => PackageBookingsPage(courseId: course, packageId: packageId, status: status, api: a),
+  ));
 }

@@ -60,6 +60,7 @@ import 'package:flutter_education_app/features/exams/exam_notice.dart' deferred 
 import 'package:flutter_education_app/features/exams/hub/result/parent_grades_link.dart' deferred as parent_grades_link;
 import 'package:flutter_education_app/features/teachers/teachers_links.dart' deferred as teachers_links;
 import 'package:flutter_education_app/features/parent/pay/pa_packages_page.dart' deferred as pa_packages_page;
+import 'package:flutter_education_app/features/courses/packages_desk/package_bookings_page.dart' deferred as package_bookings;
 import 'package:flutter_education_app/features/hubs/hub_links.dart' deferred as hub_links;
 import 'package:flutter_education_app/features/hubs/games_hub.dart' show requestedGameHub;
 import '../../features/admin/app_releases/app_releases_page.dart' show AppReleasesPage, kAppReleasesFeatureKey;
@@ -601,6 +602,32 @@ class AppNavigator {
             settings: RouteSettings(name: child == null ? '/parent/packages' : '/parent/children/$child/packages'),
             builder: (_) => pa_packages_page.PaPackagesPage(childId: child))));
         return;
+      case 'package': // a booking notice of a course package (type package / package_request_updated, D-2962)
+      case 'course_packages': // the «طلبات حجز» attention item {module: course_packages, course_id} / its target
+      case 'package_requests':
+        if (AppConfig.disableList.contains('packages')) {
+          await nav.pushNamed('/notifications');
+          return;
+        }
+        final role = ctx.read<MyAuthProvider>().currentUser?.role;
+        if (role == 'parent') return openModule('parent_packages', targetId: targetId, data: data);
+        final (:packageId, :courseId) = packageLinkIds(module!, targetId, data);
+        if (role == 'student') {
+          // the student's package page (status, times, the address once allowed, pay / cancel)
+          if (packageId != null) {
+            await nav.push<void>(MaterialPageRoute(settings: RouteSettings(name: '/packages/$packageId'), builder: (_) => deferredPackagePage(packageId)));
+          } else if (courseId != null) {
+            await openCourse(courseId);
+          } else {
+            await nav.pushNamed('/notifications');
+          }
+          return;
+        }
+        // the teacher (or an admin): the course's bookings, on the waiting requests when that is what it is about
+        final waiting = module != 'package' || '${data['status'] ?? ''}' == 'requested';
+        await _deferred('package_bookings', package_bookings.loadLibrary,
+            () => package_bookings.openPackageBookingsLink(nav, courseId: courseId, packageId: packageId, status: waiting ? 'requested' : 'open'));
+        return;
       case 'teacher_profile': // V5: my teacher card changed state → my teacher profile and packages
       case 'teacher_review': // V5: a teacher card waits for review (admins) → the review queue
       case 'package_review': // V5: super admin → the package queue on it; the package's teacher → that package
@@ -667,18 +694,31 @@ class AppNavigator {
     return const {'teacher_profile', 'teacher_review', 'package_review'}.contains(t) ? t : null;
   }
 
-  /// A package notification (type `package`, or the event's name) opened by a PARENT: the child's «حجوزات المعلمين»
-  /// (D-2968). A student and a teacher keep their own targets (null here).
+  /// A package notification (type `package`, or the event's name): a PARENT's is the child's «حجوزات المعلمين»
+  /// (D-2968), anyone else's the `package` module (the teacher's bookings page, the student's package page, D-2962).
   static String? _parentPackagesModule(Object? type) {
     final t = '${type ?? ''}'.toLowerCase();
     if (t != 'package' && t != 'package_request_updated') return null;
     final ctx = navigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) return null;
     try {
-      return ctx.read<MyAuthProvider>().currentUser?.role == 'parent' ? 'parent_packages' : null;
+      return ctx.read<MyAuthProvider>().currentUser?.role == 'parent' ? 'parent_packages' : 'package';
     } on ProviderNotFoundException {
-      return null;
+      return 'package';
     }
+  }
+
+  /// The package and the course a package link names. `package`: the push's {type: package, id} / the event's
+  /// {package_id, course_id} / a list tap's related id ([targetId] when no course is named); `course_packages` /
+  /// `package_requests`: [targetId] or `course_id` is the course.
+  @visibleForTesting
+  static ({int? packageId, int? courseId}) packageLinkIds(String module, int? targetId, Map<String, dynamic> data) {
+    int? n(Object? v) => int.tryParse('${v ?? ''}');
+    final course = n(data['course_id']) ?? (module == 'package' ? null : targetId);
+    if (module != 'package') return (packageId: n(data['package_id']), courseId: course);
+    final t = '${data['type'] ?? ''}';
+    final pkg = n(data['package_id']) ?? (t == 'package' || t == 'package_request_updated' ? n(data['id']) : null) ?? (course == null ? targetId : null);
+    return (packageId: pkg, courseId: course);
   }
 
   /// The hubs' notification types when the server names no module for them.
@@ -711,7 +751,7 @@ class AppNavigator {
       final orgId = int.tryParse('${r['org_id'] ?? ''}') ?? link?.orgId;
       if (orgId != null && await _openOrgFirst(orgId, module == null && courseId == null)) return true;
       await openModule(module,
-          targetId: courseId ?? int.tryParse('${r['target_id'] ?? ''}') ?? link?.id ?? (_teachersModule(type) != null || module == 'question_report' ? relatedId : null),
+          targetId: courseId ?? int.tryParse('${r['target_id'] ?? ''}') ?? link?.id ?? (_teachersModule(type) != null || module == 'question_report' || module == 'package' ? relatedId : null),
           orgId: orgId,
           kind: (r['kind'] ?? r['related_type'])?.toString(),
           data: Map<String, dynamic>.from(r),

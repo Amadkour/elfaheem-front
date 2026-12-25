@@ -52,6 +52,8 @@ import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' sh
 import 'package:flutter_education_app/features/home/student/home_sections.dart' show StudentShelfAction, StudentShelfBook, StudentShelfWall;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_shelf.dart' show teacherShelfStudents;
 import 'package:flutter_education_app/utils/live_events.dart';
+import 'package:flutter_education_app/core/attention/attention_service.dart' show AttentionItem, AttentionService, AttentionTabs;
+import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart' show pkdNewRequestsText;
 
 /// The teacher's "My courses" tab: the strip Courses · My students · Submissions · Reviews (D-290), then the courses:
 /// the side (CourseScopeBanner — the app mode), ONE calm toolbar (search · All / Published / Drafts) and the library
@@ -505,10 +507,19 @@ class _CourseListState extends State<_CourseList> {
         child: _Centered(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 0),
-            child: StudentShelfWall(
-              key: const ValueKey('teacher_courses.library'),
-              grand: true,
-              books: [for (final c in courses) teacherCourseBook(context, c)],
+            // the waiting package requests ride on their course's cover (D-2962), so no course has to be opened to find one
+            child: ListenableBuilder(
+              listenable: AttentionService.instance,
+              builder: (context, _) {
+                final requests = AppConfig.disableList.contains('packages')
+                    ? const <int, int>{}
+                    : teacherCoursePackageRequests(AttentionService.instance.items(AttentionTabs.teacherPackageRequests));
+                return StudentShelfWall(
+                  key: const ValueKey('teacher_courses.library'),
+                  grand: true,
+                  books: [for (final c in courses) teacherCourseBook(context, c, packageRequests: requests[c.id])],
+                );
+              },
             ),
           ),
         ),
@@ -567,8 +578,43 @@ String? teacherCourseRibbon(TeacherCourse c) => c.underReview
 IconData teacherCourseStatusIcon(TeacherCourse c) =>
     c.underReview ? Icons.hourglass_top_rounded : (c.reviewRejected ? Icons.error_outline_rounded : Icons.edit_rounded);
 
+/// The waiting package requests of each course (D-2962), from the `teacher.package_requests` attention items: their
+/// `counts_by_course` ({course id: n}, or [{course_id, count}], on the item or in its action). A server without it names
+/// only the oldest request's course (`entity_id` / the action's `course_id`): that course gets 0 = "new requests"
+/// without a number.
+Map<int, int> teacherCoursePackageRequests(Iterable<AttentionItem> items) {
+  final out = <int, int>{};
+  for (final x in items) {
+    final by = x.raw['counts_by_course'] ?? x.action['counts_by_course'];
+    if (by is Map && by.isNotEmpty) {
+      by.forEach((k, v) {
+        final id = int.tryParse('$k'), n = int.tryParse('${v ?? ''}');
+        if (id != null && n != null && n > 0) out[id] = (out[id] ?? 0) + n;
+      });
+      continue;
+    }
+    if (by is List && by.isNotEmpty) {
+      for (final e in by) {
+        if (e is! Map) continue;
+        final id = int.tryParse('${e['course_id'] ?? e['id'] ?? ''}'), n = int.tryParse('${e['count'] ?? e['n'] ?? ''}');
+        if (id != null && n != null && n > 0) out[id] = (out[id] ?? 0) + n;
+      }
+      continue;
+    }
+    final id = x.entityId ?? int.tryParse('${x.action['course_id'] ?? ''}');
+    if (id != null && x.count > 0) out.putIfAbsent(id, () => 0);
+  }
+  return out;
+}
+
+/// The cover's sticker for [packageRequests] waiting requests (0 = some, number unknown); null = none.
+String? teacherCourseRequestsRibbon(int? packageRequests) =>
+    packageRequests == null ? null : (packageRequests > 0 ? pkdNewRequestsText(packageRequests) : 'pkd_course_new_requests'.tr);
+
 /// [c] as a cover of the library: a tap opens the course (X3), the ⋮ the old card's menu, whose first entry is the quick-look panel (each entry behind its switch).
-StudentShelfBook teacherCourseBook(BuildContext context, TeacherCourse c) {
+/// [packageRequests]: the course's waiting package requests (teacherCoursePackageRequests): the sticker says so, ahead of
+/// the course's own status.
+StudentShelfBook teacherCourseBook(BuildContext context, TeacherCourse c, {int? packageRequests}) {
   final ar = AppConfig.lang == 'ar';
   final a = _CourseActions(c);
   return StudentShelfBook(
@@ -577,8 +623,8 @@ StudentShelfBook teacherCourseBook(BuildContext context, TeacherCourse c) {
     foot: appCompactNumber(c.studentsCount),
     footIcon: Icons.people_alt_rounded,
     footLabel: teacherShelfStudents(c.studentsCount),
-    ribbon: teacherCourseRibbon(c),
-    statusIcon: teacherCourseStatusIcon(c),
+    ribbon: teacherCourseRequestsRibbon(packageRequests) ?? teacherCourseRibbon(c),
+    statusIcon: packageRequests != null ? Icons.mark_email_unread_outlined : teacherCourseStatusIcon(c),
     kindAtFoot: true,
     kindLabel: c.type == 'live' ? 'cd_kind_live'.tr : 'cd_kind_recorded'.tr,
     imageUrl: c.imageUrl.isEmpty ? null : c.imageUrl,

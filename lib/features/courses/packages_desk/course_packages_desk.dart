@@ -2,9 +2,11 @@
 // (D-2960): the course's own packages, their prices and how many students asked and paid, from ONE server
 // computation (GET /courses/{id}/packages/desk, D-2944).
 //
-//   four numbers   new requests · accepted not paid · paid · free seats; each opens the bookings page filtered
-//   one card       per package: name, type / place / times, price, seats bar, «N طلب · M دفعوا», state, the open
-//                  switch and Edit (the package form); tapping it opens that package's students
+//   four numbers   new requests · waiting for payment (accepted + at the checkout + offered a seat) · paid · free
+//                  seats; each opens the bookings page filtered
+//   one card       per package: name, type / place / times, price, seats bar, «N طلب · M دفعوا», the waiting list,
+//                  state (the admins' pause apart from the teacher's own), the open switch and Edit (the package
+//                  form); tapping it opens that package's students
 //   one primary    «باقة جديدة» (the same form, this course fixed)
 //
 // Draws nothing for anyone but the course's teacher / an admin (the server answers 404), nor for a course that
@@ -314,6 +316,16 @@ class PackagesDeskView extends StatelessWidget {
   }
 }
 
+/// The filter the «بانتظار الدفع» number opens: the one of approved / pending_payment / offered with the most rows
+/// (approved when none has any).
+String pkdUnpaidFilter(PkdCounts k) {
+  var best = 'approved';
+  var n = k.approved;
+  if (k.pendingPayment > n) (best, n) = ('pending_payment', k.pendingPayment);
+  if (k.offered > n) best = 'offered';
+  return best;
+}
+
 /// The four numbers: a strip of 4 on a wide box, 2 × 2 on a phone.
 class PkdStatStrip extends StatelessWidget {
   const PkdStatStrip({super.key, required this.totals, this.onTile});
@@ -339,7 +351,7 @@ class PkdStatStrip extends StatelessWidget {
           label: 'pkd_stat_accepted'.tr,
           value: appNumber(k.acceptedUnpaid),
           color: c.primary,
-          onTap: onTile == null ? null : () => onTile!(k.approved == 0 && k.pendingPayment > 0 ? 'pending_payment' : 'approved')),
+          onTap: onTile == null ? null : () => onTile!(pkdUnpaidFilter(k))),
       AppStatTile(
           key: const ValueKey('pkd.stat.paid'),
           icon: Icons.verified_outlined,
@@ -387,8 +399,9 @@ class PkdPackageCard extends StatelessWidget {
     final c = context.colors;
     final p = package;
     final chips = [if (p.mode != null) packageModeLabel(p.mode!), ...p.chips];
-    final open = p.isOpen && !courseClosed;
-    final stateTone = switch (p.state) { 'open' => AppTone.success, 'full' => AppTone.warning, _ => AppTone.neutral };
+    final open = p.isOpen && !courseClosed && !p.pausedByAdmin;
+    final state = courseClosed ? 'closed' : p.shownState;
+    final stateTone = switch (state) { 'open' => AppTone.success, 'full' => AppTone.warning, 'paused_admin' => AppTone.danger, _ => AppTone.neutral };
     final counts = '${pkdRequestsText(p.counts.requested)} · ${pkdPaidText(p.counts.active)}';
     final radius = BorderRadius.circular(AppRadius.tile);
     return Material(
@@ -407,7 +420,7 @@ class PkdPackageCard extends StatelessWidget {
                   Text(p.title.isEmpty ? 'pkd_untitled'.tr : p.title,
                       maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
                   const SizedBox(height: AppSpace.xxs),
-                  AppStatusBadge(key: ValueKey('pkd.package.${p.id}.state'), label: pkdStateLabel(courseClosed ? 'closed' : p.state), tone: courseClosed ? AppTone.neutral : stateTone, dense: true),
+                  AppStatusBadge(key: ValueKey('pkd.package.${p.id}.state'), label: pkdStateLabel(state), tone: stateTone, dense: true),
                 ]),
               ),
               const SizedBox(width: AppSpace.xs),
@@ -434,6 +447,8 @@ class PkdPackageCard extends StatelessWidget {
             Text(counts, key: ValueKey('pkd.package.${p.id}.counts'), style: AppType.meta(context).copyWith(color: c.textDark)),
             if (p.counts.acceptedUnpaid > 0)
               Text('pkd_accepted_unpaid'.tr.replaceAll('{n}', appNumber(p.counts.acceptedUnpaid)), style: AppType.meta(context)),
+            if (p.counts.waitlisted > 0)
+              Text(pkdWaitlistedText(p.counts.waitlisted), key: ValueKey('pkd.package.${p.id}.waitlisted'), style: AppType.meta(context)),
             if (p.timeMode == 'slots' && p.slotsFree != null) Text(pkdSlotsFreeText(p.slotsFree!), style: AppType.meta(context)),
             const SizedBox(height: AppSpace.xs),
             Row(children: [
@@ -441,10 +456,13 @@ class PkdPackageCard extends StatelessWidget {
                 key: ValueKey('pkd.open.${p.id}'),
                 semanticLabel: 'pkd_open_switch'.tr,
                 value: open,
-                onChanged: busy || courseClosed || onOpen == null ? null : onOpen,
+                onChanged: busy || courseClosed || p.pausedByAdmin || onOpen == null ? null : onOpen,
               ),
               const SizedBox(width: AppSpace.xs),
-              Expanded(child: Text(open ? 'pkd_booking_open'.tr : 'pkd_booking_closed'.tr, style: AppType.meta(context))),
+              Expanded(
+                child: Text(p.pausedByAdmin ? 'pkd_paused_admin_note'.tr : (open ? 'pkd_booking_open'.tr : 'pkd_booking_closed'.tr),
+                    key: ValueKey('pkd.package.${p.id}.switch_text'), style: AppType.meta(context)),
+              ),
               ExcludeSemantics(child: Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textMedium)),
             ]),
           ]),
