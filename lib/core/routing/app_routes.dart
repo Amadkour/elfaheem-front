@@ -114,6 +114,8 @@ class AppRoutes {
   static const selfLearning = AppRouteDef('self_learning', '/learn/daily', description: "My daily learning: today's lessons and reviews (D-1610)");
   static const quranProgress = AppRouteDef('quran.progress', '/quran/progress', description: 'My Quran memorization progress');
   static const quranTeacher = AppRouteDef('quran.teacher', '/quran/teachers/:teacherId', description: "A Quran teacher's card and programs");
+  static const packagePage = AppRouteDef('package.page', '/packages/:packageId',
+      description: "One teacher's package: what it offers, my booking's status and Book / Pay / Cancel (D-2930); a reload reopens it");
   static const entityView = AppRouteDef('entity.view', '/view/:kind/:id',
       description: 'A student, course, teacher or category on a page of its own (D-290), every role');
 
@@ -151,7 +153,7 @@ class AppRoutes {
     studentHome, teacherHome, adminHome, parentHome, orgHome,
     course, orgMember, orgOnboardingCase, orgShowcaseProject, orgMemberships, calendar, inbox, notifications, subscription, editAccount, changePassword, profile,
     downloads, exports, exportLog, exportSchedules, exportLinks, entityView, meetingLinks, storeLibrary, storeItem,
-    gamesProgress, gamesChallenge, gamePlay, nahwLesson, selfLearning, quranProgress, quranTeacher, gradeCamLink,
+    gamesProgress, gamesChallenge, gamePlay, nahwLesson, selfLearning, quranProgress, quranTeacher, packagePage, gradeCamLink,
     courseLink, profileLink, liveLink, verifyHome, verifyLink, exportLink, orgJoinLink, orgInvitationLink, onboardIntakeLink, shareLink, govJoinLink,
     privacy, terms, kitGallery,
   ];

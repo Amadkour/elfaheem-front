@@ -9,7 +9,7 @@
 //   AttentionService.instance.refresh()                                     → reload now
 //
 // Refreshes: on the live event `attention_changed` (the SSE stream / a silent push, LiveEventsClient) and the
-// `*_updated` events, every 60 s as a fallback (5 min while the stream is connected — the stream carries the change;
+// `*_updated` events ([AttentionService.refreshEvents], `package_request_updated` included), every 60 s as a fallback (5 min while the stream is connected — the stream carries the change;
 // the slow poll only catches what it missed), never while the app is in the background (attentionPollEvery), on app resume, on
 // route push/return (TopRouteObserver → onRouteChanged, throttled) and — at once — after this user's own
 // approve / reject / decide call succeeded (decision_refresh.dart → onDecision; the server tells only the others).
@@ -147,6 +147,14 @@ class OrgTabRequest {
 class AttentionService extends ChangeNotifier with WidgetsBindingObserver {
   AttentionService._();
 
+  /// The live events that reload the badges: the silent pushes' types, `attention_changed`, and the events of
+  /// server-only types that change a count (a package booking request → `teacher.package_requests`, F03).
+  static final refreshEvents = <String>{
+    ...LiveEvents.silentTypes,
+    LiveEvents.attentionChanged,
+    LiveEvents.packageRequestUpdated,
+  };
+
   /// Polling runs only while something listens (a badge on screen), so tests and logged-out screens stay idle.
   @override
   void addListener(VoidCallback listener) {
@@ -154,7 +162,7 @@ class AttentionService extends ChangeNotifier with WidgetsBindingObserver {
     if (_active) return;
     _active = true;
     WidgetsBinding.instance.addObserver(this);
-    _live = LiveEvents.instance.listen({...LiveEvents.silentTypes, LiveEvents.attentionChanged},
+    _live = LiveEvents.instance.listen(refreshEvents,
         (e) => DecisionRefresh.isLocal(e) ? onDecision() : _onLiveEvent());
     final stream = LiveEventsClient.instance;
     stream.connected.addListener(_onStreamChanged);
