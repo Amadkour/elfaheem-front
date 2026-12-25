@@ -1,12 +1,22 @@
 // A parent and a teacher's package (D-2965 – D-2969): the models read from payloads written per the contract, the
 // booking card in every status, the list (empty, one, many, long names, a child no longer linked), the course
-// packages and the booking steps, at 320 px and wide, ar / en, text 1.3; and, over the fake server, «ادفع الآن»
+// packages and the booking steps, at 320 px and wide, ar / en, text 1.3; and, over the fake server, «ادفع الحين»
 // posts `enroll` with the child's `student_id` and the card then reads «مدفوع ومؤكد».
+// Fix round F4: package payments in the payments list, Cancel beside Pay (a paid booking warns: no refund), the
+// Saudi wording, an empty by-agreement proposal (Next waits), who booked it, the contact (shown, edited with the
+// child's id, home fields, prefilled after a decline), pay-by / queue place, the live refresh in every status, the
+// booking entry with `booking` off.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/parent/pa_kit.dart' show paFmt;
+import 'package:flutter_education_app/features/parent/pay/pa_book_page.dart' show paBookEntryOn;
+import 'package:flutter_education_app/features/parent/pay/pa_payments_page.dart';
+import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/features/parent/pay/pa_package_card.dart';
 import 'package:flutter_education_app/features/parent/pay/pa_packages_api.dart';
 import 'package:flutter_education_app/features/parent/pay/pa_packages_page.dart';
@@ -66,7 +76,7 @@ List<Map<String, dynamic>> _all() => [
       _booking(10, 'refund_due'),
     ];
 
-Map<String, dynamic> _offer({String timeMode = 'slots', String approval = 'approve', String? status}) => {
+Map<String, dynamic> _offer({String timeMode = 'slots', String approval = 'approve', String? status, String place = 'home', Map<String, dynamic>? contact}) => {
       'id': 31,
       'title': 'البيت',
       'description': 'حصص انفرادية في بيت الطالب',
@@ -83,10 +93,10 @@ Map<String, dynamic> _offer({String timeMode = 'slots', String approval = 'appro
       'needs_contact': true,
       'needs_approval': false,
       'teacher': {'user_id': 5, 'name': 'أ. سارة'},
-      'my_enrollment': status == null ? null : {'status': status, 'times': [], 'decline_reason': 'مشغول'},
+      'my_enrollment': status == null ? null : {'status': status, 'times': [], 'decline_reason': 'مشغول', 'contact': contact},
       'offer': {
         'group_type': 'individual',
-        'place': 'home',
+        'place': place,
         'place_address': null,
         'place_address_hidden': true,
         'area': {'name_ar': 'حي النرجس', 'name_en': 'Al Narjis'},
@@ -210,7 +220,8 @@ void main() {
         tester,
         () => ListView(children: [
           PaSlotPicker(slots: p.slots, picked: const [PaTime(6, '16:00')], weekly: 2, onChanged: (_) {}),
-          PaTimesProposer(times: const [PaTime(6, '16:00'), PaTime(6, '16:00')], onChanged: (_) {}),
+          PaTimesProposer(weekly: 2, initial: const [PaTime(6, '16:00'), PaTime(6, '16:00')], onChanged: (_) {}),
+          PaTimesProposer(weekly: 3, onChanged: (_) {}),
         ]),
       );
     });
@@ -263,5 +274,299 @@ void main() {
     expect(find.byKey(const ValueKey('pkp.booking.2.pay')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  group('F4 fixes', () {
+    Future<void> settle(WidgetTester tester, [int n = 12]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    void wide(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+    }
+
+    test('3: the Saudi wording', () {
+      AppConfig.lang = 'ar';
+      expect('pkp_pay_now'.tr, 'ادفع الحين');
+      expect('pkp_agreed_hint'.tr, contains('يأكّدها'));
+      final sync = jsonDecode(File('sync/translation_alfaheem.json').readAsStringSync()) as Map<String, dynamic>;
+      expect((sync['pkp_pay_now'] as Map)['ar'], 'ادفع الحين');
+      for (final k in ['pkp_cancel_booking', 'pkp_cancel_paid_confirm', 'pkp_by_name', 'pkp_pay_by_accept', 'pkp_wait_position', 'pkp_contact_title', 'pkp_pay_kind']) {
+        expect(sync[k], isA<Map>(), reason: k);
+        expect((sync[k] as Map)['base_ar'], isNotEmpty, reason: k);
+        expect((translation[k] as Map)['en'], isNotEmpty, reason: k);
+      }
+    });
+
+    test('5: who booked it comes from booked_by_me / booked_by_name, never by_parent alone', () {
+      AppConfig.lang = 'ar';
+      final none = PaChildBooking.fromJson(_booking(1, 'requested')); // by_parent: true, no booked_by_*
+      expect(none.bookedByLabel, isNull);
+      final mine = PaChildBooking.fromJson({..._booking(1, 'requested'), 'booked_by_me': true});
+      expect(mine.bookedByLabel, 'pkp_by_you'.tr);
+      final other = PaChildBooking.fromJson({..._booking(1, 'requested'), 'booked_by_me': false, 'booked_by_name': 'أم ريم'});
+      expect(other.bookedByLabel, contains('أم ريم'));
+      expect(other.bookedByLabel, isNot('pkp_by_you'.tr));
+    });
+
+    test('7: the deadline to pay, the place in the queue, can_pay from the server', () {
+      final approved = PaChildBooking.fromJson(_booking(2, 'approved', pay: true));
+      expect(approved.payDeadline, DateTime.utc(2026, 12, 24, 10)); // 72 h after the acceptance (D-2939)
+      final told = PaChildBooking.fromJson({..._booking(2, 'approved', pay: true), 'pay_by': '2026-12-23T08:00:00Z'});
+      expect(told.payDeadline, DateTime.utc(2026, 12, 23, 8));
+      final paying = PaChildBooking.fromJson(_booking(3, 'pending_payment', pay: true));
+      expect(paying.payDeadline, DateTime.utc(2026, 12, 25, 18, 30));
+      expect(PaChildBooking.fromJson(_booking(5, 'active')).payDeadline, isNull);
+      expect(PaChildBooking.fromJson({..._booking(6, 'waitlisted'), 'position': 3}).position, 3);
+      // the server's can_pay decides: approved but can_pay false draws no Pay
+      expect(PaChildBooking.fromJson(_booking(2, 'approved')).canPay, isFalse);
+    });
+
+    test('8: the booking entry stays with `booking` off while packages are on', () {
+      final before = AppConfig.disableList;
+      addTearDown(() => AppConfig.disableList = before);
+      AppConfig.disableList = ['booking'];
+      expect(paBookEntryOn(), isTrue);
+      AppConfig.disableList = ['booking', 'packages'];
+      expect(paBookEntryOn(), isFalse);
+      AppConfig.disableList = [];
+      expect(paBookEntryOn(), isTrue);
+    });
+
+    test('9: the alerts page has no package branch left', () {
+      final src = File('lib/features/parent/parent_alerts_page.dart').readAsStringSync();
+      expect(src.contains('PaPackagesPage'), isFalse);
+      expect(src.contains('_isPackage'), isFalse);
+    });
+
+    testWidgets('2 + 6 + 7: Pay and Cancel together, the contact, pay-by and the queue place', (tester) async {
+      AppConfig.lang = 'ar';
+      final contact = {'name': 'أم ريم', 'phone': '0551234567', 'address': 'حي النرجس، شارع ١٢', 'landmark': 'بجوار المسجد', 'notes': 'الدور الثاني'};
+      final approved = PaChildBooking.fromJson({..._booking(2, 'approved', pay: true, cancel: true), 'contact': contact, 'booked_by_me': true});
+      final queued = PaChildBooking.fromJson({..._booking(6, 'waitlisted', cancel: true), 'position': 2});
+      await tester.pumpWidget(layoutHost(
+        ListView(children: [
+          PaPackageCard(booking: approved, onPay: () async {}, onCancel: () async {}, onEditContact: () async {}),
+          PaPackageCard(booking: queued, onPay: () async {}, onCancel: () async {}),
+        ]),
+        scale: 1,
+      ));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pkp.booking.2.pay')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pkp.booking.2.cancel')), findsOneWidget); // no longer hidden by Pay
+      expect(find.text('pkp_cancel_booking'.tr), findsOneWidget);
+      expect(find.text('pkp_cancel_request'.tr), findsOneWidget); // the waiting one withdraws a request
+      expect(find.textContaining('0551234567'), findsOneWidget);
+      expect(find.text('بجوار المسجد'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pkp.contact.edit')), findsOneWidget); // home: editable
+      expect(find.textContaining('pkp_pay_by_accept'.tr.split('{when}').first), findsOneWidget);
+      expect(find.textContaining('2'), findsWidgets);
+      expect(find.text(paFmt('pkp_wait_position', {'n': appNumber(2)})), findsOneWidget);
+      expect(find.text('pkp_by_you'.tr), findsOneWidget);
+    });
+
+    testWidgets('2: cancelling a paid booking warns that nothing is refunded by itself', (tester) async {
+      AppConfig.lang = 'ar';
+      mockRequestPlugins();
+      Object? left;
+      final api = FakeApi({
+        'GET /api/v1/parent/children/7/packages': (_) => {'items': [_booking(5, 'active', cancel: true)], 'total': 1},
+        'POST /api/v1/packages/105/leave': (o) {
+          left = o.data;
+          return {'status': 'cancelled', 'refund': 'none'};
+        },
+      }, latency: const Duration(milliseconds: 5), fallback: (_) => const FakeResponse(200, {'items': []}))
+        ..install();
+      addTearDown(api.uninstall);
+      wide(tester);
+      await tester.pumpWidget(layoutHost(const PaPackagesPage(childId: 7), scaffold: false, scale: 1));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('pkp.booking.5.cancel')));
+      await settle(tester);
+      expect(find.text('pkp_cancel_paid_confirm'.tr), findsOneWidget);
+      await tester.tap(find.text('pkp_cancel_booking'.tr).last);
+      await settle(tester, 20);
+      final body = left is String ? jsonDecode(left as String) : left;
+      expect((body as Map)['student_id'], 7);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('6: editing the contact sends PUT …/enrollment/contact with the child', (tester) async {
+      AppConfig.lang = 'ar';
+      mockRequestPlugins();
+      Object? put;
+      final contact = {'name': 'أم ريم', 'phone': '0551234567', 'address': 'حي النرجس، شارع ١٢'};
+      final api = FakeApi({
+        'GET /api/v1/parent/children/7/packages': (_) => {'items': [{..._booking(2, 'approved', pay: true, cancel: true), 'contact': contact}], 'total': 1},
+        'PUT /api/v1/packages/102/enrollment/contact': (o) {
+          put = o.data;
+          return {'contact': contact};
+        },
+      }, latency: const Duration(milliseconds: 5), fallback: (_) => const FakeResponse(200, {'items': []}))
+        ..install();
+      addTearDown(api.uninstall);
+      wide(tester);
+      await tester.pumpWidget(layoutHost(const PaPackagesPage(childId: 7), scaffold: false, scale: 1));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('pkp.contact.edit')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('pkp.contact.landmark')), findsOneWidget);
+      await tester.enterText(find.descendant(of: find.byKey(const ValueKey('pkp.contact.landmark')), matching: find.byType(EditableText)), 'قرب الحديقة');
+      await tester.tap(find.byKey(const ValueKey('pkp.contact.save')));
+      await settle(tester, 20);
+      final body = (put is String ? jsonDecode(put as String) : put) as Map;
+      expect(body['student_id'], 7);
+      expect(body['landmark'], 'قرب الحديقة');
+      expect(body['address'], 'حي النرجس، شارع ١٢');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('7: every status reloads the list live, even when nothing waits', (tester) async {
+      AppConfig.lang = 'ar';
+      mockRequestPlugins();
+      final api = FakeApi({
+        'GET /api/v1/parent/children/7/packages': (_) => {'items': [_booking(5, 'active', cancel: true)], 'total': 1},
+      }, latency: const Duration(milliseconds: 5), fallback: (_) => const FakeResponse(200, {'items': []}))
+        ..install();
+      addTearDown(api.uninstall);
+      wide(tester);
+      await tester.pumpWidget(layoutHost(const PaPackagesPage(childId: 7), scaffold: false, scale: 1));
+      await settle(tester);
+      int reads() => api.calls.where((c) => c.path.endsWith('/parent/children/7/packages')).length;
+      final before = reads();
+      for (final status in ['cancelled', 'pending_payment', 'waitlisted']) {
+        final n = reads();
+        LiveEvents.instance.emit(LiveEvents.packageRequestUpdated, {'student_id': 7, 'status': status, 'package_id': 105});
+        await settle(tester, 30);
+        expect(reads(), greaterThan(n), reason: status);
+      }
+      // another child's event does not reload this one
+      final n = reads();
+      LiveEvents.instance.emit(LiveEvents.packageRequestUpdated, {'student_id': 8, 'status': 'approved'});
+      await settle(tester, 30);
+      expect(reads(), n);
+      expect(reads(), greaterThan(before));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('4: the by-agreement proposal starts empty and Next waits for every time', (tester) async {
+      AppConfig.lang = 'ar';
+      final p = PaOfferPackage.fromJson(_offer(timeMode: 'agreed', place: 'agreed'));
+      wide(tester);
+      await tester.pumpWidget(layoutHost(PaPackageBookPage(package: p, childId: 7, childName: 'ريم'), scaffold: false, scale: 1));
+      await tester.pump();
+      final next = tester.widget<AppButton>(find.byKey(const ValueKey('pkp.book.next')));
+      expect(next.onPressed, isNull);
+      final day = tester.widget<AppDropdown<int>>(find.byKey(const ValueKey('pkp.times.0.day')));
+      expect(day.value, isNull);
+      final start = tester.widget<AppDropdown<String>>(find.byKey(const ValueKey('pkp.times.1.start')));
+      expect(start.value, isNull);
+    });
+
+    testWidgets('4: the slots step enables Next once the weekly number is picked', (tester) async {
+      AppConfig.lang = 'ar';
+      final p = PaOfferPackage.fromJson(_offer());
+      wide(tester);
+      await tester.pumpWidget(layoutHost(PaPackageBookPage(package: p, childId: 7, childName: 'ريم'), scaffold: false, scale: 1));
+      await tester.pump();
+      AppButton next() => tester.widget<AppButton>(find.byKey(const ValueKey('pkp.book.next')));
+      expect(next().onPressed, isNull);
+      await tester.tap(find.byKey(const ValueKey('pkp.slot.6.16:00')));
+      await tester.pump();
+      expect(next().onPressed, isNull);
+      await tester.tap(find.byKey(const ValueKey('pkp.slot.1.17:30')));
+      await tester.pump();
+      expect(next().onPressed, isNotNull);
+    });
+
+    testWidgets('6: the details step: home asks landmark + notes and prefills the last contact; agreed asks name + phone', (tester) async {
+      AppConfig.lang = 'ar';
+      wide(tester);
+      final home = PaOfferPackage.fromJson(_offer(
+        timeMode: 'fixed',
+        status: 'declined',
+        contact: {'name': 'أم ريم', 'phone': '0551234567', 'address': 'حي النرجس، شارع ١٢', 'landmark': 'بجوار المسجد'},
+      ));
+      expect(home.shape.needsTimes, isFalse);
+      await tester.pumpWidget(layoutHost(PaPackageBookPage(package: home, childId: 7, childName: 'ريم'), scaffold: false, scale: 1));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pkp.contact.landmark')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pkp.contact.notes')), findsOneWidget);
+      expect(find.text('بجوار المسجد'), findsOneWidget); // prefilled from the declined request
+      expect(find.text('0551234567'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      final agreed = PaOfferPackage.fromJson(_offer(timeMode: 'fixed', place: 'agreed'));
+      await tester.pumpWidget(layoutHost(PaPackageBookPage(package: agreed, childId: 7, childName: 'ريم'), scaffold: false, scale: 1));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pkp.contact.name')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pkp.contact.phone')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pkp.contact.address')), findsNothing);
+      expect(find.byKey(const ValueKey('pkp.contact.landmark')), findsNothing);
+    });
+
+    test('1: a package payment row parses', () {
+      final p = PaPayment.tryParsePackage({
+        'id': 4, 'package_id': 102, 'enrollment_id': 2, 'package_title': 'البيت', 'amount': 540.0, 'currency': 'SAR',
+        'status': 'refunded', 'paid_at': '2026-12-22T10:00:00', 'refunded_at': '2026-12-23T10:00:00',
+      })!;
+      expect(p.isPackage, isTrue);
+      expect(p.group, 'refunded');
+      expect(p.courseName, 'البيت');
+      expect(p.refundedAt, isNotNull);
+    });
+
+    testWidgets('1: the payments page draws the package payments with their label, filtered by the tab', (tester) async {
+      AppConfig.lang = 'ar';
+      mockRequestPlugins();
+      final api = FakeApi({
+        'GET /api/v1/parent/children': (_) => [
+              {'id': 7, 'name': 'ريم'},
+            ],
+        'GET /api/v1/parent/children/7/payments': (_) => {
+              'items': [
+                {'id': 1, 'amount': 200, 'status': 'completed', 'course_name': 'الرياضيات', 'paid_at': '2026-12-10T10:00:00', 'currency': 'SAR'},
+              ],
+              'total': 1,
+            },
+        'GET /api/v1/parent/children/7/package-payments': (_) => {
+              'items': [
+                {'id': 1, 'package_id': 102, 'enrollment_id': 2, 'package_title': 'باقة البيت', 'amount': 540, 'currency': 'SAR', 'status': 'paid', 'paid_at': '2026-12-22T10:00:00'},
+                {'id': 2, 'package_id': 103, 'enrollment_id': 3, 'package_title': 'باقة المركز', 'amount': 300, 'currency': 'SAR', 'status': 'refunded', 'paid_at': '2026-12-12T10:00:00', 'refunded_at': '2026-12-13T10:00:00'},
+              ],
+              'total': 2,
+            },
+      }, latency: const Duration(milliseconds: 5), fallback: (_) => const FakeResponse(200, {'items': []}))
+        ..install();
+      addTearDown(api.uninstall);
+      wide(tester);
+      await tester.pumpWidget(layoutHost(const ParentPaymentsPage(childId: 7), scaffold: false, scale: 1));
+      await settle(tester, 20);
+      expect(find.byKey(const ValueKey('pa.pay.1')), findsOneWidget); // the platform payment
+      expect(find.byKey(const ValueKey('pa.pay.pkg.1')), findsOneWidget); // same id, its own row
+      expect(find.byKey(const ValueKey('pa.pay.pkg.2')), findsOneWidget);
+      expect(find.text('pkp_pay_kind'.tr), findsNWidgets(2));
+      expect(find.text('باقة البيت'), findsOneWidget);
+      // the Refunded tab keeps the refunded package payment only
+      await tester.tap(find.descendant(of: find.byType(AppTabs), matching: find.text('pa_pay_tab_refunded'.tr)).first);
+      await settle(tester, 20);
+      expect(find.byKey(const ValueKey('pa.pay.pkg.2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pa.pay.pkg.1')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('layout: the contact sheet and the card with a contact', (tester) async {
+      final contact = {'name': 'أم ريم عبدالله محمد العبدالكريم', 'phone': '0551234567', 'address': 'الرياض، حي النرجس، شارع الأمير سعود بن محمد بن مقرن، بجوار المسجد', 'landmark': 'بجوار المسجد', 'notes': 'الدور الثاني، الباب الأيمن'};
+      final b = PaChildBooking.fromJson({..._booking(2, 'approved', pay: true, cancel: true), 'contact': contact, 'booked_by_me': false, 'booked_by_name': 'أم ريم عبدالله محمد العبدالكريم'});
+      await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: PaPackageCard(booking: b, onPay: () async {}, onCancel: () async {}, onEditContact: () async {})));
+      await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: PaContactSheet(contact: b.contact, home: true, onSave: (_) async => null)));
+    });
   });
 }

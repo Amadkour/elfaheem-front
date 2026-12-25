@@ -5,7 +5,6 @@
 //          (or newest first), each a card: the type's icon, title, unread dot, the sentence, the child, when, the
 //          priority, mark read / dismiss and "View the report". Swipe dismisses too (undo in the notice).
 // The child picked in the top bar's switcher filters the list (ParentAlertsProvider.setChild).
-// An alert about a teacher's package (type `package…`, D-2968) opens the child's «حجوزات المعلمين» instead of the report.
 library;
 
 import 'package:flutter/material.dart';
@@ -19,7 +18,6 @@ import '../../config/app_config.dart';
 import 'pa_kit.dart';
 import 'parent_link_providers.dart';
 import 'parent_reports_page.dart';
-import 'pay/pa_packages_page.dart' show PaPackagesPage;
 import 'parent_widgets.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -31,11 +29,7 @@ KitTone _prioTone(BuildContext context, String p) {
   return p == 'high' ? kit.live : (p == 'medium' ? kit.warn : kit.ok);
 }
 
-/// An alert about a teacher's package (accepted, declined, a payment reminder, expired, paid).
-bool _isPackage(String t) => t == 'package' || t.startsWith('package_');
-
 IconData _typeIcon(String t) {
-  if (_isPackage(t)) return Icons.event_available_rounded;
   switch (t) {
     case 'failed_exam':
       return Icons.close_rounded;
@@ -257,18 +251,7 @@ class _AlertCard extends StatelessWidget {
         params[base] = (plIsAr ? params['${base}_ar'] : params['${base}_en']) ?? params['${base}_en'] ?? '';
       }
     }
-    final type = '${alert['type']}';
-    if (_isPackage(type) && 'pl_alert_text_$type'.tr == 'pl_alert_text_$type') {
-      return appDigits('${params['text'] ?? alert['text'] ?? ''}'); // a package alert the app has no sentence for
-    }
-    return appDigits(plFmt('pl_alert_text_$type', params));
-  }
-
-  /// The type's title; a package alert the app has no words for says "a booking with a teacher".
-  static String _title(String type) {
-    final key = 'pl_alert_title_$type';
-    final t = key.tr;
-    return _isPackage(type) && t == key ? 'pkp_alert_title'.tr : t;
+    return appDigits(plFmt('pl_alert_text_${alert['type']}', params));
   }
 
   /// Everything under the title starts where the title does.
@@ -313,7 +296,7 @@ class _AlertCard extends StatelessWidget {
                   Icon(Icons.circle, size: AppSpace.xs, color: set.a, semanticLabel: 'pa_unread'.tr),
                   const SizedBox(width: AppSpace.xs),
                 ],
-                Flexible(child: Text(_title('${alert['type']}'), style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
+                Flexible(child: Text('pl_alert_title_${alert['type']}'.tr, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700))),
               ]),
             ]),
           ),
@@ -335,14 +318,11 @@ class _AlertCard extends StatelessWidget {
             Text(_ago(alert['at']), style: AppType.meta(context)),
             if (showPriority) AppStatusBadge(label: 'pl_prio_$prio'.tr, tone: prio == 'high' ? AppTone.danger : (prio == 'medium' ? AppTone.warning : AppTone.success)),
           ]);
-          final package = _isPackage('${alert['type']}');
           final report = AppButton.secondary(
-            key: package ? ValueKey('pkp.alert.$key') : null,
-            label: package ? 'pkp_open_bookings'.tr : 'pa_view_report'.tr,
+            label: 'pa_view_report'.tr,
             expand: !wide,
             size: AppButtonSize.sm,
-            onPressed: () => paPush<void>(
-                context, package ? PaPackagesPage(childId: childId) : ParentChildReportScreen(studentId: childId, studentName: '${child['name']}')),
+            onPressed: () => paPush<void>(context, ParentChildReportScreen(studentId: childId, studentName: '${child['name']}')),
           );
           if (wide) {
             return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: meta), const SizedBox(width: AppSpace.sm), report]);

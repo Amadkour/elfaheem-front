@@ -2,7 +2,8 @@
 //
 //   PaPackageCard  one booking of a child: the teacher, the course, the package, its chips (individual / group ·
 //                  place · times), the status in words, the chosen times, the address once the teacher allows it,
-//                  the price and ONE action by state («ادفع الآن» or «إلغاء الطلب» as a red link)
+//                  who the teacher calls (editable), the deadline to pay, the place in the queue, the price, ONE
+//                  primary action («ادفع الحين») and Cancel as a quiet red link under it (a paid booking too)
 //   PaOfferCard    one package of a course as the parent books it for the child: the same chips, the price, the
 //                  seats left and ONE button (book / request / pay / none)
 // No calls here: the page (pa_packages_page.dart) passes the values and the taps.
@@ -14,6 +15,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 
 import '../pa_kit.dart';
 import 'pa_packages_api.dart';
@@ -46,6 +48,47 @@ String paPackagePrice(double v, String currency) {
     'refund_due' => (text: 'pkp_st_refund_due'.tr, tone: AppTone.warning, icon: Icons.undo_rounded),
     _ => (text: b.status, tone: AppTone.neutral, icon: Icons.info_outline_rounded),
   };
+}
+
+/// Cancel in words: a request is withdrawn, a booking (accepted, paying, paid) is cancelled.
+String paCancelLabel(String status) => const {'requested', 'waitlisted'}.contains(status) ? 'pkp_cancel_request'.tr : 'pkp_cancel_booking'.tr;
+
+/// Who the teacher calls for a booking: name · phone, then the home address, landmark and notes; Edit at the end.
+class PaContactBox extends StatelessWidget {
+  const PaContactBox({super.key, required this.contact, this.onEdit});
+
+  final SeatContact? contact;
+  final Future<void> Function()? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = contact;
+    final c2 = context.colors;
+    final lines = [
+      if (c != null) [c.name, c.phone].where((x) => x.trim().isNotEmpty).join(' · '),
+      if (c != null && c.address.isNotEmpty) c.address,
+      if (c?.landmark case final String l when l.trim().isNotEmpty) l,
+      if (c?.notes case final String n when n.trim().isNotEmpty) n,
+    ].where((x) => x.isNotEmpty).toList();
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c2.kit.well,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        border: Border.all(color: c2.kit.line, width: AppBorder.hairline),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.contact_phone_outlined, size: AppIconSize.sm, color: c2.textMedium),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(child: Text('pkp_contact_title'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context))),
+          if (onEdit != null) PaTextLink(key: const ValueKey('pkp.contact.edit'), label: 'pkp_contact_edit'.tr, onTap: () => onEdit!()),
+        ]),
+        for (final l in lines) Padding(padding: const EdgeInsets.only(top: AppSpace.xxs), child: Text(l, style: AppType.meta(context))),
+      ]),
+    );
+  }
 }
 
 /// The chips of a package: individual / group · place · times.
@@ -100,12 +143,15 @@ class _Who extends StatelessWidget {
 
 /// One booking of a child with a teacher's package.
 class PaPackageCard extends StatelessWidget {
-  const PaPackageCard({super.key, required this.booking, this.onPay, this.onCancel});
+  const PaPackageCard({super.key, required this.booking, this.onPay, this.onCancel, this.onEditContact});
 
   final PaChildBooking booking;
 
-  /// Null = the action is not drawn (the server's can_pay / can_cancel decide which one the page passes).
+  /// Null = the action is not drawn; the server's can_pay / can_cancel decide whether each one shows.
   final Future<void> Function()? onPay, onCancel;
+
+  /// Edit who the teacher calls (null, or a closed booking / one whose contact cannot be edited: no link).
+  final Future<void> Function()? onEditContact;
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +161,11 @@ class PaPackageCard extends StatelessWidget {
     final tone = appKitTone(context, st.tone);
     final price = paPackagePrice(p.finalPrice, p.currency);
     final pay = b.canPay ? onPay : null;
-    final cancel = pay == null && b.canCancel ? onCancel : null;
+    final cancel = b.canCancel ? onCancel : null;
+    final contact = b.contact;
+    final edit = b.isOpen && b.contactEditable ? onEditContact : null;
+    final deadline = pay == null ? null : b.payDeadline;
+    final by = b.bookedByLabel;
     return AppCard(
       key: ValueKey('pkp.booking.${b.enrollmentId}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -142,9 +192,17 @@ class PaPackageCard extends StatelessWidget {
         if (b.status == 'active' && b.nextSession != null)
           _Line(icon: Icons.event_rounded, text: paFmt('pkp_next_session', {'when': AppTime.dateTime(b.nextSession!)})),
         if (p.placeAddress != null) _Line(icon: Icons.place_outlined, text: p.placeAddress!),
-        if (pay != null && b.holdUntil != null && b.status == 'pending_payment')
-          _Line(icon: Icons.timer_outlined, text: paFmt('pkp_pay_before', {'when': AppTime.time(b.holdUntil!)})),
-        if (b.byParent) _Line(icon: Icons.family_restroom_rounded, text: 'pkp_by_you'.tr),
+        if (deadline != null)
+          _Line(
+            icon: Icons.timer_outlined,
+            text: b.status == 'approved'
+                ? paFmt('pkp_pay_by_accept', {'when': AppTime.dateTime(deadline)})
+                : paFmt('pkp_pay_before', {'when': AppTime.dateTime(deadline)}),
+          ),
+        if (b.status == 'waitlisted' && b.position != null)
+          _Line(icon: Icons.format_list_numbered_rounded, text: paFmt('pkp_wait_position', {'n': appNumber(b.position!)})),
+        if (by != null) _Line(icon: Icons.family_restroom_rounded, text: by),
+        if (contact != null || edit != null) PaContactBox(key: ValueKey('pkp.booking.${b.enrollmentId}.contact'), contact: contact, onEdit: edit),
         const SizedBox(height: AppSpace.sm),
         Row(children: [
           Expanded(child: Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context))),
@@ -162,11 +220,16 @@ class PaPackageCard extends StatelessWidget {
         if (pay != null) ...[
           const SizedBox(height: AppSpace.sm),
           AppButton.primary(key: ValueKey('pkp.booking.${b.enrollmentId}.pay'), label: 'pkp_pay_now'.tr, expand: true, onPressed: pay),
-        ] else if (cancel != null) ...[
+        ],
+        if (cancel != null) ...[
           const SizedBox(height: AppSpace.xs),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: PaDangerLink(key: ValueKey('pkp.booking.${b.enrollmentId}.cancel'), label: 'pkp_cancel_request'.tr, onTap: () => cancel()),
+            child: PaDangerLink(
+              key: ValueKey('pkp.booking.${b.enrollmentId}.cancel'),
+              label: paCancelLabel(b.status),
+              onTap: () => cancel(),
+            ),
           ),
         ],
       ]),

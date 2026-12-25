@@ -5,7 +5,9 @@
 //                       /parent/children/{id}/payments?skip=&limit=20&status= — All / Paid / In review / Refunded is
 //                       the server's status filter, "Show more" the next page. A row with an invoice opens
 //                       PaInvoicePage; one without (pending, failed) the receipt sheet. 403 `child_not_linked` says
-//                       the child is no longer linked.
+//                       the child is no longer linked. The same list carries what was paid for a teacher's package
+//                       (GET /parent/children/{id}/package-payments, D-2942: paid or refunded, labelled «باقة معلم»;
+//                       read once per load, filtered by the tab here; a failure there never fails the list).
 //   PaInvoicePage       GET …/payments/{pid}/invoice → PaInvoiceView (plain values): the lines, VAT only when sent,
 //                       the seller's tax number only when set, a Refunded mark; "Download PDF" from …/invoice/pdf
 //                       (the share sheet on a phone, a download on the web). 409 `invoice_not_ready` for a pending
@@ -60,6 +62,8 @@ class PaPayment {
     this.transactionId = '',
     this.hasInvoice = false,
     this.invoiceNumber = '',
+    this.isPackage = false,
+    this.refundedAt,
   });
 
   final int id;
@@ -71,6 +75,10 @@ class PaPayment {
   final int? courseId;
   final DateTime? at;
   final bool hasInvoice;
+
+  /// A payment for a teacher's package (no invoice here: the receipt sheet opens).
+  final bool isPackage;
+  final DateTime? refundedAt;
 
   /// paid · review · refunded · other (failed, cancelled …).
   String get group => switch (status.toLowerCase()) {
@@ -96,6 +104,21 @@ class PaPayment {
       transactionId: '${v['transaction_id'] ?? ''}',
       hasInvoice: v['has_invoice'] == true,
       invoiceNumber: '${v['invoice_number'] ?? ''}',
+    );
+  }
+
+  /// One row of GET /parent/children/{id}/package-payments.
+  static PaPayment? tryParsePackage(Object? v) {
+    if (v is! Map || v['id'] is! num) return null;
+    return PaPayment(
+      id: (v['id'] as num).toInt(),
+      amount: (v['amount'] as num?)?.toDouble() ?? 0,
+      status: '${v['status'] ?? ''}',
+      courseName: '${v['package_title'] ?? ''}',
+      at: _utc(v['paid_at'] ?? v['created_at']),
+      refundedAt: _utc(v['refunded_at']),
+      currency: '${v['currency'] ?? ''}',
+      isPackage: true,
     );
   }
 }
@@ -264,6 +287,9 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
     }
     final status = _status[_tabs[_tab]];
     final ask = [for (final id in ids) if (!more || (_offset[id] ?? 0) < (_kidTotal[id] ?? 0)) id];
+    // a teacher's package payments: read with the first page only, in parallel, never failing the list
+    final packagesF = more ? Future.value(const <List<_Row>>[]) : Future.wait([for (final id in ids) _packagePayments(id)]);
+    final tab = _tabs[_tab];
     final results = await Future.wait([
       for (final id in ask)
         _api
@@ -271,6 +297,7 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
                 queryParams: {'skip': more ? (_offset[id] ?? 0) : 0, 'limit': _pageSize, 'status': ?status}, headers: _langHeader)
             .then<Object>((r) => r ?? const <String, dynamic>{}, onError: (Object e) => ApiException.from(e)),
     ]);
+    final packages = await packagesF;
     if (!mounted || seq != _seq) return;
     final rows = <_Row>[];
     ApiException? failed;
@@ -293,6 +320,9 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
       _kidTotal[id] = (m['total'] as num?)?.toInt() ?? _offset[id]!;
       if (page.length < _pageSize) _kidTotal[id] = _offset[id]!;
       rows.addAll([for (final p in page) _Row(id, p)]);
+    }
+    for (final list in packages) {
+      rows.addAll([for (final r in list) if (tab == 'all' || r.payment.group == tab) r]);
     }
     setState(() {
       if (failed?.code == 'feature_disabled') {
@@ -317,6 +347,17 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
       if (status == null) _figures = _Figures.of(all);
       _more = [for (final id in _scope) (_offset[id] ?? 0) < (_kidTotal[id] ?? 0)].any((x) => x);
     });
+  }
+
+  Future<List<_Row>> _packagePayments(int id) async {
+    if (AppConfig.disableList.contains('packages')) return const [];
+    try {
+      final r = await _api.get('/api/v1/parent/children/$id/package-payments', queryParams: {'skip': 0, 'limit': 100}, headers: _langHeader);
+      final items = r is Map ? r['items'] : null;
+      return [if (items is List) for (final x in items) if (PaPayment.tryParsePackage(x) case final PaPayment p) _Row(id, p)];
+    } catch (_) {
+      return const []; // the child's other payments still show
+    }
   }
 
   void _extras(int id, Map m) {
@@ -409,7 +450,7 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
           if (table) const _TableHead(),
           for (final r in items)
             _PaymentRow(
-              key: ValueKey(_all ? 'pa.pay.${r.kid}.${r.payment.id}' : 'pa.pay.${r.payment.id}'),
+              key: ValueKey('pa.pay.${_all ? '${r.kid}.' : ''}${r.payment.isPackage ? 'pkg.' : ''}${r.payment.id}'),
               payment: r.payment,
               kid: _all ? _kid(r.kid) : null,
               table: table,
@@ -615,6 +656,7 @@ class _PaymentRow extends StatelessWidget {
     final what = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(item, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
       if (p.covers case final String covers) Text(covers, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+      if (p.isPackage) ...[const SizedBox(height: AppSpace.xxs), AppStatusBadge(label: 'pkp_pay_kind'.tr, tone: AppTone.info, dense: true)],
       if (kid != null) ...[const SizedBox(height: AppSpace.xxs), _KidTag(kid: kid!)],
     ]);
     final amount = Text(_money(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700));
@@ -747,12 +789,16 @@ class PaReceiptSheet extends StatelessWidget {
         ]),
         const SizedBox(height: AppSpace.sm),
         _Box(children: [
-          if (p.courseName.isNotEmpty) _Line(label: 'pa_invoice_course'.tr, value: p.courseName),
+          if (p.courseName.isNotEmpty) _Line(label: (p.isPackage ? 'pkp_pay_kind' : 'pa_invoice_course').tr, value: p.courseName),
           _Line(label: 'pa_receipt_amount'.tr, value: _money(p)),
           if (p.method.isNotEmpty) _Line(label: 'pa_receipt_method'.tr, value: p.method),
           if (p.transactionId.isNotEmpty) _Line(label: 'pa_receipt_ref'.tr, value: p.transactionId),
         ]),
         const SizedBox(height: AppSpace.sm),
+        if (p.isPackage && p.refundedAt != null) ...[
+          PaNote(icon: Icons.undo_rounded, text: paFmt('pa_invoice_refunded_at', {'date': AppTime.date(p.refundedAt!)})),
+          const SizedBox(height: AppSpace.sm),
+        ],
         PaNote(icon: Icons.info_outline_rounded, text: p.group == 'review' ? 'pa_invoice_not_ready_sub'.tr : 'pa_receipt_note'.tr),
         const SizedBox(height: AppSpace.md),
         AppButton.secondary(label: 'pa_close'.tr, expand: true, onPressed: () => Navigator.of(context).pop()),

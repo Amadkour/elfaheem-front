@@ -5,6 +5,7 @@
 //   GET  /api/v1/courses/{course}/packages?student_id=       a course's packages as the child would book them
 //   POST /api/v1/packages/{id}/enroll {student_id, …}        ask / hold the seat / pay (the seat is the child's)
 //   POST /api/v1/packages/{id}/leave  {student_id}           cancel a request or a booking
+//   PUT  /api/v1/packages/{id}/enrollment/contact {…, student_id}  edit who the teacher calls (and the home address)
 //
 // The reads are defensive: the package's new `offer` block (D-2930) wins, the older top-level fields fill in.
 // `day` 0..6 is Monday-based (RecurrenceRule.weekdays) and `start` "HH:MM" is the platform's wall time.
@@ -177,6 +178,12 @@ class PaChildBooking {
     this.canPay = false,
     this.canCancel = false,
     this.nextSession,
+    this.contact,
+    this.contactEditable = false,
+    this.bookedByMe,
+    this.bookedByName,
+    this.payBy,
+    this.position,
   });
 
   factory PaChildBooking.fromJson(Object? raw) {
@@ -204,6 +211,12 @@ class PaChildBooking {
       canPay: j['can_pay'] == true,
       canCancel: j['can_cancel'] == true,
       nextSession: parseUtc(_sn(next is Map ? next['starts_at'] ?? next['start'] : next)),
+      contact: paContactOf(j['contact']),
+      contactEditable: j['contact_editable'] == true || (j['contact_editable'] == null && _s(_map(j['package'])['place']) == 'home'),
+      bookedByMe: j['booked_by_me'] is bool ? j['booked_by_me'] as bool : null,
+      bookedByName: _sn(j['booked_by_name']),
+      payBy: parseUtc(_sn(j['pay_by'])),
+      position: _i(j['position'] ?? j['waitlist_position']),
     );
   }
 
@@ -219,6 +232,43 @@ class PaChildBooking {
   final int? courseId, teacherId;
   final String courseNameAr, courseNameEn, teacherName;
   final String? teacherAvatar;
+
+  /// Who the teacher calls (name, phone; the address, landmark and notes at home), or null when none was kept.
+  final SeatContact? contact;
+
+  /// The parent may edit [contact] (the server says so, else: a package at the child's home, where it is stored).
+  final bool contactEditable;
+
+  /// The server's word on who booked it: true = this parent, false = someone else ([bookedByName]); null = not sent,
+  /// and then nothing is said (a second parent must never read "you booked it" for the first one's booking).
+  final bool? bookedByMe;
+  final String? bookedByName;
+
+  /// When an accepted or held booking must be paid: the server's `pay_by`, else the seat's hold (paying), else
+  /// 72 hours after the acceptance (D-2939).
+  final DateTime? payBy;
+
+  /// The child's place in the waiting list (waitlisted only).
+  final int? position;
+
+  /// Still open: the contact can be edited and the booking cancelled.
+  bool get isOpen => const {'requested', 'approved', 'pending_payment', 'offered', 'active', 'waitlisted'}.contains(status);
+
+  /// The deadline to pay, when there is one to show.
+  DateTime? get payDeadline {
+    if (!const {'approved', 'pending_payment', 'offered'}.contains(status)) return null;
+    if (payBy != null) return payBy;
+    if (status != 'approved') return holdUntil;
+    return approvedAt?.add(const Duration(hours: 72));
+  }
+
+  /// "You booked it" / "Booked by …" / null (the server did not say).
+  String? get bookedByLabel {
+    if (bookedByMe == true) return 'pkp_by_you'.tr;
+    final name = bookedByName;
+    if (bookedByMe == false && name != null) return 'pkp_by_name'.tr.replaceAll('{name}', name);
+    return null;
+  }
 
   String get courseName {
     final first = _ar() ? courseNameAr : courseNameEn;
@@ -277,6 +327,7 @@ class PaOfferPackage {
     this.myStatus,
     this.myTimes = const [],
     this.myDeclineReason,
+    this.myContact,
   });
 
   factory PaOfferPackage.fromJson(Object? raw) {
@@ -309,6 +360,7 @@ class PaOfferPackage {
       myStatus: mine.isEmpty ? null : _sn(mine['status']),
       myTimes: PaTime.listOf(mine['times']),
       myDeclineReason: _sn(mine['decline_reason']),
+      myContact: paContactOf(mine['contact']),
     );
   }
 
@@ -328,6 +380,9 @@ class PaOfferPackage {
   final String? myStatus;
   final List<PaTime> myTimes;
   final String? myDeclineReason;
+
+  /// The contact the child's last request carried (prefills the form after a decline).
+  final SeatContact? myContact;
 
   bool get isFree => finalPrice <= 0;
 
@@ -389,6 +444,13 @@ class PaPackageCourse {
   }
 }
 
+/// A kept contact, or null when the server sent none (or an empty one).
+SeatContact? paContactOf(Object? raw) {
+  if (raw is! Map || raw.isEmpty) return null;
+  final c = SeatContact.fromJson(raw);
+  return c.name.isEmpty && c.phone.isEmpty && c.address.isEmpty ? null : c;
+}
+
 /// The words of a failed package call for a parent.
 String paPackagesErrorText(Object e) {
   final code = e is ApiException ? e.code : null;
@@ -400,6 +462,7 @@ String paPackagesErrorText(Object e) {
     'package_full' => 'pkp_err_full',
     'contact_required' => 'pkp_err_contact',
     'request_closed' => 'pkp_err_closed',
+    'contact_not_needed' => 'pkp_err_contact_not_needed',
     _ => null,
   };
   return key == null ? teachersErrorText(e) : key.tr;
@@ -442,6 +505,12 @@ class PaPackagesApi {
         if (contact != null) 'contact': contact.toJson(),
         if (couponCode != null && couponCode.isNotEmpty) 'coupon_code': couponCode,
       }));
+
+  /// Edits who the teacher calls for the child's booking (the home address too); returns the kept contact.
+  Future<SeatContact?> updateContact(int packageId, int childId, SeatContact contact) async {
+    final r = await _api.put('/api/v1/packages/$packageId/enrollment/contact', body: {...contact.toJson(), 'student_id': childId});
+    return paContactOf(_map(r)['contact']);
+  }
 
   Future<void> leave(int packageId, int childId) => _api.post('/api/v1/packages/$packageId/leave', body: {'student_id': childId});
 }

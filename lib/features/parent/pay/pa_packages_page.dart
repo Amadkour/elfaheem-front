@@ -1,13 +1,17 @@
 // lib/features/parent/pay/pa_packages_page.dart — «حجوزات المعلمين»: a parent, a child and a teacher's package (D-2965).
 //
 //   PaPackagesPage        one child's bookings (GET /parent/children/{id}/packages): what waits for the parent first
-//                         («ادفع الآن»), then the teacher's answers; a waiting request can be cancelled. The child
-//                         switcher moves to another child in place. A child no longer linked gets the calm state.
-//                         Live: package_request_updated for this child (EventOrPoll, a slow poll as the fallback).
+//                         («ادفع الحين»), then the teacher's answers; any open booking can be cancelled (a paid one
+//                         with its own warning: no automatic refund) and its contact edited. The child switcher
+//                         moves to another child in place. A child no longer linked gets the calm state.
+//                         Live: package_request_updated for this child in EVERY status, for as long as the page is
+//                         open (EventOrPoll; a slow poll as the fallback, slower when nothing waits).
 //   PaCoursePackagesPage  one course's packages as this child would book them (GET /courses/{id}/packages?student_id=)
 //   PaPackageBookPage     the booking steps, one primary button each: the times (an individual package whose times
-//                         the child picks or proposes) → who the teacher calls (when asked) → confirm → the request is
-//                         sent, or the payment page opens (openPointsPaymentPage), or the seat is booked (free).
+//                         the child picks or proposes; nothing is prefilled, Next waits for every weekly time) → who
+//                         the teacher calls (name + phone; at home also the address, landmark and notes; the last
+//                         request's contact prefills it after a decline) → confirm → the request is sent, or the
+//                         payment page opens (openPointsPaymentPage), or the seat is booked (free).
 // The booking is the child's; the parent pays (D-2942). Every call carries `student_id`.
 library;
 
@@ -146,22 +150,24 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
     }
   }
 
-  /// Watches the teacher's answers while anything is still open for this child.
+  /// Whether the watch runs at the quick pace (something waits for the teacher or the parent).
+  bool? _watchQuick;
+
+  /// Watches this child's bookings for as long as the page is open: every `package_request_updated` (requested,
+  /// approved, declined, pending_payment, offered, waitlisted, active, cancelled, expired) reloads the list; the
+  /// fallback poll is quick while something waits and slow otherwise.
   void _rewatch(PaChildBookings r) {
-    final open = r.items.any((b) => const {'requested', 'approved', 'pending_payment', 'offered', 'waitlisted'}.contains(b.status));
-    final id = _child;
-    if (open && _watch == null && id != null) {
-      _watch = EventOrPoll(
-        names: const {LiveEvents.packageRequestUpdated},
-        match: (e) => '${e.data['student_id'] ?? ''}' == '$_child',
-        every: const Duration(seconds: 30),
-        fallbackEvery: const Duration(minutes: 3),
-        poll: () => _load(quiet: true),
-      )..start();
-    } else if (!open && _watch != null) {
-      _watch!.stop();
-      _watch = null;
-    }
+    final quick = r.items.any((b) => const {'requested', 'approved', 'pending_payment', 'offered', 'waitlisted'}.contains(b.status));
+    if (_child == null || (_watch != null && _watchQuick == quick)) return;
+    _watch?.stop();
+    _watchQuick = quick;
+    _watch = EventOrPoll(
+      names: const {LiveEvents.packageRequestUpdated},
+      match: (e) => '${e.data['student_id'] ?? ''}' == '$_child',
+      every: quick ? const Duration(seconds: 30) : const Duration(minutes: 2),
+      fallbackEvery: quick ? const Duration(minutes: 3) : const Duration(minutes: 10),
+      poll: () => _load(quiet: true),
+    )..start();
   }
 
   void _pick(int? id) {
@@ -169,6 +175,7 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
     PaKids.maybeOf(context, listen: false)?.select(id);
     _watch?.stop();
     _watch = null;
+    _watchQuick = null;
     setState(() {
       _child = id;
       _data = null;
@@ -193,7 +200,13 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
   Future<void> _cancel(PaChildBooking b) async {
     final id = _child;
     if (id == null) return;
-    final ok = await appConfirm(context, message: 'pkp_cancel_confirm'.tr, danger: true, confirmLabel: 'pkp_cancel_request'.tr);
+    // a paid booking says plainly that nothing comes back by itself (D-2940)
+    final ok = await appConfirm(
+      context,
+      message: (b.status == 'active' ? 'pkp_cancel_paid_confirm' : 'pkp_cancel_confirm').tr,
+      danger: true,
+      confirmLabel: paCancelLabel(b.status),
+    );
     if (!ok || !mounted) return;
     try {
       await _api.leave(b.package.id, id);
@@ -202,6 +215,20 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
       showAppNotice(paPackagesErrorText(e), error: true);
     }
     if (mounted) await _load(quiet: true);
+  }
+
+  Future<void> _editContact(PaChildBooking b) async {
+    final id = _child;
+    if (id == null) return;
+    final saved = await showAppSheet<bool>(
+      context,
+      (_) => paRole(PaContactSheet(
+        contact: b.contact,
+        home: b.package.shape.place == 'home',
+        onSave: (c) => _api.updateContact(b.package.id, id, c),
+      )),
+    );
+    if (saved == true && mounted) await _load(quiet: true);
   }
 
   void _book() => paPush<void>(context, ParentBookPage(childId: _child)).then((_) {
@@ -237,6 +264,7 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
             onRefresh: _load,
             onPay: _pay,
             onCancel: _cancel,
+            onEditContact: _editContact,
             onBook: _book,
           ),
         ),
@@ -258,6 +286,7 @@ class PaPackagesView extends StatelessWidget {
     this.onRefresh,
     this.onPay,
     this.onCancel,
+    this.onEditContact,
     this.onBook,
   });
 
@@ -268,7 +297,7 @@ class PaPackagesView extends StatelessWidget {
   final String? error;
   final VoidCallback? onRetry, onBook;
   final Future<void> Function()? onRefresh;
-  final Future<void> Function(PaChildBooking b)? onPay, onCancel;
+  final Future<void> Function(PaChildBooking b)? onPay, onCancel, onEditContact;
 
   @override
   Widget build(BuildContext context) {
@@ -329,6 +358,7 @@ class PaPackagesView extends StatelessWidget {
             booking: b,
             onPay: onPay == null ? null : () => onPay!(b),
             onCancel: onCancel == null ? null : () => onCancel!(b),
+            onEditContact: onEditContact == null ? null : () => onEditContact!(b),
           ),
       ];
       body = PaStack(children: [
@@ -451,7 +481,7 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
   ];
   int _at = 0;
   late final List<PaTime> _picked = [...widget.package.myTimes];
-  final _name = TextEditingController(), _phone = TextEditingController(), _address = TextEditingController();
+  final _contact = PaContactControllers();
   bool _showErrors = false;
 
   PaOfferPackage get _p => widget.package;
@@ -461,28 +491,30 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
   @override
   void initState() {
     super.initState();
-    try {
-      final u = context.read<MyAuthProvider>().currentUser;
-      _name.text = u?.name ?? '';
-      _phone.text = u?.phone ?? '';
-    } on ProviderNotFoundException {
-      // a host without the app's providers (a test)
+    // the last request's contact (asked again after a decline), else the parent's own name and phone
+    final last = _p.myContact;
+    if (last != null) {
+      _contact.fill(last);
+    } else {
+      try {
+        final u = context.read<MyAuthProvider>().currentUser;
+        _contact.fill(SeatContact(name: u?.name ?? '', phone: u?.phone ?? ''));
+      } on ProviderNotFoundException {
+        // a host without the app's providers (a test)
+      }
     }
-    if (_p.shape.timeMode == 'agreed' && _picked.isEmpty) {
-      _picked.addAll([for (var i = 0; i < _weekly; i++) PaTime((6 + i * 2) % 7, '16:00')]);
-    }
+    // a proposal is only what the family picked: nothing is prefilled (D-2936)
+    if (_picked.length != _weekly) _picked.clear();
   }
 
   @override
   void dispose() {
-    _name.dispose();
-    _phone.dispose();
-    _address.dispose();
+    _contact.dispose();
     super.dispose();
   }
 
   bool get _timesOk => _picked.length == _weekly && _picked.toSet().length == _picked.length;
-  bool get _detailsOk => _name.text.trim().length >= 2 && _phone.text.replaceAll(RegExp(r'[^0-9]'), '').length >= 8 && (!_home || _address.text.trim().length >= 5);
+  bool get _detailsOk => _contact.valid(home: _home);
 
   Future<void> _next() async {
     final step = _steps[_at];
@@ -503,7 +535,7 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
         _p.id,
         widget.childId,
         times: _p.shape.needsTimes ? _picked : null,
-        contact: _p.asksDetails ? SeatContact(name: _name.text, phone: _phone.text, address: _address.text) : null,
+        contact: _p.asksDetails ? _contact.value(home: _home) : null,
       );
       if (!mounted) return;
       await paAfterEnroll(context, r);
@@ -537,7 +569,7 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
     final Widget content = switch (step) {
       _Step.times => _p.shape.timeMode == 'slots'
           ? PaSlotPicker(slots: _p.slots, picked: _picked, weekly: _weekly, onChanged: (v) => setState(() => _picked..clear()..addAll(v)))
-          : PaTimesProposer(times: _picked, onChanged: (v) => setState(() => _picked..clear()..addAll(v))),
+          : PaTimesProposer(weekly: _weekly, initial: _picked, onChanged: (v) => setState(() => _picked..clear()..addAll(v))),
       _Step.details => _details(context),
       _Step.confirm => _confirm(context),
     };
@@ -558,7 +590,13 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
                 if (_steps.length > 1)
                   Text(paFmt('pkp_step_of', {'n': appNumber(_at + 1), 'm': appNumber(_steps.length)}), style: AppType.meta(context)),
                 AppCard(title: title, child: content),
-                AppButton.primary(key: const ValueKey('pkp.book.next'), label: _primary, expand: true, onPressed: _next),
+                AppButton.primary(
+                  key: const ValueKey('pkp.book.next'),
+                  label: _primary,
+                  expand: true,
+                  // the times step waits for every weekly time
+                  onPressed: step == _Step.times && !_timesOk ? null : _next,
+                ),
                 if (_at > 0)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -574,31 +612,7 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
 
   Widget _details(BuildContext context) => PaStack(gap: AppSpace.sm, children: [
         Text('pkp_details_why'.tr, style: AppType.meta(context)),
-        AppField(
-          controller: _name,
-          label: 'pkp_contact_name'.tr,
-          required: true,
-          onChanged: (_) => setState(() {}),
-          errorText: _showErrors && _name.text.trim().length < 2 ? 'pkp_contact_name_err'.tr : null,
-        ),
-        AppField(
-          controller: _phone,
-          label: 'pkp_contact_phone'.tr,
-          keyboard: TextInputType.phone,
-          ltr: true,
-          required: true,
-          onChanged: (_) => setState(() {}),
-          errorText: _showErrors && _phone.text.replaceAll(RegExp(r'[^0-9]'), '').length < 8 ? 'pkp_contact_phone_err'.tr : null,
-        ),
-        if (_home)
-          AppField(
-            controller: _address,
-            label: 'pkp_contact_address'.tr,
-            maxLines: 2,
-            required: true,
-            onChanged: (_) => setState(() {}),
-            errorText: _showErrors && _address.text.trim().length < 5 ? 'pkp_contact_address_err'.tr : null,
-          ),
+        PaContactFields(controllers: _contact, home: _home, showErrors: _showErrors, onChanged: () => setState(() {})),
       ]);
 
   Widget _confirm(BuildContext context) {
@@ -609,7 +623,11 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
       if (p.teacherName.isNotEmpty) _SumRow(label: 'pkp_teacher'.tr, value: p.teacherName),
       PaShapeChips(shape: p.shape),
       if (p.shape.needsTimes && _picked.isNotEmpty) _SumRow(label: 'pkp_sum_times'.tr, value: paTimesLabel(_picked)),
-      if (p.asksDetails) _SumRow(label: 'pkp_sum_contact'.tr, value: [_name.text.trim(), _phone.text.trim()].where((x) => x.isNotEmpty).join(' · ')),
+      if (p.asksDetails)
+        _SumRow(
+          label: 'pkp_sum_contact'.tr,
+          value: [_contact.name.text.trim(), _contact.phone.text.trim(), if (_home) _contact.address.text.trim()].where((x) => x.isNotEmpty).join(' · '),
+        ),
       _SumRow(label: 'pkp_sum_price'.tr, value: paPackagePrice(p.finalPrice, p.currency), strong: true),
       PaNote(text: p.asksApproval ? 'pkp_note_request'.tr : (p.isFree ? 'pkp_note_free'.tr : 'pkp_note_pay'.tr)),
     ]);
@@ -662,45 +680,216 @@ class PaSlotPicker extends StatelessWidget {
   }
 }
 
-/// The child's own weekly times (by agreement): one day and one time per weekly session.
-class PaTimesProposer extends StatelessWidget {
-  const PaTimesProposer({super.key, required this.times, required this.onChanged});
+/// The child's own weekly times (by agreement): one day and one time per weekly session. Every row starts empty;
+/// [onChanged] gets only the rows with both a day and a time, so Next waits until all [weekly] are picked.
+class PaTimesProposer extends StatefulWidget {
+  const PaTimesProposer({super.key, required this.weekly, this.initial = const [], required this.onChanged});
 
-  final List<PaTime> times;
+  final int weekly;
+
+  /// The times proposed before (a request asked again); empty = every row empty.
+  final List<PaTime> initial;
   final ValueChanged<List<PaTime>> onChanged;
 
   /// Every half hour from 07:00 to 22:00.
-  static final List<String> _clock = [for (var m = 7 * 60; m <= 22 * 60; m += 30) '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}'];
+  static final List<String> clock = [for (var m = 7 * 60; m <= 22 * 60; m += 30) '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}'];
+
+  @override
+  State<PaTimesProposer> createState() => _PaTimesProposerState();
+}
+
+class _PaTimesProposerState extends State<PaTimesProposer> {
+  late final List<int?> _days = [for (var i = 0; i < widget.weekly; i++) i < widget.initial.length ? widget.initial[i].day : null];
+  late final List<String?> _starts = [
+    for (var i = 0; i < widget.weekly; i++)
+      i < widget.initial.length && PaTimesProposer.clock.contains(widget.initial[i].start) ? widget.initial[i].start : null,
+  ];
+
+  List<PaTime> get _complete => [
+        for (var i = 0; i < widget.weekly; i++)
+          if (_days[i] != null && _starts[i] != null) PaTime(_days[i]!, _starts[i]!),
+      ];
+
+  void _set(int i, {int? day, String? start}) {
+    setState(() {
+      if (day != null) _days[i] = day;
+      if (start != null) _starts[i] = start;
+    });
+    widget.onChanged(_complete);
+  }
 
   @override
   Widget build(BuildContext context) {
-    void set(int i, PaTime t) => onChanged([for (var j = 0; j < times.length; j++) j == i ? t : times[j]]);
+    final done = _complete;
     return PaStack(gap: AppSpace.sm, children: [
       Text('pkp_agreed_hint'.tr, style: AppType.meta(context)),
-      for (final (i, t) in times.indexed)
+      Text(paFmt('pkp_picked_of', {'n': appNumber(done.length), 'm': appNumber(widget.weekly)}), style: AppType.meta(context)),
+      for (var i = 0; i < widget.weekly; i++)
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(paFmt('pkp_session_n', {'n': appNumber(i + 1)}), style: AppType.label(context)),
           const SizedBox(height: AppSpace.xxs),
           AppDropdown<int>(
             key: ValueKey('pkp.times.$i.day'),
-            value: t.day,
+            value: _days[i],
+            hint: Text('pkp_pick_day'.tr, maxLines: 1, overflow: TextOverflow.ellipsis),
             items: [
               for (var d = 0; d < 7; d++)
                 DropdownMenuItem(value: d, child: Text(AppTime.wall(DateTime(2024, 1, 1 + d), pattern: 'EEEE'), maxLines: 1, overflow: TextOverflow.ellipsis)),
             ],
-            onChanged: (d) => d == null ? null : set(i, PaTime(d, t.start)),
+            onChanged: (d) => d == null ? null : _set(i, day: d),
           ),
           const SizedBox(height: AppSpace.xs),
           AppDropdown<String>(
             key: ValueKey('pkp.times.$i.start'),
-            value: _clock.contains(t.start) ? t.start : null,
-            items: [for (final c in _clock) DropdownMenuItem(value: c, child: Text(AppTime.clock(c), maxLines: 1, overflow: TextOverflow.ellipsis))],
-            onChanged: (s) => s == null ? null : set(i, PaTime(t.day, s)),
+            value: _starts[i],
+            hint: Text('pkp_pick_time'.tr, maxLines: 1, overflow: TextOverflow.ellipsis),
+            items: [for (final c in PaTimesProposer.clock) DropdownMenuItem(value: c, child: Text(AppTime.clock(c), maxLines: 1, overflow: TextOverflow.ellipsis))],
+            onChanged: (st) => st == null ? null : _set(i, start: st),
           ),
         ]),
-      if (times.toSet().length != times.length) Text('pkp_times_repeat'.tr, style: AppType.meta(context).copyWith(color: context.colors.kit.live.ink)),
+      if (done.toSet().length != done.length) Text('pkp_times_repeat'.tr, style: AppType.meta(context).copyWith(color: context.colors.kit.live.ink)),
     ]);
   }
+}
+
+/// The controllers of who the teacher calls (the booking steps and the edit sheet share them).
+class PaContactControllers {
+  final name = TextEditingController(), phone = TextEditingController(), address = TextEditingController();
+  final landmark = TextEditingController(), notes = TextEditingController();
+  int? _areaId;
+
+  void fill(SeatContact c) {
+    name.text = c.name;
+    phone.text = c.phone;
+    address.text = c.address;
+    landmark.text = c.landmark ?? '';
+    notes.text = c.notes ?? '';
+    _areaId = c.areaId;
+  }
+
+  static int digits(String v) => v.replaceAll(RegExp(r'[^0-9]'), '').length;
+
+  bool nameOk() => name.text.trim().length >= 2;
+  bool phoneOk() => digits(phone.text) >= 8;
+  bool addressOk() => address.text.trim().length >= 5;
+  bool valid({required bool home}) => nameOk() && phoneOk() && (!home || addressOk());
+
+  /// The body: at the child's home the address, landmark and notes too; elsewhere the name and phone only.
+  SeatContact value({required bool home}) => home
+      ? SeatContact(name: name.text, phone: phone.text, address: address.text, landmark: landmark.text, notes: notes.text, areaId: _areaId)
+      : SeatContact(name: name.text, phone: phone.text);
+
+  void dispose() {
+    for (final c in [name, phone, address, landmark, notes]) {
+      c.dispose();
+    }
+  }
+}
+
+/// The contact fields: name and phone; at the child's home also the address, a landmark and notes.
+class PaContactFields extends StatelessWidget {
+  const PaContactFields({super.key, required this.controllers, required this.home, this.showErrors = false, this.onChanged});
+
+  final PaContactControllers controllers;
+  final bool home, showErrors;
+  final VoidCallback? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controllers;
+    void changed(String _) => onChanged?.call();
+    return PaStack(gap: AppSpace.sm, children: [
+      AppField(
+        key: const ValueKey('pkp.contact.name'),
+        controller: c.name,
+        label: 'pkp_contact_name'.tr,
+        required: true,
+        onChanged: changed,
+        errorText: showErrors && !c.nameOk() ? 'pkp_contact_name_err'.tr : null,
+      ),
+      AppField(
+        key: const ValueKey('pkp.contact.phone'),
+        controller: c.phone,
+        label: 'pkp_contact_phone'.tr,
+        keyboard: TextInputType.phone,
+        ltr: true,
+        required: true,
+        onChanged: changed,
+        errorText: showErrors && !c.phoneOk() ? 'pkp_contact_phone_err'.tr : null,
+      ),
+      if (home) ...[
+        AppField(
+          key: const ValueKey('pkp.contact.address'),
+          controller: c.address,
+          label: 'pkp_contact_address'.tr,
+          maxLines: 2,
+          required: true,
+          onChanged: changed,
+          errorText: showErrors && !c.addressOk() ? 'pkp_contact_address_err'.tr : null,
+        ),
+        AppField(key: const ValueKey('pkp.contact.landmark'), controller: c.landmark, label: 'pkp_contact_landmark'.tr, onChanged: changed),
+        AppField(key: const ValueKey('pkp.contact.notes'), controller: c.notes, label: 'pkp_contact_notes'.tr, maxLines: 3, onChanged: changed),
+      ],
+    ]);
+  }
+}
+
+/// Edits who the teacher calls for one booking (PUT …/enrollment/contact with the child's id). Pops true once saved.
+class PaContactSheet extends StatefulWidget {
+  const PaContactSheet({super.key, required this.contact, required this.home, required this.onSave});
+
+  final SeatContact? contact;
+  final bool home;
+  final Future<Object?> Function(SeatContact c) onSave;
+
+  @override
+  State<PaContactSheet> createState() => _PaContactSheetState();
+}
+
+class _PaContactSheetState extends State<PaContactSheet> {
+  final _c = PaContactControllers();
+  bool _showErrors = false, _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.contact != null) _c.fill(widget.contact!);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_c.valid(home: widget.home)) {
+      setState(() => _showErrors = true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.onSave(_c.value(home: widget.home));
+      showAppNotice('pkp_contact_saved'.tr);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      showAppNotice(paPackagesErrorText(e), error: true);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AppSheetContent(
+        title: 'pkp_contact_title'.tr,
+        icon: Icons.contact_phone_outlined,
+        children: [
+          Text('pkp_details_why'.tr, style: AppType.meta(context)),
+          const SizedBox(height: AppSpace.sm),
+          PaContactFields(controllers: _c, home: widget.home, showErrors: _showErrors, onChanged: () => setState(() {})),
+          const SizedBox(height: AppSpace.md),
+          AppButton.primary(key: const ValueKey('pkp.contact.save'), label: 'pkp_contact_save'.tr, expand: true, busy: _busy, onPressed: _busy ? null : _save),
+        ],
+      );
 }
 
 /// One label / value line of the summary.
