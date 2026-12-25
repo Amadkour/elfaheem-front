@@ -65,8 +65,11 @@ import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppN
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
-import 'package:flutter_education_app/core/routing/pending_intent.dart' show PendingIntent, PendingIntentKind;
+import 'package:flutter_education_app/core/routing/pending_intent.dart' show PendingIntent;
 import 'package:flutter_education_app/features/guest/guest_state.dart' show GuestGuard;
+import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart';
+import 'package:flutter_education_app/features/teachers/booking/package_booking_status.dart';
+import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 import 'package:flutter_education_app/utils/live_events.dart' show LiveEvents;
 
 const int kTeachersPageSize = 20;
@@ -1064,6 +1067,10 @@ class _PackagePageState extends State<PackagePage> {
   late final TeachersApi _api = widget.api ?? TeachersApi();
   late final PackagesHubApi _hub = widget.hubApi ?? PackagesHubApi();
   late TeacherPackage? _p = widget.initial;
+
+  /// The same package with its offer and my booking's times (D-2955).
+  BkPackage? _bk;
+  late final BkPackagesApi _bkApi = BkPackagesApi();
   bool _loading = true, _busy = false, _contacting = false;
 
   /// Back from the payment page and the bank has not answered yet.
@@ -1136,10 +1143,12 @@ class _PackagePageState extends State<PackagePage> {
       _error = null;
     });
     try {
-      final r = await _api.package(widget.packageId);
+      final b = await _bkApi.package(widget.packageId);
+      final r = b.package;
       if (!mounted) return r;
       setState(() {
         _p = r;
+        _bk = b;
         _loading = false;
       });
       _afterLoad(r);
@@ -1183,13 +1192,16 @@ class _PackagePageState extends State<PackagePage> {
     // a visitor from the landing: the sign-in first, then back to this course (D-1324)
     if (!GuestGuard.ensure(context,
         reasonKey: 'guest_reason_enroll',
-        intent: p.courseId == null ? null : PendingIntent(kind: PendingIntentKind.bookCourse, id: '${p.courseId}'))) {
+        // D-2958: back on this course with this package's booking open
+        intent: p.courseId == null ? null : PendingIntent.forPackage('${p.courseId}', p.id))) {
       return;
     }
     // D-2920: the teacher approves first: my details go to the teacher, the payment comes after the yes
     final req = packageRequestState(p);
     if (req == PackageRequestState.waiting) return;
-    if (req == PackageRequestState.ask || req == PackageRequestState.declined) return _request(p);
+    // D-2955: every booking but a waiting-list place and a refunded seat goes through the one booking sheet
+    final js = packageJoinState(p);
+    if (js != PackageJoinState.joinWaitlist && js != PackageJoinState.refundSeatFree) return _book(p);
     // Games v3: a paid package asks once, with the coupon box (one coupon off the price before fees)
     String? coupon;
     // money already here pays the seat that freed up: nothing to ask
@@ -1240,27 +1252,52 @@ class _PackagePageState extends State<PackagePage> {
     }
   }
 
-  /// D-2920: a booking the teacher approves first: my details (name, phone; the address at home) go with the request.
-  Future<void> _request(TeacherPackage p) async {
-    final details = await _askAddress(initial: p.myEnrollment?.contact, request: true, needAddress: p.asksAddress);
-    if (details == null || !mounted) return;
-    setState(() => _busy = true);
+  /// D-2955: the booking sheet (times → my details → confirm) sends the booking itself; this page then pays, or says
+  /// the request went to the teacher.
+  Future<void> _book(TeacherPackage p) async {
+    String name = '', phone = '';
+    String? country;
     try {
-      final r = await _api.enroll(p.id, contact: details);
-      if (!mounted) return;
-      if (r.needsPayment) {
-        await _pay(r); // the teacher switched to direct booking meanwhile
-      } else {
-        if (r.requested) showAppNotice('pkr_sent'.tr);
+      final u = Provider.of<MyAuthProvider>(context, listen: false).currentUser;
+      name = u?.name ?? '';
+      phone = u?.phone ?? '';
+      country = u?.country;
+    } catch (_) {}
+    final bk = _bk?.id == p.id ? _bk! : BkPackage(p);
+    final r = await showPackageBookingSheet(
+      context,
+      bk,
+      enroll: (c) => _bkApi.enroll(p.id, couponCode: c.couponCode, contact: c.contact, times: c.times),
+      // a seat held again and again without paying (B8): the page shows when booking opens again
+      closesOn: (e) {
+        if (teachersErrorCode(e) != 'seat_hold_limit') return false;
+        final wait = e is ApiException ? apiRetryAfter(e) ?? const Duration(hours: 1) : const Duration(hours: 1);
+        if (mounted) setState(() => _holdUntil = AppTime.now().add(wait));
+        return true;
+      },
+      reload: () async {
         await _load();
-      }
-    } catch (e) {
-      if (!mounted) return;
-      showAppNotice(teachersErrorText(e), error: true);
-      if (teachersErrorCode(e) == 'already_enrolled' || teachersErrorCode(e) == 'package_closed') unawaited(_load());
-    } finally {
-      if (mounted) setState(() => _busy = false);
+        return _bk;
+      },
+      prefillName: name,
+      prefillPhone: phone,
+      country: country,
+    );
+    if (r == null || !mounted) {
+      if (mounted) unawaited(_load());
+      return;
     }
+    if (r.needsPayment) return _pay(r);
+    if (r.requested) {
+      showAppNotice('pkr_sent'.tr);
+    } else if (r.status == 'pending_payment') {
+      showAppNotice('u6_no_checkout'.tr, error: true);
+    } else if (r.waitlisted) {
+      showAppNotice(t('انضممت لقائمة الانتظار', 'You joined the waiting list'));
+    } else {
+      showAppNotice(t('انضممت إلى الباقة', 'You joined the package'));
+    }
+    await _load();
   }
 
   /// "Cancel the request" (requested or accepted, nothing paid).
@@ -1384,6 +1421,7 @@ class _PackagePageState extends State<PackagePage> {
             ? (_loading ? const AppListSkeleton(items: 4) : AppErrorState(message: _error, onRetry: _load))
             : PackageView(
                 package: p,
+                booking: _bk?.id == p.id ? _bk : null,
                 busy: _busy,
                 joinOff: packagesOff(),
                 onJoin: _join,
@@ -1514,7 +1552,11 @@ class PackageView extends StatelessWidget {
       this.onContact,
       this.contacting = false,
       this.onOthers,
-      this.onCancelRequest});
+      this.onCancelRequest,
+      this.booking});
+
+  /// The offer and my booking's times (D-2957): drawn under the state box; null = an older server's package.
+  final BkPackage? booking;
 
   /// D-2920: "Cancel the request" while it waits for the teacher or is accepted and not paid; null = not offered.
   final VoidCallback? onCancelRequest;
@@ -1761,10 +1803,12 @@ class PackageView extends StatelessWidget {
       final address = onAddress != null && seated && p.asksAddress && p.myEnrollment?.status != 'waitlisted'
           ? PackageAddressBox(contact: p.myEnrollment?.contact, onEdit: onAddress!, busy: busy)
           : null;
-      final side = contact == null && address == null
+      final status = booking != null && bkStatusShows(booking!) ? PackageBookingStatus(package: booking!) : null;
+      final side = contact == null && address == null && status == null
           ? stateBox
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               stateBox,
+              if (status != null) ...[const SizedBox(height: AppSpace.md), status],
               if (address != null) ...[const SizedBox(height: AppSpace.md), address],
               if (contact != null) ...[const SizedBox(height: AppSpace.md), contact],
             ]);

@@ -14,7 +14,9 @@
 library;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace, AppWidth;
+import 'dart:async' show unawaited;
+
+import 'package:flutter_education_app/design/app_tokens.dart' show AppMotion, AppSpace, AppWidth;
 import 'package:flutter_education_app/design/app_states.dart' show AppNeedsConnection;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show offlineBlocked;
 import 'package:flutter/material.dart';
@@ -91,7 +93,9 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/home/student/library_saves.dart' show LibrarySaveButton;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_request_sheet.dart';
-import 'package:flutter_education_app/core/routing/deferred_screens.dart' show loadDeferredShown;
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredPackagePage, loadDeferredShown;
+import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart' show BkCoursePackages;
+import 'package:flutter_education_app/features/teachers/teachers_models.dart' show packagePriceLabel;
 import 'package:flutter_education_app/features/courses/entry_exam/entry_exam.dart';
 import 'package:flutter_education_app/features/courses/entry_exam/entry_exam_card.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
@@ -185,6 +189,29 @@ void _openSupport(BuildContext context, CourseModel course) {
   );
 }
 
+/// The subject page's ONE primary action (D-2955). A course sold by package never offers the platform's subject
+/// booking (group / one to one at platform prices, D-2932): its way in is «اختر باقة», and only while a package is
+/// open; every other course keeps the order it had (book the subject, else join / renew the course).
+enum SubjectPrimary { none, bookSubject, choosePackage, join }
+
+SubjectPrimary subjectPrimaryAction({
+  required bool sellsByPackage,
+  required bool anyPackageOpen,
+  required bool hasBooking,
+  required bool bookable,
+  required bool canEnroll,
+  required bool entryGate,
+  required bool bookingNote,
+}) {
+  if (sellsByPackage) {
+    return canEnroll && !entryGate && !bookingNote && anyPackageOpen ? SubjectPrimary.choosePackage : SubjectPrimary.none;
+  }
+  if (hasBooking) return SubjectPrimary.none;
+  if (bookable) return SubjectPrimary.bookSubject;
+  if (!canEnroll || entryGate || bookingNote) return SubjectPrimary.none;
+  return SubjectPrimary.join;
+}
+
 /// The hero's students stat: none when the server hides the count (null for a learner, D-1950), never "0 students".
 List<CourseSpaceStat> courseHeroStudentsStat(int? count) => [
       if (count != null)
@@ -257,6 +284,14 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       await _provider.init(widget.course, prefetched: widget.prefetched);
       // a guest's "book this course" resumed after the sign-in (D-1324): its checkout, unless already enrolled
       final c = _provider.course;
+      // D-2958: a guest tapped a package before signing in: that package's booking, not the course checkout
+      final resumed = widget.openCheckout ? PendingIntent.takeResumedPackage(widget.course.id) : null;
+      if (resumed != null && mounted && _provider.block == null && !c.isEnrolled) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+            settings: RouteSettings(name: '/packages/$resumed'), builder: (_) => deferredPackagePage(resumed, autoJoin: true)));
+        if (mounted) await _provider.refresh();
+        return;
+      }
       if (widget.openCheckout && mounted && _provider.block == null && !c.isEnrolled && c.id == widget.course.id) {
         final bk = bkTargetOf(c);
         if (bk != null && !bookingOff() && await BkFlowController.hasDraft(bk.$1, bk.$2)) {
@@ -594,7 +629,18 @@ class _CoursePageState extends State<_CoursePage> {
     // ── spotlight ──────────────────────────────────────────────────────────
     final spotlight = <Widget>[
       // a course with packages shows them (the way in for one sold by package); the section hides when it has none
-      if (!c.isEnrolled && !archived && courseId != null && !packagesOff()) CoursePackagesSection(key: ValueKey('course.packages.$courseId'), courseId: courseId, showNote: courseBookingNote(c) == null),
+      if (!c.isEnrolled && !archived && courseId != null && !packagesOff())
+        KeyedSubtree(
+          key: _packagesAnchor,
+          child: CoursePackagesSection(
+            key: ValueKey('course.packages.$courseId'),
+            courseId: courseId,
+            showNote: courseBookingNote(c) == null,
+            onLoaded: (l) {
+              if (mounted) setState(() => _packages = l);
+            },
+          ),
+        ),
       // the plan ends within a week, or has ended: one calm line (D-210)
       if (accessBannerText(c.access) != null) CourseAccessBanner(access: c.access),
       CourseArchiveSpot(hub: _hub, onOpenTab: (id) => _openTab(p, id)),
@@ -835,6 +881,22 @@ class _CoursePageState extends State<_CoursePage> {
   // BK: booking this subject, and the page before subscribing
   // ═══════════════════════════════════════════════════════════════════════════
 
+  /// The course's packages as the section loaded them (the header's «من …» and whether any is open, D-2955).
+  BkCoursePackages? _packages;
+
+  /// Where the packages section sits, so «اختر باقة» scrolls to it.
+  final GlobalKey _packagesAnchor = GlobalKey(debugLabel: 'course.packages');
+
+  /// «اختر باقة»: the section on this page, else the packages page.
+  void _choosePackage(CourseModel c) {
+    final ctx = _packagesAnchor.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx, duration: AppMotion.of(context).slow, curve: AppMotion.curve, alignment: 0.05);
+      return;
+    }
+    unawaited(_openEnrollment(context, c));
+  }
+
   /// The booking options of this course's subject and grade (null: not bookable here, or not loaded yet).
   BkOptions? _bkOptions;
   String? _bkFor;
@@ -842,6 +904,12 @@ class _CoursePageState extends State<_CoursePage> {
   bool _bkPaying = false;
 
   void _loadBooking(CourseModel c) {
+    // D-2932: a course sold by package never asks for the platform's subject booking
+    if (c.sellsByPackage) {
+      _bkOptions = null;
+      _bkMine = const [];
+      return;
+    }
     if (_bkFor == c.id) return;
     _bkFor = c.id;
     final t = bkTargetOf(c);
@@ -962,9 +1030,12 @@ class _CoursePageState extends State<_CoursePage> {
     final hours = c.totalHours.toStringAsFixed(c.totalHours % 1 == 0 ? 0 : 1);
     final liveMinutes =
         p.sessions.where((s) => s.isLive && s.durationMinutes > 0).map((s) => s.durationMinutes).firstOrNull;
-    final mine = bkShownBooking(_bkMine);
-    final from = _bkFrom;
+    final byPackage = c.sellsByPackage;
+    final mine = byPackage ? null : bkShownBooking(_bkMine);
+    final from = byPackage ? null : _bkFrom;
     final bookable = from != null && !bookingOff();
+    // D-2955: the header price of a course sold by package is «من» its cheapest open package
+    final cheapest = byPackage ? _packages?.cheapestOpen : null;
     final mode = enrollBarMode(enrolled: c.isEnrolled, access: c.access);
     final canEnroll = (mode == EnrollBarMode.subscribe || mode == EnrollBarMode.renew) && _quranRefusal == null;
     // an entry exam not passed yet: its card replaces the enroll button (A7)
@@ -1008,21 +1079,30 @@ class _CoursePageState extends State<_CoursePage> {
 
     String? primary;
     VoidCallback? onPrimary;
-    if (mine == null && bookable) {
-      primary = 'bk_book_cta'.tr;
-      onPrimary = () => _openBooking(c, title);
-    } else if (mine == null && canEnroll && entry == null && (c.sellsByPackage || courseBookingNote(c) != null)) {
-      if (courseBookingNote(c) == null) {
-        primary = gt('اختر باقة', 'Choose a package');
+    switch (subjectPrimaryAction(
+      sellsByPackage: byPackage,
+      anyPackageOpen: cheapest != null,
+      hasBooking: mine != null,
+      bookable: bookable,
+      canEnroll: canEnroll,
+      entryGate: entry != null,
+      bookingNote: courseBookingNote(c) != null,
+    )) {
+      case SubjectPrimary.bookSubject:
+        primary = 'bk_book_cta'.tr;
+        onPrimary = () => _openBooking(c, title);
+      case SubjectPrimary.choosePackage:
+        primary = 'pkb_choose_package'.tr;
+        onPrimary = () => _choosePackage(c);
+      case SubjectPrimary.join:
+        primary = mode == EnrollBarMode.renew
+            ? 'course_renew_btn'.tr
+            : c.access?.reason == kOrgSubscriptionRequired
+                ? 'course_org_sub_btn'.tr
+                : 'bk_join_course'.tr;
         onPrimary = () => _openEnrollment(context, c);
-      }
-    } else if (mine == null && canEnroll && entry == null) {
-      primary = mode == EnrollBarMode.renew
-          ? 'course_renew_btn'.tr
-          : c.access?.reason == kOrgSubscriptionRequired
-              ? 'course_org_sub_btn'.tr
-              : 'bk_join_course'.tr;
-      onPrimary = () => _openEnrollment(context, c);
+      case SubjectPrimary.none:
+        break;
     }
 
     return SubjectGuestSpace(
@@ -1050,9 +1130,13 @@ class _CoursePageState extends State<_CoursePage> {
       ],
       bookNote: AppConfig.disableList.contains('course.notebook') ? null : 'bk_book_note'.tr,
       steps: steps,
-      price: bookable ? bkMoney(from, _bkOptions?.currency) : null,
+      price: byPackage
+          ? (cheapest == null ? null : 'pkb_from'.tr.replaceAll('{price}', packagePriceLabel(cheapest.finalPrice, cheapest.currency)))
+          : bookable
+              ? bkMoney(from, _bkOptions?.currency)
+              : null,
       priceNote: bookable ? 'bk_per_month'.tr : null,
-      priceBlock: bookable || (free && !c.sellsByPackage) || !canEnroll || courseBookingNote(c) != null ? null : CoursePriceBlock(course: c),
+      priceBlock: byPackage || bookable || free || !canEnroll || courseBookingNote(c) != null ? null : CoursePriceBlock(course: c),
       primaryLabel: primary,
       onPrimary: onPrimary,
       notes: notes,

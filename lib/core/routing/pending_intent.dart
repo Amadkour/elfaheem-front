@@ -9,7 +9,11 @@
 //
 // Stored as JSON `{v: 1, kind, id, plan, filters, at}` under the SharedPreferences key `pending_intent`; older than
 // [PendingIntent.ttl] (2 h: a Google round trip or a registration with verification fits, the next person on a
-// shared device a day later does not) it is dropped unread. Starting guest mode again clears it (GuestState.start). Every storage failure is silent: the worst case is a guest who lands
+// shared device a day later does not) it is dropped unread.
+//
+// "Book this package" (D-2958) rides on `bookCourse` (the consumer's switch knows two kinds): the course id plus
+// `plan: 'package:<id>'`. Taking the intent remembers that package in memory, and the course page that opens asks for
+// it once (`takeResumedPackage`) to open that package's booking sheet. Starting guest mode again clears it (GuestState.start). Every storage failure is silent: the worst case is a guest who lands
 // on their home instead of the course.
 library;
 
@@ -57,6 +61,25 @@ class PendingIntent {
   final Map<String, dynamic> filters;
 
   final DateTime at;
+
+  /// A guest's "book this package" of [courseId] (D-2958): resumed as the course page with that package's booking.
+  factory PendingIntent.forPackage(String courseId, int packageId) =>
+      PendingIntent(kind: PendingIntentKind.bookCourse, id: courseId, plan: '$packagePlanPrefix$packageId');
+
+  static const packagePlanPrefix = 'package:';
+
+  /// The package of a bookCourse intent (null = the course itself).
+  int? get packageId => plan != null && plan!.startsWith(packagePlanPrefix) ? int.tryParse(plan!.substring(packagePlanPrefix.length)) : null;
+
+  static (String, int)? _resumedPackage;
+
+  /// The package the intent just taken asked to book, for [courseId] — once (null = none, or another course).
+  static int? takeResumedPackage(String courseId) {
+    final r = _resumedPackage;
+    if (r == null || r.$1 != courseId) return null;
+    _resumedPackage = null;
+    return r.$2;
+  }
 
   bool isExpired([DateTime? now]) => (now ?? clock()).toUtc().difference(at) > ttl;
 
@@ -109,9 +132,15 @@ class PendingIntent {
   }
 
   static Future<void> clear() async {
+    _resumedPackageClearIfIdle();
     try {
       await (await prefs()).remove(prefsKey);
     } catch (_) {}
+  }
+
+  /// A sign-out (or a new guest session) drops a remembered package too, unless a take is handing it over right now.
+  static void _resumedPackageClearIfIdle() {
+    if (_taking == null) _resumedPackage = null;
   }
 
   static Future<PendingIntent?>? _taking;
@@ -128,6 +157,8 @@ class PendingIntent {
   static Future<PendingIntent?> _take() async {
     final i = await peek();
     if (i != null) await clear();
+    final pk = i?.kind == PendingIntentKind.bookCourse ? i?.packageId : null;
+    _resumedPackage = pk == null ? null : (i!.id, pk);
     return i;
   }
 
