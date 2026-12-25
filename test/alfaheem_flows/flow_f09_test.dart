@@ -2,6 +2,9 @@
 // teacher's form sends them, the student's course page draws them, the booking sheet steps through them and the
 // teacher's desk card labels them. Plain values shaped like the server's package_view (tests/alfaheem_flows/flow_F09.py
 // in the back repo).
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -64,6 +67,8 @@ Map<String, dynamic> view(int id, String mode, Map<String, dynamic> offer, {int?
     };
 
 void main() {
+  // the course cards read the product's pkb_ strings (F1 r2): the real translation file, as the app loads it
+  setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   AppDigits.configure('latin');
   setUp(() => AppConfig.lang = 'en');
 

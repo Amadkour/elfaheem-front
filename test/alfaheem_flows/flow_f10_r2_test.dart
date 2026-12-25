@@ -1,6 +1,9 @@
 // QA flow F10 round 2 (Alfaheem): the package page and the course card for a full package, a waiting list, an
 // offered seat (24 h) and a full slots package, with plain values shaped like the server's package_view
 // (back tests/alfaheem_flows/flow_F10.py). Arabic is checked too: «مكتملة» with «عرض» only.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -14,6 +17,8 @@ import '../ui/layout_harness.dart';
 import 'flow_f10_cards_test.dart' show pkg, slotsOffer;
 
 void main() {
+  // the course cards read the product's pkb_ strings (F1 r2): the real translation file, as the app loads it
+  setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   AppDigits.configure('latin');
   setUp(() => AppConfig.lang = 'en');
 
@@ -26,7 +31,7 @@ void main() {
   testWidgets('F10 r2: a full package without a waiting list has no button to press on its page', (t) async {
     await page(t, pkg(1));
     expect(find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('package.join')), findsNothing);
-    expect(find.text('u6_full'), findsOneWidget, reason: 'the box says «مكتملة» (translations are not loaded in tests)');
+    expect(find.text('u6_full'.tr), findsOneWidget, reason: 'the box says «مكتملة»');
   });
 
   testWidgets('F10 r2: full + waitlist offers «join the waiting list»', (t) async {

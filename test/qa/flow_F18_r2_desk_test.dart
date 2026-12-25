@@ -25,7 +25,8 @@ void main() {
     final d = PackagesDesk.fromJson(_raw);
     final t = _raw['totals'] as Map;
     expect(d.totals.counts.requested, t['requested']);
-    expect(d.totals.counts.acceptedUnpaid, (t['approved'] as int) + (t['pending_payment'] as int) + (t['offered'] as int));
+    // «قبلتهم وما دفعوا» is never mixed with «يدفعون الحين» (D-3032): the acceptances, plus those already at the checkout
+    expect(d.totals.counts.acceptedUnpaid, (t['approved'] as int) + ((t['accepted_paying'] ?? 0) as int));
     expect(d.totals.counts.active, t['active']);
     expect(d.totals.seatsLeft, t['seats_left']);
     expect(d.totals.counts.open, t['bookings_open']);
