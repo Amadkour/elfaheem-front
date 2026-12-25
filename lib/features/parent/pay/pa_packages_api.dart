@@ -1,0 +1,447 @@
+// lib/features/parent/pay/pa_packages_api.dart — a parent and a teacher's package, for a linked child (D-2965).
+//
+//   GET  /api/v1/parent/children/{child}/packages            the child's bookings (PaChildBookings; 403
+//                                                             child_not_linked = the calm "no longer linked" state)
+//   GET  /api/v1/courses/{course}/packages?student_id=       a course's packages as the child would book them
+//   POST /api/v1/packages/{id}/enroll {student_id, …}        ask / hold the seat / pay (the seat is the child's)
+//   POST /api/v1/packages/{id}/leave  {student_id}           cancel a request or a booking
+//
+// The reads are defensive: the package's new `offer` block (D-2930) wins, the older top-level fields fill in.
+// `day` 0..6 is Monday-based (RecurrenceRule.weekdays) and `start` "HH:MM" is the platform's wall time.
+library;
+
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teachersErrorText;
+import 'package:flutter_education_app/features/teachers/teachers_models.dart' show PackageEnrollResult;
+
+Map<String, dynamic> _map(Object? v) => v is Map ? Map<String, dynamic>.from(v) : const {};
+String _s(Object? v) => v == null ? '' : '$v'.trim();
+String? _sn(Object? v) => _s(v).isEmpty ? null : _s(v);
+int? _i(Object? v) => v is num ? v.toInt() : int.tryParse(_s(v));
+double _d(Object? v) => v is num ? v.toDouble() : double.tryParse(_s(v)) ?? 0;
+bool _ar() => AppConfig.lang == 'ar';
+
+/// One weekly time: a weekday (0 = Monday) and a start "HH:MM".
+class PaTime {
+  const PaTime(this.day, this.start, {this.taken = false});
+
+  static PaTime? fromJson(Object? raw) {
+    final j = _map(raw);
+    final day = _i(j['day']);
+    final start = _s(j['start']);
+    if (day == null || day < 0 || day > 6 || !RegExp(r'^\d{1,2}:\d{2}').hasMatch(start)) return null;
+    return PaTime(day, start.substring(0, start.indexOf(':') + 3).padLeft(5, '0'), taken: j['taken'] == true);
+  }
+
+  static List<PaTime> listOf(Object? raw) => [if (raw is List) for (final e in raw) ?PaTime.fromJson(e)];
+
+  final int day;
+  final String start;
+
+  /// A teacher's slot another student already holds.
+  final bool taken;
+
+  Map<String, dynamic> toJson() => {'day': day, 'start': start};
+
+  /// "Sunday 4:00 PM" in the app language (the weekday never shifts: it is wall time).
+  String get label => '${AppTime.wall(DateTime(2024, 1, 1 + day), pattern: 'EEEE')} ${AppTime.clock(start)}';
+
+  @override
+  bool operator ==(Object other) => other is PaTime && other.day == day && other.start == start;
+
+  @override
+  int get hashCode => Object.hash(day, start);
+}
+
+/// "Sunday 4:00 PM · Tuesday 5:00 PM".
+String paTimesLabel(List<PaTime> times) => times.map((t) => t.label).join(' · ');
+
+/// How a package is taught and where, as the parent reads it (the chips of a card).
+class PaPackageShape {
+  const PaPackageShape({
+    this.mode = '',
+    this.groupType,
+    this.place,
+    this.timeMode,
+    this.weeklySessions,
+    this.sessionsCount = 0,
+    this.sessionMinutes = 0,
+  });
+
+  /// live | recorded | in_person.
+  final String mode;
+
+  /// individual | group | null (recorded).
+  final String? groupType;
+
+  /// center | home | agreed | null (not in person).
+  final String? place;
+
+  /// fixed | slots | agreed | null.
+  final String? timeMode;
+  final int? weeklySessions;
+  final int sessionsCount, sessionMinutes;
+
+  bool get individual => groupType == 'individual';
+
+  /// The child picks (slots) or proposes (agreed) the weekly times.
+  bool get needsTimes => individual && (timeMode == 'slots' || timeMode == 'agreed') && (weeklySessions ?? 0) > 0;
+
+  /// The chips: individual / group · the place (or online / recorded) · the times.
+  List<String> chips() => [
+        if (groupType == 'individual') 'pkp_individual'.tr else if (groupType == 'group') 'pkp_group'.tr,
+        switch (mode) {
+          'recorded' => 'pkp_mode_recorded'.tr,
+          'live' => 'pkp_mode_live'.tr,
+          _ => switch (place) {
+              'center' => 'pkp_place_center'.tr,
+              'home' => 'pkp_place_home'.tr,
+              'agreed' => 'pkp_place_agreed'.tr,
+              _ => 'pkp_mode_in_person'.tr,
+            },
+        },
+        if (weeklySessions case final int w when w > 0)
+          countText(w,
+              ar1: 'حصة أسبوعيًا', ar2: 'حصتان أسبوعيًا', arFew: '{n} حصص أسبوعيًا', arMany: '{n} حصة أسبوعيًا', en1: '1 session a week', en: '{n} sessions a week')
+        else if (timeMode == 'fixed')
+          'pkp_times_fixed'.tr,
+      ];
+}
+
+PaPackageShape _shape(Map<String, dynamic> j) {
+  final o = _map(j['offer']);
+  Object? pick(String k) => o[k] ?? j[k];
+  return PaPackageShape(
+    mode: _s(j['mode']),
+    groupType: _sn(pick('group_type')),
+    place: _sn(pick('place')) ?? (j['arrange_with_student'] == true ? 'agreed' : null),
+    timeMode: _sn(pick('time_mode')),
+    weeklySessions: _i(pick('weekly_sessions')),
+    sessionsCount: _i(j['sessions_count']) ?? 0,
+    sessionMinutes: _i(j['session_minutes']) ?? 0,
+  );
+}
+
+/// The package of a child's booking.
+class PaBookedPackage {
+  const PaBookedPackage({required this.id, this.title = '', this.shape = const PaPackageShape(), this.price = 0, this.finalPrice = 0, this.currency = '', this.placeAddress});
+
+  factory PaBookedPackage.fromJson(Object? raw) {
+    final j = _map(raw);
+    final price = _d(j['price']);
+    return PaBookedPackage(
+      id: _i(j['id']) ?? 0,
+      title: _s(j['title']),
+      shape: _shape(j),
+      price: price,
+      finalPrice: j['final_price'] == null ? price : _d(j['final_price']),
+      currency: _s(j['currency']),
+      placeAddress: _sn(j['place_address'] ?? _map(j['offer'])['place_address']),
+    );
+  }
+
+  final int id;
+  final String title;
+  final PaPackageShape shape;
+  final double price, finalPrice;
+  final String currency;
+
+  /// The exact address: sent only once the teacher accepted the child (D-2935).
+  final String? placeAddress;
+}
+
+/// One booking of a child with a teacher's package.
+class PaChildBooking {
+  const PaChildBooking({
+    required this.enrollmentId,
+    required this.status,
+    required this.package,
+    this.createdAt,
+    this.approvedAt,
+    this.paidAt,
+    this.holdUntil,
+    this.times = const [],
+    this.declineReason,
+    this.byParent = false,
+    this.courseId,
+    this.courseNameAr = '',
+    this.courseNameEn = '',
+    this.teacherId,
+    this.teacherName = '',
+    this.teacherAvatar,
+    this.canPay = false,
+    this.canCancel = false,
+    this.nextSession,
+  });
+
+  factory PaChildBooking.fromJson(Object? raw) {
+    final j = _map(raw);
+    final course = _map(j['course']);
+    final teacher = _map(j['teacher']);
+    final next = j['next_session'];
+    return PaChildBooking(
+      enrollmentId: _i(j['enrollment_id'] ?? j['id']) ?? 0,
+      status: _s(j['status']),
+      package: PaBookedPackage.fromJson(j['package']),
+      createdAt: parseUtc(_sn(j['created_at'])),
+      approvedAt: parseUtc(_sn(j['approved_at'])),
+      paidAt: parseUtc(_sn(j['paid_at'])),
+      holdUntil: parseUtc(_sn(j['hold_until'])),
+      times: PaTime.listOf(j['times']),
+      declineReason: _sn(j['decline_reason']),
+      byParent: j['by_parent'] == true,
+      courseId: _i(course['id']),
+      courseNameAr: _s(course['name_ar']),
+      courseNameEn: _s(course['name_en']),
+      teacherId: _i(teacher['user_id'] ?? teacher['id']),
+      teacherName: _s(teacher['name']),
+      teacherAvatar: _sn(teacher['avatar_url']),
+      canPay: j['can_pay'] == true,
+      canCancel: j['can_cancel'] == true,
+      nextSession: parseUtc(_sn(next is Map ? next['starts_at'] ?? next['start'] : next)),
+    );
+  }
+
+  final int enrollmentId;
+
+  /// requested | approved | declined | pending_payment | offered | active | waitlisted | cancelled | expired | refund_due.
+  final String status;
+  final PaBookedPackage package;
+  final DateTime? createdAt, approvedAt, paidAt, holdUntil, nextSession;
+  final List<PaTime> times;
+  final String? declineReason;
+  final bool byParent, canPay, canCancel;
+  final int? courseId, teacherId;
+  final String courseNameAr, courseNameEn, teacherName;
+  final String? teacherAvatar;
+
+  String get courseName {
+    final first = _ar() ? courseNameAr : courseNameEn;
+    return first.isNotEmpty ? first : (courseNameAr.isNotEmpty ? courseNameAr : courseNameEn);
+  }
+
+  /// Where the list puts it: what waits for the parent first, then the teacher's answer, then the rest.
+  int get order => switch (status) {
+        'approved' || 'pending_payment' || 'offered' => 0,
+        'requested' || 'waitlisted' => 1,
+        'active' || 'refund_due' => 2,
+        'declined' => 3,
+        _ => 4,
+      };
+}
+
+/// The child's bookings, or [unlinked] (403 child_not_linked).
+class PaChildBookings {
+  const PaChildBookings({this.items = const [], this.total = 0, this.unlinked = false});
+
+  factory PaChildBookings.fromJson(Object? raw) {
+    final j = _map(raw);
+    final items = [if (j['items'] is List) for (final e in j['items'] as List) PaChildBooking.fromJson(e)]
+      ..sort((a, b) => a.order.compareTo(b.order));
+    return PaChildBookings(items: items, total: _i(j['total']) ?? items.length);
+  }
+
+  final List<PaChildBooking> items;
+  final int total;
+  final bool unlinked;
+
+  int count(Set<String> statuses) => items.where((b) => statuses.contains(b.status)).length;
+}
+
+/// A course's package as the parent books it for the child.
+class PaOfferPackage {
+  const PaOfferPackage({
+    required this.id,
+    this.title = '',
+    this.description = '',
+    this.shape = const PaPackageShape(),
+    this.price = 0,
+    this.finalPrice = 0,
+    this.currency = '',
+    this.slots = const [],
+    this.approval,
+    this.needsApproval = false,
+    this.needsContact = false,
+    this.seatsLeft,
+    this.full = false,
+    this.isOpen = true,
+    this.areaName,
+    this.placeAddress,
+    this.teacherName = '',
+    this.teacherAvatar,
+    this.myStatus,
+    this.myTimes = const [],
+    this.myDeclineReason,
+  });
+
+  factory PaOfferPackage.fromJson(Object? raw) {
+    final j = _map(raw);
+    final o = _map(j['offer']);
+    final mine = _map(j['my_enrollment']);
+    final area = _map(o['area'] ?? j['area']);
+    final teacher = _map(j['teacher']);
+    final price = _d(j['price']);
+    final state = _s(j['state']);
+    return PaOfferPackage(
+      id: _i(j['id']) ?? 0,
+      title: _s(j['title']),
+      description: _s(j['description']),
+      shape: _shape(j),
+      price: price,
+      finalPrice: j['final_price'] == null ? price : _d(j['final_price']),
+      currency: _s(j['currency']),
+      slots: PaTime.listOf(o['time_slots'] ?? j['time_slots']),
+      approval: _sn(o['approval']),
+      needsApproval: j['needs_approval'] == true,
+      needsContact: j['needs_contact'] == true,
+      seatsLeft: _i(j['seats_left']),
+      full: j['full'] == true || state == 'full',
+      isOpen: j['is_open'] != false && !const {'closed', 'paused', 'draft', 'ended'}.contains(state),
+      areaName: _sn(_ar() ? area['name_ar'] ?? area['name'] : area['name_en'] ?? area['name']),
+      placeAddress: o['place_address_hidden'] == true ? null : _sn(o['place_address']),
+      teacherName: _s(teacher['name']),
+      teacherAvatar: _sn(teacher['avatar_url']),
+      myStatus: mine.isEmpty ? null : _sn(mine['status']),
+      myTimes: PaTime.listOf(mine['times']),
+      myDeclineReason: _sn(mine['decline_reason']),
+    );
+  }
+
+  final int id;
+  final String title, description, currency, teacherName;
+  final PaPackageShape shape;
+  final double price, finalPrice;
+
+  /// The teacher's weekly times (slots mode), each with `taken`.
+  final List<PaTime> slots;
+
+  /// auto | approve | null (the server did not say).
+  final String? approval;
+  final bool needsApproval, needsContact, full, isOpen;
+  final int? seatsLeft;
+  final String? areaName, placeAddress, teacherAvatar;
+  final String? myStatus;
+  final List<PaTime> myTimes;
+  final String? myDeclineReason;
+
+  bool get isFree => finalPrice <= 0;
+
+  /// The teacher says yes before any payment (by-agreement times always ask, D-2936).
+  bool get asksApproval => needsApproval || approval == 'approve' || shape.timeMode == 'agreed';
+
+  /// The booking asks who to call (and the address at home).
+  bool get asksDetails => asksApproval || needsContact || shape.place == 'home';
+
+  int get freeSlots => slots.where((s) => !s.taken).length;
+}
+
+/// The ONE thing a parent can do with a course's package for this child now.
+enum PaOfferAction { book, request, pay, waiting, booked, none }
+
+PaOfferAction paOfferAction(PaOfferPackage p) {
+  switch (p.myStatus) {
+    case 'requested':
+    case 'waitlisted':
+      return PaOfferAction.waiting;
+    case 'approved':
+    case 'pending_payment':
+    case 'offered':
+      return PaOfferAction.pay;
+    case 'active':
+    case 'refund_due':
+      return PaOfferAction.booked;
+  }
+  if (!p.isOpen || p.full) return PaOfferAction.none;
+  if (p.shape.timeMode == 'slots' && p.shape.needsTimes && p.freeSlots < (p.shape.weeklySessions ?? 1)) return PaOfferAction.none;
+  return p.asksApproval ? PaOfferAction.request : PaOfferAction.book;
+}
+
+/// A course sold by package, in the "book with a teacher" list.
+class PaPackageCourse {
+  const PaPackageCourse({required this.id, required this.name, this.teacherName = '', this.teacherAvatar, this.fromPrice, this.currency = ''});
+
+  final int id;
+  final String name, teacherName, currency;
+  final String? teacherAvatar;
+  final double? fromPrice;
+
+  /// The courses sold by package out of GET /courses (the others are booked another way).
+  static List<PaPackageCourse> listOf(Object? raw) {
+    final items = raw is Map ? raw['items'] : raw;
+    return [
+      if (items is List)
+        for (final e in items)
+          if (e is Map && e['sells_by_package'] == true && _i(e['id']) != null)
+            PaPackageCourse(
+              id: _i(e['id'])!,
+              name: [_ar() ? e['name_ar'] : e['name_en'], e['name_ar'], e['name_en'], e['name'], e['title']].map(_s).firstWhere((x) => x.isNotEmpty, orElse: () => ''),
+              teacherName: _s(_map(e['teacher'])['name']),
+              teacherAvatar: _sn(_map(e['teacher'])['image_url'] ?? _map(e['teacher'])['avatar_url']),
+              fromPrice: e['final_price'] is num ? (e['final_price'] as num).toDouble() : null,
+              currency: _s(e['currency']),
+            ),
+    ];
+  }
+}
+
+/// The words of a failed package call for a parent.
+String paPackagesErrorText(Object e) {
+  final code = e is ApiException ? e.code : null;
+  final key = switch (code) {
+    'child_not_linked' => 'pkp_err_not_linked',
+    'times_required' => 'pkp_err_times_required',
+    'times_invalid' => 'pkp_err_times_invalid',
+    'time_taken' => 'pkp_err_time_taken',
+    'package_full' => 'pkp_err_full',
+    'contact_required' => 'pkp_err_contact',
+    'request_closed' => 'pkp_err_closed',
+    _ => null,
+  };
+  return key == null ? teachersErrorText(e) : key.tr;
+}
+
+class PaPackagesApi {
+  PaPackagesApi([ApiClient? api]) : _api = api ?? ApiClient();
+
+  final ApiClient _api;
+
+  Future<PaChildBookings> childPackages(int childId) async {
+    try {
+      return PaChildBookings.fromJson(await _api.get('/api/v1/parent/children/$childId/packages'));
+    } on ApiException catch (e) {
+      if (e.code == 'child_not_linked' || e.statusCode == 403) return const PaChildBookings(unlinked: true);
+      rethrow;
+    }
+  }
+
+  /// Returns null when the child is no longer linked.
+  Future<List<PaOfferPackage>?> coursePackages(int courseId, int childId) async {
+    try {
+      final r = await _api.get('/api/v1/courses/$courseId/packages', queryParams: {'student_id': childId});
+      final items = r is Map ? r['items'] : r;
+      return [if (items is List) for (final e in items) PaOfferPackage.fromJson(e)];
+    } on ApiException catch (e) {
+      if (e.code == 'child_not_linked') return null;
+      rethrow;
+    }
+  }
+
+  /// The courses sold by package for the child's grade and subject.
+  Future<List<PaPackageCourse>> packageCourses({int? gradeId, int? subjectId}) async =>
+      PaPackageCourse.listOf(await _api.get('/api/v1/courses', queryParams: {'grade_id': ?gradeId, 'subject_id': ?subjectId, 'limit': 30}));
+
+  Future<PackageEnrollResult> enroll(int packageId, int childId, {List<PaTime>? times, SeatContact? contact, String? couponCode}) async =>
+      PackageEnrollResult.fromJson(await _api.post('/api/v1/packages/$packageId/enroll', body: {
+        'student_id': childId,
+        if (times != null && times.isNotEmpty) 'times': [for (final t in times) t.toJson()],
+        if (contact != null) 'contact': contact.toJson(),
+        if (couponCode != null && couponCode.isNotEmpty) 'coupon_code': couponCode,
+      }));
+
+  Future<void> leave(int packageId, int childId) => _api.post('/api/v1/packages/$packageId/leave', body: {'student_id': childId});
+}

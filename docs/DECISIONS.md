@@ -6872,3 +6872,35 @@ reads the setting when it mails.
 `mail_configured` (`examMailStatusText`): set up, or not set up with where it is set (the server's SMTP settings, never
 the app). An older server that does not send the boolean draws no line. No SMTP form was built: the values are secrets
 of the deployment.
+
+**D-2965 (a parent and a teacher's package: «حجوزات المعلمين»).** A linked child's bookings with a teacher's package
+get their own page (`lib/features/parent/pay/pa_packages_page.dart`, opened from the child's page and from a package
+notice), over ONE call, `GET /parent/children/{id}/packages`. There is no separate parent booking: the booking is the
+child's, every package call carries `student_id`, the parent pays (D-2942). The list puts what waits for the parent
+first (accepted, held, offered → «ادفع الآن»), then what waits for the teacher, then the confirmed ones, then the
+rest. A 403 `child_not_linked` is the calm "no longer linked" state, never an error. While anything is open the page
+watches `package_request_updated` for that child (EventOrPoll; a slow poll is only the fallback).
+
+**D-2966 (one action per booking card).** `PaPackageCard` draws the status in words (the decline reason in full),
+the chosen times, the exact address only when the server sends it (D-2935), and ONE action decided by the server's
+`can_pay` / `can_cancel`: «ادفع الآن» as the primary button, else «إلغاء الطلب» as the red text link (a confirm first).
+Paying an accepted request posts `enroll` again with `student_id`; the answer's checkout opens
+`openPointsPaymentPage` and the list is read again on return.
+
+**D-2967 (booking a package for a child).** «احجز لابنك» keeps the platform's subject flow and adds the teacher's
+packages of the picked subject and grade (`GET /courses?grade_id&subject_id`, the `sells_by_package` ones) →
+the course's packages for that child (`GET /courses/{id}/packages?student_id=`) → the parent's own steps: the times
+(an individual package in `slots` or `agreed` time mode: pick exactly the weekly number from the teacher's free times,
+or propose a day and time per weekly session), who the teacher calls (when the teacher approves first, or at home),
+confirm. One primary button per step. With the `booking` kill switch off the page shows only this way and never asks
+for the platform's prices. The steps are the parent's own copy against the same contract as the student's booking
+sheet; to be unified with `package_booking_sheet.dart` once both are merged.
+
+**D-2968 (where a package notice opens for a parent).** A notification of type `package` (or the event's name)
+tapped by a PARENT opens the child's «حجوزات المعلمين» (`student_id` from the notice when sent, else the first
+child, who can be switched in place); a student and a teacher keep their targets. A parent alert whose type starts
+with `package` gets «افتح الحجوزات» instead of «عرض التقرير».
+
+**D-2969 (the parent's contact for a request).** The details step is prefilled with the parent's own name and phone:
+the teacher arranges the lessons with the person who pays, not with the child. The home address is asked only for a
+package at the student's home.
