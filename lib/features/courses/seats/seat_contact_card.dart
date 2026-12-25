@@ -19,9 +19,12 @@ Uri seatMapsUri(SeatContact c) {
 }
 
 class SeatContactCard extends StatelessWidget {
-  const SeatContactCard({super.key, required this.contact, this.onCall, this.onMaps});
+  const SeatContactCard({super.key, required this.contact, this.onCall, this.onMaps, this.title});
 
   final SeatContact contact;
+
+  /// The card's heading; null = «home visit details».
+  final String? title;
 
   /// Tests pass their own; the default dials / opens maps.
   final VoidCallback? onCall, onMaps;
@@ -44,7 +47,7 @@ class SeatContactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final area = contact.areaName;
-    final place = [?area, contact.address].join(' · ');
+    final place = [?area, contact.address].where((x) => x.trim().isNotEmpty).join(' · ');
     return Container(
       key: const ValueKey('seat_contact.card'),
       padding: AppSpace.card,
@@ -57,7 +60,7 @@ class SeatContactCard extends StatelessWidget {
         Row(children: [
           Icon(Icons.home_outlined, size: AppIconSize.md, color: c.primary),
           const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text('r2_seat_contact_card_title'.tr, style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+          Expanded(child: Text((title ?? 'r2_seat_contact_card_title'.tr), style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
         ]),
         if (contact.name.isNotEmpty) ...[
           const SizedBox(height: AppSpace.sm),

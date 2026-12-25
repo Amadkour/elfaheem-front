@@ -137,6 +137,7 @@ Future<void> _openEnrollment(BuildContext context, CourseModel course) async {
   } else if (course.setup.joinByRequest &&
       !seatRequestsOff() &&
       !await showSeatRequestSheet(context,
+          schedules: course.schedules,
           courseId: course.id, courseTitle: (AppConfig.lang == 'ar' ? course.titleAr ?? course.titleEn : course.titleEn ?? course.titleAr) ?? '')) {
     // joined by request (server 0227): the sheet asks for a seat, shows the request's state, and lets the student
     // through to the usual enrolment below only once the teacher accepted

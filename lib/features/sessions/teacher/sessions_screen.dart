@@ -36,6 +36,7 @@ import 'package:flutter_education_app/features/help/help_info_button.dart' show 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_enrolled_card.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_course_requests.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 
@@ -805,6 +806,12 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                 child: readiness,
               ),
             overview.builder(context),
+            // the students' booking requests of this course: accept or decline here (D-2910)
+            // (the server answers only the course's own teacher: anyone else gets nothing drawn)
+            CourseSeatRequestsBlock(
+              courseId: course.id,
+              padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.md, kCourseGutter, 0),
+            ),
             // who is enrolled (X2): the count the page has, the avatars when the Students tab already loaded them
             if (!AppConfig.disableList.contains('course_stats.students'))
               Padding(

@@ -36,6 +36,7 @@ Future<SeatContact?> showSeatContactForm(
   String? title,
   String? submitLabel,
   bool editing = false,
+  bool addressRequired = true,
 }) {
   return showAppSheet<SeatContact>(
     context,
@@ -48,19 +49,23 @@ Future<SeatContact?> showSeatContactForm(
       title: title,
       submitLabel: submitLabel,
       editing: editing,
+      addressRequired: addressRequired,
     ),
   );
 }
 
 class _SeatContactSheet extends StatefulWidget {
   const _SeatContactSheet(
-      {required this.initial, required this.prefillName, required this.prefillPhone, required this.loadAreas, this.subtitle, this.title, this.submitLabel, this.editing = false});
+      {required this.initial, required this.prefillName, required this.prefillPhone, required this.loadAreas, this.subtitle, this.title, this.submitLabel, this.editing = false, this.addressRequired = true});
 
   final SeatContact? initial;
   final String prefillName, prefillPhone;
   final EduAreaLoader loadAreas;
   final String? subtitle, title, submitLabel;
   final bool editing;
+
+  /// False (a remote or centre seat, D-2910): name and phone only are required.
+  final bool addressRequired;
 
   @override
   State<_SeatContactSheet> createState() => _SeatContactSheetState();
@@ -92,7 +97,8 @@ class _SeatContactSheetState extends State<_SeatContactSheet> {
     super.dispose();
   }
 
-  bool get _valid => _name.text.trim().isNotEmpty && _phone.text.trim().isNotEmpty && _address.text.trim().isNotEmpty;
+  bool get _valid =>
+      _name.text.trim().isNotEmpty && _phone.text.trim().isNotEmpty && (!widget.addressRequired || _address.text.trim().isNotEmpty);
 
   void _submit() {
     if (!_valid) {
@@ -112,9 +118,9 @@ class _SeatContactSheetState extends State<_SeatContactSheet> {
   @override
   Widget build(BuildContext context) {
     return AppSheetContent(
-      title: widget.title ?? 'r2_seat_contact_title'.tr,
+      title: widget.title ?? (widget.addressRequired ? 'r2_seat_contact_title' : 'bkr_contact_title').tr,
       subtitle: widget.subtitle,
-      icon: Icons.home_outlined,
+      icon: widget.addressRequired ? Icons.home_outlined : Icons.person_outline_rounded,
       footer: AppButton.primary(
           key: const ValueKey('seat_contact.submit'),
           label: widget.submitLabel ?? (widget.editing ? 'r2_seat_contact_save' : 'r2_seat_contact_send').tr,
@@ -136,6 +142,7 @@ class _SeatContactSheetState extends State<_SeatContactSheet> {
             _areaId = (b ?? a).id;
           }),
           showErrors: _tried,
+          addressRequired: widget.addressRequired,
         ),
         const SizedBox(height: AppSpace.sm),
       ],
@@ -157,9 +164,13 @@ class SeatContactFields extends StatelessWidget {
     this.area1,
     this.area2,
     this.showErrors = false,
+    this.addressRequired = true,
   });
 
   final TextEditingController name, phone, address, landmark, notes;
+
+  /// False: the address is optional (a remote or centre seat, D-2910).
+  final bool addressRequired;
   final EduAreaLoader loadAreas;
   final EduArea? area1, area2;
   final void Function(EduArea level1, EduArea? level2) onArea;
@@ -190,10 +201,10 @@ class SeatContactFields extends StatelessWidget {
           controller: address,
           label: 'r2_seat_contact_address'.tr,
           hint: 'r2_seat_contact_address_hint'.tr,
-          required: true,
+          required: addressRequired,
           maxLines: 2,
           maxLength: 300,
-          errorText: need(address)),
+          errorText: addressRequired ? need(address) : null),
       const SizedBox(height: AppSpace.md),
       AppField(
           key: const ValueKey('seat_contact.landmark'),

@@ -31,9 +31,12 @@ String _acceptedText(int n) => countText(n,
     ar1: 'طالب واحد مقبول', ar2: 'طالبان مقبولان', arFew: '{n} طلاب مقبولون', arMany: '{n} طالبًا مقبولًا', en1: '1 student accepted', en: '{n} students accepted');
 
 class SeatInboxController extends ChangeNotifier {
-  SeatInboxController({SeatsApi? api}) : _api = api ?? SeatsApi();
+  SeatInboxController({SeatsApi? api, this.courseId}) : _api = api ?? SeatsApi();
 
   final SeatsApi _api;
+
+  /// One course's requests only (the teacher's course page); null = every course.
+  final int? courseId;
 
   SeatInbox? data;
   Object? error;
@@ -56,7 +59,7 @@ class SeatInboxController extends ChangeNotifier {
     error = null;
     _tell();
     try {
-      data = await _api.inbox(status: status, mode: mode);
+      data = await _api.inbox(status: status, mode: mode, courseId: courseId);
     } catch (e) {
       error = e;
     }
@@ -151,6 +154,7 @@ class SeatInboxSection extends StatelessWidget {
                 selected: p.status == 'accepted',
                 onTap: () => p.setStatus('accepted')),
           ]),
+          if (p.courseId == null) ...[
           const SizedBox(height: AppSpace.xs),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             AppChoiceChip(
@@ -163,6 +167,7 @@ class SeatInboxSection extends StatelessWidget {
                   selected: p.mode == m,
                   onTap: () => p.setMode(m)),
           ]),
+          ],
           const SizedBox(height: AppSpace.md),
           if (d == null && p.error != null)
             AppErrorState(message: apiErrorText(ApiException.from(p.error!)), onRetry: p.load)
@@ -171,7 +176,8 @@ class SeatInboxSection extends StatelessWidget {
           else if (d.courses.isEmpty)
             AppEmpty(icon: Icons.event_seat_outlined, title: 'seat_inbox_no_courses'.tr, message: 'seat_inbox_no_courses_sub'.tr)
           else ...[
-            for (final course in d.courses) ...[SeatCourseSeats(course: course), const SizedBox(height: AppSpace.sm)],
+            for (final course in d.courses)
+              if (p.courseId == null || course.id == p.courseId) ...[SeatCourseSeats(course: course), const SizedBox(height: AppSpace.sm)],
             const SizedBox(height: AppSpace.xs),
             if (d.items.isEmpty)
               Padding(
@@ -210,10 +216,12 @@ class SeatCourseSeats extends StatelessWidget {
 
   String _line(SeatMode m) {
     final accepted = m.accepted ?? 0;
+    final paid = m.paid ?? accepted; // D-2910: a seat counts once its student paid
     final parts = <String>[
       if (m.capacity == null) ...['seat_cap_no_limit'.tr, if (accepted > 0) _acceptedText(accepted)]
       else ...[
-        '${appDigits('$accepted')} / ${appDigits('${m.capacity}')}',
+        '${appDigits('$paid')} / ${appDigits('${m.capacity}')} ${'bkr_seats_paid'.tr}',
+        if (accepted > paid) _acceptedText(accepted),
         if (!m.full) _seatsLeft(m.left ?? 0),
       ],
       if (m.pending > 0) _waiting(m.pending),
@@ -278,13 +286,25 @@ class SeatRequestRow extends StatelessWidget {
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          StudentTap(id: r.studentId, name: name, imageUrl: r.studentAvatar, child: AppAvatar(name: name, url: r.studentAvatar, size: AppTouch.min)),
+          StudentTap(
+              id: r.studentId,
+              name: name,
+              imageUrl: r.studentAvatar,
+              courseId: r.courseId,
+              child: AppAvatar(name: name, url: r.studentAvatar, size: AppTouch.min)),
           const SizedBox(width: AppSpace.sm),
+          // the name opens the student's profile and statistics too, to read before deciding (D-2910)
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
-              if (meta.isNotEmpty) Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
-            ]),
+            child: StudentTap(
+              id: r.studentId,
+              name: name,
+              imageUrl: r.studentAvatar,
+              courseId: r.courseId,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
+                if (meta.isNotEmpty) Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+              ]),
+            ),
           ),
         ]),
         const SizedBox(height: AppSpace.sm),
@@ -296,9 +316,12 @@ class SeatRequestRow extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           Text(r.note!, style: AppType.body(context).copyWith(color: c.textDark)),
         ],
-        if (r.mode == 'home' && r.contact != null) ...[
+        if (r.contact != null) ...[
           const SizedBox(height: AppSpace.sm),
-          SeatContactCard(contact: r.contact!),
+          SeatContactCard(contact: r.contact!, title: r.mode == 'home' ? null : 'bkr_contact_card_title'.tr),
+        ] else if ((r.studentPhone ?? '').isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          SeatContactCard(contact: SeatContact(name: name, phone: r.studentPhone!), title: 'bkr_contact_card_title'.tr),
         ],
         const SizedBox(height: AppSpace.md),
         if (r.pending)

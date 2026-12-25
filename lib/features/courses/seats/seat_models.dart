@@ -69,6 +69,7 @@ class SeatMode {
     this.isFree = false,
     this.needsContact = false,
     this.autoAccept = false,
+    this.paid,
   });
 
   factory SeatMode.fromJson(Object? raw) {
@@ -85,6 +86,7 @@ class SeatMode {
       isFree: j['is_free'] == true,
       needsContact: j['needs_contact'] == true || '${j['mode']}' == 'home',
       autoAccept: j['auto_accept'] == true,
+      paid: _intOrNull(j['paid']),
     );
   }
 
@@ -109,6 +111,9 @@ class SeatMode {
   final bool full;
   final int? accepted, left;
   final int pending;
+
+  /// Staff only (D-2910): the seats that count, accepted students who paid (or are paying). Null from an older server.
+  final int? paid;
 }
 
 /// The details a student gives for a home visit (server `course_seat_contacts`, encrypted at rest).
@@ -162,6 +167,7 @@ class SeatRequest {
     this.studentId,
     this.studentName = '',
     this.studentAvatar,
+    this.studentPhone,
     this.courseNameAr,
     this.courseNameEn,
   });
@@ -183,6 +189,7 @@ class SeatRequest {
       studentId: _intOrNull(st['id'] ?? j['student_id']),
       studentName: _strOrNull(st['name']) ?? '',
       studentAvatar: _strOrNull(st['avatar_url']),
+      studentPhone: _strOrNull(st['phone']),
       courseNameAr: _strOrNull(j['course_name_ar']),
       courseNameEn: _strOrNull(j['course_name_en']),
     );
@@ -206,6 +213,9 @@ class SeatRequest {
   final int? studentId;
   final String studentName;
   final String? studentAvatar;
+
+  /// The account's phone (the teacher's inbox, D-2910). Private: never logged.
+  final String? studentPhone;
   final String? courseNameAr, courseNameEn;
 
   bool get pending => status == 'pending';
@@ -321,6 +331,17 @@ class SeatsApi {
         'student_id': ?studentId,
         'page': page,
       }));
+
+  /// The teacher's acceptance per mode (D-2910): {online, in_person, home: auto | approve}.
+  Future<Map<String, String>> policy() async => _policyOf(await _api.get('/api/v1/me/teacher/seat-policy'));
+
+  Future<Map<String, String>> setPolicy(String mode, String value) async =>
+      _policyOf(await _api.put('/api/v1/me/teacher/seat-policy', body: {'policy': {mode: value}}));
+
+  static Map<String, String> _policyOf(Object? raw) {
+    final p = _map(_map(raw)['policy']);
+    return {for (final m in const ['in_person', 'home', 'online']) m: p[m] == 'auto' ? 'auto' : 'approve'};
+  }
 
   Future<SeatRequest> accept(int id) async => SeatRequest.fromJson(await _api.post('/api/v1/seat-requests/$id/accept'));
 
