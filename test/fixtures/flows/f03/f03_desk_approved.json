@@ -1,0 +1,67 @@
+{
+ "course": {
+  "id": 1,
+  "name_ar": "الرياضيات",
+  "name_en": "الرياضيات",
+  "booking_closed": false,
+  "state": "open",
+  "sells_by_package": true
+ },
+ "currency": "EGP",
+ "totals": {
+  "packages": 1,
+  "open": 1,
+  "requested": 0,
+  "approved": 1,
+  "pending_payment": 0,
+  "offered": 0,
+  "active": 0,
+  "waitlisted": 0,
+  "declined": 0,
+  "cancelled": 0,
+  "expired": 0,
+  "refund_due": 0,
+  "students": 0,
+  "seats_total": 4,
+  "seats_taken": 0,
+  "seats_left": 4,
+  "revenue_paid": 0.0
+ },
+ "packages": [
+  {
+   "id": 1,
+   "title": "مجموعة المركز",
+   "state": "open",
+   "is_open": true,
+   "status": "published",
+   "mode": "in_person",
+   "place": "center",
+   "group_type": "group",
+   "time_mode": "fixed",
+   "weekly_sessions": 2,
+   "sessions_count": 8,
+   "session_minutes": 60,
+   "price": 300.0,
+   "final_price": 300.0,
+   "currency": "EGP",
+   "seats_total": 4,
+   "seats_taken": 0,
+   "seats_left": 4,
+   "full": false,
+   "slots_free": null,
+   "counts": {
+    "requested": 0,
+    "approved": 1,
+    "pending_payment": 0,
+    "offered": 0,
+    "active": 0,
+    "waitlisted": 0,
+    "declined": 0,
+    "cancelled": 0,
+    "expired": 0,
+    "refund_due": 0
+   },
+   "last_request_at": null
+  }
+ ]
+}
