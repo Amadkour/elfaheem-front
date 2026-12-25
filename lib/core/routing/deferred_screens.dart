@@ -763,7 +763,10 @@ Widget deferredTeacherHub() =>
 Widget deferredTeachersTab() =>
     DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.TeachersTab());
 /// A package's page: what the student sees before booking it, and its booking flow (join, hold, pay).
-Widget deferredPackagePage(int packageId) =>
-    DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.PackagePage(packageId: packageId));
+/// [autoJoin]: the booking starts at once (a package card's button, D-2920).
+Widget deferredPackagePage(int packageId, {bool autoJoin = false}) => DeferredPage(
+    id: 'teacher_discovery',
+    load: teacher_discovery.loadLibrary,
+    builder: (_) => teacher_discovery.PackagePage(packageId: packageId, autoJoin: autoJoin));
 Widget deferredStudentAnalytics() =>
     DeferredPage(id: 'student_analytics', load: student_analytics.loadLibrary, builder: (_) => student_analytics.StudentAnalyticsScreen());

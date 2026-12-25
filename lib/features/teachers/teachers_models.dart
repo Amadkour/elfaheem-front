@@ -894,6 +894,7 @@ class TeacherPackage {
     this.mode,
     this.place,
     this.needsContact = false,
+    this.needsApproval = false,
     this.seatsTotal,
     String? state,
     bool? isOpen,
@@ -956,6 +957,7 @@ class TeacherPackage {
       mode: _strOrNull(j['mode']),
       place: _strOrNull(j['place']),
       needsContact: j['needs_contact'] == true,
+      needsApproval: j['needs_approval'] == true,
       seatsTotal: _intOrNull(j['seats_total']),
       state: _strOrNull(j['state']),
       isOpen: j['is_open'] is bool ? j['is_open'] as bool : null,
@@ -974,6 +976,10 @@ class TeacherPackage {
   /// A home package: booking it takes the student's visit address (`needs_contact`; an older server says it by the
   /// place alone).
   final bool needsContact;
+
+  /// D-2920: booking this package sends a request the teacher accepts first (the student's details go with it; the
+  /// payment comes after the yes). False once this student was accepted.
+  final bool needsApproval;
 
   /// The student gives an address with the booking (a home visit package).
   bool get asksAddress => needsContact || (isLinked && mode == 'in_person' && place == 'home');
@@ -1263,6 +1269,34 @@ String? packageHoldLeft(DateTime? endsAt, {DateTime? now}) {
   return '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 }
 
+/// D-2920: where a booking the teacher approves first stands (null = the package books directly, or the seat is held).
+enum PackageRequestState {
+  /// Book = send a request with my details
+  ask,
+
+  /// sent, the teacher has not answered («قيد الانتظار»)
+  waiting,
+
+  /// the teacher said yes: pay next
+  approved,
+
+  /// the teacher said no: I may ask again
+  declined,
+}
+
+PackageRequestState? packageRequestState(TeacherPackage p) {
+  switch (p.myEnrollment?.status) {
+    case 'requested':
+      return PackageRequestState.waiting;
+    case 'approved':
+      return PackageRequestState.approved;
+    case 'declined':
+      return PackageRequestState.declined;
+  }
+  if (p.needsApproval && !(p.myEnrollment?.live ?? false) && p.myEnrollment?.status != 'refund_due') return PackageRequestState.ask;
+  return null;
+}
+
 /// POST /packages/{id}/enroll.
 class PackageEnrollResult {
   const PackageEnrollResult({required this.status, this.position, this.checkout, this.expiresAt});
@@ -1292,6 +1326,9 @@ class PackageEnrollResult {
   bool get needsPayment => checkoutUrl.isNotEmpty;
   bool get waitlisted => status == 'waitlisted';
 
+  /// D-2920: sent to the teacher, nothing to pay yet.
+  bool get requested => status == 'requested';
+
   /// The state the package shows right after this answer.
   PackageJoinState get state => needsPayment
       ? PackageJoinState.pendingPayment
@@ -1302,13 +1339,14 @@ class PackageEnrollResult {
 
 /// One roster row (GET /packages/{id}/enrollments).
 class PackageRosterRow {
-  const PackageRosterRow({required this.studentId, required this.name, this.avatarUrl, required this.status, this.position, this.joinedAt, this.contact, this.place});
+  const PackageRosterRow({this.enrollmentId = 0, required this.studentId, required this.name, this.avatarUrl, required this.status, this.position, this.joinedAt, this.contact, this.place});
 
   /// The server nests the person: `{id, student: {user_id, name, avatar_url}, status, position, …}`
   /// (`package_service.py`); a flat row is still read for an older shape.
   factory PackageRosterRow.fromJson(Map<String, dynamic> j, {String? place}) {
     final st = _map(j['student']);
     return PackageRosterRow(
+      enrollmentId: _int(j['id']),
       studentId: _int(st['user_id'] ?? st['id'] ?? j['student_id'] ?? j['user_id']),
       name: _str(st['name'] ?? j['name'] ?? j['student_name']),
       avatarUrl: _strOrNull(st['avatar_url'] ?? st['image_url'] ?? j['avatar_url'] ?? j['image_url']),
@@ -1321,9 +1359,13 @@ class PackageRosterRow {
     );
   }
 
+  /// The row's own id (the accept / decline of a request, D-2920).
+  final int enrollmentId;
   final int studentId;
   final String name;
   final String? avatarUrl;
+
+  /// … | requested (a booking waiting for my yes, D-2920) | approved (accepted, not paid yet) | declined
   final String status;
   final int? position;
   final DateTime? joinedAt;

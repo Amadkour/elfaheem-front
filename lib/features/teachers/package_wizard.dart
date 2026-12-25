@@ -1419,7 +1419,12 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
             onStatus: (s) => _run(p, () => _api.setPackageStatus(p.id, s), packageStatusLabel(s)),
             onClose: () => _close(p),
             onRoster: () => setState(() => _shown.contains(p.id) ? _shown.remove(p.id) : _shown.add(p.id)),
-            roster: _shown.contains(p.id) ? PackageRosterList(key: ValueKey('mypackage.students.${p.id}'), load: () => _api.roster(p.id)) : null,
+            roster: _shown.contains(p.id)
+                ? PackageRosterList(
+                    key: ValueKey('mypackage.students.${p.id}'),
+                    load: () => _api.roster(p.id),
+                    onDecide: (r, accept) => _api.decideRequest(p.id, r.enrollmentId, accept: accept))
+                : null,
           ),
       ]),
     ]);
@@ -1618,23 +1623,49 @@ String packageEnrollmentStatusLabel(String s) => switch (s) {
       'expired' => t('انتهت المهلة', 'Expired'),
       'cancelled' => t('انسحب', 'Left'),
       'refund_due' => 'u6_roster_refund'.tr,
+      'requested' => 'pkr_status_requested'.tr,
+      'approved' => 'pkr_status_approved'.tr,
+      'declined' => 'pkr_status_declined'.tr,
       _ => s,
     };
 
 class PackageRosterList extends StatefulWidget {
-  const PackageRosterList({super.key, required this.load});
+  const PackageRosterList({super.key, required this.load, this.onDecide});
 
   final Future<List<PackageRosterRow>> Function() load;
+
+  /// D-2920: accept (true) / decline a booking request (a row in `requested`); null = no buttons. The list reloads after.
+  final Future<void> Function(PackageRosterRow row, bool accept)? onDecide;
 
   @override
   State<PackageRosterList> createState() => _PackageRosterListState();
 }
 
 class _PackageRosterListState extends State<PackageRosterList> {
-  late final Future<List<PackageRosterRow>> _f = widget.load();
+  late Future<List<PackageRosterRow>> _f = widget.load();
 
   /// The students whose home visit address is open.
   final Set<int> _open = {};
+
+  /// The request being decided (its buttons wait).
+  int? _deciding;
+
+  Future<void> _decide(PackageRosterRow r, bool accept) async {
+    final go = widget.onDecide;
+    if (go == null || _deciding != null) return;
+    if (!accept && !await appConfirm(context, message: 'pkr_decline_confirm'.tr, danger: true, confirmLabel: 'pkr_decline'.tr)) return;
+    if (!mounted) return;
+    setState(() => _deciding = r.enrollmentId);
+    try {
+      await go(r, accept);
+      showAppNotice((accept ? 'pkr_accepted_done' : 'pkr_declined_done').tr);
+      if (mounted) setState(() => _f = widget.load());
+    } catch (e) {
+      showAppNotice(teachersErrorText(e), error: true);
+    } finally {
+      if (mounted) setState(() => _deciding = null);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<PackageRosterRow>>(
@@ -1673,18 +1704,43 @@ class _PackageRosterListState extends State<PackageRosterList> {
                       icon: Icon(_open.contains(r.studentId) ? Icons.expand_less_rounded : Icons.home_outlined, size: AppIconSize.md, color: c.primary),
                     ),
                   AppSpace.gapXs,
-                  TeaTag(
+                  Flexible(
+                    child: TeaTag(
                     r.status == 'waitlisted' && r.position != null ? '${packageEnrollmentStatusLabel(r.status)} ${appNumber(r.position!)}' : packageEnrollmentStatusLabel(r.status),
                     tone: switch (r.status) {
                       'active' => c.kit.ok,
                       'pending_payment' => c.kit.accent(AppAccent.sun),
                       'offered' => AppAreaScope.of(context).tone,
+                      'requested' => c.kit.accent(AppAccent.sun),
+                      'approved' => c.kit.ok,
                       _ => null,
                     },
                   ),
+                  ),
                 ]),
-                if (r.contact != null && _open.contains(r.studentId))
+                // a booking request (D-2920): the student's details are open at once, then Accept / Decline
+                if (r.contact != null && (_open.contains(r.studentId) || r.status == 'requested'))
                   Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: SeatContactCard(contact: r.contact!)),
+                if (r.status == 'requested' && widget.onDecide != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                    child: AppButtonRow(
+                      primary: AppButton.primary(
+                        key: ValueKey('roster.${r.studentId}.accept'),
+                        label: 'pkr_accept'.tr,
+                        icon: Icons.check_rounded,
+                        busy: _deciding == r.enrollmentId,
+                        onPressed: _deciding != null ? null : () => _decide(r, true),
+                      ),
+                      secondary: [
+                        AppButton.ghost(
+                          key: ValueKey('roster.${r.studentId}.decline'),
+                          label: 'pkr_decline'.tr,
+                          onPressed: _deciding != null ? null : () => _decide(r, false),
+                        ),
+                      ],
+                    ),
+                  ),
                 ]),
               ),
           ]);
