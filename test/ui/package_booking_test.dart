@@ -315,11 +315,11 @@ void main() {
       expect(find.byKey(const ValueKey('pkb.status.hidden')), findsOneWidget);
       final open = BkPackage.fromJson({
         ...pkgJson(2, 'group_center', mine: {'status': 'active'}),
-        'offer': {...offerJson('group_center'), 'place_address': 'الرياض، طريق الملك فهد، مركز الفهيم', 'place_address_hidden': false},
+        'offer': {...offerJson('group_center'), 'place_address': 'الرياض، طريق الملك فهد، مركز النور', 'place_address_hidden': false},
       });
       await t.pumpWidget(layoutHost(PackageBookingStatus(package: open), scale: 1));
       expect(find.byKey(const ValueKey('pkb.status.hidden')), findsNothing);
-      expect(find.textContaining('مركز الفهيم'), findsOneWidget);
+      expect(find.textContaining('مركز النور'), findsOneWidget);
       expect(bkStatusShows(bk(3, 'group_center')), isFalse);
     });
 
