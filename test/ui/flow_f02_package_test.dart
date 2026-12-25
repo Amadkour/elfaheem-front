@@ -41,8 +41,8 @@ void main() {
       k.dispose();
       await _pumpCard(t, p);
       expect(find.byKey(ValueKey('course.package.book.${p.id}')), findsOneWidget, reason: name);
-      expect(find.textContaining('pkb_type_group'.tr), findsOneWidget);
-      expect(find.textContaining('pkb_place_center'.tr), findsOneWidget);
+      expect(find.textContaining('pko_type_group'.tr), findsOneWidget);
+      expect(find.textContaining('pko_place_center'.tr), findsOneWidget);
       expect(find.text('3 seats left'), findsOneWidget);
       expect(find.textContaining(_edited), findsNothing);
     }

@@ -77,7 +77,8 @@ void main() {
   });
 
   test('an agreed package booked directly (approval auto) still asks for the name + phone', () {
-    final p = bk(1, {...groupAgreed, 'approval': 'auto'});
+    // the server says what a booking asks in offer.contact: by agreement = basic (name + phone, D-2973)
+    final p = bk(1, {...groupAgreed, 'approval': 'auto', 'contact': 'basic'});
     expect(bkStepsFor(p), contains(BkStep.details), reason: 'without the details step the teacher never gets a phone to agree the place');
   });
 

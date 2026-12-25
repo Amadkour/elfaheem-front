@@ -76,8 +76,9 @@ void main() {
 
   testWidgets('A: a profile that loads after the teacher typed does not overwrite the typed address', (tester) async {
     final d = _centreDraft();
-    await pump(tester, PackageWizardForm(draft: d, course: _course, moreOpen: true, onSave: () {}));
-    // before the profile answers, the "save as my centre address" switch is offered (the profile looks empty)
+    // the server said there is no centre address yet and the card can take one (GET /me/teacher/center-address
+    // can_save, D-2979): the "save as my centre address" switch is offered
+    await pump(tester, PackageWizardForm(draft: d, course: _course, moreOpen: true, canSaveCenter: true, onSave: () {}));
     expect(find.byKey(const ValueKey('package.save_center')), findsOneWidget);
     await tester.enterText(find.descendant(of: find.byKey(const ValueKey('package.location')), matching: find.byType(EditableText)), 'Typed');
     await _frames(tester, 4);
@@ -88,7 +89,7 @@ void main() {
   testWidgets('B: no profile address: Save shows the error under the field; ticked goes in the body', (tester) async {
     final d = _centreDraft()..title = 'Group B';
     var saved = 0;
-    await pump(tester, PackageWizardForm(draft: d, course: _course, moreOpen: true, onSave: () => saved++));
+    await pump(tester, PackageWizardForm(draft: d, course: _course, moreOpen: true, canSaveCenter: true, onSave: () => saved++));
     expect(d.location, isEmpty);
     expect(find.byKey(const ValueKey('package.save_center')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('package.save')));

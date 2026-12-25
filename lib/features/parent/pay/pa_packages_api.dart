@@ -349,7 +349,8 @@ class PaOfferPackage {
       slots: PaTime.listOf(o['time_slots'] ?? j['time_slots']),
       approval: _sn(o['approval']),
       needsApproval: j['needs_approval'] == true,
-      needsContact: j['needs_contact'] == true,
+      // offer.contact: what a booking asks (home | basic, D-2973): by agreement asks the name and the phone too
+      needsContact: j['needs_contact'] == true || o['contact'] != null,
       seatsLeft: _i(j['seats_left']),
       full: j['full'] == true || state == 'full',
       isOpen: j['is_open'] != false && !const {'closed', 'paused', 'draft', 'ended'}.contains(state),

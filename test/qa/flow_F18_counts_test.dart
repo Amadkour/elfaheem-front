@@ -26,10 +26,10 @@ void main() {
     // the group package after a hold ran out: S4 active, S5 expired, S6 offered the seat
     final page = PkdBookingsPage.fromJson({
       'items': const [],
-      'total': 2, // GET /bookings (status=open) lists requested + offered here
+      'total': 4, // GET /bookings (status=open) lists requested + offered + the two active here
       'counts': _counts(requested: 1, offered: 1, active: 2, declined: 1, cancelled: 1, expired: 1),
     });
-    expect(page.counts.of('open'), 2, reason: 'server OPEN = requested, approved, pending_payment, offered, active, waitlisted minus active: the open filter lists requested + offered');
+    expect(page.counts.of('open'), 4, reason: 'server OPEN (package_desk.OPEN) = requested, approved, pending_payment, offered, active, waitlisted');
   });
 
   test('bookings page: "all" counts every row the server has', () {
@@ -58,7 +58,8 @@ void main() {
       'packages': const [],
     });
     expect(desk.totals.open, 3);
-    expect(desk.totals.counts.open, 3 /* requested + pending_payment + waitlisted */, reason: 'here equal by chance');
+    expect(desk.totals.counts.open, 6 /* requested + pending_payment + active + waitlisted (= bookings_open) */,
+        reason: 'live bookings, not the 3 open packages');
     final desk2 = PackagesDesk.fromJson({
       'course': {'id': 1},
       'totals': {'packages': 1, 'open': 1, ..._counts(requested: 4)},

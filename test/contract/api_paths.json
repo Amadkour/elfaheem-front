@@ -700,6 +700,7 @@
   "GET /api/v1/me/study-profile",
   "GET /api/v1/me/teacher-profile",
   "GET /api/v1/me/teacher-waitlist",
+  "GET /api/v1/me/teacher/center-address",
   "GET /api/v1/me/teacher/dashboard",
   "GET /api/v1/me/teacher/seat-policy",
   "GET /api/v1/me/teachers",

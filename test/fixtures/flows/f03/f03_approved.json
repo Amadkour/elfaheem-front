@@ -13,7 +13,7 @@
  "goal": null,
  "level": "all",
  "delivery": "offline",
- "location": "حي النسيم، شارع الأمير سلطان، مركز الفهيم — الدور الثاني",
+ "location": "حي النسيم، شارع الأمير سلطان، مركز التميّز — الدور الثاني",
  "sessions_count": 8,
  "session_minutes": 60,
  "schedule": {
@@ -102,7 +102,7 @@
  "offer": {
   "group_type": "group",
   "place": "center",
-  "place_address": "حي النسيم، شارع الأمير سلطان، مركز الفهيم — الدور الثاني",
+  "place_address": "حي النسيم، شارع الأمير سلطان، مركز التميّز — الدور الثاني",
   "place_address_hidden": false,
   "area": null,
   "time_mode": "fixed",

@@ -32,7 +32,7 @@ void main() {
     expect(p.state, 'open');
     expect(l.cheapestOpen?.id, p.id);
     final o = l.byId[p.id]!.offer!;
-    expect(o.group, isTrue);
+    expect(o.groupType, 'group');
     expect(o.place, 'center');
     expect(l.byId[p.id]!.approves, isFalse);
   });

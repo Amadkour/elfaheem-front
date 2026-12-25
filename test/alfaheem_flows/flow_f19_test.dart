@@ -7,7 +7,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show kSeatRequestsFeature;
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatsApi, kSeatRequestsFeature;
 import 'package:flutter_education_app/features/courses/student/details/course_detail_screen.dart'
     show SubjectPrimary, subjectPrimaryAction;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show PackageDraft;
@@ -15,6 +15,10 @@ import 'package:flutter_education_app/features/teachers/teachers_models.dart' sh
 /// What GET /me/teacher/seat-policy answers for a teacher who set only the centre to approve (the server fills every
 /// mode not set with "approve", seat_requests.policy_view).
 const Map<String, String> kPolicyCentreOnly = {'in_person': 'approve', 'home': 'approve', 'online': 'approve'};
+
+/// What the package form keeps of that answer (D-2985): only the modes in `explicit`.
+final Map<String, String> kExplicitCentreOnly =
+    SeatsApi.explicitPolicyOf({'policy': kPolicyCentreOnly, 'explicit': ['in_person']});
 
 PackageDraft draft({required String mode, String? place, String? groupType, String? approval}) =>
     PackageDraft(courseId: 1, mode: mode, place: place, groupType: groupType, approval: approval, title: 'x');
@@ -25,13 +29,13 @@ void main() {
 
   group('approval prefill (D-2938)', () {
     test('centre policy approve: a new centre package is sent approve', () {
-      final d = draft(mode: 'in_person', place: 'center', groupType: 'group')..approvalPolicy = kPolicyCentreOnly;
+      final d = draft(mode: 'in_person', place: 'center', groupType: 'group')..approvalPolicy = kExplicitCentreOnly;
       expect(d.effectiveApproval, 'approve');
       expect(d.toLinkedJson()['approval'], 'approve');
     });
 
     test('a live group package of a teacher who only set the centre is sent auto (default for the rest)', () {
-      final d = draft(mode: 'live', groupType: 'group')..approvalPolicy = kPolicyCentreOnly;
+      final d = draft(mode: 'live', groupType: 'group')..approvalPolicy = kExplicitCentreOnly;
       expect(d.effectiveApproval, 'auto', reason: 'the policy GET fills unset modes with approve');
     });
 

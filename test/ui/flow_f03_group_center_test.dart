@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
 
-const _addr = 'حي النسيم، شارع الأمير سلطان، مركز الفهيم — الدور الثاني';
+const _addr = 'حي النسيم، شارع الأمير سلطان، مركز التميّز — الدور الثاني';
 
 Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/fixtures/flows/f03/f03_$name.json').readAsStringSync()) as Map<String, dynamic>;
