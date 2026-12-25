@@ -76,6 +76,17 @@ void main() {
     expect(find.textContaining(_edited), findsOneWidget);
   });
 
+  // Round 2 (QA F02): before booking the server hides the exact address and sends the area instead (D-2935,
+  // offer.area = the teacher card's city here). The card and the booking sheet only say «في المركز», so a visitor
+  // can't tell which city the centre is in before paying. Kept as the expected behaviour, skipped until fixed.
+  testWidgets('before booking: the area stands in for the hidden address', (t) async {
+    final p = _view('visitor_list_item');
+    expect(p.offer!.areaNameAr, 'جدة', reason: 'the server sends the area');
+    AppConfig.lang = 'ar';
+    await _pumpCard(t, p);
+    expect(find.textContaining('جدة'), findsOneWidget, reason: 'the card names the area of a hidden centre address');
+  }, skip: true); // QA F02 r2 defect: offer.area is parsed but never drawn
+
   testWidgets('no overflow: the card and the status at every step', (t) async {
     for (final name in ['visitor_list_item', 'student_holding', 'student_active']) {
       final p = _view(name);
