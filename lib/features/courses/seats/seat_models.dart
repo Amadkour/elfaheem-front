@@ -332,11 +332,30 @@ class SeatsApi {
         'page': page,
       }));
 
-  /// The teacher's acceptance per mode (D-2910): {online, in_person, home: auto | approve}.
-  Future<Map<String, String>> policy() async => _policyOf(await _api.get('/api/v1/me/teacher/seat-policy'));
+  /// The teacher's acceptance per mode (D-2910): {online, in_person, home: auto | approve}, an unset mode shown as
+  /// the server's default for it. The answer's `explicit` list is kept in [lastExplicit].
+  Future<Map<String, String>> policy() async {
+    final raw = await _api.get('/api/v1/me/teacher/seat-policy');
+    lastExplicit = explicitModesOf(raw);
+    return _policyOf(raw);
+  }
 
-  Future<Map<String, String>> setPolicy(String mode, String value) async =>
-      _policyOf(await _api.put('/api/v1/me/teacher/seat-policy', body: {'policy': {mode: value}}));
+  Future<Map<String, String>> setPolicy(String mode, String value) async {
+    final raw = await _api.put('/api/v1/me/teacher/seat-policy', body: {'policy': {mode: value}});
+    final ex = explicitModesOf(raw);
+    lastExplicit = ex ?? {...?lastExplicit, mode};
+    return _policyOf(raw);
+  }
+
+  /// The modes the teacher set himself, from the last [policy] / [setPolicy] answer; null = not told (an older
+  /// server, or nothing read yet): the policy page then treats no mode as set.
+  Set<String>? lastExplicit;
+
+  /// The server's `explicit` list as a set; null when the answer has none.
+  static Set<String>? explicitModesOf(Object? raw) {
+    final ex = _map(raw)['explicit'];
+    return ex is List ? {for (final m in ex) '$m'} : null;
+  }
 
   /// The modes the teacher SET himself (the default of a new package's approval, D-2938): the server's `explicit`
   /// list names them; a mode not in it has no policy (the package form's own default applies). An older server sends

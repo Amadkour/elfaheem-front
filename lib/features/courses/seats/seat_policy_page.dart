@@ -55,6 +55,10 @@ class _SeatPolicyPageState extends State<SeatPolicyPage> {
   Object? _error;
   String? _saving;
 
+  /// The modes the teacher set himself (the server's `explicit`); a mode shown on its default is not one of them,
+  /// so a tap on the value shown still stores it (D-2938: the package form's approval starts on stored modes only).
+  Set<String> _explicit = const {};
+
   @override
   void initState() {
     super.initState();
@@ -65,14 +69,19 @@ class _SeatPolicyPageState extends State<SeatPolicyPage> {
     setState(() => _error = null);
     try {
       final p = await _api.policy();
-      if (mounted) setState(() => _policy = p);
+      if (mounted) {
+        setState(() {
+          _policy = p;
+          _explicit = {...?_api.lastExplicit};
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
   }
 
   Future<void> _set(String mode, String value) async {
-    if (_saving != null || _policy?[mode] == value) return;
+    if (_saving != null || (_policy?[mode] == value && _explicit.contains(mode))) return;
     final before = _policy;
     setState(() {
       _saving = mode;
@@ -80,7 +89,12 @@ class _SeatPolicyPageState extends State<SeatPolicyPage> {
     });
     try {
       final p = await _api.setPolicy(mode, value);
-      if (mounted) setState(() => _policy = p);
+      if (mounted) {
+        setState(() {
+          _policy = p;
+          _explicit = {..._explicit, mode, ...?_api.lastExplicit};
+        });
+      }
       showAppNotice('bkr_policy_saved'.tr);
     } catch (e) {
       if (mounted) setState(() => _policy = before);

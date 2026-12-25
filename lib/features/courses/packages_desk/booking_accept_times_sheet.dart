@@ -43,6 +43,8 @@ Future<bool> showBookingAcceptTimes(
       timeMode: timeMode,
       freeSlots: freeSlots,
       onSubmit: onSubmit,
+      clashWarning: booking.clashes ? pkdClashText(booking) : null,
+      clashTimes: booking.clashTimes,
     ),
   );
   return r == true;
@@ -57,7 +59,14 @@ class BookingAcceptTimesSheet extends StatefulWidget {
     this.studentName = '',
     this.freeSlots = const [],
     this.pickTime,
+    this.clashWarning,
+    this.clashTimes = const [],
   });
+
+  /// The student's times clash with another booking (the server's `clashes`): said above the times, and the
+  /// clashing rows are marked until the teacher moves them.
+  final String? clashWarning;
+  final List<PkdTime> clashTimes;
 
   /// The student's times (proposed in agreed mode, picked in slots mode).
   final List<PkdTime> times;
@@ -197,9 +206,23 @@ class _BookingAcceptTimesSheetState extends State<BookingAcceptTimesSheet> {
           _slots ? 'pkd_accept_times_hint_slots'.tr : 'pkd_accept_times_hint_agreed'.tr,
           style: AppType.body(context).copyWith(color: c.textMedium),
         ),
+        if (widget.clashWarning != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Row(key: const ValueKey('pkd.accept_times.clash'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ExcludeSemantics(child: Icon(Icons.warning_amber_rounded, size: AppIconSize.sm, color: c.warning)),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: Text(widget.clashWarning!, style: AppType.meta(context).copyWith(color: c.textDark))),
+          ]),
+        ],
         const SizedBox(height: AppSpace.md),
         for (var i = 0; i < _times.length; i++) ...[
           _row(context, i),
+          if (widget.clashTimes.contains(_times[i]))
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xxs),
+              child: Text('pkd_r2_clash_row'.tr,
+                  key: ValueKey('pkd.accept_times.clash.$i'), style: AppType.meta(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+            ),
           const SizedBox(height: AppSpace.sm),
         ],
         if (_error != null)

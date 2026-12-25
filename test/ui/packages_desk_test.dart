@@ -102,7 +102,8 @@ void main() {
       expect(p.finalPrice, 400);
       expect((p.seatsTaken, p.seatsTotal, p.seatsLeft), (7, 12, 5));
       expect(p.counts.requested, 2);
-      expect(p.counts.acceptedUnpaid, 2);
+      expect(p.counts.acceptedUnpaid, 1, reason: 'F11: approved only; the checkout (no accepted_paying count) is paying');
+      expect(p.counts.paying, 1);
       expect(p.lastRequestAt, isNotNull);
       // the strip = the sum of the cards (D-2944)
       final sum = PkdTotals.sum(d.packages);

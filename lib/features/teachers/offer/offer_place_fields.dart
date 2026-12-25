@@ -12,11 +12,15 @@ import 'package:flutter_education_app/design/map_picker/maps_config.dart' show M
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart' show kPackageLockedOpacity;
 
+/// Home visits are switched off (kill switch `courses.home_visits`): no package offers the student's home.
+bool packageHomeVisitsOff() => AppConfig.disableList.contains('courses.home_visits');
+
 /// The places a package of [groupType] may use on a course offering [coursePlaces] (center | home): a group meets
-/// at the centre (when offered) or by agreement; one-to-one adds the student's home when the course offers it.
-List<String> packagePlaceChoices(String? groupType, List<String> coursePlaces) => [
+/// at the centre (when offered) or by agreement; one-to-one adds the student's home when the course offers it and
+/// home visits are on ([homeVisits], default: the kill switch, read at build time).
+List<String> packagePlaceChoices(String? groupType, List<String> coursePlaces, {bool? homeVisits}) => [
       if (coursePlaces.contains('center')) 'center',
-      if (groupType == 'individual' && coursePlaces.contains('home')) 'home',
+      if (groupType == 'individual' && coursePlaces.contains('home') && (homeVisits ?? !packageHomeVisitsOff())) 'home',
       'agreed',
     ];
 
@@ -86,6 +90,7 @@ class PackageCenterAddress extends StatelessWidget {
     required this.onChanged,
     this.area,
     this.fromProfile = false,
+    this.source,
     this.canSave = false,
     this.save = false,
     this.onSave,
@@ -100,8 +105,18 @@ class PackageCenterAddress extends StatelessWidget {
   /// The address is the teacher profile's (unchanged).
   final bool fromProfile;
 
-  /// The profile has no centre address: offer to save this one there.
+  /// Where the unchanged prefill came from (the server's `source`): card / profile = «من ملفك», package = «من آخر
+  /// باقة لك»; null = typed here (or changed). Wins over [fromProfile].
+  final String? source;
+
+  /// The profile has no centre address (the server's `can_save`): offer to save this one there.
   final bool canSave, save;
+
+  String get _helper => switch (source ?? (fromProfile ? 'card' : null)) {
+        'card' || 'profile' => 'pko_center_from_profile'.tr,
+        'package' => 'pko_r2_center_from_package'.tr,
+        _ => 'pko_address_private'.tr,
+      };
   final ValueChanged<bool>? onSave;
 
   /// Opens the map picker (null = no map button).
@@ -119,7 +134,7 @@ class PackageCenterAddress extends StatelessWidget {
           controller: controller,
           label: 'pko_center_address'.tr,
           hint: 'pko_center_address_hint'.tr,
-          helper: fromProfile ? 'pko_center_from_profile'.tr : 'pko_address_private'.tr,
+          helper: _helper,
           icon: Icons.place_rounded,
           maxLength: 300,
           required: true,

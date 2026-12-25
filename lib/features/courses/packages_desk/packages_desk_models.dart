@@ -125,6 +125,8 @@ class PkdCounts {
     this.expired = 0,
     this.refundDue = 0,
     int? open,
+    this.acceptedPaying = 0,
+    this.approvedBlocked = 0,
   }) : _open = open;
 
   /// [openKey]: the key of the server's own "open bookings" number, when it sends one. The desk's totals carry
@@ -143,14 +145,28 @@ class PkdCounts {
       expired: _int(j['expired']),
       refundDue: _int(j['refund_due']),
       open: _intOrNull(j[openKey]),
+      // the checkouts that came from the teacher's acceptance (the rest of pending_payment are plain auto checkouts)
+      acceptedPaying: _int(j['pending_payment_accepted'] ?? j['accepted_paying'] ?? j['approved_paying']),
+      approvedBlocked: _int(j['approved_blocked']),
     );
   }
 
   final int requested, approved, pendingPayment, offered, active, waitlisted, declined, cancelled, expired, refundDue;
   final int? _open;
 
-  /// «بانتظار الدفع» (the desk's second number): accepted and not paid, at the checkout, or offered a freed seat.
-  int get acceptedUnpaid => approved + pendingPayment + offered;
+  /// Of [pendingPayment]: the students at the checkout the teacher had accepted (0 = not told, an older server).
+  final int acceptedPaying;
+
+  /// Of [approved]: accepted students who cannot pay now (the package paused or full, the course closed); the
+  /// server's `approved_blocked`, 0 = none or not told.
+  final int approvedBlocked;
+
+  /// «قبلتهم وما دفعوا» (the desk's second number, D-2939): the accepted requests not paid yet, the ones already at
+  /// the checkout included. A plain auto checkout is not an acceptance: it is [paying].
+  int get acceptedUnpaid => approved + acceptedPaying.clamp(0, pendingPayment);
+
+  /// At the checkout without an acceptance (auto packages): «يدفعون الحين».
+  int get paying => pendingPayment - acceptedPaying.clamp(0, pendingPayment);
 
   /// Every live booking, exactly the server's `open` filter (package_desk.OPEN): waiting, accepted, paying, offered,
   /// paid, waitlisted. The server's own number wins when it sends one.
@@ -187,6 +203,8 @@ class PkdCounts {
         cancelled: cancelled + o.cancelled,
         expired: expired + o.expired,
         refundDue: refundDue + o.refundDue,
+        acceptedPaying: acceptedPaying + o.acceptedPaying,
+        approvedBlocked: approvedBlocked + o.approvedBlocked,
       );
 }
 
@@ -237,7 +255,10 @@ class PkdPackage {
       slotsFree: _intOrNull(j['slots_free']),
       counts: PkdCounts.fromJson(j['counts']),
       lastRequestAt: parseServerUtc(j['last_request_at']),
-      pausedByAdmin: j['paused_by_admin'] == true || const {'paused_admin', 'admin_paused'}.contains(_str(j['state'])),
+      // the admins' pause: the server's flag, its state, or (a paused row) who paused it
+      pausedByAdmin: j['paused_by_admin'] == true ||
+          const {'paused_admin', 'admin_paused'}.contains(_str(j['state'])) ||
+          (_str(j['status']) == 'paused' && (j['paused_by'] == 'admin' || j['paused_by'] is num)),
     );
   }
 
@@ -447,6 +468,9 @@ class PkdBooking {
     this.canAccept,
     this.acceptBlocked,
     this.canWithdraw,
+    this.clashes = false,
+    this.clashTimes = const [],
+    this.needsTimes = false,
   });
 
   factory PkdBooking.fromJson(Map<String, dynamic> j) {
@@ -488,8 +512,20 @@ class PkdBooking {
       canAccept: j['can_accept'] is bool ? j['can_accept'] as bool : null,
       acceptBlocked: _strOrNull(j['accept_blocked'] ?? j['blocked_reason']),
       canWithdraw: j['can_withdraw'] is bool ? j['can_withdraw'] as bool : null,
+      clashes: pkdClashFlag(j['clashes']),
+      clashTimes: pkdClashTimes(j['clashes']),
+      needsTimes: j['needs_times'] == true,
     );
   }
+
+  /// The student's times clash with another booking the teacher holds (the server's `clashes`: a list of the
+  /// clashing times, a count or true) — the teacher sees it before accepting.
+  final bool clashes;
+  final List<PkdTime> clashTimes;
+
+  /// A one-to-one booking that should carry weekly times and has none (the server's `needs_times`): «ما اختار
+  /// مواعيد».
+  final bool needsTimes;
 
   final int enrollmentId, packageId;
   final String packageTitle, studentName, status, currency;
@@ -528,6 +564,34 @@ class PkdBooking {
   /// An individual booking whose weekly times the teacher confirms on accept (D-2936).
   bool get confirmsTimes => groupType == 'individual' && times.isNotEmpty;
 }
+
+/// The server's `clashes` says something clashes: a non-empty list, a positive count or true.
+bool pkdClashFlag(Object? v) => switch (v) {
+      final bool b => b,
+      final num n => n > 0,
+      final List l => l.isNotEmpty,
+      _ => false,
+    };
+
+/// The clashing times of the server's `clashes` list: {day, start} maps (or a map holding `time`); the rest is
+/// ignored.
+List<PkdTime> pkdClashTimes(Object? v) => [
+      if (v is List)
+        for (final e in v)
+          if (e is Map)
+            if (e['day'] != null && e['start'] != null)
+              PkdTime.fromJson(e.cast<String, dynamic>())
+            else if (e['time'] is Map && (e['time'] as Map)['day'] != null)
+              PkdTime.fromJson((e['time'] as Map).cast<String, dynamic>()),
+    ];
+
+/// The warning of a request whose times clash with another booking: the times when the server names them.
+String pkdClashText(PkdBooking b) => b.clashTimes.isEmpty
+    ? 'pkd_r2_clash'.tr
+    : 'pkd_r2_clash_times'.tr.replaceAll('{times}', b.clashTimes.map((t) => t.label).join('، '));
+
+/// The times a 409 `time_taken` names (its `taken` list); empty = not told.
+List<PkdTime> pkdTakenTimes(Object? v) => [for (final m in _maps(v)) if (m['day'] != null && m['start'] != null) PkdTime.fromJson(m)];
 
 /// Why a waiting request cannot be accepted now (null = it can): the server's `can_accept` / `accept_blocked`, else
 /// the desk's [package] row and [courseClosed].

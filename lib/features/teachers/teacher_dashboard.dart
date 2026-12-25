@@ -28,6 +28,7 @@ import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/courses/packages_desk/package_bookings_page.dart' show openPackageBookingsLink;
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
@@ -115,14 +116,25 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
     if (saved != null && mounted) unawaited(_load());
   }
 
-  Future<void> _roster(TeacherPackage p) => showAppSheet<void>(
-        context,
-        (_) => AppSheetContent(
-          title: p.title,
-          icon: Icons.groups_rounded,
-          children: [PackageRosterList(load: () => _api.roster(p.id), onDecide: (r, accept) => _api.decideRequest(p.id, r.enrollmentId, accept: accept))],
-        ),
-      );
+  /// D-2943: a course package's students are the course desk's bookings page (the reason of a decline, the times,
+  /// the filters); the roster sheet stays only for an older package that has no course.
+  Future<void> _roster(TeacherPackage p) {
+    if (p.isLinked) {
+      return openPackageBookingsLink(Navigator.of(context), courseId: p.courseId, packageId: p.id, packageTitle: p.title);
+    }
+    return showAppSheet<void>(
+      context,
+      (_) => AppSheetContent(
+        title: p.title,
+        icon: Icons.groups_rounded,
+        children: [
+          PackageRosterList(
+              load: () => _api.roster(p.id),
+              onDecide: (r, accept, reason) => _api.decideRequest(p.id, r.enrollmentId, accept: accept, reason: reason)),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

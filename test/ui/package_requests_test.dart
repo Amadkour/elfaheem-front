@@ -106,9 +106,9 @@ void main() {
     ];
     final decided = <(int, bool)>[];
     await expectNoLayoutErrors(
-        t, () => SingleChildScrollView(child: PackageRosterList(load: () async => rows, onDecide: (r, a) async => decided.add((r.enrollmentId, a)))));
+        t, () => SingleChildScrollView(child: PackageRosterList(load: () async => rows, onDecide: (r, a, _) async => decided.add((r.enrollmentId, a)))));
     AppConfig.lang = 'en';
-    await t.pumpWidget(layoutHost(SingleChildScrollView(child: PackageRosterList(load: () async => rows, onDecide: (r, a) async => decided.add((r.enrollmentId, a)))), scale: 1));
+    await t.pumpWidget(layoutHost(SingleChildScrollView(child: PackageRosterList(load: () async => rows, onDecide: (r, a, _) async => decided.add((r.enrollmentId, a)))), scale: 1));
     await t.pumpAndSettle();
     expect(find.text('+966 50 111 2222'), findsOneWidget);
     expect(find.byKey(const ValueKey('roster.4.accept')), findsNothing);

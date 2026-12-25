@@ -48,7 +48,9 @@ import 'package:flutter_education_app/features/calendar/recurrence/recurrence_ru
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredCourseForm;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
+import 'package:flutter_education_app/features/courses/packages_desk/package_bookings_page.dart' show openPackageBookingsLink;
 import 'package:flutter_education_app/features/courses/seats/seat_contact_card.dart' show SeatContactCard;
+import 'package:flutter_education_app/features/courses/seats/seat_inbox.dart' show SeatReasonBody;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatsApi, seatRequestsOff;
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart';
@@ -247,8 +249,13 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   /// new centre package; null until the answer arrives.
   String? _defaultCenter;
 
-  /// The typed address may be saved as mine (the server's `can_save`); false until the answer arrives.
+  /// The typed address may be saved as mine (the server's `can_save`: my card has no centre address); false until
+  /// the answer arrives. Shown whenever it is true, also when the prefill came from my last package (D-2935).
   bool _canSaveCenter = false;
+
+  /// Where [_defaultCenter] came from: card (my profile) | package (my last centre package) | profile (an older
+  /// server: the profile) | null.
+  String? _centerSource;
 
   Future<void> _loadDefaultCenter() async {
     try {
@@ -256,21 +263,36 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
       if (mounted) {
         setState(() {
           _defaultCenter = a.address.isEmpty ? null : a.address;
-          _canSaveCenter = a.canSave && a.address.isEmpty;
+          _centerSource = a.address.isEmpty ? null : a.source;
+          _canSaveCenter = a.canSave;
         });
       }
     } catch (_) {}
   }
 
+  /// The policy answered (a failed or pending read leaves the new package's approval to the server's default).
+  bool _policyLoaded = false;
+
   /// D-2938: a new package's approval starts on the modes the teacher set in his policy (an unset mode = the form's
-  /// default: approve at home / by agreement, auto otherwise).
+  /// default: approve at home / by agreement, auto otherwise). Read also while the requests are switched off, so a
+  /// package saved then keeps his policy for when they are on again.
   Future<void> _loadPolicy() async {
-    if (seatRequestsOff()) return;
     try {
       final p = await (widget.seatsApi ?? SeatsApi()).explicitPolicy();
-      if (mounted) setState(() => _d.approvalPolicy = p);
+      if (mounted) {
+        setState(() {
+          _d.approvalPolicy = p;
+          _policyLoaded = true;
+        });
+      }
     } catch (_) {}
   }
+
+  /// A new package whose approval the teacher never saw or moved leaves `approval` out, so the server applies his
+  /// policy: the requests are switched off (the switch is hidden), or his policy could not be read. Agreed times
+  /// always send approve.
+  bool get _serverApproval =>
+      !_editing && !_d.approvalTouched && !_d.approvalForced && _d.kind != null && (seatRequestsOff() || !_policyLoaded);
 
   @override
   void initState() {
@@ -346,7 +368,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
     });
     try {
       final id = _saved?.id;
-      var p = id == null ? await _api.createPackage(_d) : await _api.updatePackage(id, _d);
+      var p = id == null ? await _api.createPackage(_d, serverApproval: _serverApproval) : await _api.updatePackage(id, _d);
       _saved = p;
       if (_d.coverBytes != null) {
         p = await _api.uploadPackageCover(p.id, _d.coverBytes!, _d.coverName ?? 'cover.png');
@@ -374,7 +396,9 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
     } catch (e) {
       if (!mounted) return;
       final code = teachersErrorCode(e);
-      final text = teachersErrorText(e);
+      // the student's home while home visits are switched off (403 feature_disabled): say so plainly
+      final homeOff = code == 'feature_disabled' && _d.mode == 'in_person' && _d.place == 'home';
+      final text = homeOff ? 'pko_r2_home_off'.tr : (code == 'feature_disabled' ? 'pko_r2_feature_off'.tr : teachersErrorText(e));
       final detail = e is ApiException ? e.detail : const {};
       final field = e is ApiException ? e.field : null;
       final lockedFields = [if (detail['fields'] case final List l) for (final f in l) if (f is String) f else if (f is Map && f['field'] != null) '${f['field']}'];
@@ -388,6 +412,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
           'bad_value' when field != null => {packageErrorBlock(field): text},
           'package_locked' => {for (final f in lockedFields) packageErrorBlock(f): 'pko_locked_field'.tr},
           'slot_in_use' => {'time_slots': 'pko_slot_in_use'.tr},
+          'feature_disabled' when homeOff => {'place': text},
           _ => const {},
         };
         // a booked time the teacher removed comes back, locked
@@ -401,7 +426,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
             ..clear()
             ..addAll(sorted);
         }
-        _error = _serverErrs.isEmpty || code == 'package_locked' ? text : null;
+        _error = _serverErrs.isEmpty || code == 'package_locked' || homeOff ? text : null;
       });
     }
   }
@@ -456,7 +481,9 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
                   recurrenceSlot: widget.recurrenceSlot,
                   areas: TeacherAreas.platform,
                   defaultCenter: _defaultCenter,
+                  defaultCenterSource: _centerSource,
                   canSaveCenter: _canSaveCenter,
+                  lockedFields: _saved?.offer.lockedFields ?? const [],
                   onSave: _save,
                 ),
         ),
@@ -490,17 +517,25 @@ class PackageWizardForm extends StatefulWidget {
     this.areas,
     this.moreOpen = false,
     this.defaultCenter,
+    this.defaultCenterSource,
     this.canSaveCenter = false,
     this.pickTime,
+    this.lockedFields = const [],
   });
 
   /// The teacher's centre address (GET /me/teacher/center-address): a new package held at the centre starts on it.
   /// Null or empty = none.
   final String? defaultCenter;
 
+  /// Where [defaultCenter] came from (the server's `source`): card | package | profile (an older server) | null.
+  final String? defaultCenterSource;
+
   /// The server said the typed address may be saved as his centre address (`can_save`, D-2935): only then is the
   /// switch shown.
   final bool canSaveCenter;
+
+  /// The fields the server locks (its `offer.locked` list); empty = the shape fields while [locked].
+  final List<String> lockedFields;
 
   /// Picks a listed time (tests); null = the platform time picker.
   final PackageTimePicker? pickTime;
@@ -563,8 +598,20 @@ Future<({Uint8List bytes, String name})?> pickPackageCover(BuildContext context)
   return out;
 }
 
+/// The fields students joining lock (D-2941, the server's SHAPE_FIELDS) when the server sends no list of its own.
+const Set<String> kPackageShapeFields = {
+  'sessions_count', 'session_minutes', 'schedule', 'start_date', 'mode', 'place', 'group_type', 'time_mode', 'weekly_sessions',
+};
+
 class _PackageWizardFormState extends State<PackageWizardForm> {
   PackageDraft get _d => widget.draft;
+
+  /// [field] no longer changes: the server's list when it sent one, else the shape fields while locked. The weeks,
+  /// price, seats, title, address text, approval and extra times are never in the default set.
+  bool _isLocked(String field) =>
+      widget.lockedFields.isNotEmpty ? widget.lockedFields.contains(field) : widget.locked && kPackageShapeFields.contains(field);
+
+  Widget _dim(bool locked, Widget child) => locked ? Opacity(opacity: kPackageLockedOpacity, child: child) : child;
   Map<String, String> _errs = const {};
   late final _title = TextEditingController(text: _d.title);
   late final _desc = TextEditingController(text: _d.description);
@@ -694,7 +741,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     if (course == null) return const SizedBox.shrink();
     final c = context.colors;
     final modes = allowedPackageModes(course);
-    final fixedMode = widget.locked && widget.package != null;
+    final fixedMode = _isLocked('mode') && widget.package != null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (modes.length == 1 || fixedMode)
         TeaLabeled(
@@ -744,16 +791,19 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   Widget _offerQuestions(BuildContext context, CourseBrief course) {
     final kind = _d.kind;
     if (kind == null) return const SizedBox.shrink();
-    final locked = widget.locked;
+    final placeLocked = _isLocked('place');
+    // home visits switched off (kill switch courses.home_visits): no «بيت الطالب», unless a locked package is there
+    final choices = packagePlaceChoices(kind, course.placesFor('in_person'));
+    if (placeLocked && _d.place == 'home' && !choices.contains('home')) choices.insert(choices.length - 1, 'home');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _gap(),
-      PackageTypeQuestion(value: kind, locked: locked, error: _all['group_type'], onChanged: (k) => _set(() => _setType(course, k))),
+      PackageTypeQuestion(value: kind, locked: _isLocked('group_type'), error: _all['group_type'], onChanged: (k) => _set(() => _setType(course, k))),
       if (_d.mode == 'in_person') ...[
         _gap(),
         PackagePlaceQuestion(
-          choices: packagePlaceChoices(kind, course.placesFor('in_person')),
+          choices: choices,
           value: _d.place,
-          locked: locked,
+          locked: placeLocked,
           error: _all['place'],
           onChanged: (p) => _set(() => _setPlace(p)),
         ),
@@ -783,8 +833,9 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       controller: _location,
       onChanged: (v) => _set(() => _d.location = v),
       area: widget.areas == null ? null : _areaField(),
-      fromProfile: profile.isNotEmpty && _location.text.trim() == profile,
-      canSave: widget.canSaveCenter && profile.isEmpty,
+      // «من ملفك» / «من آخر باقة لك» only while the prefilled address is unchanged (D-2935)
+      source: profile.isNotEmpty && _location.text.trim() == profile ? (widget.defaultCenterSource ?? 'card') : null,
+      canSave: widget.canSaveCenter,
       save: _d.saveCenterAddress,
       onSave: (v) => _set(() => _d.saveCenterAddress = v),
       onMap: _openMap,
@@ -812,10 +863,10 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           Text('pko_times_group_sub'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
           const SizedBox(height: AppSpace.xs),
           Opacity(
-            opacity: widget.locked ? kPackageLockedOpacity : 1,
-            child: IgnorePointer(ignoring: widget.locked, child: slot(context, _d.schedule, (r) => _set(() => _d.schedule = r))),
+            opacity: _isLocked('schedule') ? kPackageLockedOpacity : 1,
+            child: IgnorePointer(ignoring: _isLocked('schedule'), child: slot(context, _d.schedule, (r) => _set(() => _d.schedule = r))),
           ),
-          if (widget.locked) ...[
+          if (_isLocked('schedule')) ...[
             const SizedBox(height: AppSpace.xs),
             Text(t('انضم طلاب لهذي الباقة: الجدول وتاريخ البدء ما يتغيران.', 'Students have joined: the schedule and the start date no longer change.'),
                 style: AppType.meta(context).copyWith(color: c.textMedium)),
@@ -831,7 +882,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         key: const ValueKey('package.times'),
         mode: mode,
         weekly: weekly,
-        locked: widget.locked,
+        locked: _isLocked('time_mode') || _isLocked('weekly_sessions'),
         error: _all['time_mode'],
         weeklyError: _all['weekly_sessions'],
         onMode: (m) => _set(() => _d.timeMode = m),
@@ -889,9 +940,10 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         onChanged: (v) => _set(() => _d.title = v),
       ),
       _gap(),
-      Opacity(
-        opacity: widget.locked ? kPackageLockedOpacity : 1,
-        child: TeaGrid(min: 150, columns: 3, gap: AppSpace.md, children: [
+      // only the really locked numbers fade (D-2941): the weeks stay editable
+      TeaGrid(min: 150, columns: 3, gap: AppSpace.md, children: [
+        _dim(
+          _isLocked('sessions_count'),
           AppNumberField(
             key: const ValueKey('package.sessions'),
             initialValue: _d.sessionsCount,
@@ -899,13 +951,16 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             min: 1,
             max: 200,
             required: true,
-            enabled: !widget.locked,
+            enabled: !_isLocked('sessions_count'),
             helper: _all['sessions_count'],
             onChanged: (v) => _set(() {
               _d.sessionsCount = (v ?? 0).toInt();
               _syncSchedule();
             }),
           ),
+        ),
+        _dim(
+          _isLocked('session_minutes'),
           AppNumberField(
             key: const ValueKey('package.minutes'),
             initialValue: _d.sessionMinutes,
@@ -914,25 +969,25 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             max: 240,
             step: 15,
             required: true,
-            enabled: !widget.locked,
+            enabled: !_isLocked('session_minutes'),
             helper: _all['session_minutes'],
             onChanged: (v) => _set(() {
               _d.sessionMinutes = (v ?? 0).toInt();
               _syncSchedule();
             }),
           ),
-          AppNumberField(
-            key: const ValueKey('package.weeks'),
-            initialValue: _d.durationWeeks,
-            label: t('أسابيع (اختياري)', 'Weeks (optional)'),
-            min: kPackageMinWeeks,
-            max: kPackageMaxWeeks,
-            helper: _all['duration_weeks'],
-            onChanged: (v) => _set(() => _d.durationWeeks = v?.toInt()),
-          ),
-        ]),
-      ),
-      if (widget.locked) ...[
+        ),
+        AppNumberField(
+          key: const ValueKey('package.weeks'),
+          initialValue: _d.durationWeeks,
+          label: t('أسابيع (اختياري)', 'Weeks (optional)'),
+          min: kPackageMinWeeks,
+          max: kPackageMaxWeeks,
+          helper: _all['duration_weeks'],
+          onChanged: (v) => _set(() => _d.durationWeeks = v?.toInt()),
+        ),
+      ]),
+      if (_isLocked('sessions_count') || _isLocked('session_minutes')) ...[
         const SizedBox(height: AppSpace.xs),
         Text(t('انضم طلاب: عدد الجلسات ومدتها لا يتغيران.', 'Students have joined: the sessions and their length no longer change.'),
             key: const ValueKey('package.locked.note'), style: AppType.meta(context).copyWith(color: context.colors.textMedium)),
@@ -949,12 +1004,16 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           helper: _all['price'],
           onChanged: (v) => _set(() => _d.price = (v ?? 0).toDouble()),
         ),
-        AppDropdown<String>(
-          key: const ValueKey('package.currency'),
-          decoration: InputDecoration(labelText: t('العملة', 'Currency')),
-          value: kPackageCurrencies.contains(_d.currency) ? _d.currency : kPackageCurrencies.first,
-          items: [for (final cur in kPackageCurrencies) DropdownMenuItem(value: cur, child: Text(cur, overflow: TextOverflow.ellipsis))],
-          onChanged: (v) => _set(() => _d.currency = v ?? 'EGP'),
+        // the currency is locked once the server says so (paid students, its `offer.locked` list)
+        _dim(
+          _isLocked('currency'),
+          AppDropdown<String>(
+            key: const ValueKey('package.currency'),
+            decoration: InputDecoration(labelText: t('العملة', 'Currency'), helperText: _isLocked('currency') ? 'pko_r2_currency_locked'.tr : null),
+            value: kPackageCurrencies.contains(_d.currency) ? _d.currency : kPackageCurrencies.first,
+            items: [for (final cur in kPackageCurrencies) DropdownMenuItem(value: cur, child: Text(cur, overflow: TextOverflow.ellipsis))],
+            onChanged: _isLocked('currency') ? null : (v) => _set(() => _d.currency = v ?? 'EGP'),
+          ),
         ),
       ]),
       if (_d.mode != null) ...[
@@ -1072,7 +1131,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       start: start,
       end: start.add(Duration(minutes: _d.sessionMinutes > 0 ? _d.sessionMinutes : 60)),
       fixedCount: _d.sessionsCount > 0 ? _d.sessionsCount : null,
-      enabled: !widget.locked,
+      enabled: !_isLocked('schedule'),
       label: t('التكرار', 'Repeat'),
       onChanged: (r) {
         if (r != null) _d.startDate = r.startDate;
@@ -1130,8 +1189,8 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         value: _d.startDate == null ? '' : packageDayLabel(_d.startDate!),
         hint: t('اختر التاريخ (اختياري)', 'Choose the date (optional)'),
         icon: Icons.calendar_today_outlined,
-        onTap: widget.locked ? null : _pickDate,
-        onClear: widget.locked || _d.startDate == null ? null : () => _set(() => _d.startDate = null),
+        onTap: _isLocked('start_date') ? null : _pickDate,
+        onClear: _isLocked('start_date') || _d.startDate == null ? null : () => _set(() => _d.startDate = null),
       ),
       _err(context, 'start_date'),
       if (widget.package == null) ...[
@@ -1487,8 +1546,18 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
   /// null = every package.
   String? _filter;
 
-  /// The packages whose students are open in their card (the first one with people waiting starts open).
-  late final Set<int> _shown = {if (widget.packages.where((p) => p.waitlistCount > 0).firstOrNull case final p?) p.id};
+  /// The older packages (no course) whose students are open in their card (the first one with people waiting
+  /// starts open). A course package's students are its course's bookings page (D-2943).
+  late final Set<int> _shown = {if (widget.packages.where((p) => !p.isLinked && p.waitlistCount > 0).firstOrNull case final p?) p.id};
+
+  Future<void> _roster(TeacherPackage p) async {
+    if (!p.isLinked) {
+      setState(() => _shown.contains(p.id) ? _shown.remove(p.id) : _shown.add(p.id));
+      return;
+    }
+    await openPackageBookingsLink(Navigator.of(context), courseId: p.courseId, packageId: p.id, packageTitle: p.title);
+    await widget.onChanged?.call();
+  }
 
   Future<void> _open([TeacherPackage? p]) async {
     final r = await openPackageWizard(context, api: _api, package: p, subjects: widget.subjects, recurrenceSlot: widget.recurrenceSlot);
@@ -1568,12 +1637,12 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
             reviewOn: !packagesReviewOff(),
             onStatus: (s) => _run(p, () => _api.setPackageStatus(p.id, s), packageStatusLabel(s)),
             onClose: () => _close(p),
-            onRoster: () => setState(() => _shown.contains(p.id) ? _shown.remove(p.id) : _shown.add(p.id)),
-            roster: _shown.contains(p.id)
+            onRoster: () => _roster(p),
+            roster: !p.isLinked && _shown.contains(p.id)
                 ? PackageRosterList(
                     key: ValueKey('mypackage.students.${p.id}'),
                     load: () => _api.roster(p.id),
-                    onDecide: (r, accept) => _api.decideRequest(p.id, r.enrollmentId, accept: accept))
+                    onDecide: (r, accept, reason) => _api.decideRequest(p.id, r.enrollmentId, accept: accept, reason: reason))
                 : null,
           ),
       ]),
@@ -1793,8 +1862,10 @@ class PackageRosterList extends StatefulWidget {
 
   final Future<List<PackageRosterRow>> Function() load;
 
-  /// D-2920: accept (true) / decline a booking request (a row in `requested`); null = no buttons. The list reloads after.
-  final Future<void> Function(PackageRosterRow row, bool accept)? onDecide;
+  /// D-2920: accept (true) / decline a booking request (a row in `requested`) with the decline's optional [reason]
+  /// (≤ 300, shown to the student and the parent, D-2940); null = no buttons. The list reloads after, also after a
+  /// refusal (the request may have been answered meanwhile: 409 request_closed).
+  final Future<void> Function(PackageRosterRow row, bool accept, String? reason)? onDecide;
 
   @override
   State<PackageRosterList> createState() => _PackageRosterListState();
@@ -1812,17 +1883,28 @@ class _PackageRosterListState extends State<PackageRosterList> {
   Future<void> _decide(PackageRosterRow r, bool accept) async {
     final go = widget.onDecide;
     if (go == null || _deciding != null) return;
-    if (!accept && !await appConfirm(context, message: 'pkr_decline_confirm'.tr, danger: true, confirmLabel: 'pkr_decline'.tr)) return;
+    String? reason;
+    if (!accept) {
+      // the same reason sheet as the course desk: the student and the parent read why
+      reason = await showAppSheet<String>(
+          context, (_) => SeatReasonBody(title: 'pkd_decline_title'.tr, confirmLabel: 'pkr_decline'.tr, studentName: r.name));
+      if (reason == null) return; // closed without an answer
+    }
     if (!mounted) return;
     setState(() => _deciding = r.enrollmentId);
     try {
-      await go(r, accept);
+      await go(r, accept, reason == null || reason.trim().isEmpty ? null : reason.trim());
       showAppNotice((accept ? 'pkr_accepted_done' : 'pkr_declined_done').tr);
-      if (mounted) setState(() => _f = widget.load());
     } catch (e) {
       showAppNotice(teachersErrorText(e), error: true);
     } finally {
-      if (mounted) setState(() => _deciding = null);
+      // the server's list either way: a refused answer usually means the request changed meanwhile
+      if (mounted) {
+        setState(() {
+          _deciding = null;
+          _f = widget.load();
+        });
+      }
     }
   }
 

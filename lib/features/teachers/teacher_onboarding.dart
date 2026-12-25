@@ -1018,8 +1018,10 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
           enabled: !_locked,
           onTap: (v) => setState(() => _d.delivery = _d.delivery.contains(v) ? [for (final x in _d.delivery) if (x != v) x] : [..._d.delivery, v]),
         ),
-        // in person (server 0227): the place students see, and the address only accepted students get
-        if (_d.delivery.contains('offline') && !seatRequestsOff()) ...[
+        // in person (server 0227): the place students see, and the address only accepted students get. A card that
+        // already holds a centre address keeps the field (the package form prefills from it, D-2935), whatever the
+        // delivery says
+        if ((_d.delivery.contains('offline') && !seatRequestsOff()) || _saved.inpersonAddress.trim().isNotEmpty) ...[
           const SizedBox(height: AppSpace.md),
           TeacherInPersonFields(place: _place, address: _address, enabled: !_locked),
         ],
