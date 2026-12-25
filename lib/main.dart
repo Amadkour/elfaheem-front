@@ -77,6 +77,7 @@ import 'package:flutter_education_app/features/certificates/issue/cert_issue_log
 import 'package:flutter_education_app/features/certificates/issue/cert_verify_logic.dart' show isCertVerifyHomeRoute;
 import 'design/export/export_studio_api.dart' show exportLinkTokenFromRoute;
 import 'package:flutter_education_app/features/exports/export_link_open_page.dart' show ExportLinkPending;
+import 'package:flutter_education_app/features/org/govorg/go_join.dart' show GoJoinPage;
 import 'package:flutter_education_app/features/org/govorg/go_activation.dart' show GoActivationLinkPage, GoActivationPending, goActivationCodeFromRoute;
 import 'package:flutter_education_app/features/org/govorg/go_space_pages.dart' show GoQrReportPage, goSpaceLinkFromRoute;
 import 'package:flutter_education_app/features/org/govorg/go_prw_pages.dart' show GoAssetPublicPage;
@@ -890,6 +891,11 @@ class _NextBrainAppState extends State<NextBrainApp> with WidgetsBindingObserver
         return _fade(const LoginScreen(), const RouteSettings(name: '/login'));
       }
       return _fade(_Guard(child: GoActivationLinkPage(code: activationCode)), settings);
+    }
+    // /gov/join/<org> — the faculty's public admission page (F1-00, F1-04): signed out it uses public calls only
+    final joinMatch = AppRoutes.match(settings.name);
+    if (joinMatch?.id == 'link.gov_join' && joinMatch!.intParam('orgId') != null) {
+      return _fade(GoJoinPage(orgId: joinMatch.intParam('orgId')!, signedIn: context.read<MyAuthProvider>().isAuthenticated), settings);
     }
     // /gov/space/<org>/<token> — a door QR (gov-org B8, FAC-R21): public, signed in or not; only public calls
     final spaceLink = goSpaceLinkFromRoute(settings.name);

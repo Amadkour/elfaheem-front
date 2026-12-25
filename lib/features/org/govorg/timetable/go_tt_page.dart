@@ -26,6 +26,7 @@ import 'go_tt_home.dart';
 import 'go_tt_models.dart';
 import 'go_tt_my_week.dart';
 import 'go_tt_publish.dart';
+import 'go_tt_tools.dart';
 import 'go_tt_wizard.dart';
 
 /// «جدولي»: the signed-in person's own week (an instructor or a student), read only.
@@ -151,6 +152,8 @@ class _GoTtPageState extends State<GoTtPage> {
         goPush(context, GoLoadsPage(orgId: widget.orgId, versionId: widget.versionId));
       case 'open_course' when l.code == 'split_mismatch':
         _editGroups(courseId: l.courseId);
+      case 'merge_groups':
+        _editGroups(courseId: l.courseId);
       case 'add_room' || 'lab':
         goPush(context, GoSpacesPage(orgId: widget.orgId));
       default:
@@ -218,6 +221,16 @@ class _GoTtPageState extends State<GoTtPage> {
       AppButton.tonal(key: const ValueKey('tt-review'), label: goTtS('gov_tt_pub_title', 'مراجعة الجدول ونشره', 'Review and publish'), icon: Icons.verified_outlined, onPressed: _review),
       AppButton.tonal(key: const ValueKey('tt-compare'), label: goTtS('gov_tt_cmp_title', 'مقارنة النسخ', 'Compare versions'), icon: Icons.compare_arrows_rounded, onPressed: _compare),
       AppButton.tonal(key: const ValueKey('tt-export'), label: goTtS('gov_tt_exp_button', 'تصدير الجدول', 'Export the timetable'), icon: Icons.file_download_outlined, onPressed: _export),
+      if (b.canEdit)
+        PopupMenuButton<String>(
+          key: const ValueKey('tt-more'),
+          tooltip: goTtS('gov_tt_more', 'المزيد', 'More'),
+          onSelected: (v) => v == 'substitute' ? showGoTtSubstitute(context, orgId: widget.orgId, versionId: widget.versionId) : openGoTtConstraints(context, widget.orgId),
+          itemBuilder: (_) => [
+            if (b.status == 'published') PopupMenuItem(value: 'substitute', child: Text(goTtS('gov_tt_sub_title', 'بديل ليوم واحد', 'One-day substitute'))),
+            PopupMenuItem(value: 'constraints', child: Text(goTtS('gov_tt_con_title', 'الاستراحات وأيام الراحة', 'Breaks and days off'))),
+          ],
+        ),
     ]);
   }
 }

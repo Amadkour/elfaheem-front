@@ -35,19 +35,22 @@ List<Widget> advSupportSetupTiles(BuildContext context, AdvMe me, ValueChanged<S
           : (me.leads ? t('طلبات الدعم ومسارها إلى المجالس، والإحالات', 'Support requests on their way to the councils, and referrals') : t('اكتب طلب دعم أو إحالة لطلابك وتابع مراحلها', 'File support requests and referrals for your students and follow them')),
       badge: badge,
       color: n.overdue > 0 && me.leads ? c.danger : (badge > 0 ? c.warning : c.primary),
-      onTap: () => open('requests'),
+      key: const ValueKey('requests'),
+        onTap: () => open('requests'),
     ),
     if (me.leads) ...[
       AppActionCard(
         icon: Icons.account_tree_rounded,
         title: t('مسار اعتماد الطلبات', 'Request approval chain'),
         subtitle: t('مدير الإرشاد ← مجلس القسم ← مجلس الكلية، أو مسارك', 'Advising director → department council → faculty council, or your own'),
+        key: const ValueKey('request_chain'),
         onTap: () => open('request_chain'),
       ),
       AppActionCard(
         icon: Icons.accessible_rounded,
         title: t('التسهيلات', 'Accommodations'),
         subtitle: t('من يحتاج ماذا في الامتحانات والتدريس، وحتى متى', 'Who needs what in exams and teaching, and until when'),
+        key: const ValueKey('accommodations'),
         onTap: () => open('accommodations'),
       ),
     ],

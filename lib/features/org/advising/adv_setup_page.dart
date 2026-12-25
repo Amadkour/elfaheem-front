@@ -361,12 +361,14 @@ extension _AdvSetupLinks on AdvSetupView {
           icon: Icons.tune_rounded,
           title: t('الإعدادات', 'Settings'),
           subtitle: t('من يرشد، الحد الأقصى، طريقة التوزيع', 'Who advises, the maximum, the strategy'),
+          key: const ValueKey('settings'),
           onTap: () => open('settings'),
         ),
         AppActionCard(
           icon: Icons.supervisor_account_rounded,
           title: t('المرشدون', 'Advisors'),
           subtitle: t('الأحمال والحالات والإجازات', 'Loads, statuses and leave'),
+          key: const ValueKey('advisors'),
           onTap: () => open('advisors'),
         ),
         AppActionCard(
@@ -374,18 +376,21 @@ extension _AdvSetupLinks on AdvSetupView {
           title: t('التوزيع', 'Distribute'),
           subtitle: t('معاينة ثم تطبيق: توزيع، موازنة، نقل', 'Preview, then apply: distribute, rebalance, reassign'),
           color: c.success,
+          key: const ValueKey('distribute'),
           onTap: () => open('distribute'),
         ),
         AppActionCard(
           icon: Icons.school_rounded,
           title: t('الطلاب', 'Students'),
           subtitle: t('مرشد كل طالب، الإقفال، تعارض المصالح', 'Each student\'s advisor, locks, conflicts'),
+          key: const ValueKey('students'),
           onTap: () => open('students'),
         ),
         AppActionCard(
           icon: Icons.label_outline_rounded,
           title: t('التصنيفات', 'Categories'),
           subtitle: t('تصنيفات التنبيهات والملاحظات والتسهيلات', 'Flag and note categories, accommodations'),
+          key: const ValueKey('categories'),
           onTap: () => open('categories'),
         ),
       ],
@@ -394,6 +399,7 @@ extension _AdvSetupLinks on AdvSetupView {
           icon: Icons.badge_outlined,
           title: t('ملفي كمرشد', 'My advisor profile'),
           subtitle: t('مكتبك وطريقة التواصل معك', 'Your office and how to reach you'),
+          key: const ValueKey('profile'),
           onTap: () => open('profile'),
         ),
         AppActionCard(
@@ -406,6 +412,7 @@ extension _AdvSetupLinks on AdvSetupView {
               : t('ملخص حالة كل طالب ينتقل إليك', 'A case summary for each student who moves to you'),
           badge: pending,
           color: pending > 0 ? c.warning : null,
+          key: const ValueKey('handovers'),
           onTap: () => open('handovers'),
         ),
       ],
@@ -426,6 +433,7 @@ extension _AdvSetupLinks on AdvSetupView {
               : t('الأحمال والمتعثرون واللقاءات والنتائج والتقارير', 'Load, struggling students, meetings, outcomes, reports'),
           badge: analytics.healthIssues,
           color: analytics.healthIssues > 0 ? c.warning : null,
+          key: const ValueKey('analytics'),
           onTap: () => open('analytics'),
         ),
       if (analytics.outreach)
@@ -433,15 +441,35 @@ extension _AdvSetupLinks on AdvSetupView {
           icon: Icons.campaign_outlined,
           title: t('الرسائل الجماعية', 'Group messages'),
           subtitle: t('راسل مجموعة طلاب وتابع من قرأ', 'Message a group of students and see who read it'),
+          key: const ValueKey('outreach'),
           onTap: () => open('outreach'),
         ),
     ];
+    // one primary way in (the workspace card), then the other pages as short titled lists
+    final others = [for (final w in tiles) if (w != workspace) w as AppActionCard];
+    String id(AppActionCard w) => (w.key is ValueKey<String>) ? (w.key! as ValueKey<String>).value : '';
+    AppMoreSection? section(String title, List<String> ids) {
+      final boxes = [
+        for (final key in ids)
+          for (final w in others)
+            if (id(w) == key) AppMoreBox(id: key, icon: w.icon, title: w.title, meta: w.subtitle, badge: w.badge, onTap: () => w.onTap?.call()),
+      ];
+      return boxes.isEmpty ? null : AppMoreSection(title: title, boxes: boxes, rows: true);
+    }
+
+    final sections = [
+      section(t('الطلاب والمتابعة', 'Students and follow-up'), const ['students', 'appointments', 'threads', 'requests', 'accommodations', 'handovers', 'outreach']),
+      section(t('المرشدون والتوزيع', 'Advisors and distribution'), const ['advisors', 'distribute', 'profile', 'availability']),
+      section(t('الإنذار المبكر والتقارير', 'Early warning and reports'), const ['alerts', 'analytics', 'feedback']),
+      section(t('الإعدادات', 'Setup'), const ['settings', 'rules', 'categories', 'templates', 'request_chain']),
+    ].whereType<AppMoreSection>().toList();
     return [
       _SectionTitle(t('العمل', 'Work')),
-      LayoutBuilder(builder: (context, box) {
-        final cols = box.maxWidth >= 560 ? 2 : 1;
-        return AppGrid(minTile: (box.maxWidth - AppSpace.sm * (cols - 1)) / cols, spacing: AppSpace.sm, padding: EdgeInsets.zero, children: tiles);
-      }),
+      if (tiles.contains(workspace)) workspace,
+      if (sections.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.md),
+        AppMoreGrid(sections: sections),
+      ],
     ];
   }
 }

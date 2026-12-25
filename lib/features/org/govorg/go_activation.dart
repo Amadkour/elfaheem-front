@@ -46,17 +46,21 @@ class GoActivationPending {
   GoActivationPending._();
 
   static String? _code;
+  static int? _join;
 
   static String? get code => _code;
 
   static void set(String code) => _code = code;
 
+  /// The faculty's public admission page asked for a sign-in first (F1-04).
+  static void setJoin(int orgId) => _join = orgId;
+
   /// Opens the remembered link on [nav], once. True when there was one.
   static bool consume(NavigatorState nav) {
-    final c = _code;
-    if (c == null) return false;
-    _code = null;
-    nav.pushNamed('/gov/activate/$c');
+    final c = _code, j = _join;
+    if (c == null && j == null) return false;
+    _code = _join = null;
+    nav.pushNamed(c != null ? '/gov/activate/$c' : '/gov/join/$j');
     return true;
   }
 }
@@ -142,9 +146,14 @@ class _GoActivationLinkPageState extends State<GoActivationLinkPage> {
                 final orgId = (m['org_id'] as num?)?.toInt() ?? 0;
                 return GoActivationForm(
                   orgName: '${m['org_name'] ?? ''}',
-                  onSubmit: (nid, seat, total, mobile) async {
+                  onSendCode: (nid, seat, total, mobile) async {
                     final r = await orgCall(
-                        () => GoSaApi(orgId).activate(nationalId: nid, seatNo: seat, total: total, mobile: mobile, code: _code),
+                        () => GoSaApi(orgId).activationCode(nationalId: nid, seatNo: seat, total: total, mobile: mobile, code: _code));
+                    return r.ok ? r.map : null;
+                  },
+                  onSubmit: (nid, seat, total, mobile, otp) async {
+                    final r = await orgCall(
+                        () => GoSaApi(orgId).activate(nationalId: nid, seatNo: seat, total: total, mobile: mobile, otp: otp, code: _code),
                         ok: gs('sa_activated'));
                     if (r.ok && context.mounted) {
                       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GoSaJourneyPage(orgId: orgId)));
@@ -187,10 +196,11 @@ class GoActivationState extends StatelessWidget {
 
 /// The organization's name above the matching form of Phase 4.
 class GoActivationForm extends StatelessWidget {
-  const GoActivationForm({super.key, required this.orgName, this.onSubmit});
+  const GoActivationForm({super.key, required this.orgName, this.onSendCode, this.onSubmit});
 
   final String orgName;
-  final Future<void> Function(String nid, String seat, String total, String mobile)? onSubmit;
+  final Future<Map<String, dynamic>?> Function(String nid, String seat, String total, String mobile)? onSendCode;
+  final Future<void> Function(String nid, String seat, String total, String mobile, String otp)? onSubmit;
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +210,7 @@ class GoActivationForm extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, 0),
           child: Text(gs('act_for_org').replaceAll('{org}', orgName), style: AppType.section(context)),
         ),
-      Expanded(child: GoSaActivateBody(onSubmit: onSubmit)),
+      Expanded(child: GoSaActivateBody(onSendCode: onSendCode, onSubmit: onSubmit)),
     ]);
   }
 }

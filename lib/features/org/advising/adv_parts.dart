@@ -801,3 +801,14 @@ Future<AdvConflict?> showAdvConflictSheet(BuildContext context, AdvApi api, {Adv
         );
       }));
 }
+
+/// On everything about a removed student: the advising directors read it, nobody writes.
+class AdvFormerChip extends StatelessWidget {
+  const AdvFormerChip({super.key});
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AppStatusBadge(label: t('عضو سابق · للاطلاع فقط', 'Former member · read only'), icon: Icons.person_off_rounded),
+      );
+}

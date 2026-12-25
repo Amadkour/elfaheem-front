@@ -737,10 +737,22 @@ class AdvThread {
     this.workItemStatus,
     this.escalatedAt,
     this.createdAt,
+    this.sensitive = false,
+    this.unassigned = false,
+    this.removed = false,
   });
+
+  /// The student is a former member: the conversation is read only.
+  final bool removed;
 
   final int id, memberId;
   final String studentName;
+
+  /// «سرّية»: only the primary advisor and the advising directors read it.
+  final bool sensitive;
+
+  /// The student has no advisor yet: the conversation waits in the directors' queue.
+  final bool unassigned;
 
   /// `message` · `complaint`.
   final String kind;
@@ -782,6 +794,9 @@ class AdvThread {
       workItemStatus: _text(j['work_item_status']),
       escalatedAt: advUtc(j['escalated_at']),
       createdAt: advUtc(j['created_at']),
+      sensitive: asBool(j['sensitive']),
+      unassigned: asBool(j['unassigned']),
+      removed: asBool(j['removed']),
     );
   }
 
@@ -810,8 +825,30 @@ class AdvThread {
         workItemStatus: workItemStatus,
         escalatedAt: escalatedAt,
         createdAt: createdAt,
+        sensitive: sensitive,
+        unassigned: unassigned,
       );
 }
+
+/// One rung of the escalation ladder on a thread.
+class AdvThreadStep {
+  const AdvThreadStep({required this.step, this.at, this.manual = false});
+
+  /// `advisor` · `director` · `vice_dean` · `dean`.
+  final String step;
+  final DateTime? at;
+  final bool manual;
+
+  factory AdvThreadStep.fromJson(Map<String, dynamic> j) => AdvThreadStep(step: asStr(j['step']), at: advUtc(j['at']), manual: asBool(j['manual']));
+}
+
+String advStepLabel(String step) => switch (step) {
+      'advisor' => t('المرشد الأكاديمي', 'The advisor'),
+      'director' => t('مدير الإرشاد', 'The advising director'),
+      'vice_dean' => t('وكيل الكلية لشئون التعليم والطلاب', 'Vice Dean for Student Affairs'),
+      'dean' => t('عميد الكلية', 'The Dean'),
+      _ => step,
+    };
 
 class AdvMessage {
   const AdvMessage({required this.id, this.senderId, this.senderName = '', this.mine = false, this.body = '', this.attachments = const [], this.createdAt, this.clientId});
@@ -842,15 +879,21 @@ class AdvMessage {
 
 /// `GET …/threads/{id}`: the thread and one page of messages, oldest first; [next] = the cursor of older ones.
 class AdvThreadDetail {
-  const AdvThreadDetail({required this.thread, this.messages = const [], this.next});
+  const AdvThreadDetail({required this.thread, this.messages = const [], this.next, this.steps = const [], this.nextStep});
   final AdvThread thread;
   final List<AdvMessage> messages;
   final String? next;
+  final List<AdvThreadStep> steps;
+
+  /// The rung the director may raise an escalated conversation to (`vice_dean` · `dean`), else null.
+  final String? nextStep;
 
   factory AdvThreadDetail.fromJson(Map<String, dynamic> j) => AdvThreadDetail(
         thread: AdvThread.fromJson(asMap(j['thread'])),
         messages: [for (final m in asMapList(j['messages'])) AdvMessage.fromJson(m)],
         next: _text(j['next']),
+        steps: [for (final m in asMapList(j['steps'])) AdvThreadStep.fromJson(m)],
+        nextStep: _text(j['next_step']),
       );
 }
 
@@ -865,32 +908,34 @@ class AdvThreadList {
 
 /// The thread list's filters.
 class AdvThreadQuery {
-  const AdvThreadQuery({this.status = '', this.kind = '', this.overdue = false, this.q = '', this.memberId, this.page = 1});
+  const AdvThreadQuery({this.status = '', this.kind = '', this.overdue = false, this.q = '', this.memberId, this.page = 1, this.unassigned = false});
   final String status, kind, q;
-  final bool overdue;
+  final bool overdue, unassigned;
   final int? memberId;
   final int page;
 
   AdvThreadQuery copyWith({String? status, String? kind, bool? overdue, String? q, int? page}) =>
-      AdvThreadQuery(status: status ?? this.status, kind: kind ?? this.kind, overdue: overdue ?? this.overdue, q: q ?? this.q, memberId: memberId, page: page ?? this.page);
+      AdvThreadQuery(status: status ?? this.status, kind: kind ?? this.kind, overdue: overdue ?? this.overdue, q: q ?? this.q, memberId: memberId, page: page ?? this.page, unassigned: unassigned);
 
   Map<String, dynamic> toQuery({int size = 25}) => {
         'member_id': ?memberId,
         if (status.isNotEmpty) 'status': status,
         if (kind.isNotEmpty) 'kind': kind,
         if (overdue) 'overdue': true,
+        if (unassigned) 'unassigned': true,
         if (q.trim().isNotEmpty) 'q': q.trim(),
         'page': page,
         'size': size,
       };
 
   /// The one filter control's value: `''` · a status · `overdue` · `complaint`.
-  String get filter => overdue ? 'overdue' : (kind == 'complaint' ? 'complaint' : status);
+  String get filter => unassigned ? 'unassigned' : (overdue ? 'overdue' : (kind == 'complaint' ? 'complaint' : status));
 
   AdvThreadQuery withFilter(String f) => AdvThreadQuery(
         status: advThreadStatuses.contains(f) ? f : '',
         kind: f == 'complaint' ? 'complaint' : '',
         overdue: f == 'overdue',
+        unassigned: f == 'unassigned',
         q: q,
         memberId: memberId,
       );
@@ -902,6 +947,7 @@ Map<String, String> advThreadFilters({bool staff = true}) => {
       'open': staff ? t('بانتظار ردّك', 'Waiting for your reply') : t('بانتظار الرد', 'Awaiting reply'),
       'answered': t('تم الرد', 'Answered'),
       if (staff) 'overdue': t('متأخرة', 'Overdue'),
+      if (staff) 'unassigned': t('طلاب بلا مرشد', 'Students without an advisor'),
       'complaint': t('الشكاوى', 'Complaints'),
       'escalated': t('مُصعّدة', 'Escalated'),
       'closed': t('مغلقة', 'Closed'),
@@ -919,8 +965,10 @@ class AdvThreadDraft {
     this.priority = 'normal',
     this.attachments = const [],
     this.clientId,
+    this.sensitive = false,
   });
 
+  final bool sensitive;
   final int? memberId;
   final String kind, about;
   final int? aboutUserId;
@@ -937,8 +985,10 @@ class AdvThreadDraft {
     String? priority,
     List<AdvAttachment>? attachments,
     String? Function()? clientId,
+    bool? sensitive,
   }) =>
       AdvThreadDraft(
+        sensitive: sensitive ?? this.sensitive,
         memberId: memberId,
         kind: kind ?? this.kind,
         about: about ?? this.about,
@@ -967,6 +1017,7 @@ class AdvThreadDraft {
         'subject': subject.trim(),
         'body': body.trim(),
         'priority': priority,
+        if (sensitive) 'sensitive': true,
         'attachment_ids': [for (final a in attachments) a.id],
         'client_id': ?clientId,
       };

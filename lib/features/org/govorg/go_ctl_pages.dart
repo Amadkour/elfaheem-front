@@ -7,11 +7,12 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_icons.dart' show DirIcons;
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
-import '../../admin/admin_common.dart' show askText;
+import '../../admin/admin_common.dart' show askText, t;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
 import 'go_acad_pages.dart' show GoNoticeLine;
@@ -113,9 +114,12 @@ class GoCtlSessionsPage extends StatelessWidget {
 // ═════ setup + coverage map (CTL-AC1) ═════
 
 class GoCtlSetupBody extends StatelessWidget {
-  const GoCtlSetupBody({super.key, required this.setup, this.onScope, this.onDeclare, this.onTimetable, this.onRota, this.onCommittees, this.onPapers, this.onCheat});
+  const GoCtlSetupBody({super.key, required this.setup, this.onScope, this.onDeclare, this.onTimetable, this.onRota, this.onCommittees, this.onPapers, this.onCheat, this.onCover});
 
   final GoCtlSetup setup;
+
+  /// Gives the uncovered cohorts to a Control (the warning's own button).
+  final VoidCallback? onCover;
   final void Function(GoCtlScope s)? onScope;
   final VoidCallback? onDeclare;
   final VoidCallback? onTimetable;
@@ -134,6 +138,10 @@ class GoCtlSetupBody extends StatelessWidget {
         title: gs('ct_coverage'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (st.uncovered.isNotEmpty) GoNoticeLine(message: gs('ct_uncovered_n').replaceAll('{n}', st.uncovered.join('، ')), tone: AppTone.danger, icon: Icons.error_outline_rounded),
+          if (st.uncovered.isNotEmpty && st.scopes.isNotEmpty && st.canSetup && onCover != null) ...[
+            _gap,
+            AppButton(label: t('تعيين كنترول لها', 'Assign a Control'), icon: Icons.add_task_rounded, onPressed: onCover),
+          ],
           if (st.overlaps.isNotEmpty) GoNoticeLine(message: gs('ct_overlap_n').replaceAll('{n}', st.overlaps.join('، ')), tone: AppTone.danger, icon: Icons.error_outline_rounded),
           _gap,
           for (final c in st.cohorts)
@@ -171,14 +179,21 @@ class GoCtlSetupBody extends StatelessWidget {
             ]),
         ]),
       ),
-      _chips([
-        if (onDeclare != null) AppButton(label: gs('ct_declare_none'), icon: Icons.how_to_reg_rounded, variant: AppButtonVariant.secondary, onPressed: onDeclare),
-        if (onTimetable != null) AppButton(label: gs('ex_tt_title'), icon: Icons.calendar_month_rounded, variant: AppButtonVariant.ghost, onPressed: onTimetable),
-        if (onRota != null) AppButton(label: gs('ex_rota_title'), icon: Icons.groups_rounded, variant: AppButtonVariant.ghost, onPressed: onRota),
-        if (onCommittees != null) AppButton(label: gs('ex_cm_title'), icon: Icons.meeting_room_rounded, variant: AppButtonVariant.ghost, onPressed: onCommittees),
-        if (onPapers != null) AppButton(label: gs('ex_pp_title'), icon: Icons.description_rounded, variant: AppButtonVariant.ghost, onPressed: onPapers),
-        if (onCheat != null) AppButton(label: gs('ex_ch_title'), icon: Icons.report_gmailerrorred_rounded, variant: AppButtonVariant.ghost, onPressed: onCheat),
-      ]),
+      _gap,
+      GoSection(
+        title: t('الإقرار والجداول', 'Declaration and schedules'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (icon, label, tap) in [
+            (Icons.how_to_reg_rounded, gs('ct_declare_none'), onDeclare),
+            (Icons.calendar_month_rounded, gs('ex_tt_title'), onTimetable),
+            (Icons.groups_rounded, gs('ex_rota_title'), onRota),
+            (Icons.meeting_room_rounded, gs('ex_cm_title'), onCommittees),
+            (Icons.description_rounded, gs('ex_pp_title'), onPapers),
+            (Icons.report_gmailerrorred_rounded, gs('ex_ch_title'), onCheat),
+          ])
+            if (tap != null) Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: AppActionCard(icon: icon, title: label, onTap: () async => tap())),
+        ]),
+      ),
     ]);
   }
 }
@@ -199,6 +214,23 @@ class GoCtlSetupPage extends StatelessWidget {
         builder: (context, st, reload) => GoCtlSetupBody(
           setup: st,
           onScope: (s) => goPush(context, GoCtlScopePage(orgId: orgId, scopeId: s.id, title: s.name)),
+          onCover: () async {
+            final s = await showAppSheet<GoCtlScope>(
+              context,
+              (sheet) => ListView(shrinkWrap: true, padding: const EdgeInsets.all(AppSpace.md), children: [
+                Text(t('أي كنترول يغطي: ${st.uncovered.join('، ')}؟', 'Which Control covers: ${st.uncovered.join(', ')}?'), style: AppType.section(sheet)),
+                _gap,
+                for (final s in st.scopes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                    child: AppActionCard(icon: Icons.fact_check_rounded, title: s.name, subtitle: s.levels.isEmpty ? gs('ct_no_levels') : s.levels.join('، '), onTap: () async => Navigator.of(sheet).pop(s)),
+                  ),
+              ]),
+            );
+            if (s == null) return;
+            final row = {'control_id': s.controlId, 'type': s.type, 'levels': [...s.levels, ...st.uncovered], 'programs': s.programs, 'depts': s.depts, 'clerks': s.clerks};
+            if ((await orgCall(() => api.putSetup(sessionId, [row]), ok: gs('saved'))).ok) await reload();
+          },
           onDeclare: () async {
             if ((await orgCall(() => api.declareNone(sessionId), ok: gs('saved'))).ok) await reload();
           },
@@ -247,12 +279,15 @@ class GoCtlScopeBody extends StatelessWidget {
     return ListView(padding: _pad, children: [
       GoSection(
         title: gs('ct_band_setup'),
-        child: _chips([
-          GovStatusChip(label: _l('ct_grid_${b.scope.gridStatus}', b.scope.gridStatus), category: _chip(b.scope.gridStatus)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _chips([GovStatusChip(label: _l('ct_grid_${b.scope.gridStatus}', b.scope.gridStatus), category: _chip(b.scope.gridStatus))]),
+          _gap,
+          _chips([
           if (onGrid != null) AppButton(label: gs('ct_grid'), icon: Icons.grid_view_rounded, variant: AppButtonVariant.ghost, onPressed: onGrid),
           if (onPresence != null) AppButton(label: gs('ct_presence'), icon: Icons.event_available_rounded, variant: AppButtonVariant.ghost, onPressed: onPresence),
           if (onEnvelopes != null) AppButton(label: gs('ct_envelopes'), icon: Icons.inventory_2_rounded, variant: AppButtonVariant.ghost, onPressed: onEnvelopes),
           if (onCheckin != null) AppButton(label: gs('ct_checkin'), icon: DirIcons.login, variant: AppButtonVariant.secondary, onPressed: onCheckin),
+          ]),
         ]),
       ),
       _gap,
@@ -580,9 +615,14 @@ class GoExTimetablePage extends StatelessWidget {
 // ═════ the rota with the fairness meter ═════
 
 class GoExRotaBody extends StatelessWidget {
-  const GoExRotaBody({super.key, required this.rota, this.onPublish});
+  const GoExRotaBody({super.key, required this.rota, this.onPublish, this.committeeNames = const {}});
 
   final GoExRota rota;
+
+  /// Committee id → how people know it (name · course · date), for the short committees.
+  final Map<int, String> committeeNames;
+
+  static const int _shortShown = 6;
   final VoidCallback? onPublish;
 
   @override
@@ -598,8 +638,9 @@ class GoExRotaBody extends StatelessWidget {
         ]),
       ),
       _gap,
+      if (r.shortages.isNotEmpty) ...[_short(context), _gap],
       if (onPublish != null && r.duties.any((d) => d.status == 'proposed'))
-        Align(alignment: AlignmentDirectional.centerStart, child: AppButton(label: gs('ex_rota_publish'), onPressed: onPublish)),
+        Align(alignment: AlignmentDirectional.centerStart, child: AppButton(label: gs('ex_rota_publish'), onPressed: r.shortages.isEmpty ? onPublish : null)),
       _gap,
       if (r.duties.isEmpty) AppEmpty(icon: Icons.groups_rounded, title: gs('ex_rota_none')),
       for (final d in r.duties)
@@ -610,6 +651,34 @@ class GoExRotaBody extends StatelessWidget {
           ]),
           Text('${_l('ex_role_${d.role}', d.role)} · ${gs('ex_points_n').replaceAll('{n}', '${d.points}')}', style: AppType.meta(context)),
         ]),
+    ]);
+  }
+}
+
+extension on GoExRotaBody {
+  /// Why publishing is off: which committees lack observers, and by how many.
+  Widget _short(BuildContext context) {
+    final list = rota.shortages;
+    final n = list.length;
+    final more = n - GoExRotaBody._shortShown;
+    return Column(key: const ValueKey('go_ex_rota_short'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppBanner(
+        icon: Icons.group_add_outlined,
+        color: context.colors.warning,
+        text: t('لا يُنشر الجدول قبل استكمال الملاحظين. أضف ملاحظين ثم أعد التوزيع.', 'The rota is published once every committee has enough observers. Add observers, then assign again.'),
+      ),
+      const SizedBox(height: AppSpace.xs),
+      _card([
+        for (final (i, s) in list.take(GoExRotaBody._shortShown).indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.xs),
+          Row(children: [
+            Expanded(child: Text(committeeNames[s.committeeId] ?? '${t('لجنة', 'Committee')} ${i + 1}', style: AppType.bodyStrong(context))),
+            const SizedBox(width: AppSpace.xs),
+            AppStatusBadge(label: t('الملاحظون ${s.assigned} من ${s.needed}', 'Observers ${s.assigned} of ${s.needed}'), tone: AppTone.warning, dense: true),
+          ]),
+        ],
+        if (more > 0) Text(t('ولجان أخرى: $more', '$more more committees'), style: AppType.meta(context)),
+      ]),
     ]);
   }
 }
@@ -625,16 +694,35 @@ class GoExRotaPage extends StatelessWidget {
     final api = GoCtlApi(orgId);
     return OrgPushedPage(
       title: gs('ex_rota_title'),
-      child: GoLoader<GoExRota>(
-        load: () => api.rota(sessionId),
-        builder: (context, r, reload) => GoExRotaBody(
-          rota: r,
+      child: GoLoader<(GoExRota, Map<int, String>)>(
+        load: () async {
+          final r = await api.rota(sessionId);
+          return (r, r.shortages.isEmpty ? const <int, String>{} : await _names(api));
+        },
+        builder: (context, data, reload) => GoExRotaBody(
+          rota: data.$1,
+          committeeNames: data.$2,
           onPublish: () async {
-            if ((await orgCall(() => api.publishRota(sessionId), ok: gs('saved'))).ok) await reload();
+            // a 409 `rota_short` shows the server's words; reloading then lists the short committees
+            final res = await orgCall(() => api.publishRota(sessionId), ok: gs('saved'));
+            if (res.ok || res.error?.code == 'rota_short') await reload();
           },
         ),
       ),
     );
+  }
+
+  /// Committee names with their course and date; an empty map when they can't be read (the list still shows).
+  Future<Map<int, String>> _names(GoCtlApi api) async {
+    try {
+      final slots = {for (final x in (await api.timetable(sessionId))?.slots ?? const <GoExSlot>[]) x.id: x};
+      return {
+        for (final c in await api.committees(sessionId))
+          c.id: [c.name, if (slots[c.slotId] != null) ...[slots[c.slotId]!.course, '\u2066${slots[c.slotId]!.date}\u2069']].join(' · '),
+      };
+    } catch (_) {
+      return const {};
+    }
   }
 }
 

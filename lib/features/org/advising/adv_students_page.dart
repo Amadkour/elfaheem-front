@@ -22,8 +22,9 @@ import 'adv_api.dart';
 import 'adv_distribute_page.dart';
 import 'adv_models.dart';
 import 'adv_parts.dart';
+import 'adv_student_page.dart' show AdvStudentPage;
 
-const advStudentFilters = ['all', 'unassigned', 'away', 'locked'];
+const advStudentFilters = ['all', 'unassigned', 'away', 'locked', 'former'];
 
 Map<String, String> advStudentFilterLabels(Map<String, int> facets) {
   String n(String label, String key) => facets.containsKey(key) ? '$label · ${facets[key]}' : label;
@@ -32,6 +33,8 @@ Map<String, String> advStudentFilterLabels(Map<String, int> facets) {
     'unassigned': n(t('بلا مرشد', 'Without an advisor'), 'unassigned'),
     'away': n(t('مرشدهم غائب', 'Advisor away'), 'away'),
     'locked': n(t('مقفلون', 'Locked'), 'locked'),
+    // the server counts them for directors only
+    if (facets.containsKey('former')) 'former': n(t('طلاب سابقون', 'Former students'), 'former'),
   };
 }
 
@@ -45,7 +48,9 @@ class AdvStudentCard extends StatelessWidget {
     final c = context.colors;
     final s = student;
     final p = s.primary;
-    final Widget? pill = p == null
+    final Widget? pill = s.removed
+        ? AppBadgePill(t('عضو سابق', 'Former member'), color: c.textMedium, icon: Icons.person_off_rounded)
+        : p == null
         ? AppBadgePill(t('بلا مرشد', 'No advisor'), color: c.warning, icon: Icons.person_search_rounded)
         : p.away
             ? AppBadgePill(t('المرشد غائب', 'Advisor away'), color: c.warning, icon: Icons.person_off_rounded)
@@ -57,7 +62,7 @@ class AdvStudentCard extends StatelessWidget {
       avatarName: s.shown,
       trailing: pill,
       onTap: onTap,
-      below: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      below: s.removed ? null : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           ExcludeSemantics(child: Icon(p == null ? Icons.person_outline_rounded : Icons.co_present_rounded, size: AppIconSize.sm, color: p == null ? c.textLight : c.primary)),
           const SizedBox(width: AppSpace.xs),
@@ -128,6 +133,7 @@ class AdvStudentsView extends StatelessWidget {
           'unassigned' => t('لكل طالب مرشد', 'Every student has an advisor'),
           'away' => t('لا طلاب مرشدهم غائب', 'No student\'s advisor is away'),
           'locked' => t('لا طلاب مقفلون', 'No locked students'),
+          'former' => t('لا طلاب سابقين', 'No former students'),
           _ => manage ? t('لا طلاب بعد', 'No students yet') : t('لم يُسند إليك طلاب بعد', 'No students are assigned to you yet'),
         },
       );
@@ -221,7 +227,7 @@ class AdvHistoryList extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.sm),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${list[i].name.isEmpty ? '#${list[i].userId}' : list[i].name} · ${advAdvisorTypeLabel(list[i].type)}',
+                    Text('${list[i].name.isEmpty ? '#${list[i].userId}' : list[i].name} · ${advAdvisorTypeLabel(list[i].type)}${list[i].former ? ' · ${t('عضو سابق', 'Former member')}' : ''}',
                         style: AppType.row(context), maxLines: 2, overflow: TextOverflow.ellipsis),
                     Text(_line(list[i]), style: AppType.meta(context)),
                   ]),
@@ -505,6 +511,11 @@ class _AdvStudentsBodyState extends State<_AdvStudentsBody> {
   }
 
   Future<void> _open(AdvStudent s) async {
+    if (s.removed) {
+      // nothing to assign: the file itself, read only
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdvStudentPage(orgId: widget.orgId, memberId: s.memberId, name: s.shown)));
+      return;
+    }
     final saved = await showAdvStudentSheet(context, _api, s, manage: widget.manage, multi: _multi);
     if (saved != null && mounted) _reload();
   }

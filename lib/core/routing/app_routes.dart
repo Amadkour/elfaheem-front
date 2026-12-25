@@ -139,6 +139,9 @@ class AppRoutes {
   static const onboardIntakeLink = AppRouteDef('link.onboard', '/onboard/:code',
       signIn: false, description: "A member onboarding intake link: the public preview, then sign in and start the application (D-1200)");
 
+  static const govJoinLink = AppRouteDef('link.gov_join', '/gov/join/:orgId',
+      signIn: false, description: "A faculty's public admission page: apply or activate a nomination (F1-00, F1-04)");
+
   /// Every page, in match order.
   static const kitGallery = AppRouteDef('admin.kit_gallery', '/kit_gallery',
       description: 'The redesign kit component gallery (super admin / developer; KIT_SPEC 7.1)');
@@ -149,7 +152,7 @@ class AppRoutes {
     course, orgMember, orgOnboardingCase, orgShowcaseProject, orgMemberships, calendar, inbox, notifications, subscription, editAccount, changePassword, profile,
     downloads, exports, exportLog, exportSchedules, exportLinks, entityView, meetingLinks, storeLibrary, storeItem,
     gamesProgress, gamesChallenge, gamePlay, nahwLesson, selfLearning, quranProgress, quranTeacher, gradeCamLink,
-    courseLink, profileLink, liveLink, verifyHome, verifyLink, exportLink, orgJoinLink, orgInvitationLink, onboardIntakeLink, shareLink,
+    courseLink, profileLink, liveLink, verifyHome, verifyLink, exportLink, orgJoinLink, orgInvitationLink, onboardIntakeLink, shareLink, govJoinLink,
     privacy, terms, kitGallery,
   ];
 

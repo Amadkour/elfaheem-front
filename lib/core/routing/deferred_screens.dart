@@ -14,6 +14,7 @@
 //     retry when the download fails; a page draws nothing for its first 150 ms, so a fast load never flashes.
 library;
 
+import 'package:flutter_education_app/features/org/govorg/go_requests_pages.dart' deferred as go_requests;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show SynchronousFuture, kIsWeb;
@@ -636,6 +637,12 @@ Widget deferredMyAcademicPath(int orgId) =>
 
 Widget deferredMyExams({int? orgId}) =>
     DeferredPage(id: 'org_my_exams', load: org_my_exams.loadLibrary, builder: (_) => org_my_exams.MyExamsScreen(orgId: orgId));
+
+/// A gov-org request (the inbox's `gov_request` rows).
+Widget deferredGoRequest({required int orgId, required int requestId}) => DeferredPage(
+    id: 'go_request',
+    load: go_requests.loadLibrary,
+    builder: (_) => go_requests.GoRequestPage(orgId: orgId, requestId: requestId));
 
 /// The approval sheet of the member home (needs the organization entry): loads the member dashboard part first.
 Future<void> openOrgApprovalDeferred(BuildContext context, int orgId, String what) async {

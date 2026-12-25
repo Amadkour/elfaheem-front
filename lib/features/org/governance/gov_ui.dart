@@ -7,6 +7,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -31,7 +32,8 @@ String govDueText(DateTime? due) {
     final a = diff.abs();
     if (a.inHours < 1) return t('تأخر منذ ${a.inMinutes} د', '${a.inMinutes} min late');
     if (a.inHours < 48) return t('تأخر منذ ${a.inHours} س', '${a.inHours} h late');
-    return t('تأخر منذ ${a.inDays} يوم', '${a.inDays} d late');
+    final late = countText(a.inDays, ar1: 'يوم واحد', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days');
+    return t('تأخر منذ $late', '$late late');
   }
   if (diff.inHours < 1) return t('خلال ${diff.inMinutes} د', 'in ${diff.inMinutes} min');
   if (diff.inHours < 48) return t('خلال ${diff.inHours} س', 'in ${diff.inHours} h');

@@ -3,6 +3,7 @@
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 import 'package:flutter_education_app/features/org/govorg/go_activation.dart';
+import 'package:flutter_education_app/features/org/govorg/go_join.dart';
 import 'package:flutter_education_app/features/org/govorg/go_sa_models.dart';
 import 'package:flutter_education_app/features/org/govorg/go_sa_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -329,7 +330,7 @@ void main() {
       });
       await expectNoLayoutErrors(t, () => GoSaJourneyBody(me: me, onStep: (_) {}, onUpload: (_) {}, onBook: () {}));
       await expectNoLayoutErrors(t, () => const GoSaJourneyBody(me: GoSaMe()));
-      await expectNoLayoutErrors(t, () => GoSaActivateBody(onSubmit: (_, _, _, _) async {}));
+      await expectNoLayoutErrors(t, () => GoSaActivateBody(onSendCode: (_, _, _, _) async => null, onSubmit: (_, _, _, _, _) async {}));
     });
 
     // Q-27: the activation link page's states and its form under the organization's name
@@ -337,7 +338,9 @@ void main() {
       for (final k in GoActivationKind.values) {
         await expectNoLayoutErrors(t, () => GoActivationState(kind: k, message: 'تعذّر الاتصال بالخادم', onAsk: () {}));
       }
-      await expectNoLayoutErrors(t, () => GoActivationForm(orgName: 'كلية الحاسبات والمعلومات — $_long', onSubmit: (_, _, _, _) async {}));
+      await expectNoLayoutErrors(t, () => GoActivationForm(orgName: 'كلية الحاسبات والمعلومات — $_long', onSubmit: (_, _, _, _, _) async {}));
+      await expectNoLayoutErrors(t, () => GoJoinBody(orgName: 'كلية الحاسبات — $_long', selfApply: true, onActivate: () {}, onApply: (_) async {}));
+      await expectNoLayoutErrors(t, () => const GoJoinBody(orgName: _long, received: true));
     });
   });
 

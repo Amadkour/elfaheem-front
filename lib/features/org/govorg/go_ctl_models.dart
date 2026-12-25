@@ -30,7 +30,7 @@ class GoExamSession {
 
 /// One Control's scope in a session (CTL-R13).
 class GoCtlScope {
-  const GoCtlScope({required this.id, this.controlId = 0, this.name = '', this.type = 'regular', this.levels = const [], this.head, this.mine = false, this.gridStatus = 'draft'});
+  const GoCtlScope({required this.id, this.controlId = 0, this.name = '', this.type = 'regular', this.levels = const [], this.head, this.mine = false, this.gridStatus = 'draft', this.programs = const [], this.depts = const [], this.clerks = const []});
 
   final int id;
   final int controlId;
@@ -41,6 +41,11 @@ class GoCtlScope {
   final bool mine;
   final String gridStatus;
 
+  /// Sent back unchanged when the levels are edited: the server replaces the whole row.
+  final List<Object?> programs;
+  final List<Object?> depts;
+  final List<Object?> clerks;
+
   factory GoCtlScope.fromJson(Map<String, dynamic> j) => GoCtlScope(
         id: asInt(j['id']),
         controlId: asInt(j['control_id']),
@@ -50,18 +55,24 @@ class GoCtlScope {
         head: asStrOrNull(asMap(j['head'])['name']),
         mine: asBool(j['mine']),
         gridStatus: asStr(j['grid_status'], 'draft'),
+        programs: [if (j['programs'] is List) ...(j['programs'] as List)],
+        depts: [if (j['depts'] is List) ...(j['depts'] as List)],
+        clerks: [if (j['clerks'] is List) ...(j['clerks'] as List)],
       );
 }
 
 /// The setup page: the session, every Control's scope and the coverage map (CTL-AC1).
 class GoCtlSetup {
-  const GoCtlSetup({required this.session, this.scopes = const [], this.cohorts = const [], this.uncovered = const [], this.overlaps = const []});
+  const GoCtlSetup({required this.session, this.scopes = const [], this.cohorts = const [], this.uncovered = const [], this.overlaps = const [], this.canSetup = true});
 
   final GoExamSession session;
   final List<GoCtlScope> scopes;
   final List<String> cohorts;
   final List<String> uncovered;
   final List<String> overlaps;
+
+  /// The caller may change the setup (the exams leader); an older server that sends nothing counts as yes.
+  final bool canSetup;
 
   /// The Controls covering a cohort.
   List<GoCtlScope> coveredBy(String cohort) => [for (final s in scopes) if (s.levels.contains(cohort)) s];
@@ -74,6 +85,7 @@ class GoCtlSetup {
       cohorts: _strs(j['cohorts']),
       uncovered: _strs(cov['uncovered']),
       overlaps: _strs(cov['overlaps']),
+      canSetup: j['can_setup'] != false,
     );
   }
 }
@@ -333,10 +345,28 @@ class GoExDuty {
       );
 }
 
+/// A committee with fewer observers than it needs (CTL-R32): the rota can't be published while one exists.
+class GoExShortage {
+  const GoExShortage({required this.committeeId, this.slotId = 0, this.needed = 0, this.assigned = 0});
+
+  final int committeeId;
+  final int slotId;
+  final int needed;
+  final int assigned;
+
+  factory GoExShortage.fromJson(Map<String, dynamic> j) => GoExShortage(
+        committeeId: asInt(j['committee_id']),
+        slotId: asInt(j['slot_id']),
+        needed: asInt(j['needed']),
+        assigned: asInt(j['assigned']),
+      );
+}
+
 /// The invigilation rota with the fairness meter (CTL-R27).
 class GoExRota {
-  const GoExRota({this.duties = const [], this.average = 0, this.max = 0, this.spread = 0, this.tolerance = 1, this.within = true});
+  const GoExRota({this.duties = const [], this.average = 0, this.max = 0, this.spread = 0, this.tolerance = 1, this.within = true, this.shortages = const []});
 
+  final List<GoExShortage> shortages;
   final List<GoExDuty> duties;
   final double average;
   final double max;
@@ -348,6 +378,7 @@ class GoExRota {
     final f = asMap(j['fairness']);
     return GoExRota(
       duties: [for (final m in asMapList(j['duties'])) GoExDuty.fromJson(m)],
+      shortages: [for (final m in asMapList(j['shortages'])) GoExShortage.fromJson(m)],
       average: asDouble(f['average']),
       max: asDouble(f['max']),
       spread: asDouble(f['spread']),

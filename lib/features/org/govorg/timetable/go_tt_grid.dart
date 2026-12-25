@@ -327,7 +327,19 @@ class _GoTtGridState extends State<GoTtGrid> {
       key: const ValueKey('tt-lock-menu'),
       tooltip: goTtS('gov_tt_lock_menu', 'القفل', 'Locking'),
       enabled: _editable && !_c.busy,
-      icon: Icon(Icons.lock_outline_rounded, color: c.textMedium),
+      // the tool carries its name: a lone padlock beside undo / redo said nothing
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.lock_outline_rounded, size: AppIconSize.md, color: c.textMedium),
+            const SizedBox(width: AppSpace.xxs),
+            Text(goTtS('gov_tt_lock_menu', 'القفل', 'Locking'), style: AppType.label(context)),
+            Icon(Icons.arrow_drop_down_rounded, color: c.textMedium),
+          ]),
+        ),
+      ),
       onSelected: (v) {
         if (v == '*') {
           _lockMany(b.places, goTtS('gov_tt_lock_all', 'قفل كل ما وُزِّع', 'Lock everything placed'));

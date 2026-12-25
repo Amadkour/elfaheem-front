@@ -486,6 +486,14 @@ String advWarningText(String code, int n) {
         'طالب واحد لا يوجد له مرشد مؤهل متاح في نطاقه', 'طالبان لا يوجد لهما مرشد مؤهل متاح في نطاقهما',
         '$n طلاب لا يوجد لهم مرشد مؤهل متاح في نطاقهم', '$n طالباً لا يوجد لهم مرشد مؤهل متاح في نطاقهم',
         '1 student has no eligible advisor available in their scope', '$n students have no eligible advisor available in their scope'),
+    'no_department_advisor' => count(
+        'طالب واحد لم يُوزّع لأنه لا يوجد مرشد في قسمه', 'طالبان لم يُوزّعا لأنه لا يوجد مرشد في قسمهما',
+        '$n طلاب لم يُوزّعوا لأنه لا يوجد مرشد في قسمهم', '$n طالباً لم يُوزّعوا لأنه لا يوجد مرشد في قسمهم',
+        '1 student is left out: their department has no advisor', '$n students are left out: their department has no advisor'),
+    'department_full' => count(
+        'طالب واحد لم يُوزّع لأن مرشدي قسمه بلغوا الحد الأقصى', 'طالبان لم يُوزّعا لأن مرشدي قسمهما بلغوا الحد الأقصى',
+        '$n طلاب لم يُوزّعوا لأن مرشدي قسمهم بلغوا الحد الأقصى', '$n طالباً لم يُوزّعوا لأن مرشدي قسمهم بلغوا الحد الأقصى',
+        '1 student is left out: the department\'s advisors are full', '$n students are left out: the department\'s advisors are full'),
     'capacity_full' => count(
         'طالب واحد لم يُوزّع لأن المرشدين المتاحين بلغوا الحد الأقصى', 'طالبان لم يُوزّعا لأن المرشدين المتاحين بلغوا الحد الأقصى',
         '$n طلاب لم يُوزّعوا لأن المرشدين المتاحين بلغوا الحد الأقصى', '$n طالباً لم يُوزّعوا لأن المرشدين المتاحين بلغوا الحد الأقصى',
@@ -1088,7 +1096,11 @@ class AdvStudent {
     this.cohort,
     this.primary,
     this.others = const [],
+    this.removed = false,
   });
+
+  /// A former member: listed under "Former students", the file is read only.
+  final bool removed;
 
   final int memberId, userId;
   final String name;
@@ -1108,6 +1120,7 @@ class AdvStudent {
       cohort: _text(j['cohort']),
       primary: p is Map && asInt(asMap(p)['user_id']) != 0 ? AdvPrimary.fromJson(asMap(p)) : null,
       others: [for (final m in asMapList(j['others'])) AdvOther.fromJson(m)],
+      removed: asBool(j['removed']),
     );
   }
 
@@ -1187,11 +1200,15 @@ class AdvHistoryEntry {
     this.endedAt,
     this.endReason,
     this.actor,
+    this.former = false,
   });
 
   final int userId;
   final String name, type, status, source;
   final bool locked;
+
+  /// The advisor is no longer a member of the organization.
+  final bool former;
   final DateTime? startedAt, endedAt;
   final String? endReason, actor;
 
@@ -1206,6 +1223,7 @@ class AdvHistoryEntry {
         endedAt: orgParseUtc(j['ended_at']),
         endReason: _text(j['end_reason']),
         actor: _text(j['actor']),
+        former: asBool(j['former']),
       );
 
   bool get active => status == 'active' && endedAt == null;
@@ -1225,9 +1243,13 @@ class AdvPlanRequest {
     this.from,
     this.to,
     this.memberIds,
+    this.even = false,
   });
 
   final String mode;
+
+  /// Rebalance only: even the loads out, new advisors included («توزيع متوازن»).
+  final bool even;
 
   /// null = the effective settings' strategy.
   final String? strategy;
@@ -1248,6 +1270,7 @@ class AdvPlanRequest {
     AdvRef? Function()? from,
     AdvRef? Function()? to,
     List<int>? Function()? memberIds,
+    bool? even,
   }) =>
       AdvPlanRequest(
         mode: mode ?? this.mode,
@@ -1259,6 +1282,7 @@ class AdvPlanRequest {
         from: from == null ? this.from : from(),
         to: to == null ? this.to : to(),
         memberIds: memberIds == null ? this.memberIds : memberIds(),
+        even: even ?? this.even,
       );
 
   bool get hasScope => deptId != null || programId != null || level != null || cohort != null;
@@ -1273,6 +1297,7 @@ class AdvPlanRequest {
         'from_advisor_user_id': mode == 'reassign' ? from?.userId : null,
         'to_advisor_user_id': mode == 'reassign' ? to?.userId : null,
         'member_ids': mode == 'reassign' ? memberIds : null,
+        if (mode == 'rebalance' && even) 'even': true,
       };
 }
 
@@ -2652,6 +2677,7 @@ class AdvCaseProfile {
     this.cohort,
     this.standing,
     this.joinedAt,
+    this.removed = false,
     this.advisors = const [],
     this.stats = const AdvCaseItem(memberId: 0),
     this.meetingsTerm = 0,
@@ -2668,6 +2694,9 @@ class AdvCaseProfile {
   final String? code, level, cohort, standing;
   final AdvNamed? program;
   final DateTime? joinedAt;
+
+  /// A former member: the file is read only (advising directors).
+  final bool removed;
 
   /// Primary first.
   final List<AdvCaseAdvisor> advisors;
@@ -2705,6 +2734,7 @@ class AdvCaseProfile {
       cohort: _text(s['cohort']),
       standing: _text(s['standing']),
       joinedAt: orgParseUtc(s['joined_at']),
+      removed: asBool(s['removed']),
       advisors: advisors,
       stats: AdvCaseItem.fromJson({...st, 'member_id': memberId}),
       meetingsTerm: asInt(st['meetings_term']),

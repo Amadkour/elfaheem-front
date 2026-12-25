@@ -224,7 +224,10 @@ class _OrgRegistrationScreenState extends State<OrgRegistrationScreen> {
     if (!await appConfirm(context, message: msg, danger: true)) return;
     final r = await orgCall(() => OrgApi.i.api.post('$_b/registrations/${reg['id']}/drop'),
         ok: t('تم', 'Done'));
-    if (r.ok) _load();
+    if (!r.ok) return;
+    final low = asMapList(r.map['warnings']);
+    if (low.isNotEmpty) toast(registrarCodeText('${low.first['code']}'), error: true);
+    _load();
   }
 
   Future<void> _exception(Map<String, dynamic> o) async {
