@@ -59,6 +59,7 @@ import 'package:flutter_education_app/features/exams/paper/exam_setup_wizard.dar
 import 'package:flutter_education_app/features/exams/exam_notice.dart' deferred as exam_notice;
 import 'package:flutter_education_app/features/exams/hub/result/parent_grades_link.dart' deferred as parent_grades_link;
 import 'package:flutter_education_app/features/teachers/teachers_links.dart' deferred as teachers_links;
+import 'package:flutter_education_app/features/parent/pay/pa_packages_page.dart' deferred as pa_packages_page;
 import 'package:flutter_education_app/features/hubs/hub_links.dart' deferred as hub_links;
 import 'package:flutter_education_app/features/hubs/games_hub.dart' show requestedGameHub;
 import '../../features/admin/app_releases/app_releases_page.dart' show AppReleasesPage, kAppReleasesFeatureKey;
@@ -590,6 +591,16 @@ class AppNavigator {
             settings: const RouteSettings(name: '/points'),
             builder: (_) => deferredPointsWalletPage(openPlan: pointsModuleFor(module) == 'live_plan')));
         return;
+      case 'parent_packages': // D-2968: my child's booking with a teacher's package (accepted, declined, pay, paid) → «حجوزات المعلمين»
+        if (ctx.read<MyAuthProvider>().currentUser?.role != 'parent') {
+          await nav.pushNamed('/notifications');
+          return;
+        }
+        final child = int.tryParse('${data['student_id'] ?? data['child_id'] ?? ''}');
+        await _deferred('pa_packages_page', pa_packages_page.loadLibrary, () => nav.push(MaterialPageRoute<void>(
+            settings: RouteSettings(name: child == null ? '/parent/packages' : '/parent/children/$child/packages'),
+            builder: (_) => pa_packages_page.PaPackagesPage(childId: child))));
+        return;
       case 'teacher_profile': // V5: my teacher card changed state → my teacher profile and packages
       case 'teacher_review': // V5: a teacher card waits for review (admins) → the review queue
       case 'package_review': // V5: super admin → the package queue on it; the package's teacher → that package
@@ -656,6 +667,20 @@ class AppNavigator {
     return const {'teacher_profile', 'teacher_review', 'package_review'}.contains(t) ? t : null;
   }
 
+  /// A package notification (type `package`, or the event's name) opened by a PARENT: the child's «حجوزات المعلمين»
+  /// (D-2968). A student and a teacher keep their own targets (null here).
+  static String? _parentPackagesModule(Object? type) {
+    final t = '${type ?? ''}'.toLowerCase();
+    if (t != 'package' && t != 'package_request_updated') return null;
+    final ctx = navigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return null;
+    try {
+      return ctx.read<MyAuthProvider>().currentUser?.role == 'parent' ? 'parent_packages' : null;
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
   /// The hubs' notification types when the server names no module for them.
   static String? _hubsModule(Object? type) => switch ('${type ?? ''}'.toLowerCase()) {
         'quran_reminder' => 'quran',
@@ -676,7 +701,8 @@ class AppNavigator {
         return true;
       }
       // the wallet / plan notifications (points_topup, live_plan*) when the server names no module
-      final module = r['module']?.toString() ??
+      final module = _parentPackagesModule(r['type'] ?? r['related_type'] ?? type) ??
+          r['module']?.toString() ??
           link?.module ??
           pointsModuleFor((r['type'] ?? r['related_type'])?.toString()) ??
           _teachersModule(r['type'] ?? r['related_type'] ?? type) ??
@@ -762,7 +788,8 @@ class AppNavigator {
     final profile = data['type'] == 'course_profile';
     final timetable = data['type'] == 'org_timetable';        // a draft timetable is ready (schedule_auto / autopilot)
     // the wallet and the plan push {type: points | live_plan | live_plan_expiring | live_plan_renewed | …} (spec §9, §15)
-    final module = data['module']?.toString() ??
+    final module = _parentPackagesModule(data['type']) ??
+        data['module']?.toString() ??
         (data['type'] == 'engagement_nudge' ? 'games' : null) ?? // V5 E4d: a nudge push without its module
         _teachersModule(data['type']) ??
         _hubsModule(data['type']) ??

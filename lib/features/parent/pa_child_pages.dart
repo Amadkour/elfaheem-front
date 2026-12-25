@@ -5,7 +5,8 @@
 //                          plain sentence, this week's active days / missed / homework due), the consent notice, the
 //                          courses (each opens its page), Reports / Games / Quran / Nahw, the sign-in code of a
 //                          child this parent created (pa_child_code.dart), and the panel "as your child sees it"
-//                          (D-290, EntityNavigator)
+//                          (D-290, EntityNavigator), and «حجوزات المعلمين» (the child's bookings with a teacher's
+//                          package, pay/pa_packages_page.dart, D-2965; kill switch `packages`)
 //   ParentChildCoursePage  one course of the child: progress · attendance · average · exams, the big ring with one
 //                          sentence, the exam list, Message the teacher
 // Data: what the dashboard already holds (ParentLinkProvider: /parent/children + /profile, the overview's pulse);
@@ -41,6 +42,8 @@ import 'parent_pulse.dart';
 import 'parent_pulse_widgets.dart';
 import 'parent_reports_page.dart';
 import 'parent_widgets.dart';
+import 'pay/pa_packages_page.dart' show PaPackagesPage;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show packagesOff;
 
 /// Extra blocks other parts of the parent area add to a child's page (the sign-in code of a child this parent
 /// created, the "book a subject" action); set once by the dashboard.
@@ -269,6 +272,20 @@ class _ParentChildPageState extends State<ParentChildPage> {
     final teachers = pulse?.teachers ?? const <PulseTeacher>[];
     final teachersCard = teachers.isEmpty ? null : _TeachersCard(childId: id, childName: name, teachers: teachers);
     final code = ParentChildPage.codeBlock?.call(context, row);
+    final bookings = packagesOff()
+        ? null
+        : AppCard(
+            key: ValueKey('pkp.child.$id'),
+            title: 'pkp_title'.tr,
+            child: AppTile(
+              key: ValueKey('pkp.child.open.$id'),
+              icon: Icons.event_available_rounded,
+              title: 'pkp_entry'.tr,
+              subtitle: paFmt('pkp_entry_sub', {'name': name.split(' ').first}),
+              trailing: const Icon(Icons.chevron_right_rounded, size: AppIconSize.md),
+              onTap: () => paPush<void>(context, PaPackagesPage(childId: id), settings: RouteSettings(name: '/parent/children/$id/packages')),
+            ),
+          );
     final canRevoke = !needsConsent && !(gamesOff() && quranOff() && nahwOff());
     final link = AppCard(
       variant: AppCardVariant.flat,
@@ -317,7 +334,7 @@ class _ParentChildPageState extends State<ParentChildPage> {
           ?overview,
           ?courses,
         ],
-        end: [?follow, ?teachersCard, ?code, link],
+        end: [?bookings, ?follow, ?teachersCard, ?code, link],
         startFlex: 2,
         endFlex: 1,
       ),

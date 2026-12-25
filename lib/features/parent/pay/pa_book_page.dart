@@ -8,7 +8,10 @@
 //   next     the booking flow (openBookFlow) for the picked child: every booking call carries `student_id`, the
 //            server checks the link (403 child_not_linked) and the booking is the child's; the parent pays by card
 //            or bank transfer (owner 2026-11-27).
-// Kill switch `booking` (the caller hides the entry).
+//   packages the courses of that subject and grade sold by a teacher's package (D-2967): each opens its packages for
+//            the picked child (PaCoursePackagesPage); with the platform booking switched off (`booking`) this is the
+//            only way, and the platform's offer and prices are never asked for.
+// Kill switch `booking` hides the platform's flow; `packages` hides the teachers' packages.
 library;
 
 import 'package:flutter/material.dart';
@@ -27,7 +30,11 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 import '../pa_kit.dart';
 import '../parent_pulse_widgets.dart' show parentSubjectIcon;
+import 'pa_package_card.dart' show paPackagePrice;
+import 'pa_packages_api.dart';
+import 'pa_packages_page.dart' show PaCoursePackagesPage;
 import 'pa_payments_page.dart' show paCurrency;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show packagesOff;
 import '../parent_link_providers.dart';
 import 'package:flutter_education_app/core/plural.dart';
 
@@ -58,7 +65,26 @@ class _ParentBookPageState extends State<ParentBookPage> {
   Map<int, PaBookSubject>? _facts;
   String? _factsFor;
 
+  /// The courses of the picked subject sold by a teacher's package (null while loading or not asked).
+  List<PaPackageCourse>? _pkgCourses;
+  String? _pkgFor;
+
+  Future<void> _loadPackageCourses(int subjectId, int? gradeId) async {
+    if (packagesOff()) return;
+    final key = '$subjectId/$gradeId';
+    if (key == _pkgFor) return;
+    _pkgFor = key;
+    setState(() => _pkgCourses = null);
+    try {
+      final r = await PaPackagesApi(_api).packageCourses(gradeId: gradeId, subjectId: subjectId);
+      if (mounted && _pkgFor == key) setState(() => _pkgCourses = r);
+    } catch (_) {
+      if (mounted && _pkgFor == key) setState(() => _pkgCourses = const []);
+    }
+  }
+
   Future<void> _loadFacts(int childId, int gradeId) async {
+    if (!paBookingOn()) return;
     final key = '$childId/$gradeId';
     if (key == _factsFor) return;
     _factsFor = key;
@@ -115,6 +141,8 @@ class _ParentBookPageState extends State<ParentBookPage> {
   }
 
   Future<void> _loadOptions(int subjectId, int? gradeId) async {
+    _loadPackageCourses(subjectId, gradeId);
+    if (!paBookingOn()) return;
     setState(() {
       _options = null;
       _optionsLoading = true;
@@ -170,6 +198,8 @@ class _ParentBookPageState extends State<ParentBookPage> {
                     _child = (k['id'] as num).toInt();
                     _subject = null;
                     _options = null;
+                    _pkgCourses = null;
+                    _pkgFor = null;
                   }),
                   child: Column(children: [
                     PaKidAvatar(id: (k['id'] as num).toInt(), name: '${k['name']}', size: paWide(context) ? AppSpace.xxxl : AppTouch.min),
@@ -247,7 +277,9 @@ class _ParentBookPageState extends State<ParentBookPage> {
         Text('ow_pa_book_note'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
       ]),
     );
-    final main = PaStack(children: [who, ?which]);
+    final packages = row == null || subject == null || packagesOff() ? null : _packagesCard(context, row);
+    final platform = paBookingOn();
+    final main = PaStack(children: [who, ?which, if (!platform || paWide(context)) ?packages]);
     return BasePage(
       appBar: ScreenAppBar(title: 'pa_book_for_child'.tr, actions: paBarTools(context)),
       child: Column(children: [
@@ -255,21 +287,58 @@ class _ParentBookPageState extends State<ParentBookPage> {
               _child = id;
               _subject = null;
               _options = null;
+              _pkgCourses = null;
+              _pkgFor = null;
             })),
         Expanded(
           child: PaHeroPage(
             hero: hero,
             // a wide screen: the choices at the start, the summary at the end (Pa2Pay `.two`); a phone stacks them
-            body: paWide(context)
-                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: main),
-                    const SizedBox(width: AppSpace.md),
-                    SizedBox(width: AppWidth.form.max * .6, child: summary),
-                  ])
-                : PaStack(children: [main, summary]),
+            body: !platform
+                ? main
+                : paWide(context)
+                    ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(child: main),
+                        const SizedBox(width: AppSpace.md),
+                        SizedBox(width: AppWidth.form.max * .6, child: summary),
+                      ])
+                    : PaStack(children: [main, ?packages, summary]),
           ),
         ),
       ]),
+    );
+  }
+
+  /// The subject's courses sold by a teacher's package: each opens its packages for the picked child.
+  Widget? _packagesCard(BuildContext context, Map<String, dynamic> row) {
+    final list = _pkgCourses;
+    if (list != null && list.isEmpty && paBookingOn()) return null; // the platform's offer is the way for this subject
+    final childName = '${row['name'] ?? ''}';
+    return AppCard(
+      key: const ValueKey('pkp.book.packages'),
+      title: 'pkp_book_packages'.tr,
+      action: PaCardHint('pkp_book_packages_hint'.tr),
+      child: list == null
+          ? const AppListSkeleton(items: 1, padding: EdgeInsets.zero)
+          : list.isEmpty
+              ? Text('pkp_book_no_courses'.tr, style: AppType.body(context))
+              : PaStack(gap: AppSpace.xs, children: [
+                  for (final c in list)
+                    AppTile(
+                      key: ValueKey('pkp.book.course.${c.id}'),
+                      leading: AppAvatar(name: c.teacherName.isEmpty ? '?' : c.teacherName, url: c.teacherAvatar, size: AppDashSize.avatarSm),
+                      title: c.name,
+                      subtitle: [
+                        if (c.teacherName.isNotEmpty) c.teacherName,
+                        if (c.fromPrice case final double p when p > 0) paFmt('pkp_from', {'p': paPackagePrice(p, c.currency)}),
+                      ].join(' · '),
+                      trailing: const Icon(Icons.chevron_right_rounded, size: AppIconSize.md),
+                      onTap: () => paPush<void>(
+                        context,
+                        PaCoursePackagesPage(courseId: c.id, courseName: c.name, childId: _child!, childName: childName),
+                      ),
+                    ),
+                ]),
     );
   }
 
