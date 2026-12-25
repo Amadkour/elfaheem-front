@@ -3,12 +3,16 @@
 //   bookings  GET  /api/v1/courses/{id}/packages/bookings             every booking, filtered and paged
 //   decide    POST /api/v1/packages/{id}/enrollments/{eid}/decide     accept | decline (decline also withdraws an
 //                                                                      unpaid acceptance); 409 request_closed /
-//                                                                      time_taken
+//                                                                      time_taken; `times` = the teacher confirms other
+//                                                                      weekly times (D-2936; 409 time_taken, 422 times_invalid)
+//   package   GET  /api/v1/packages/{id}                              the package view: its `offer` (the free slots of a
+//                                                                      slots package) and its course (a notification tap)
 // Through ApiClient, or a [PkdTransport] in tests (the calls and their paths are what the tests check).
 library;
 
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart';
+import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 
 /// One HTTP call: GET when [body] is null and [post] is false.
 typedef PkdTransport = Future<dynamic> Function(String path, {Map<String, dynamic>? query, Object? body, bool post});
@@ -32,6 +36,13 @@ class PackagesDeskApi {
         'skip': skip,
         'limit': limit,
       }));
+
+  /// The package view (owner): its offer and its course id.
+  Future<({PackageOffer offer, int? courseId})> package(int packageId) async {
+    final r = await _send('/api/v1/packages/$packageId', post: false);
+    final m = r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
+    return (offer: PackageOffer.fromJson(m), courseId: int.tryParse('${m['course_id'] ?? ''}'));
+  }
 
   /// [accept] false = decline (from `requested`) or withdraw (from `approved`, unpaid); [reason] ≤ 300, optional.
   Future<void> decide(int packageId, int enrollmentId, {required bool accept, String? reason, List<PkdTime>? times}) async {

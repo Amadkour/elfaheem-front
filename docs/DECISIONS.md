@@ -7007,3 +7007,21 @@ with `package` gets «افتح الحجوزات» instead of «عرض التقر
 **D-2969 (the parent's contact for a request).** The details step is prefilled with the parent's own name and phone:
 the teacher arranges the lessons with the person who pays, not with the child. The home address is asked only for a
 package at the student's home.
+
+**D-2960 – D-2964, round 2 (the teacher's desk fixes).** (1) Accept on an individual booking with weekly times opens
+`BookingAcceptTimesSheet`: each time is editable (agreed: a weekday + the time picker, platform wall time; slots: only
+the package's free slots, read from `GET /packages/{id}` `offer.time_slots`), one primary «اقبل وأكّد المواعيد»;
+unchanged times send no `times` (the old accept), a refusal (409 time_taken, 422 times_invalid) stays under the times.
+(2) The desk's counts read every server status (offered, refund_due); `open` is exactly `package_desk.OPEN` (active
+included) unless the server sends its own number, and the totals read `bookings_open`, never `open` (= open packages).
+(3) The second number is «بانتظار الدفع» = approved + pending_payment + offered. (4) The local open/closed fallback is
+slot-aware (fewer free times than the weekly number = full); `paused_by_admin` (or state `paused_admin`) is its own
+state «موقوفة من الإدارة» and the teacher's switch is off. (5) «سحب القبول» only on approved (or `can_withdraw`); Accept is
+hidden with the reason when `can_accept` is false, or, for an older server, when the desk says the course is closed, the
+package closed or paused by the admins, or full. (6) Waiting requests are ordered and aged from `requested_at` (else
+`created_at`); the waiting list shows `queue_position`. (7) A package notice routes by role through
+`AppNavigator.openModule('package' | 'course_packages' | 'package_requests')`: teacher → the course's bookings page
+(the course asked from the package when only the package is named; on «طلبات» for the attention item and a new
+request), student → the package page, parent → «حجوزات المعلمين». (8) My courses: a course with waiting requests wears
+them on its cover's sticker, from the attention item's `counts_by_course` (an older server: the oldest request's course,
+without a number).

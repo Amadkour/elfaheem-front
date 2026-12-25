@@ -163,10 +163,13 @@ void main() {
         };
       final c = PackageBookingsController(courseId: 4, api: PackagesDeskApi(transport: rec.call));
       await c.load();
-      expect(rec.calls.single.query, {'status': 'open', 'skip': 0, 'limit': 30});
+      expect(rec.calls.first.query, {'status': 'open', 'skip': 0, 'limit': 30});
+      // an older server without can_accept: the desk says whether the waiting request can be accepted
+      expect(rec.calls[1].path, '/api/v1/courses/4/packages/desk');
+      final n = rec.calls.length;
       await c.decide(c.items.first, accept: true);
-      expect(rec.calls[1].path, '/api/v1/packages/11/enrollments/1/decide');
-      expect(rec.calls[2].path, '/api/v1/courses/4/packages/bookings', reason: 'reloaded after the answer');
+      expect(rec.calls[n].path, '/api/v1/packages/11/enrollments/1/decide');
+      expect(rec.calls[n + 1].path, '/api/v1/courses/4/packages/bookings', reason: 'reloaded after the answer');
       c.dispose();
     });
 

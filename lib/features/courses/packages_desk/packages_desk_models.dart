@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
@@ -80,8 +81,14 @@ String pkdTimeModeLabel(String? m) => switch (m) {
 String pkdStateLabel(String s) => switch (s) {
       'open' => 'pkd_state_open'.tr,
       'full' => 'pkd_state_full'.tr,
+      'paused_admin' => 'pkd_state_paused_admin'.tr,
+      'in_review' => 'pkd_state_in_review'.tr,
+      'rejected' => 'pkd_state_rejected'.tr,
       _ => 'pkd_state_closed'.tr,
     };
+
+/// The card's queue line: «٣ في قائمة الانتظار».
+String pkdWaitlistedText(int n) => 'pkd_card_waitlisted'.tr.replaceAll('{n}', appNumber(n));
 
 String pkdRequestsText(int n) => countText(n,
     ar0: 'لا طلبات', en0: 'No requests',
@@ -110,50 +117,61 @@ class PkdCounts {
     this.requested = 0,
     this.approved = 0,
     this.pendingPayment = 0,
+    this.offered = 0,
     this.active = 0,
     this.waitlisted = 0,
     this.declined = 0,
     this.cancelled = 0,
     this.expired = 0,
+    this.refundDue = 0,
     int? open,
   }) : _open = open;
 
-  factory PkdCounts.fromJson(Object? raw) {
+  /// [openKey]: the key of the server's own "open bookings" number, when it sends one. The desk's totals carry
+  /// `open` = the open PACKAGES, so they read `bookings_open` instead (never the package count as bookings).
+  factory PkdCounts.fromJson(Object? raw, {String openKey = 'open'}) {
     final j = _map(raw);
     return PkdCounts(
       requested: _int(j['requested']),
       approved: _int(j['approved']),
       pendingPayment: _int(j['pending_payment']),
+      offered: _int(j['offered']),
       active: _int(j['active']),
       waitlisted: _int(j['waitlisted']),
       declined: _int(j['declined']),
       cancelled: _int(j['cancelled']),
       expired: _int(j['expired']),
-      open: _intOrNull(j['open']),
+      refundDue: _int(j['refund_due']),
+      open: _intOrNull(j[openKey]),
     );
   }
 
-  final int requested, approved, pendingPayment, active, waitlisted, declined, cancelled, expired;
+  final int requested, approved, pendingPayment, offered, active, waitlisted, declined, cancelled, expired, refundDue;
   final int? _open;
 
-  /// Accepted but not paid yet: approved + holding a seat at the checkout.
-  int get acceptedUnpaid => approved + pendingPayment;
+  /// «بانتظار الدفع» (the desk's second number): accepted and not paid, at the checkout, or offered a freed seat.
+  int get acceptedUnpaid => approved + pendingPayment + offered;
 
-  /// Every booking still in play (the server's `open` filter): waiting, accepted, paying, waitlisted.
-  int get open => _open ?? requested + approved + pendingPayment + waitlisted;
-  int get closed => declined + cancelled + expired;
-  int get all => open + active + closed;
+  /// Every live booking, exactly the server's `open` filter (package_desk.OPEN): waiting, accepted, paying, offered,
+  /// paid, waitlisted. The server's own number wins when it sends one.
+  int get open => _open ?? requested + approved + pendingPayment + offered + active + waitlisted;
+  int get closed => declined + cancelled + expired + refundDue;
+
+  /// Every booking of every status (the `all` filter).
+  int get all => requested + approved + pendingPayment + offered + active + waitlisted + closed;
 
   /// The count of one filter of the bookings page.
   int of(String status) => switch (status) {
         'requested' => requested,
         'approved' => approved,
         'pending_payment' => pendingPayment,
+        'offered' => offered,
         'active' => active,
         'waitlisted' => waitlisted,
         'declined' => declined,
         'cancelled' => cancelled,
         'expired' => expired,
+        'refund_due' => refundDue,
         'open' => open,
         _ => all,
       };
@@ -162,11 +180,13 @@ class PkdCounts {
         requested: requested + o.requested,
         approved: approved + o.approved,
         pendingPayment: pendingPayment + o.pendingPayment,
+        offered: offered + o.offered,
         active: active + o.active,
         waitlisted: waitlisted + o.waitlisted,
         declined: declined + o.declined,
         cancelled: cancelled + o.cancelled,
         expired: expired + o.expired,
+        refundDue: refundDue + o.refundDue,
       );
 }
 
@@ -192,6 +212,7 @@ class PkdPackage {
     this.slotsFree,
     this.counts = const PkdCounts(),
     this.lastRequestAt,
+    this.pausedByAdmin = false,
   });
 
   factory PkdPackage.fromJson(Map<String, dynamic> j) {
@@ -216,6 +237,7 @@ class PkdPackage {
       slotsFree: _intOrNull(j['slots_free']),
       counts: PkdCounts.fromJson(j['counts']),
       lastRequestAt: parseServerUtc(j['last_request_at']),
+      pausedByAdmin: j['paused_by_admin'] == true || const {'paused_admin', 'admin_paused'}.contains(_str(j['state'])),
     );
   }
 
@@ -229,6 +251,18 @@ class PkdPackage {
   final PkdCounts counts;
   final DateTime? lastRequestAt;
 
+  /// The super admin paused it (post-moderation, D-2930): not the teacher's own switch, and he cannot reopen it.
+  final bool pausedByAdmin;
+
+  /// A slots package with fewer free times than one student needs takes nobody more (D-2937).
+  bool get slotsShort => timeMode == 'slots' && slotsFree != null && slotsFree! < (weeklySessions ?? 1);
+
+  /// No seat left, or (slots) not enough free times.
+  bool get isFull => (seatsTotal > 0 && seatsLeft <= 0) || slotsShort;
+
+  /// What the card's state badge says: the admins' pause first, then the server's state.
+  String get shownState => pausedByAdmin ? 'paused_admin' : state;
+
   /// The chips of the card: type · place · times (empty labels are left out).
   List<String> get chips => [
         pkdGroupTypeLabel(groupType),
@@ -240,7 +274,7 @@ class PkdPackage {
   PkdPackage withOpen(bool open) => PkdPackage(
         id: id,
         title: title,
-        state: open ? (seatsTotal > 0 && seatsLeft <= 0 ? 'full' : 'open') : 'closed',
+        state: open ? (isFull ? 'full' : 'open') : 'closed',
         isOpen: open,
         mode: mode,
         place: place,
@@ -256,6 +290,7 @@ class PkdPackage {
         slotsFree: slotsFree,
         counts: counts,
         lastRequestAt: lastRequestAt,
+        pausedByAdmin: pausedByAdmin,
       );
 }
 
@@ -274,7 +309,7 @@ class PkdTotals {
   factory PkdTotals.fromJson(Object? raw) {
     final j = _map(raw);
     return PkdTotals(
-      counts: PkdCounts.fromJson(j),
+      counts: PkdCounts.fromJson(j, openKey: 'bookings_open'),
       packages: _int(j['packages']),
       open: _int(j['open']),
       students: _int(j['students']),
@@ -309,7 +344,7 @@ class PkdTotals {
   /// The booking counts (`totals.requested`, … — the same object carries them flat).
   final PkdCounts counts;
 
-  /// [open] = packages open for booking (not bookings: those are `counts.open`).
+  /// [open] = packages open for booking (not bookings: those are `counts.open`, the server's `bookings_open`).
   final int packages, open, students, seatsTotal, seatsTaken, seatsLeft;
   final double revenuePaid;
 }
@@ -365,7 +400,7 @@ class PackagesDesk {
 // ── the bookings ──────────────────────────────────────────────────────────────
 
 /// The filters of the bookings page, in their order. The quiet ones are shown only while they have rows.
-const kPkdFilters = ['open', 'requested', 'approved', 'pending_payment', 'active', 'waitlisted', 'declined', 'cancelled', 'expired'];
+const kPkdFilters = ['open', 'requested', 'approved', 'pending_payment', 'offered', 'active', 'waitlisted', 'declined', 'cancelled', 'expired', 'refund_due'];
 const kPkdCoreFilters = {'open', 'requested', 'active'};
 
 String pkdFilterLabel(String s) => switch (s) {
@@ -373,6 +408,8 @@ String pkdFilterLabel(String s) => switch (s) {
       'requested' => 'pkd_filter_requested'.tr,
       'approved' => 'pkd_filter_approved'.tr,
       'pending_payment' => 'pkd_filter_paying'.tr,
+      'offered' => 'pkd_filter_offered'.tr,
+      'refund_due' => 'pkd_filter_refund_due'.tr,
       'active' => 'pkd_filter_active'.tr,
       'waitlisted' => 'pkd_filter_waitlisted'.tr,
       'declined' => 'pkd_filter_declined'.tr,
@@ -403,6 +440,13 @@ class PkdBooking {
     this.contact,
     this.amountPaid,
     this.currency = 'SAR',
+    this.mode,
+    this.timeMode,
+    this.requestedAt,
+    this.queuePosition,
+    this.canAccept,
+    this.acceptBlocked,
+    this.canWithdraw,
   });
 
   factory PkdBooking.fromJson(Map<String, dynamic> j) {
@@ -437,6 +481,13 @@ class PkdBooking {
       contact: contact,
       amountPaid: j['amount_paid'] == null ? null : _dbl(j['amount_paid']),
       currency: _str(j['currency']).isEmpty ? 'SAR' : _str(j['currency']).toUpperCase(),
+      mode: _strOrNull(j['mode']),
+      timeMode: _strOrNull(j['time_mode']),
+      requestedAt: parseServerUtc(j['requested_at']),
+      queuePosition: _intOrNull(j['queue_position'] ?? j['position']),
+      canAccept: j['can_accept'] is bool ? j['can_accept'] as bool : null,
+      acceptBlocked: _strOrNull(j['accept_blocked'] ?? j['blocked_reason']),
+      canWithdraw: j['can_withdraw'] is bool ? j['can_withdraw'] as bool : null,
     );
   }
 
@@ -449,11 +500,64 @@ class PkdBooking {
   final bool byParent;
   final SeatContact? contact;
   final double? amountPaid;
+  final String? mode, timeMode;
+
+  /// When the student asked (the server's `requested_at`; an older server: `created_at`).
+  final DateTime? requestedAt;
+
+  /// The place in the waiting list (waitlisted only).
+  final int? queuePosition;
+
+  /// The server's answer to "may the teacher accept it now" and why not (package_paused · paused_admin ·
+  /// course_closed · full); null = an older server, the page decides from the desk.
+  final bool? canAccept;
+  final String? acceptBlocked;
+
+  /// The server's "may the teacher withdraw the acceptance" (approved and unpaid); null = decided by the status.
+  final bool? canWithdraw;
 
   bool get waiting => status == 'requested';
 
-  /// Accepted and not paid: the teacher may withdraw the acceptance (D-2940).
-  bool get acceptedUnpaid => status == 'approved';
+  /// The time a waiting request is ordered and aged by.
+  DateTime? get askedAt => requestedAt ?? createdAt;
+
+  /// Accepted and not paid: the teacher may withdraw the acceptance (D-2940). Only `approved`: a student at the
+  /// checkout (pending_payment) holds a seat and the server answers 409 request_closed.
+  bool get acceptedUnpaid => status == 'approved' && (canWithdraw ?? true);
+
+  /// An individual booking whose weekly times the teacher confirms on accept (D-2936).
+  bool get confirmsTimes => groupType == 'individual' && times.isNotEmpty;
+}
+
+/// Why a waiting request cannot be accepted now (null = it can): the server's `can_accept` / `accept_blocked`, else
+/// the desk's [package] row and [courseClosed].
+String? pkdAcceptBlock(PkdBooking b, {PkdPackage? package, bool courseClosed = false}) {
+  if (b.canAccept == true) return null;
+  if (b.canAccept == false) return b.acceptBlocked ?? 'other';
+  if (courseClosed) return 'course_closed';
+  if (package == null) return null;
+  if (package.pausedByAdmin) return 'paused_admin';
+  if (!package.isOpen) return 'package_paused';
+  if (package.isFull) return 'full';
+  return null;
+}
+
+String pkdAcceptBlockText(String code) => switch (code) {
+      'course_closed' => 'pkd_accept_blocked_course_closed'.tr,
+      'package_paused' || 'paused' || 'closed' => 'pkd_accept_blocked_package_paused'.tr,
+      'paused_admin' || 'admin_paused' => 'pkd_accept_blocked_paused_admin'.tr,
+      'full' || 'package_full' => 'pkd_accept_blocked_full'.tr,
+      _ => 'pkd_accept_blocked_other'.tr,
+    };
+
+/// The bookings in the order the page draws them: waiting requests first, the oldest ask on top (requested_at,
+/// else created_at); the rest keep the server's order.
+List<PkdBooking> pkdOrdered(List<PkdBooking> items) {
+  final waiting = [for (final b in items) if (b.waiting) b];
+  final others = [for (final b in items) if (!b.waiting) b];
+  final far = DateTime.utc(9999);
+  waiting.sort((a, b) => (a.askedAt ?? far).compareTo(b.askedAt ?? far));
+  return [...waiting, ...others];
 }
 
 class PkdBookingsPage {

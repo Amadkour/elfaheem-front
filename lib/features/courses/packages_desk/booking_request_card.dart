@@ -1,8 +1,9 @@
 // lib/features/courses/packages_desk/booking_request_card.dart — one booking of a course's package on the teacher's
 // bookings page (D-2961), plain values: who (and the parent who booked for them), which package, its status and
 // when, the chosen or proposed times, the contact details while they matter, the decline reason, what was paid.
-// One answer per state: a waiting request = Accept (primary) + Decline (ghost); accepted and unpaid = a quiet
-// «سحب القبول»; everything else has no button.
+// One answer per state: a waiting request = Accept (primary) + Decline (ghost), or only Decline and the reason when
+// it cannot be accepted now ([acceptBlocked]); accepted and unpaid (approved only) = a quiet «سحب القبول»; everything
+// else has no button. A waiting request is aged from when it was asked; a waitlisted one shows its queue position.
 library;
 
 import 'package:flutter/material.dart';
@@ -38,6 +39,7 @@ class BookingRequestCard extends StatelessWidget {
     this.showPackage = true,
     this.courseId,
     this.now,
+    this.acceptBlocked,
   });
 
   final PkdBooking booking;
@@ -53,12 +55,15 @@ class BookingRequestCard extends StatelessWidget {
   /// The clock "x ago" is measured from (tests pin it).
   final DateTime? now;
 
+  /// Why the request cannot be accepted now (pkdAcceptBlock's code): Accept is hidden and the reason is said.
+  final String? acceptBlocked;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final b = booking;
     final name = b.studentName.isEmpty ? 'seat_inbox_student'.tr : b.studentName;
-    final at = b.createdAt;
+    final at = b.waiting ? b.askedAt : b.createdAt;
     final meta = [
       if (showPackage && b.packageTitle.isNotEmpty) b.packageTitle,
       if (at != null) agoText(at, now ?? DateTime.now().toUtc()),
@@ -110,6 +115,11 @@ class BookingRequestCard extends StatelessWidget {
             for (final t in b.times) AppStatusBadge(label: t.label, tone: AppTone.brand, dense: true),
           ]),
         ],
+        if (b.status == 'waitlisted' && b.queuePosition != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text('pkd_queue_position'.tr.replaceAll('{n}', appNumber(b.queuePosition!)),
+              key: ValueKey('pkd.booking.${b.enrollmentId}.queue'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+        ],
         if (b.status == 'declined' && (b.declineReason ?? '').isNotEmpty) ...[
           const SizedBox(height: AppSpace.sm),
           Text('${'pkd_reason'.tr}: ${b.declineReason}', style: AppType.body(context).copyWith(color: c.textDark)),
@@ -137,7 +147,22 @@ class BookingRequestCard extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           SeatContactCard(contact: b.contact!, title: b.place == 'home' ? null : 'bkr_contact_card_title'.tr),
         ],
-        if (b.waiting && (onAccept != null || onDecline != null)) ...[
+        if (b.waiting && acceptBlocked != null) ...[
+          const SizedBox(height: AppSpace.md),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ExcludeSemantics(child: Icon(Icons.info_outline_rounded, size: AppIconSize.sm, color: c.warning)),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(
+              child: Text(pkdAcceptBlockText(acceptBlocked!),
+                  key: ValueKey('pkd.booking.${b.enrollmentId}.blocked'), style: AppType.meta(context).copyWith(color: c.textDark)),
+            ),
+          ]),
+          if (onDecline != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: AppButton.ghost(key: ValueKey('pkd.decline.${b.enrollmentId}'), label: 'pkd_decline'.tr, onPressed: busy ? null : onDecline),
+            ),
+        ] else if (b.waiting && (onAccept != null || onDecline != null)) ...[
           const SizedBox(height: AppSpace.md),
           AppButtonRow(
             primary: AppButton.primary(
