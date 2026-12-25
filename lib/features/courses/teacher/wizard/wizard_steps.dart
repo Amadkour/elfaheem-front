@@ -9,7 +9,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf;
-import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseAreaRequiredText, courseSubjectTargetRequiredText;
+import 'package:flutter_education_app/features/courses/course_setup_views.dart' show courseSubjectTargetRequiredText;
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_privacy_card.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
@@ -84,9 +84,7 @@ String? wizardStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormProv
   switch (step) {
     case CourseWizardStep.basics:
       if (!d.hasBasics) return 'cf_title_required'.tr;
-      // the place questions are on the first step (track F): an in-person course needs its area and its available
-      // seats (D-2470)
-      if (p.deliveryMode != 'online' && p.area1 == null) return courseAreaRequiredText();
+      // an in-person course needs its available seats (D-2470); it no longer asks for a place or an area
       return p.seatsInPersonMissing ? seatInPersonRequiredText() : null;
     case CourseWizardStep.pricing:
       final v = d.discountPercent.text.trim();
@@ -116,7 +114,7 @@ String? _packagesStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormP
       if (!d.hasBasics) return 'cf_title_required'.tr;
       return p.subjectTargetsValid ? null : courseSubjectTargetRequiredText();
     case CourseWizardStep.audience:
-      return p.deliveryMode != 'online' && p.area1 == null ? courseAreaRequiredText() : null;
+      return null;
     case CourseWizardStep.pricing:
       return null;
     case CourseWizardStep.review:

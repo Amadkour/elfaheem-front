@@ -8,7 +8,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduGeoLabels, EduSubject;
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/design/edu_pickers.dart' show EduAreaPicker;
 import 'package:flutter_education_app/features/courses/course_setup_views.dart';
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart' show RoadmapDraft, roadmapLevels, roadmapLevelLabel;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_tab.dart' show roadmapAllowedHere;
@@ -245,77 +244,25 @@ class CfDeliveryFields extends StatelessWidget {
   }
 }
 
-/// The third question, only for an in-person course, "Where do you meet?": the students come to me (the centre),
-/// I go to the student (home visits) or both; then the area, and the centre's private address for the centre / both.
-/// Home visits hide while their kill switch (or seats by request) is off; a course already on one keeps its card.
+/// An in-person course's available seats, under "How is it taught?" (D-2470). The course no longer asks WHERE it meets
+/// (owner 2026-12-25): no centre / home cards and no area; each package says where (at the centre with its location, or
+/// by agreement with the student). An older course keeps its stored place, so its seats per place still show.
 class CfPlaceFields extends StatelessWidget {
-  const CfPlaceFields({super.key, required this.draft, this.showSeats = true});
+  const CfPlaceFields({super.key, required this.draft});
 
   final CourseFormDraft draft;
-
-  /// The course's own seats question; a course sold by package leaves it to its packages.
-  final bool showSeats;
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<CourseFormProvider>();
-    final off = homeVisitsOff();
-    Widget card(String k, IconData icon) => WzKindCard(
-          key: ValueKey('wizard.place.$k'),
-          icon: icon,
-          title: 'r2_wz_place_$k'.tr,
-          subtitle: 'r2_wz_place_${k}_sub'.tr,
-          selected: p.inPersonPlace == k,
-          onTap: () => p.setInPersonPlace(k),
-        );
-    // sold by package: no centre / home / both cards, each package picks its place (D-2480)
-    final byPackage = p.soldByPackage;
-    final cards = byPackage
-        ? const <Widget>[]
-        : [
-            card('center', Icons.storefront_outlined),
-            if (!off || p.inPersonPlace == 'home') card('home', Icons.directions_walk_rounded),
-            if (!off || p.inPersonPlace == 'both') card('both', Icons.swap_horiz_rounded),
-          ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      if (byPackage) ...[
-        Text('ip_place_in_packages'.tr, key: const ValueKey('wizard.place.in_packages'), style: AppType.meta(context)),
-        const SizedBox(height: AppSpace.lg),
-      ],
-      if (cards.length > 1) ...[
-        _choiceRow(cards, _Pair.from),
-        const SizedBox(height: AppSpace.lg),
-      ],
-      _Label(!byPackage && p.offersHome && !p.offersCenter ? 'r2_wz_area_home'.tr : 'r2_wz_area'.tr),
-      EduAreaPicker(
-        key: const ValueKey('wizard.place.area'),
-        loadAreas: p.loadAreas,
-        level1: p.area1,
-        level2: p.area2,
-        labels: p.eduCatalog?.geoLabels ?? const EduGeoLabels(),
-        // the centre's private address; a home visit has none (the student gives theirs with the request)
-        address: byPackage || p.offersCenter ? draft.address : null,
-        required: true,
-        split: true,
-        onChanged: p.setArea,
-      ),
-      if (p.areaMissing && p.area1 == null)
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpace.xs),
-          child: Text(courseAreaRequiredText(), style: AppType.meta(context).copyWith(color: context.colors.danger)),
-        ),
-      if (showSeats) ...[
-        const SizedBox(height: AppSpace.lg),
-        CfInPersonSeats(
-          modes: [for (final m in p.offeredSeatModes) if (m != 'online') m],
-          both: p.offersCenter && p.offersHome,
-          capacityInPerson: p.capacityInPerson,
-          capacityHome: p.capacityHome,
-          missing: p.seatsMissing,
-          onCapacity: p.setSeatCapacity,
-        ),
-      ],
-    ]);
+    return CfInPersonSeats(
+      modes: [for (final m in p.offeredSeatModes) if (m != 'online') m],
+      both: p.offersCenter && p.offersHome,
+      capacityInPerson: p.capacityInPerson,
+      capacityHome: p.capacityHome,
+      missing: p.seatsMissing,
+      onCapacity: p.setSeatCapacity,
+    );
   }
 }
 

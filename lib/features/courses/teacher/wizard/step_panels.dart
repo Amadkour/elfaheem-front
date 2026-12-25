@@ -143,10 +143,11 @@ class WizardStepBody extends StatelessWidget {
               featureKey: 'course_form.audience',
               child: _card(WzHead(icon: Icons.co_present_outlined, title: 'r2_wz_mode_q'.tr), [const CfDeliveryFields()]),
             ),
+            // in person: only the available seats; the course never asks where it meets (each package does)
             if (context.read<CourseFormProvider>().inPerson)
               ParentComponent(
                 featureKey: 'course_form.audience',
-                child: _card(WzHead(icon: Icons.place_outlined, title: 'r2_wz_place_q'.tr), [CfPlaceFields(draft: draft)]),
+                child: _card(WzHead(icon: Icons.event_seat_outlined, title: 'r2_wz_seats'.tr), [CfPlaceFields(draft: draft)]),
               ),
           ],
         ],
@@ -170,7 +171,8 @@ class WizardStepBody extends StatelessWidget {
           ]),
         ),
         // no "live / recorded / both" question any more (D-2470): it gated nothing, the teacher goes live and records
-        // freely; the card keeps the specialization
+        // freely; the card keeps the specialization. A study subject has none: the admin's subject carries it
+        if (context.read<CourseFormProvider>().programKind != 'subject')
         ParentComponent(
           featureKey: 'course_form.basic_info',
           child: _card(WzHead(icon: Icons.local_offer_outlined, title: 'Specialization'.tr), [CfTypeFields(draft: draft)]),
@@ -189,11 +191,7 @@ class WizardStepBody extends StatelessWidget {
             featureKey: 'course_form.audience',
             child: _card(WzHead(icon: Icons.ondemand_video_outlined, title: AppConfig.lang == 'ar' ? 'كيف يتعلم الطالب عن بُعد؟' : 'How do students learn remotely?'), [const CfTeachingTypeFields()]),
           ),
-        if (p.inPerson)
-          ParentComponent(
-            featureKey: 'course_form.audience',
-            child: _card(WzHead(icon: Icons.place_outlined, title: 'r2_wz_place_q'.tr), [CfPlaceFields(draft: draft, showSeats: false)]),
-          ),
+        // no place question: each package says where (at the centre or by agreement with the student)
       ];
 
   // ── 3 · price, plans and the home card ─────────────────────────────────────

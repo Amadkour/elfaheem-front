@@ -10,7 +10,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show kSeatRequestsFeature;
 import 'package:flutter_education_app/features/courses/seats/seat_plan_section.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
-import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduArea;
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/form_sections.dart' show CfInPersonSeats;
 import 'package:flutter_education_app/features/courses/teacher/wizard/step_panels.dart' show WizardStepBody, WzMeetingsChoice;
@@ -118,14 +117,12 @@ void main() {
       AppConfig.disableList = [kPackagesFeature];
     });
 
-    test('the first step asks the place, its area and its available seats (D-2470)', () {
+    test('the first step asks only the available seats: no place, no area (D-2470, 2026-12-25)', () {
       AppConfig.lang = 'en';
       final p = CourseFormProvider();
       final d = CourseFormDraft(null);
       d.titleEn.text = 'Algebra';
       p.setDeliveryMode('in_person');
-      expect(wizardStepIssue(CourseWizardStep.basics, d, p), isNotNull, reason: 'no area yet');
-      p.setArea(const EduArea(id: 5, key: 'cairo', nameAr: 'القاهرة', nameEn: 'Cairo', level: 1, hasChildren: false), null);
       expect(wizardStepIssue(CourseWizardStep.basics, d, p), seatInPersonRequiredText(), reason: 'no available seats yet');
       p.setSeatCapacity('in_person', 20);
       expect(wizardStepIssue(CourseWizardStep.basics, d, p), isNull);
@@ -166,17 +163,15 @@ void main() {
       await _tap(t, 'wizard.kind.subject');
       expect(find.byKey(const ValueKey('wizard.place.center')), findsNothing, reason: 'remote: no place question');
       await _tap(t, 'wizard.delivery.in_person');
-      expect(find.byKey(const ValueKey('wizard.place.home')), findsOneWidget);
-      await _tap(t, 'wizard.place.home');
-      expect(find.byKey(const ValueKey('wizard.place.area')), findsOneWidget);
+      for (final k in ['center', 'home', 'both', 'area']) {
+        expect(find.byKey(ValueKey('wizard.place.$k')), findsNothing, reason: 'in person: no place question ($k)');
+      }
+      expect(find.text('Specialization'.tr), findsNothing, reason: 'a study subject: no specialization');
       expect(find.byKey(const ValueKey('wizard.type.recorded')), findsNothing, reason: 'no live / recorded question');
-      expect(find.byKey(const ValueKey('wizard.place.seats.home')), findsOneWidget, reason: 'home visits: available seats');
-      await t.enterText(find.descendant(of: find.byKey(const ValueKey('wizard.place.seats.home')), matching: find.byType(TextFormField)), '3');
+      expect(find.byKey(const ValueKey('wizard.place.seats.in_person')), findsOneWidget, reason: 'the centre: available seats');
+      await t.enterText(find.descendant(of: find.byKey(const ValueKey('wizard.place.seats.in_person')), matching: find.byType(TextFormField)), '3');
       await t.pump();
       await t.enterText(find.byType(TextFormField).at(1), 'Algebra'); // after the seats
-      await t.pump();
-      final p = _provider(t);
-      p.setArea(const EduArea(id: 5, key: 'cairo', nameAr: 'القاهرة', nameEn: 'Cairo', level: 1, hasChildren: false), null);
       await _settle(t, 2);
       await _next(t, 1);
       expect(find.byKey(const ValueKey('wizard.card.audience')), findsOneWidget);
@@ -184,7 +179,6 @@ void main() {
       await t.tap(find.text('Primary 1')); // a study subject serves a grade
       await _settle(t, 2);
       await _next(t, 1);
-      expect(find.byKey(const ValueKey('course_seats.home_fixed')), findsOneWidget, reason: 'home: always by approval');
       await _next(t, 1);
       expect(find.byKey(const ValueKey('wizard.review.line')), findsOneWidget);
       await _tap(t, 'wizard.publish');
@@ -192,9 +186,10 @@ void main() {
       expect(body, isNotNull);
       expect(body!['program_kind'], 'subject');
       expect(body!['delivery_mode'], 'in_person');
-      expect(body!['in_person_place'], 'home');
+      expect(body!['in_person_place'], 'center');
       expect(body!['join_by_request'], isTrue);
-      expect(body!['capacity_home'], 3);
+      expect(body!['capacity_in_person'], 3);
+      expect(body!.containsKey('area_id'), isFalse, reason: 'no area asked');
       expect(body!['type'], 'both', reason: 'a new course is live + recorded');
       for (final k in ['capacity_home', 'seat_auto_accept', 'auto_meetings', 'mode_prices']) {
         expect(body!.containsKey(k), isTrue, reason: k);
@@ -213,7 +208,7 @@ void main() {
       expect(find.byKey(const ValueKey('wizard.place.both')), findsNothing);
     });
 
-    testWidgets('edit: the stored places and prices load', (t) async {
+    testWidgets('edit: the stored places and prices load (no place cards; the seats per place stay)', (t) async {
       AppConfig.lang = 'en';
       _bigView(t);
       final json = {
@@ -229,7 +224,8 @@ void main() {
       await t1WizardSetUp(t1WizardApi(extra: {'GET /api/v1/courses/41': (_) => json}));
       await t.pumpWidget(layoutHost(t1WizardForm(course: TeacherCourse.fromJson(json)), scale: 1, scaffold: false));
       await _settle(t, 8);
-      expect(find.byKey(const ValueKey('wizard.place.both')), findsOneWidget);
+      expect(find.byKey(const ValueKey('wizard.place.both')), findsNothing);
+      expect(find.byKey(const ValueKey('wizard.place.seats.home')), findsOneWidget);
       final p = _provider(t);
       expect((p.inPersonPlace, p.capacityHome, p.seatAutoAccept, p.autoMeetings), ('both', 3, true, true));
       expect(p.modePrices['home']?.fees, 900);
@@ -239,7 +235,7 @@ void main() {
   });
 
   group('sold by package (D-2480)', () {
-    testWidgets('in person says only how: no place cards, the area stays, no place in the body', (t) async {
+    testWidgets('in person says only how: no place cards, no area, no place in the body', (t) async {
       AppConfig.lang = 'en';
       AppConfig.disableList = [];
       _bigView(t);
@@ -260,8 +256,7 @@ void main() {
       for (final k in ['center', 'home', 'both']) {
         expect(find.byKey(ValueKey('wizard.place.$k')), findsNothing, reason: k);
       }
-      expect(find.byKey(const ValueKey('wizard.place.in_packages')), findsOneWidget);
-      expect(find.byKey(const ValueKey('wizard.place.area')), findsOneWidget, reason: 'the area stays');
+      expect(find.byKey(const ValueKey('wizard.place.area')), findsNothing, reason: 'each package says where');
       final p = _provider(t);
       expect(p.soldByPackage, isTrue);
       final b = p.setupBodyForTest(update: true);
@@ -318,7 +313,7 @@ void main() {
       await expectNoLayoutErrors(t, () => SingleChildScrollView(child: WzMeetingsChoice(auto: false, hasSlots: true, onChanged: (_) {})));
     });
 
-    testWidgets('create: the first step with the place question, the price step with place prices', (t) async {
+    testWidgets('create: the first step with the seats per place, the price step with place prices', (t) async {
       final json = {...t1WizardCourseJson(), 'in_person_place': 'both', 'capacity_in_person': 20, 'capacity_home': 3};
       await t1WizardSetUp(t1WizardApi(extra: {'GET /api/v1/courses/41': (_) => json}));
       await expectNoLayoutErrors(
@@ -327,7 +322,7 @@ void main() {
         scaffold: false,
         frames: 8,
         act: (t) async {
-          expect(find.byKey(const ValueKey('wizard.place.both')), findsOneWidget);
+          expect(find.byKey(const ValueKey('wizard.place.seats')), findsOneWidget);
           await _next(t, CourseWizardStep.pricing.index);
           expect(find.byKey(const ValueKey('wizard.card.pricing')), findsOneWidget);
         },

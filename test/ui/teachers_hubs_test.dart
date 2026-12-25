@@ -318,17 +318,25 @@ void main() {
       expect((d.area?.id, d.arrangeWithStudent, d.showPhone), (11, true, true));
     });
 
-    testWidgets('in person: the place fields and the phone switch (who sees the number) sit under More options', (tester) async {
-      final d = PackageDraft.of(_pkg({'delivery': 'offline', 'location': null}))..mode = 'in_person';
-      await pump(tester, Scaffold(body: PackageWizardForm(draft: d, course: _fcourse, moreOpen: true, areas: _areas, onSave: () {})));
+    testWidgets('in person: at the centre (default location, area) or by agreement (no place); the phone switch', (tester) async {
+      final d = PackageDraft.of(_pkg({'delivery': 'offline', 'location': null}))
+        ..mode = 'in_person'
+        ..place = 'center';
+      await pump(tester, Scaffold(body: PackageWizardForm(draft: d, course: _fcourse, moreOpen: true, areas: _areas, defaultCenter: 'My centre', onSave: () {})));
       expect(find.byKey(const ValueKey('package.area')), findsOneWidget);
+      expect(find.byKey(const ValueKey('package.location')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('package.place.center')));
+      await tester.tap(find.byKey(const ValueKey('package.place.center')));
+      await _frames(tester, 3);
+      expect(d.location, 'My centre', reason: 'the teacher\'s default centre');
       expect(find.text('u6_wz_phone_seat'.tr), findsNothing);
       expect(find.text('u6_wz_phone_open'.tr), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const ValueKey('package.arrange')));
+      await tester.ensureVisible(find.byKey(const ValueKey('package.place.agree')));
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('package.arrange')));
+      await tester.tap(find.byKey(const ValueKey('package.place.agree')));
       await _frames(tester, 3);
       expect(d.arrangeWithStudent, isTrue);
+      expect(find.byKey(const ValueKey('package.location')), findsNothing, reason: 'by agreement: no place');
       await tester.ensureVisible(find.byKey(const ValueKey('package.phone')));
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('package.phone')));
