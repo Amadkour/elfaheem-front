@@ -33,6 +33,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
+import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 
 const String kTeacherOnboardingFeature = 'teacher_onboarding';
@@ -181,7 +182,9 @@ class TeachersApi {
         'page': page,
       }));
 
-  Future<TeacherPackage> package(int id) async => TeacherPackage.fromJson(await _api.get('/api/v1/packages/$id'));
+  /// One package; [studentId] = a parent reading it for a linked child (D-2942; 403 `child_not_linked`).
+  Future<TeacherPackage> package(int id, {int? studentId}) async =>
+      TeacherPackage.fromJson(await _api.get('/api/v1/packages/$id', queryParams: studentId == null ? null : {'student_id': studentId}));
 
   Future<List<TeacherPackage>> myPackages() async => packagesFromJson(await _api.get('/api/v1/me/packages'));
 
@@ -207,7 +210,9 @@ class TeachersApi {
       CourseBookingResult.fromJson(await _api.put('/api/v1/courses/$courseId/booking', body: {'open': open}));
 
   /// A course's packages for its page (GET /courses/{id}/packages).
-  Future<CoursePackagesList> coursePackages(int courseId) async => CoursePackagesList.fromJson(await _api.get('/api/v1/courses/$courseId/packages'));
+  /// [studentId] = a parent acting for a linked child (each package's `my_enrollment` is the child's).
+  Future<CoursePackagesList> coursePackages(int courseId, {int? studentId}) async =>
+      CoursePackagesList.fromJson(await _api.get('/api/v1/courses/$courseId/packages', queryParams: studentId == null ? null : {'student_id': studentId}));
 
   Future<TeacherPackage> duplicatePackage(int id) async => TeacherPackage.fromJson(await _api.post('/api/v1/packages/$id/duplicate'));
 
@@ -217,10 +222,15 @@ class TeachersApi {
   /// [couponCode] (Games v3, CONTRACT §7): one coupon off the package price; a waiting-list seat keeps it for later.
   /// [contact] (a home visit package): the student's address, stored with the seat (422 `contact_required` /
   /// `contact_invalid`, 422 `outside_area`).
-  Future<PackageEnrollResult> enroll(int id, {String? couponCode, SeatContact? contact}) async {
+  /// [times] (D-2936): the weekly times the student picked (slots) or proposes (agreed) on an individual package
+  /// (422 `times_required` / `times_invalid`, 409 `time_taken {taken}`); [studentId] = a parent booking for a linked
+  /// child (D-2942).
+  Future<PackageEnrollResult> enroll(int id, {String? couponCode, SeatContact? contact, List<PackageTime>? times, int? studentId}) async {
     final body = {
       'coupon_code': ?couponCode,
       if (contact != null) 'contact': contact.toJson(),
+      if (times != null) 'times': [for (final t in times) t.toJson()],
+      'student_id': ?studentId,
     };
     return PackageEnrollResult.fromJson(await _api.post('/api/v1/packages/$id/enroll', body: body.isEmpty ? null : body));
   }
@@ -228,13 +238,15 @@ class TeachersApi {
   /// The student edits their address while the seat is open (409 `contact_not_needed` on a centre package).
   Future<void> updateEnrollmentContact(int id, SeatContact contact) => _api.put('/api/v1/packages/$id/enrollment/contact', body: contact.toJson());
 
-  Future<void> leave(int id) => _api.post('/api/v1/packages/$id/leave');
+  Future<void> leave(int id, {int? studentId}) => _api.post('/api/v1/packages/$id/leave', body: studentId == null ? null : {'student_id': studentId});
 
   /// D-2920: the teacher accepts or declines a booking request (a roster row in `requested`).
-  Future<void> decideRequest(int packageId, int enrollmentId, {required bool accept, String? reason}) =>
+  /// [times]: on accept, the times the teacher confirms when they differ from the student's (D-2936).
+  Future<void> decideRequest(int packageId, int enrollmentId, {required bool accept, String? reason, List<PackageTime>? times}) =>
       _api.post('/api/v1/packages/$packageId/enrollments/$enrollmentId/decide', body: {
         'action': accept ? 'accept' : 'decline',
         if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+        if (accept && times != null) 'times': [for (final t in times) t.toJson()],
       });
 
   /// Send for the super admin's review → review_status pending (403 teacher_not_approved / specialty_not_verified,

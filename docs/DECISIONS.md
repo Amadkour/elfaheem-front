@@ -6872,3 +6872,39 @@ reads the setting when it mails.
 `mail_configured` (`examMailStatusText`): set up, or not set up with where it is set (the server's SMTP settings, never
 the app). An older server that does not send the boolean draws no line. No SMTP form was built: the values are secrets
 of the deployment.
+
+**D-2950 (package offer: one shared model, front).** `lib/features/teachers/offer/package_offer.dart` is the one
+reading of a course package's `offer` (D-2930 family on the server): `PackageOffer` (group_type, place, address and
+whether it is hidden, area, time_mode, weekly_sessions, time_slots, slots_free, approval, tz) and `PackageTime`
+({day 0..6 = Monday first as `RecurrenceRule.weekdays`, start "HH:MM"} in the platform's wall time, formatted by
+`AppTime.clock`, never converted). Every `TeacherPackage` carries `offer`; an older server without it is read from the
+legacy keys exactly as migration 0266 backfills them (mode recorded = no type; one seat or home = one-to-one; centre +
+agreed = `agreed`; group = fixed times, one-to-one = agreed times). `offer_labels.dart` holds the words, so the
+teacher's cards, the student's booking and the parent's page say the same thing.
+
+**D-2951 (package form order).** After the course and how it is taught the form asks, one block each: «انفرادي ولا
+جماعي؟» (not for recorded), «وين تكون الحصص؟» (in person), the times, the essentials, then «أوافق على كل طالب قبل
+الدفع». A new package defaults to a group (one-to-one when the place is the student's home); untouched seats follow
+the type and place (group 10, one-to-one 5, home 1, D-2937). A course package's one button is «احفظ وافتح الحجز»
+(the "open now" switch moved under More options: off = «إنشاء الباقة», saved closed); the review wording, chip and
+panels stay only for an old package with no course (D-2930).
+
+**D-2952 (place and centre address in the form).** Choices: centre (when the course offers it), the student's home
+(one-to-one only, when the course offers home visits) and by agreement (always; the older `package.place.agree` key is
+kept). The centre's address starts on the teacher profile's and is required in the form; when the profile has none,
+«احفظه كعنوان مركزي» sends `save_center_address`. Agreed sends no location and clears the area; home keeps an optional
+area (the students' area filter) and says the student writes the address when booking. `arrange_with_student` is sent
+as the mirror of `place == agreed`.
+
+**D-2953 (one-to-one times editor).** One-to-one asks «أنا أحدد الأوقات المتاحة» (slots) or «بالاتفاق مع الطالب»
+(agreed, the default: fastest to save) and the weekly number (1..7, default 2). The slots editor lists the seven days
+with their time chips and «أضف وقت» (the platform time picker, rounded to 5 minutes); a booked chip shows a lock and
+has no remove button; the form refuses fewer times than the weekly number. Switching a package to one-to-one drops
+the group schedule; a group's schedule is the recurrence slot, titled «مواعيد المجموعة» and optional.
+
+**D-2954 (approval switch and server errors).** The switch's default is the teacher's seat policy for the package's
+mode (online / in_person / home, agreed counting as home), else ON for home / agreed and OFF otherwise; agreed times
+lock it ON with a helper line; with `courses.seat_requests` off it is hidden and only agreed times approve. The form
+always sends `approval`. Server errors land on their block: 422 `bad_value {field}` on that field, 400
+`package_locked {fields}` marks each field and shows the banner, 409 `slot_in_use {slots}` puts the booked times back
+as locked chips. The seat policy page says its choice is the default of new packages.

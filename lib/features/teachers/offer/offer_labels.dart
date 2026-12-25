@@ -1,0 +1,79 @@
+// lib/features/teachers/offer/offer_labels.dart — the words of a package's offer (D-2950): its type, place, time
+// mode, one weekly time and the times in one line. Shared by the teacher's form and cards, the student's booking and
+// the parent's page, so both sides read the same words.
+library;
+
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName;
+import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
+
+/// individual → «انفرادي», group → «جماعي»; null (recorded) → ''.
+String packageTypeLabel(String? groupType) => switch (groupType) {
+      'individual' => 'pko_type_individual'.tr,
+      'group' => 'pko_type_group'.tr,
+      _ => '',
+    };
+
+/// The place in a short chip: [forStudent] words the home visit for the person booking it («في بيتك»).
+String packagePlaceLabelV2(String? place, {bool forStudent = false}) => switch (place) {
+      'center' => 'pko_place_center'.tr,
+      'home' => (forStudent ? 'pko_place_home_you' : 'pko_place_home').tr,
+      'agreed' => 'pko_place_agreed_short'.tr,
+      _ => '',
+    };
+
+/// fixed → «مواعيد ثابتة», slots → «من أوقات المعلم» (the teacher's own form: [forTeacher] «أوقات أحددها»),
+/// agreed → «المواعيد بالاتفاق».
+String packageTimeModeLabel(String? mode, {bool forTeacher = false}) => switch (mode) {
+      'fixed' => 'pko_tm_fixed'.tr,
+      'slots' => (forTeacher ? 'pko_tm_slots_teacher' : 'pko_tm_slots').tr,
+      'agreed' => 'pko_tm_agreed'.tr,
+      _ => '',
+    };
+
+/// "Monday 5:00 PM" (the platform's 12h / 24h; the wall time is never converted).
+String packageTimeText(PackageTime t) => '${recurrenceDayName(t.day)} ${AppTime.clock(t.start)}';
+
+/// "2 sessions a week".
+String packageWeeklyText(int n) => countText(
+      n,
+      ar1: 'pko_weekly_1'.tr,
+      ar2: 'pko_weekly_2'.tr,
+      arFew: 'pko_weekly_few'.tr,
+      arMany: 'pko_weekly_many'.tr,
+      en1: 'pko_weekly_1'.tr,
+      en: 'pko_weekly_few'.tr,
+    );
+
+/// "3 times free".
+String packageFreeTimesText(int n) => countText(
+      n,
+      ar1: 'pko_free_1'.tr,
+      ar2: 'pko_free_2'.tr,
+      arFew: 'pko_free_few'.tr,
+      arMany: 'pko_free_many'.tr,
+      en1: 'pko_free_1'.tr,
+      en: 'pko_free_few'.tr,
+    );
+
+/// The times in one line: a group's "Fixed times"; an individual package's weekly number with how the times are
+/// set ("2 sessions a week · from the teacher's times · 3 times free"). '' for a recorded package.
+String packageTimesSummary(PackageOffer o) {
+  if (o.groupType == null) return '';
+  if (o.isGroup || o.timeMode == 'fixed') return packageTimeModeLabel('fixed');
+  final sep = AppConfig.lang == 'ar' ? '، ' : ' · ';
+  return [
+    if ((o.weeklySessions ?? 0) > 0) packageWeeklyText(o.weeklySessions!),
+    packageTimeModeLabel(o.timeMode),
+    if (o.timeMode == 'slots' && o.slotsFree != null) packageFreeTimesText(o.slotsFree!),
+  ].where((x) => x.isNotEmpty).join(sep);
+}
+
+/// Type · place · time mode, the chips of a package card ('' parts left out).
+List<String> packageOfferChips(PackageOffer o, {bool forStudent = false}) => [
+      packageTypeLabel(o.groupType),
+      packagePlaceLabelV2(o.place, forStudent: forStudent),
+      if (o.isIndividual) packageTimeModeLabel(o.timeMode, forTeacher: !forStudent),
+    ].where((x) => x.isNotEmpty).toList();

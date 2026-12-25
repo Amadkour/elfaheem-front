@@ -133,6 +133,9 @@ class SeatPolicyView extends StatelessWidget {
     final c = context.colors;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Text('bkr_policy_sub'.tr, style: AppType.body(context)),
+      const SizedBox(height: AppSpace.xs),
+      // D-2938: the policy is the default of a new package's «أوافق على كل طالب قبل الدفع»
+      Text('pko_policy_default_note'.tr, key: const ValueKey('seat_policy.default_note'), style: AppType.meta(context)),
       const SizedBox(height: AppSpace.md),
       for (final m in kSeatPolicyModes) ...[
         AppCard(

@@ -227,13 +227,15 @@ void main() {
     });
 
     testWidgets('the form\'s one button says create for a new package and save for an existing one', (tester) async {
-      Future<String> label(TeacherPackage? p) async {
-        await pump(tester, PackageWizardForm(draft: p == null ? PackageDraft() : PackageDraft.of(p), package: p, course: _course, onSave: () {}));
+      Future<String> label(TeacherPackage? p, {bool open = true}) async {
+        await pump(tester, PackageWizardForm(draft: p == null ? (PackageDraft()..open = open) : PackageDraft.of(p), package: p, course: _course, onSave: () {}));
         final b = find.descendant(of: find.byKey(const ValueKey('package.save')), matching: find.byType(Text));
         return tester.widget<Text>(b.first).data!;
       }
 
-      expect(await label(null), 'Create the package');
+      // D-2930: a new course package opens at once («احفظ وافتح الحجز»); saved closed it is only created
+      expect(await label(null), 'pko_save_open'.tr);
+      expect(await label(null, open: false), 'Create the package');
       expect(await label(_pkg(review: 'rejected', reason: 'x')), 'Save the package');
     });
   });

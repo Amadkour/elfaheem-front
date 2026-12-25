@@ -12,6 +12,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
+import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart' show packageOfferChips;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:provider/provider.dart';
 
@@ -97,7 +98,8 @@ class PackageMiniRow extends StatelessWidget {
     final seats = package.seats;
     final sub = [
       if (package.mode != null) packageModeLabel(package.mode!),
-      if (package.mode == 'in_person' && package.place != null) packagePlaceLabel(package.place!, forStudent: true),
+      // D-2950: one-to-one or group, where, and how the times are set
+      ...packageOfferChips(package.offer),
       packagePriceLabel(package.finalPrice, package.currency),
       if (seats != null) _t('$seats مقعداً', '$seats seats'),
     ].join(' · ');

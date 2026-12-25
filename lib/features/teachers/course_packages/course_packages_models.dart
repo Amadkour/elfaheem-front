@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 
 const List<String> kPackageModes = ['live', 'recorded', 'in_person'];
@@ -208,10 +209,12 @@ class PackageSeatRule {
   /// The fewest seats the form accepts for [mode] (null = not used).
   static int? minSeats(String? mode) => usesSeats(mode) ? 1 : null;
 
-  /// The seats a new package starts with: in person at home = 1, recorded = none, else the usual 10.
-  static int? defaultSeats(String? mode, String? place) {
+  /// The seats a new package starts with: in person at home = 1, recorded = none, else the usual 10. An individual
+  /// package (D-2937) counts the students the teacher takes, each one-to-one: 1 at the student's home, else 5.
+  static int? defaultSeats(String? mode, String? place, {String? groupType}) {
     if (!usesSeats(mode)) return null;
-    return mode == 'in_person' && place == 'home' ? 1 : 10;
+    if (mode == 'in_person' && place == 'home') return 1;
+    return groupType == 'individual' ? 5 : 10;
   }
 
   /// The seats value to send: null for recorded (the server stores no seats).
@@ -245,13 +248,21 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
   final e = <String, String>{};
   if (d.courseId == null) e['course'] = t('اختر الدورة', 'Choose the course');
   if (d.mode == null || !kPackageModes.contains(d.mode)) e['mode'] = t('اختر طريقة التدريس', 'Choose how it is taught');
-  if (d.mode == 'in_person' && (d.place == null || !kPackagePlaces.contains(d.place))) e['place'] = t('اختر مكان اللقاء', 'Choose where you meet');
-  // a home visit covers an area: the server checks the student's against it
-  // (by agreement with the student: no area, no location)
-  if (d.mode == 'in_person' && d.place == 'home' && !d.arrangeWithStudent && d.area == null) e['area'] = t('اختر المنطقة اللي تزورها', 'Choose the area you visit');
-  // at the centre: its location or its area
-  if (d.mode == 'in_person' && d.place == 'center' && !d.arrangeWithStudent && d.location.trim().isEmpty && d.area == null) {
-    e['area'] = 'pkg_center_required'.tr;
+  // D-2934: center | home (one-to-one only) | agreed; the centre has its address (D-2935)
+  if (d.mode == 'in_person' && (d.place == null || !kPackageOfferPlaces.contains(d.place))) {
+    e['place'] = 'pko_place_required'.tr;
+  } else if (d.mode == 'in_person' && d.place == 'home' && d.kind == 'group') {
+    e['place'] = 'pko_home_individual'.tr;
+  }
+  if (d.mode == 'in_person' && d.place == 'center' && d.location.trim().isEmpty) e['location'] = 'pko_address_required'.tr;
+  // D-2936: one-to-one times — 1..7 a week, and at least that many listed times when the student picks from them
+  if (d.isIndividual) {
+    final w = d.effectiveWeekly ?? 0;
+    if (w < 1 || w > kPackageMaxWeekly) e['weekly_sessions'] = 'pko_weekly_range'.tr;
+    if (d.effectiveTimeMode == 'slots') {
+      if (d.timeSlots.length < w) e['time_slots'] = 'pko_slots_few'.tr.replaceAll('{m}', '$w');
+      if (d.timeSlots.length > kPackageMaxSlots) e['time_slots'] = 'pko_slots_max'.tr;
+    }
   }
   final title = d.title.trim();
   if (title.length < 3) e['title'] = t('اكتب اسم من 3 أحرف على الأقل', 'Write a name of at least 3 characters');

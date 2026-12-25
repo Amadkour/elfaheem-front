@@ -1,0 +1,208 @@
+// lib/features/teachers/offer/package_offer.dart — what a course package offers (D-2930 family, D-2950): one
+// student or a group, where, and how the times are set. Every package view of the server carries it as `offer`,
+// read the same way by the teacher's form, the student's booking, the teacher's desk and the parent's page.
+//
+//   PackageTime    one weekly time {day 0..6 (0 = Monday, as RecurrenceRule.weekdays), start "HH:MM"} (+ taken)
+//   PackageOffer   group_type · place · address (hidden or not) · area · time_mode · weekly_sessions · time_slots ·
+//                  slots_free · approval · tz; [PackageOffer.fromJson] falls back to the legacy top-level keys
+//                  (mode / place / arrange_with_student / max_students / needs_approval) for an older server.
+//
+// The wall time is the platform timezone's ([tz]); it is formatted, never converted (offer_labels.dart).
+library;
+
+import 'package:flutter_education_app/config/app_config.dart';
+
+/// individual = one student in each session (several students may each book one-to-one); group = together.
+const List<String> kPackageGroupTypes = ['individual', 'group'];
+
+/// center = the teacher's centre; home = the student's home (individual only); agreed = no place fixed.
+const List<String> kPackageOfferPlaces = ['center', 'home', 'agreed'];
+
+/// fixed = the group's weekly schedule; slots = the teacher lists his times, the student picks; agreed = the student
+/// proposes his own times and the teacher confirms.
+const List<String> kPackageTimeModes = ['fixed', 'slots', 'agreed'];
+
+/// The server's limits (contract §2): at most 60 listed times, 1..7 sessions a week.
+const int kPackageMaxSlots = 60;
+const int kPackageMaxWeekly = 7;
+
+int? _int(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
+String? _str(Object? v) => v == null || '$v'.trim().isEmpty ? null : '$v'.trim();
+
+/// "9:5" / "09:05:00" → "09:05"; null when it is not a clock.
+String? packageClock(Object? raw) {
+  final s = _str(raw);
+  if (s == null) return null;
+  final p = s.split(':');
+  if (p.length < 2) return null;
+  final h = int.tryParse(p[0]), m = int.tryParse(p[1].length > 2 ? p[1].substring(0, 2) : p[1]);
+  if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+}
+
+/// One weekly time: [day] 0..6 (0 = Monday), [start] "HH:MM" in the platform's wall time.
+class PackageTime {
+  const PackageTime({required this.day, required this.start, this.taken = false, this.takenBy});
+
+  final int day;
+  final String start;
+
+  /// Held by a booking (approved, paying or paid): the teacher cannot remove it, others cannot pick it.
+  final bool taken;
+
+  /// The student holding it (owner view only).
+  final int? takenBy;
+
+  /// Minutes after midnight (for sorting and the time picker).
+  int get minutes {
+    final p = start.split(':');
+    return (int.tryParse(p.first) ?? 0) * 60 + (p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+  }
+
+  /// The same day and start (taken or not).
+  bool same(PackageTime o) => o.day == day && o.start == start;
+
+  Map<String, dynamic> toJson() => {'day': day, 'start': start};
+
+  PackageTime copyWith({bool? taken}) => PackageTime(day: day, start: start, taken: taken ?? this.taken, takenBy: takenBy);
+
+  /// The times of a JSON list, tolerant: bad rows are skipped, duplicates dropped, sorted by day then start.
+  static List<PackageTime> listFrom(Object? raw) {
+    final out = <PackageTime>[];
+    if (raw is! List) return out;
+    for (final e in raw) {
+      if (e is! Map) continue;
+      final day = _int(e['day']);
+      final start = packageClock(e['start']);
+      if (day == null || day < 0 || day > 6 || start == null) continue;
+      final t = PackageTime(day: day, start: start, taken: e['taken'] == true, takenBy: _int(e['taken_by']));
+      if (out.any(t.same)) continue;
+      out.add(t);
+    }
+    return sortPackageTimes(out);
+  }
+
+  @override
+  bool operator ==(Object other) => other is PackageTime && same(other) && other.taken == taken;
+
+  @override
+  int get hashCode => Object.hash(day, start, taken);
+
+  @override
+  String toString() => 'PackageTime($day $start${taken ? ' taken' : ''})';
+}
+
+/// [l] sorted by day, then start (a new list).
+List<PackageTime> sortPackageTimes(Iterable<PackageTime> l) => [...l]..sort((a, b) => a.day != b.day ? a.day - b.day : a.minutes - b.minutes);
+
+/// What a package offers. Every field may be null on a recorded package (no type, place or times).
+class PackageOffer {
+  const PackageOffer({
+    this.groupType,
+    this.place,
+    this.placeAddress,
+    this.placeAddressHidden = false,
+    this.areaId,
+    this.areaNameAr,
+    this.areaNameEn,
+    this.timeMode,
+    this.weeklySessions,
+    this.timeSlots = const [],
+    this.slotsFree,
+    this.approval = 'auto',
+    this.tz = '',
+  });
+
+  /// [raw] is the package JSON's `offer`, or the whole package JSON (its `offer` is read, and the legacy top-level
+  /// keys fill what is missing). [package]: the package JSON when [raw] is the offer alone.
+  factory PackageOffer.fromJson(Object? raw, {Object? package}) {
+    Map<String, dynamic> m(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+    var o = m(raw);
+    var p = m(package);
+    // the whole package handed in: its `offer` is the offer
+    if (p.isEmpty && (o.containsKey('offer') || o.containsKey('mode') || o.containsKey('max_students'))) {
+      p = o;
+      o = m(p['offer']);
+    }
+    final mode = _str(p['mode']);
+    final recorded = mode == 'recorded';
+    final legacyPlace = _str(p['place']);
+    final arrange = p['arrange_with_student'] == true;
+    final max = _int(p['max_students']);
+    // legacy (migration 0266's backfill, worked out here for an older server)
+    final legacyGroup = recorded || mode == null ? null : (max == 1 || legacyPlace == 'home' ? 'individual' : 'group');
+    final groupType = o.containsKey('group_type') ? _str(o['group_type']) : legacyGroup;
+    final String? place;
+    if (o.containsKey('place')) {
+      place = _str(o['place']);
+    } else if (mode == 'in_person') {
+      place = arrange && legacyPlace == 'center' ? 'agreed' : legacyPlace;
+    } else {
+      place = null;
+    }
+    final legacyTime = groupType == null ? null : (groupType == 'group' ? 'fixed' : 'agreed');
+    final area = o['area'] is Map ? m(o['area']) : (p['area'] is Map ? m(p['area']) : const <String, dynamic>{});
+    final areaAr = _str(area['name_ar']) ?? _str(area['name']), areaEn = _str(area['name_en']);
+    final approval = _str(o['approval']) ?? (p['needs_approval'] == true ? 'approve' : 'auto');
+    return PackageOffer(
+      groupType: kPackageGroupTypes.contains(groupType) ? groupType : null,
+      place: kPackageOfferPlaces.contains(place) ? place : null,
+      placeAddress: o.containsKey('place_address') ? _str(o['place_address']) : _str(p['location']),
+      placeAddressHidden: o['place_address_hidden'] == true,
+      areaId: _int(area['id']) ?? _int(p['area_id']),
+      areaNameAr: areaAr ?? areaEn,
+      areaNameEn: areaEn ?? areaAr,
+      timeMode: o.containsKey('time_mode')
+          ? (kPackageTimeModes.contains(_str(o['time_mode'])) ? _str(o['time_mode']) : null)
+          : legacyTime,
+      weeklySessions: o.containsKey('weekly_sessions') ? _int(o['weekly_sessions']) : (groupType == null ? null : 1),
+      timeSlots: PackageTime.listFrom(o['time_slots']),
+      slotsFree: _int(o['slots_free']),
+      approval: approval == 'approve' ? 'approve' : 'auto',
+      tz: _str(o['tz']) ?? '',
+    );
+  }
+
+  /// individual | group | null (recorded).
+  final String? groupType;
+
+  /// center | home | agreed | null (not in person).
+  final String? place;
+
+  /// The exact centre address: the owner's, or a student allowed to see it; null when hidden ([placeAddressHidden]).
+  final String? placeAddress;
+  final bool placeAddressHidden;
+  final int? areaId;
+
+  /// The area's name in both languages; null = none.
+  final String? areaNameAr, areaNameEn;
+
+  /// The area's name in the app's language.
+  String? get areaName => AppConfig.lang == 'ar' ? (areaNameAr ?? areaNameEn) : (areaNameEn ?? areaNameAr);
+
+  /// fixed | slots | agreed | null (recorded).
+  final String? timeMode;
+  final int? weeklySessions;
+  final List<PackageTime> timeSlots;
+
+  /// slots mode: the listed times still free.
+  final int? slotsFree;
+
+  /// auto | approve (the effective value: agreed times always approve).
+  final String approval;
+
+  /// The platform timezone of the times (IANA), '' when not sent.
+  final String tz;
+
+  bool get isIndividual => groupType == 'individual';
+  bool get isGroup => groupType == 'group';
+
+  /// The student chooses (slots) or proposes (agreed) his own weekly times when he books.
+  bool get studentPicksTimes => isIndividual && (timeMode == 'slots' || timeMode == 'agreed');
+
+  /// Booking sends a request the teacher accepts before payment.
+  bool get needsApproval => approval == 'approve' || timeMode == 'agreed';
+
+  /// The free listed times (slots mode).
+  List<PackageTime> get freeSlots => [for (final s in timeSlots) if (!s.taken) s];
+}

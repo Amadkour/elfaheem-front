@@ -14,7 +14,8 @@ import 'package:flutter_education_app/core/app_digits.dart' show appDigits;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseModel;
 import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageArea, PackageHubInfo, TeacherFromPrice, packageHubBody, packagesPhoneOff, teacherFromPrice;
-import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact, seatRequestsOff;
+import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'anon_reviews.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -789,7 +790,7 @@ class PackageTeacher {
 }
 
 class PackageEnrollment {
-  const PackageEnrollment({required this.status, this.position, this.expiresAt, this.contact});
+  const PackageEnrollment({required this.status, this.position, this.expiresAt, this.contact, this.times, this.declineReason, this.byParent = false, this.seriesId});
 
   static PackageEnrollment? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -801,8 +802,19 @@ class PackageEnrollment {
       position: _intOrNull(j['position']),
       expiresAt: teachersParseUtc(j['expires_at'] ?? j['hold_until'] ?? j['offer_expires_at']),
       contact: j['contact'] is Map ? SeatContact.fromJson(j['contact']) : null,
+      times: j['times'] is List ? PackageTime.listFrom(j['times']) : null,
+      declineReason: _strOrNull(j['decline_reason']),
+      byParent: j['by_parent'] == true,
+      seriesId: _intOrNull(j['series_id']),
     );
   }
+
+  /// D-2936: the weekly times this booking holds (individual packages; null = none chosen), the teacher's reason for
+  /// a decline, booked by a linked parent, and the student's own calendar series once paid.
+  final List<PackageTime>? times;
+  final String? declineReason;
+  final bool byParent;
+  final int? seriesId;
 
   /// pending_payment (a 30 min hold) | active | waitlisted | offered (24 h to pay) | expired | cancelled
   /// (Corrections v2 C3) | refund_due (paid after the hold, the package was full: no seat, the money is reviewed).
@@ -900,6 +912,7 @@ class TeacherPackage {
     bool? isOpen,
     this.courseClosed = false,
     this.deletable = false,
+    this.offer = const PackageOffer(),
   })  : _state = state,
         _isOpen = isOpen,
         _approved = approved,
@@ -963,8 +976,12 @@ class TeacherPackage {
       isOpen: j['is_open'] is bool ? j['is_open'] as bool : null,
       courseClosed: j['course_closed'] == true,
       deletable: j['deletable'] == true,
+      offer: PackageOffer.fromJson(j['offer'], package: j),
     );
   }
+
+  /// D-2930: what the package offers (type, place, times, approval), the same view for every reader.
+  final PackageOffer offer;
 
   /// Courses → packages (PLAN §1): the course it belongs to (null = an old package), how it is taught and where.
   final int? courseId;
@@ -1339,7 +1356,21 @@ class PackageEnrollResult {
 
 /// One roster row (GET /packages/{id}/enrollments).
 class PackageRosterRow {
-  const PackageRosterRow({this.enrollmentId = 0, required this.studentId, required this.name, this.avatarUrl, required this.status, this.position, this.joinedAt, this.contact, this.place});
+  const PackageRosterRow({
+    this.enrollmentId = 0,
+    required this.studentId,
+    required this.name,
+    this.avatarUrl,
+    required this.status,
+    this.position,
+    this.joinedAt,
+    this.contact,
+    this.place,
+    this.times,
+    this.declineReason,
+    this.byParent = false,
+    this.parentName,
+  });
 
   /// The server nests the person: `{id, student: {user_id, name, avatar_url}, status, position, …}`
   /// (`package_service.py`); a flat row is still read for an older shape.
@@ -1356,8 +1387,18 @@ class PackageRosterRow {
       // a home package's address, sent to the owner and admins only; none yet = the student has not entered it
       contact: j['contact'] is Map ? SeatContact.fromJson(j['contact']) : null,
       place: _strOrNull(j['place']) ?? place,
+      times: j['times'] is List ? PackageTime.listFrom(j['times']) : null,
+      declineReason: _strOrNull(j['decline_reason']),
+      byParent: j['by_parent'] == true,
+      parentName: _strOrNull(_map(j['parent'])['name'] ?? j['parent_name']),
     );
   }
+
+  /// D-2936 / D-2940: the weekly times the student chose, the decline reason, and a booking a linked parent made.
+  final List<PackageTime>? times;
+  final String? declineReason;
+  final bool byParent;
+  final String? parentName;
 
   /// The row's own id (the accept / decline of a request, D-2920).
   final int enrollmentId;
@@ -1608,7 +1649,14 @@ class PackageDraft {
     this.place,
     this.open = true,
     this.seats,
-  }) : outline = outline ?? [];
+    this.groupType,
+    this.timeMode,
+    this.weeklySessions,
+    List<PackageTime>? timeSlots,
+    this.approval,
+    this.saveCenterAddress = false,
+  })  : outline = outline ?? [],
+        timeSlots = timeSlots ?? [];
 
   /// Sensible defaults: the teacher's first subject, 8 sessions of an hour from next week, 10 seats with a waiting
   /// list, free until a price is typed.
@@ -1653,13 +1701,32 @@ class PackageDraft {
       'show_phone': p.hub.showPhone,
       ...pending,
     };
-    final d = PackageDraft._of(TeacherPackage.fromJson(merged));
+    final d = PackageDraft._of(TeacherPackage.fromJson(merged)).._takeOffer(p.offer, p);
     // the waiting edit names its area by id only: the live one's name when it is the same
     if (d.area != null && d.area!.id == p.hub.areaId) d.area = TeacherArea.of(p.hub);
     return d;
   }
 
-  factory PackageDraft._of(TeacherPackage p) => PackageDraft(
+  factory PackageDraft._of(TeacherPackage p) => PackageDraft._plain(p).._takeOffer(p.offer, p);
+
+  /// The offer's fields (D-2930): type, place (agreed included), time mode, weekly number, times, approval, the
+  /// centre address. A recorded package has none.
+  void _takeOffer(PackageOffer o, TeacherPackage p) {
+    if (p.isRecorded) return;
+    groupType = o.groupType;
+    if (p.mode == 'in_person' && o.place != null) place = o.place;
+    timeMode = o.timeMode;
+    weeklySessions = o.weeklySessions;
+    timeSlots
+      ..clear()
+      ..addAll(o.timeSlots);
+    approval = o.approval;
+    if (place == 'agreed') arrangeWithStudent = true;
+    final addr = o.placeAddress?.trim() ?? '';
+    if (place == 'center' && addr.isNotEmpty) location = addr;
+  }
+
+  factory PackageDraft._plain(TeacherPackage p) => PackageDraft(
         subject: p.subject,
         title: p.title,
         description: p.description,
@@ -1690,12 +1757,57 @@ class PackageDraft {
         seats: p.isRecorded ? null : p.maxStudents,
       );
 
-  /// Courses → packages: the course (never changes after the first save), how it is taught, where (in person only),
-  /// the "open now" switch (create only), and the seats (null = recorded: none).
+  /// Courses → packages: the course (never changes after the first save), how it is taught, where (in person only:
+  /// center | home | agreed, D-2934), the "open now" switch (create only), and the seats (null = recorded: none).
   int? courseId;
   String? mode, place;
   bool open;
   int? seats;
+
+  /// D-2933 .. D-2938: individual | group (null = not chosen: group, or individual at the student's home), fixed |
+  /// slots | agreed, the weekly number (individual), the teacher's listed times (slots), auto | approve (null = the
+  /// default below), and "save this as my centre address" (the profile has none).
+  String? groupType, timeMode;
+  int? weeklySessions;
+  final List<PackageTime> timeSlots;
+  String? approval;
+  bool saveCenterAddress;
+
+  /// The teacher's per-mode policy (GET /me/teacher/seat-policy: online | in_person | home → auto | approve), the
+  /// default of a new package's approval. Never sent.
+  Map<String, String> approvalPolicy = const {};
+
+  /// The package's type: null for recorded (or no mode yet).
+  String? get kind => mode == null || mode == 'recorded' ? null : (groupType ?? (place == 'home' ? 'individual' : 'group'));
+  bool get isIndividual => kind == 'individual';
+
+  /// The time mode that is sent: a group's fixed schedule, an individual's slots or agreed (agreed by default).
+  String? get effectiveTimeMode => switch (kind) {
+        null => null,
+        'group' => 'fixed',
+        _ => timeMode == 'slots' ? 'slots' : 'agreed',
+      };
+
+  /// The weekly number of an individual package (2 until the teacher picks).
+  int? get effectiveWeekly => isIndividual ? (weeklySessions ?? kPackageDefaultWeekly) : null;
+
+  /// The teacher must approve whatever the switch says: the student proposes the times (D-2936).
+  bool get approvalForced => effectiveTimeMode == 'agreed';
+
+  /// The policy mode of this package (the seat policy page's three cards).
+  String get _policyMode => mode == 'in_person' ? (place == 'home' || place == 'agreed' ? 'home' : 'in_person') : 'online';
+
+  /// auto | approve as sent (D-2938): forced by agreed times; else the teacher's choice; else his policy for the mode;
+  /// else approve at home / by agreement and auto for the rest. With the requests switched off (kill switch
+  /// `courses.seat_requests`) only agreed times approve.
+  String get effectiveApproval {
+    if (approvalForced) return 'approve';
+    if (seatRequestsOff()) return 'auto';
+    if (approval == 'approve' || approval == 'auto') return approval!;
+    final p = approvalPolicy[_policyMode];
+    if (p == 'approve' || p == 'auto') return p!;
+    return mode == 'in_person' && (place == 'home' || place == 'agreed') ? 'approve' : 'auto';
+  }
 
   String? subject;
   String title, description, goal, level, delivery, location;
@@ -1729,6 +1841,9 @@ class PackageDraft {
   bool showPhone;
 
   bool get needsLocation => delivery != 'online';
+
+  /// The weekly number a new individual package starts with.
+  static const int kPackageDefaultWeekly = 2;
   double get finalPrice => packageFinalPrice(price, discountPercent);
 
   /// The body of a package linked to a course (POST / PUT): no subject, the course gives it. [create] adds the course
@@ -1742,7 +1857,19 @@ class PackageDraft {
       for (final k in ['location', 'area_id', 'arrange_with_student']) {
         j.remove(k);
       }
+    } else {
+      // D-2934 / D-2935: the centre has its address; home and agreed have none (agreed has no area either)
+      j['arrange_with_student'] = place == 'agreed';
+      j['location'] = place == 'center' && location.trim().isNotEmpty ? location.trim() : null;
+      if (place == 'agreed') j['area_id'] = null;
+      j['save_center_address'] = place == 'center' && saveCenterAddress;
     }
+    final tm = effectiveTimeMode;
+    j['group_type'] = kind;
+    j['time_mode'] = tm;
+    j['weekly_sessions'] = effectiveWeekly;
+    j['time_slots'] = tm == 'slots' ? [for (final s in sortPackageTimes(timeSlots)) s.toJson()] : <Map<String, dynamic>>[];
+    j['approval'] = effectiveApproval;
     if (PackageSeatRule.usesSeats(mode)) {
       j['max_students'] = seats ?? maxStudents;
     } else {
