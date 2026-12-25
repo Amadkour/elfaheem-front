@@ -149,8 +149,9 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
         }
       : null;
 
-  /// "Book for your child" (kill switch `booking`), optionally with the child picked.
-  VoidCallback? get _book => paBookingOn() ? () => paPush<void>(context, const ParentBookPage()) : null;
+  /// "Book for your child": the platform's booking (`booking`) and the teachers' packages (`packages`); open while
+  /// either is on (with `booking` off it shows the packages only, D-2946).
+  VoidCallback? get _book => paBookEntryOn() ? () => paPush<void>(context, const ParentBookPage()) : null;
 
   /// "Payments and invoices" (kill switches `payments`, `parent.payments`).
   VoidCallback? get _payments =>
@@ -224,7 +225,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
     _link.addListener(_onLink);
     ParentChildPage.codeBlock = PaChildCodeBlock.forRow;
     _kids.onAdd = _addChild;
-    ParentChildPage.onBook = paBookingOn() ? (ctx, id) => paPush<void>(ctx, ParentBookPage(childId: id)) : null;
+    ParentChildPage.onBook = paBookEntryOn() ? (ctx, id) => paPush<void>(ctx, ParentBookPage(childId: id)) : null;
     _byKey = {
       'today': DashboardItem(
         Icons.wb_sunny_outlined,
@@ -245,7 +246,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
               onOpenLink: () => _go('link'),
               onOpenChildren: () => _go('children'),
               onAddChild: _addChild,
-              onBook: paBookingOn() ? (id) => paPush<void>(context, ParentBookPage(childId: id)) : null,
+              onBook: paBookEntryOn() ? (id) => paPush<void>(context, ParentBookPage(childId: id)) : null,
               // C2: my children's organizations under the day, nothing at all when no child is in one (kill switch
               // parent.org_view, one call: GET /org/parent/children)
               footer: deferredParentOrgChildrenCard(),

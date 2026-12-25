@@ -11,7 +11,8 @@
 //   packages the courses of that subject and grade sold by a teacher's package (D-2967): each opens its packages for
 //            the picked child (PaCoursePackagesPage); with the platform booking switched off (`booking`) this is the
 //            only way, and the platform's offer and prices are never asked for.
-// Kill switch `booking` hides the platform's flow; `packages` hides the teachers' packages.
+// Kill switch `booking` hides the platform's flow; `packages` hides the teachers' packages; the entry stays while either
+// is on (paBookEntryOn).
 library;
 
 import 'package:flutter/material.dart';
@@ -39,6 +40,10 @@ import '../parent_link_providers.dart';
 import 'package:flutter_education_app/core/plural.dart';
 
 bool paBookingOn() => !AppConfig.disableList.contains('booking');
+
+/// The parent's «احجز لطفلك» entry: open while either way to book is on. With `booking` off it still leads to the
+/// teachers' packages (and only those, D-2946); hidden only when both `booking` and `packages` are off.
+bool paBookEntryOn() => paBookingOn() || !packagesOff();
 
 class ParentBookPage extends StatefulWidget {
   const ParentBookPage({super.key, this.childId, this.api});
