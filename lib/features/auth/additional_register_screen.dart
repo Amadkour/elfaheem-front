@@ -70,7 +70,7 @@ class _AdditionalRegisterScreenState extends State<AdditionalRegisterScreen> {
     // the join flow's answers (D-1323): its country and the levels picked there, sent with the profile below
     final join = await JoinDraft.load();
     final fromJoin = join != null && join.isTeacher ? join : null;
-    final country = pickEduCountry(await EduCountries.load(), fromJoin?.country)?.code ?? fromJoin?.country ?? 'EG';
+    final country = pickEduCountry(await EduCountries.load(), fromJoin?.country)?.code ?? fromJoin?.country ?? 'SA';
     final cat = await EduCatalog.instance.load(country);
     if (!mounted || cat == null) return;
     setState(() {

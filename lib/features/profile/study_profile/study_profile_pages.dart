@@ -44,7 +44,7 @@ import 'package:flutter_education_app/features/profile/study_profile/study_profi
 /// when nothing loaded, and the form falls back to its fixed keys.
 Future<StudyEduData?> loadStudyEdu(String? country, {EduCatalog? catalog}) async {
   final countries = await EduCountries.load();
-  final c = pickEduCountry(countries, country)?.code ?? (country ?? 'EG').toUpperCase();
+  final c = pickEduCountry(countries, country)?.code ?? (country ?? 'SA').toUpperCase();
   final cat = await (catalog ?? EduCatalog.instance).load(c);
   if (cat == null || cat.isEmpty) return null;
   return StudyEduData(

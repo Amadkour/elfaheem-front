@@ -5290,5 +5290,15 @@
   "pkg_center_required": {
     "ar": "اكتب موقع المركز أو اختر المنطقة",
     "base_ar": "اكتب موقع المركز أو اختر المنطقة"
+  },
+  "seat_tp_place_hint": {
+    "ar": "المدينة والحي، مثل: حي النرجس، الرياض",
+    "base_ar": "المدينة والمنطقة، مثال: مدينة نصر، القاهرة",
+    "en": "City and district, for example: Al Narjis, Riyadh",
+    "base_en": "City and area, for example: Nasr City, Cairo"
+  },
+  "a2d_lv_stat_areas": {
+    "ar": "مناطق ومدن",
+    "base_ar": "مناطق ومحافظات"
   }
 }

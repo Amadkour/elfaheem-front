@@ -757,7 +757,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
           key: const ValueKey('platform.map_center'),
           controller: _mapCenter,
           label: t('مركز الخريطة الافتراضي (اختياري)', 'Default map centre (optional)'),
-          hint: '30.0444,31.2357,11',
+          hint: '24.7136,46.6753,11',
           helper: t('خط العرض، خط الطول، التقريب. فارغ = عاصمة الدولة الافتراضية.',
               'Latitude, longitude, zoom. Empty = the capital of the default country.'),
           ltr: true,

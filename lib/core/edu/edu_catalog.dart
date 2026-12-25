@@ -122,7 +122,7 @@ class EduArea {
 
 /// A country's names for the two area levels ("Governorate" / "City or district").
 class EduGeoLabels {
-  const EduGeoLabels({this.l1Ar = 'محافظة', this.l1En = 'Governorate', this.l2Ar = 'مدينة أو منطقة', this.l2En = 'City or district'});
+  const EduGeoLabels({this.l1Ar = 'المنطقة', this.l1En = 'Region', this.l2Ar = 'المدينة', this.l2En = 'City'});
   factory EduGeoLabels.fromJson(dynamic j) {
     if (j is! Map) return const EduGeoLabels();
     String g(String lvl, String lang, String def) {

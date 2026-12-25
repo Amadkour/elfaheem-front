@@ -536,7 +536,7 @@ class AdminEduLevelsPage extends StatefulWidget {
 class _AdminEduLevelsPageState extends State<AdminEduLevelsPage> implements EduActions {
   static const _api = EduAdminApi();
   List<EduCountryRow> _countries = const [];
-  String _country = 'EG';
+  String _country = 'SA';
   EduTree? _tree;
   bool _failed = false;
 

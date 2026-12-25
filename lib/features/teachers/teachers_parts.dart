@@ -488,7 +488,7 @@ class TeacherAreas {
 
   /// The platform country is the first one the server lists (the course form's rule). Every call is kept in memory.
   static Future<TeacherAreas> platform() async {
-    final code = pickEduCountry(await EduCountries.load(), null)?.code ?? 'EG';
+    final code = pickEduCountry(await EduCountries.load(), null)?.code ?? 'SA';
     final cat = await EduCatalog.instance.load(code);
     return TeacherAreas(
       labels: cat?.geoLabels ?? const EduGeoLabels(),
