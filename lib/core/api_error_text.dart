@@ -329,7 +329,13 @@ String apiErrorText(ApiException e) {
               'Your payment arrived after the course filled up. Our team will give you a seat or refund you.')
           : _t('اكتملت مقاعد هذه الدورة', 'This course is full');
     case 'package_full':
+      // a request to a package that filled meanwhile (D-2939): nothing was sent
+      if (d['request'] == true || d['requested'] == true || d['stage'] == 'request') return 'pkb_err_full_request'.tr;
       return _t('اكتملت مقاعد هذه الباقة', 'This package is full');
+    case 'times_locked': // the weekly times of a booking that is accepted or paid can't change any more
+      return 'pkb_err_times_locked'.tr;
+    case 'paused_by_admin': // the platform paused this package: nothing new is booked or paid
+      return 'pkb_err_paused'.tr;
     // seats by request (server 0227, lib/features/courses/seats/)
     case 'seat_mode_full':
       return switch (d['mode']) {
@@ -403,6 +409,9 @@ String apiErrorText(ApiException e) {
     case 'seats_not_used':
       return _t('الباقة المسجّلة بلا مقاعد', 'A recorded package has no seats');
     case 'course_closed':
+      // the enrol path (a student / parent booking: the server names the course) says booking is closed; the "reopen
+      // it first" words are the teacher's, on their own package form only
+      if (d['course_id'] != null || d['for'] == 'student') return 'pkb_err_course_closed'.tr;
       return _t('الدورة مغلقة. افتحها من جديد أول.', 'The course is closed. Reopen it first.');
     case 'package_has_subscribers':
       return _t('ما تنحذف باقة فيها مشتركين. أغلقها بدالها.', 'A package with subscribers cannot be deleted. Close it instead.');

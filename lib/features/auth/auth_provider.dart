@@ -43,6 +43,7 @@ import 'package:flutter_education_app/core/routing/pending_intent.dart';
 import 'package:flutter_education_app/features/onboarding/join/join_draft.dart';
 import 'package:flutter_education_app/core/startup_gate.dart';
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart' show CoursePageLoader;
+import 'package:flutter_education_app/features/courses/course_space/course_packages_section.dart' show openParentCoursePackages;
 import 'package:flutter_education_app/features/store/store_item_page.dart' show resumeStoreBuy;
 
 // ── Model ─────────────────────────────────────────────────────────────────────
@@ -1153,11 +1154,18 @@ class MyAuthProvider extends BaseProvider {
   Future<bool> resumePendingIntent(NavigatorState nav) async {
     if (!isAuthenticated) return false;
     final student = isStudent;
+    final parent = isParent;
     return PendingIntent.resume((i) async {
       switch (i.kind) {
         case PendingIntentKind.bookCourse:
           final id = int.tryParse(i.id);
           if (id == null || !nav.mounted) return;
+          // D-2958: a parent who was booking a package books it for a linked child (never a 403 students_only)
+          if (parent && i.packageId != null) {
+            PendingIntent.takeResumedPackage(i.id); // the course page is not opened: drop the handed-over package
+            await openParentCoursePackages(nav, id);
+            return;
+          }
           nav.push(MaterialPageRoute<void>(
             settings: RouteSettings(name: '/courses/$id'),
             builder: (_) => CoursePageLoader(courseId: id, openCheckout: student),

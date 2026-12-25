@@ -10,6 +10,12 @@
 // D-2955: the list is read with each package's `offer` (BkPackagesApi), so a card says who it is for (انفرادي /
 // جماعي), where (في المركز / في بيتك / بالاتفاق) and how the times go, and the course page learns the cheapest open
 // price (`onLoaded`) for its header. A course sold by package with nothing open says «المعلم ما فتح الحجز للحين».
+//
+// D-2956 round 2: a FULL package stays listed («مكتملة», View); «المعلم ما فتح الحجز» only when no package is published
+// and «كل المقاعد محجوزة» when every published one is full. An individual package never offers the waiting list (a
+// weekly time can't queue). The list is watched while any of my bookings is live (requested, approved, holding,
+// offered, waitlisted), so an acceptance withdrawn, a seat offered or a hold that ran out refresh it by themselves. A
+// paused package shows «متوقفة مؤقتاً» and its Pay is off; a closed course still lets an accepted request pay.
 library;
 
 import 'dart:async';
@@ -17,6 +23,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
 import 'package:flutter_education_app/utils/live_events.dart' show LiveEvents;
@@ -24,6 +31,8 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredPackagePage;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel;
+import 'package:flutter_education_app/features/parent/pay/pa_book_page.dart' deferred as pa_book;
+import 'package:flutter_education_app/features/parent/pay/pa_packages_page.dart' deferred as pa_packages;
 import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart' show bkPlaceLabel, bkTimesSummary, bkTypeLabel;
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
@@ -47,6 +56,69 @@ Future<void> openCoursePackages(BuildContext context, CourseModel course, {Strin
       settings: const RouteSettings(name: '/course/packages'),
       builder: (_) => CoursePackagesPage(courseId: int.tryParse(course.id) ?? 0, title: title ?? ''),
     ));
+
+/// A parent who tried a package as a guest lands, after signing in, on that course's packages for a linked child
+/// (D-2942, D-2958): one child opens straight away, several are asked once, none opens «احجز لابنك» to link one. The
+/// booking is the child's; a parent never books on their own account (no 403 students_only).
+Future<void> openParentCoursePackages(NavigatorState nav, int courseId, {ApiClient? api}) async {
+  List<Map<String, dynamic>> kids = const [];
+  try {
+    final r = await (api ?? ApiClient()).get('/api/v1/parent/children');
+    final l = r is Map ? (r['items'] ?? r['children']) : r;
+    kids = [for (final c in l is List ? l : const []) if (c is Map && c['id'] is num) Map<String, dynamic>.from(c)];
+  } catch (_) {}
+  if (!nav.mounted) return;
+  if (kids.isEmpty) {
+    await pa_book.loadLibrary();
+    if (!nav.mounted) return;
+    showAppNotice('pkb_parent_no_child'.tr);
+    unawaited(nav.push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/parent/book'), builder: (_) => pa_book.ParentBookPage())));
+    return;
+  }
+  var kid = kids.first;
+  if (kids.length > 1) {
+    final ctx = nav.overlay?.context ?? nav.context;
+    if (!ctx.mounted) return;
+    final picked = await showAppSheet<Map<String, dynamic>>(ctx, (c) => ParentChildPickSheet(children: kids, onPick: (k) => Navigator.of(c).pop(k)));
+    if (picked == null || !nav.mounted) return;
+    kid = picked;
+  }
+  await pa_packages.loadLibrary();
+  if (!nav.mounted) return;
+  unawaited(nav.push(MaterialPageRoute<void>(
+    settings: RouteSettings(name: '/courses/$courseId/packages'),
+    builder: (_) => pa_packages.PaCoursePackagesPage(
+        courseId: courseId, courseName: _t('الباقات', 'Packages'), childId: (kid['id'] as num).toInt(), childName: '${kid['name'] ?? ''}'),
+  )));
+}
+
+/// «لمين تحجز؟»: the linked children, one tap each (plain values).
+class ParentChildPickSheet extends StatelessWidget {
+  const ParentChildPickSheet({super.key, required this.children, required this.onPick});
+
+  final List<Map<String, dynamic>> children;
+  final ValueChanged<Map<String, dynamic>> onPick;
+
+  @override
+  Widget build(BuildContext context) => AppSheetContent(
+        title: 'pkb_parent_pick_child'.tr,
+        icon: Icons.family_restroom_rounded,
+        children: [
+          for (final k in children) ...[
+            AppCard(
+              key: ValueKey('pkb.parent.child.${k['id']}'),
+              onTap: () => onPick(k),
+              child: Row(children: [
+                Icon(Icons.person_outline_rounded, size: AppIconSize.md, color: context.colors.textMedium),
+                AppSpace.gapSm,
+                Expanded(child: UserText('${k['name'] ?? ''}', block: false, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context))),
+              ]),
+            ),
+            AppSpace.gapSm,
+          ],
+        ],
+      );
+}
 
 class CoursePackagesPage extends StatelessWidget {
   const CoursePackagesPage({super.key, required this.courseId, this.title = '', this.api});
@@ -97,9 +169,9 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
   bool _loading = true;
   String? _error;
 
-  /// The packages I asked for and the teacher has not answered (D-2920): watched while there is one.
+  /// My live bookings (D-2920, D-2956): watched while there is one, by package id → its last status.
   EventOrPoll? _watch;
-  Set<int> _waiting = const {};
+  Map<int, String> _live = const {};
   bool _opening = false;
 
   @override
@@ -141,9 +213,12 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
   }
 
   void _afterLoad(CoursePackagesList l) {
-    final now = {for (final p in l.items) if (p.myEnrollment?.status == 'requested') p.id};
-    final accepted = [for (final p in l.items) if (_waiting.contains(p.id) && p.myEnrollment?.status == 'approved') p];
-    _waiting = now;
+    final was = _live;
+    final now = {for (final p in l.items) if (kBkLiveStatuses.contains(p.myEnrollment?.status)) p.id: p.myEnrollment!.status};
+    final accepted = [for (final p in l.items) if (was[p.id] == 'requested' && p.myEnrollment?.status == 'approved') p];
+    // the teacher said no (a request, or an acceptance withdrawn before I paid)
+    final declined = l.items.any((p) => (was[p.id] == 'requested' || was[p.id] == 'approved') && p.myEnrollment?.status == 'declined');
+    _live = now;
     if (now.isNotEmpty && _watch == null) {
       _watch = EventOrPoll(
         names: const {LiveEvents.packageRequestUpdated},
@@ -158,6 +233,7 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
     }
     // accepted while I was on this page: straight to the payment (only when this page is the one in front)
     final route = ModalRoute.of(context);
+    if (declined && accepted.isEmpty) showAppNotice('pkr_declined_notice'.tr, error: true);
     if (accepted.isNotEmpty && (route == null || route.isCurrent)) {
       showAppNotice('pkr_accepted_notice'.tr);
       unawaited(_book(accepted.first));
@@ -168,8 +244,9 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
     if (widget.onBook != null) return widget.onBook!(p);
     if (_opening) return;
     _opening = true;
-    // the page starts the booking itself, except to look at a seat I hold or a request still waiting
-    final start = packageRequestState(p) != PackageRequestState.waiting && packageJoinActionable(packageJoinState(p));
+    // the page starts the booking itself, except to look at a seat I hold, a request still waiting or a full package
+    final b = _list?.of(p) ?? BkPackage(p);
+    final start = packageRequestState(p) != PackageRequestState.waiting && packageJoinActionable(bkJoinState(b));
     try {
       await Navigator.of(context).push(MaterialPageRoute<void>(
           settings: RouteSettings(name: '/packages/${p.id}'), builder: (_) => deferredPackagePage(p.id, autoJoin: start)));
@@ -205,14 +282,27 @@ class CoursePackagesView extends StatelessWidget {
   final bool heading;
   final ValueChanged<TeacherPackage>? onBook;
 
-  /// A package the student can still book (or queue for) now.
+  /// A package the student can still book (or queue for, or look at when full) now.
   static bool bookable(TeacherPackage p, bool courseClosed) => !courseClosed && (p.state == 'open' || p.state == 'full');
 
-  /// Shown to a student at all: open, full with a waiting list, or one I hold or asked for (D-2920: «الباقات المتاحة»).
+  /// Published: open or full (a full one stays listed as «مكتملة», D-2956).
+  static bool published(TeacherPackage p) => p.state == 'open' || p.state == 'full';
+
+  /// Shown to a student at all: published (open or full), or one I hold or asked for (D-2920: «الباقات المتاحة»).
   static bool shown(TeacherPackage p) {
     final st = p.myEnrollment?.status;
     if ((p.myEnrollment?.live ?? false) || st == 'requested' || st == 'approved' || st == 'refund_due') return true;
-    return p.state == 'open' || (p.state == 'full' && p.overbook == 'waitlist');
+    return published(p);
+  }
+
+  /// The one note above the list (null = none): booking closed; nothing published yet; every published package full.
+  static String? noteFor(CoursePackagesList list) {
+    final closed = list.courseClosed || list.bookingState == 'closed';
+    if (closed) return _t('الحجز مغلق', 'Booking is closed');
+    final pub = [for (final p in list.items) if (published(p)) p];
+    if (pub.isEmpty) return list.sellsByPackage ? 'pkb_not_open'.tr : (list.bookingState != 'open' ? 'pkr_none'.tr : null);
+    if (!pub.any((p) => p.state == 'open')) return 'pkb_all_full'.tr;
+    return null;
   }
 
   @override
@@ -220,15 +310,7 @@ class CoursePackagesView extends StatelessWidget {
     final c = context.colors;
     final closed = list.courseClosed || list.bookingState == 'closed';
     final items = [for (final p in list.items) if (shown(p)) p];
-    final any = items.any((p) => !closed && p.state == 'open');
-    final note = closed
-        ? _t('الحجز مغلق', 'Booking is closed')
-        : !any && list.sellsByPackage
-            // D-2955: a course sold by package with nothing open: the teacher has not opened booking yet
-            ? 'pkb_not_open'.tr
-            : !any && list.bookingState != 'open'
-                ? 'pkr_none'.tr
-                : null;
+    final note = noteFor(list);
     return Column(
       key: const ValueKey('course.packages'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -285,10 +367,14 @@ class CoursePackageCard extends StatelessWidget {
     if (req == null && bk.approves && !mine && !held && p.myEnrollment?.status != 'refund_due') req = PackageRequestState.ask;
     final waiting = req == PackageRequestState.waiting;
     final full = p.state == 'full' || p.isFull;
+    final paused = bk.paused;
+    // a weekly time can't queue: an individual package that is full is View only (D-2956)
+    final waitlist = full && p.overbook == 'waitlist' && !bk.noWaitlist;
+    final again = bk.ended != null && req == PackageRequestState.ask;
     final left = p.seatsLeft;
     final reason = req == PackageRequestState.declined ? bk.mine?.declineReason : null;
     final place = bkPlaceLabel(bk);
-    final times = p.isRecorded ? null : bkTimesSummary(bk, schedule: bk.offer == null || bk.offer!.group ? packageScheduleText(p.schedule, p.sessionsCount) : null);
+    final times = p.isRecorded ? null : bkTimesSummary(bk, schedule: bk.offer == null || bk.offer!.isGroup ? packageScheduleText(p.schedule, p.sessionsCount) : null);
     final facts = [
       if (p.mode != null) packageModeLabel(p.mode!),
       ?bkTypeLabel(bk),
@@ -314,13 +400,15 @@ class CoursePackageCard extends StatelessWidget {
         ]),
         if (facts.isNotEmpty) Text(facts, style: AppType.meta(context)),
         // D-2920: where my request stands, on a line of its own (a badge never squeezes the title)
-        if (waiting || req == PackageRequestState.approved) ...[
+        if (waiting || req == PackageRequestState.approved || (paused && (mine || held))) ...[
           AppSpace.gapXs,
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: waiting
-                ? AppStatusBadge(key: ValueKey('course.package.pending.${p.id}'), label: 'pkr_waiting_badge'.tr, tone: AppTone.warning, icon: Icons.hourglass_top_rounded)
-                : AppStatusBadge(label: 'pkr_status_approved'.tr, tone: AppTone.success, icon: Icons.check_rounded),
+            child: paused
+                ? AppStatusBadge(key: ValueKey('course.package.paused.${p.id}'), label: 'pkb_paused'.tr, tone: AppTone.neutral, icon: Icons.pause_circle_outline_rounded)
+                : waiting
+                    ? AppStatusBadge(key: ValueKey('course.package.pending.${p.id}'), label: 'pkr_waiting_badge'.tr, tone: AppTone.warning, icon: Icons.hourglass_top_rounded)
+                    : AppStatusBadge(label: 'pkr_status_approved'.tr, tone: AppTone.success, icon: Icons.check_rounded),
           ),
         ],
         if (waiting || req == PackageRequestState.declined || req == PackageRequestState.ask) ...[
@@ -351,23 +439,24 @@ class CoursePackageCard extends StatelessWidget {
           final Widget? action = waiting
               ? AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: _t('عرض', 'View'), expand: stacked, onPressed: tap)
               : req == PackageRequestState.approved
-                  ? AppButton.primary(key: ValueKey('course.package.pay.${p.id}'), label: 'pkb_pay_now'.tr, expand: stacked, onPressed: tap)
+                  // an accepted request pays on a closed course too, never on a paused package
+                  ? AppButton.primary(key: ValueKey('course.package.pay.${p.id}'), label: 'pkb_pay_now'.tr, expand: stacked, onPressed: paused ? null : tap)
                   : mine || held
                       ? (mine || p.myEnrollment?.status == 'waitlisted'
                           ? AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: _t('عرض', 'View'), expand: stacked, onPressed: tap)
                           // a seat held for my payment: finish paying
-                          : AppButton.primary(key: ValueKey('course.package.hold.${p.id}'), label: 'pkb_continue_pay'.tr, expand: stacked, onPressed: tap))
+                          : AppButton.primary(key: ValueKey('course.package.hold.${p.id}'), label: 'pkb_continue_pay'.tr, expand: stacked, onPressed: paused ? null : tap))
                       : !closed && (req == PackageRequestState.ask || req == PackageRequestState.declined) && !full
                           ? AppButton.primary(
                               key: ValueKey('course.package.ask.${p.id}'),
-                              label: (req == PackageRequestState.declined ? 'pkr_ask_again' : 'pkr_ask').tr,
+                              label: (req == PackageRequestState.declined || again ? 'pkr_ask_again' : 'pkr_ask').tr,
                               expand: stacked,
                               onPressed: !canBook ? null : tap,
                             )
                           : !closed
                               ? AppButton.primary(
                                   key: ValueKey('course.package.book.${p.id}'),
-                                  label: full && p.overbook == 'waitlist' ? _t('قائمة الانتظار', 'Waiting list') : full ? _t('عرض', 'View') : _t('احجز', 'Book'),
+                                  label: waitlist ? _t('قائمة الانتظار', 'Waiting list') : full ? _t('عرض', 'View') : _t('احجز', 'Book'),
                                   expand: stacked,
                                   onPressed: !canBook ? null : tap,
                                 )

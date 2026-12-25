@@ -95,7 +95,6 @@ import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_request_sheet.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredPackagePage, loadDeferredShown;
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart' show BkCoursePackages;
-import 'package:flutter_education_app/features/teachers/teachers_models.dart' show packagePriceLabel;
 import 'package:flutter_education_app/features/courses/entry_exam/entry_exam.dart';
 import 'package:flutter_education_app/features/courses/entry_exam/entry_exam_card.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
@@ -294,7 +293,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       }
       if (widget.openCheckout && mounted && _provider.block == null && !c.isEnrolled && c.id == widget.course.id) {
         final bk = bkTargetOf(c);
-        if (bk != null && !bookingOff() && await BkFlowController.hasDraft(bk.$1, bk.$2)) {
+        // D-2932: a course sold by package never resumes the platform's subject booking: its packages open instead
+        if (bk != null && !c.sellsByPackage && !bookingOff() && await BkFlowController.hasDraft(bk.$1, bk.$2)) {
           if (!mounted) return;
           await openBookFlow(context,
               subjectId: bk.$1, gradeId: bk.$2, subjectTitle: (AppConfig.lang == 'ar' ? c.titleAr : c.titleEn), courseId: c.id, resume: true);
@@ -1131,7 +1131,8 @@ class _CoursePageState extends State<_CoursePage> {
       bookNote: AppConfig.disableList.contains('course.notebook') ? null : 'bk_book_note'.tr,
       steps: steps,
       price: byPackage
-          ? (cheapest == null ? null : 'pkb_from'.tr.replaceAll('{price}', packagePriceLabel(cheapest.finalPrice, cheapest.currency)))
+          // «من ٣٠٠ ر.س», «مجاني · ومن ٣٠٠ ر.س», «مجاني» (never «من مجاني»)
+          ? (cheapest == null ? null : _packages?.headerPrice)
           : bookable
               ? bkMoney(from, _bkOptions?.currency)
               : null,

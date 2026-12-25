@@ -115,7 +115,13 @@ class GuestGuard {
   /// Leaves guest mode and opens the real login screen.
   static void goToLogin() => _leaveTo(const LoginScreen(), '/login');
 
-  static void goToRegister() => _leaveTo(const RegisterScreen(), '/register');
+  /// A guest who was booking a teacher's package registers as a student (D-2958): the package is booked by a student
+  /// (a parent signs in to book for a child instead).
+  static void goToRegister() => _leaveTo(RegisterScreen(initialRole: registerRoleFor(_intent)), '/register');
+
+  /// The role the registration opens with for [intent]: 'student' while a package booking is pending, else none.
+  static String? registerRoleFor(PendingIntent? intent) =>
+      intent?.kind == PendingIntentKind.bookCourse && intent?.packageId != null ? 'student' : null;
 
   static void _leaveTo(Widget page, String name) {
     final intent = _intent;
