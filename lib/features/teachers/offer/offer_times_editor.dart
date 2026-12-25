@@ -1,11 +1,14 @@
 // lib/features/teachers/offer/offer_times_editor.dart — the times of a one-to-one package (D-2936, D-2953).
 //
-//   PackageTimeModeQuestion  «أنا أحدد الأوقات المتاحة» (slots) · «بالاتفاق مع الطالب» (agreed) + «عدد الحصص في
-//                            الأسبوع» (1..7)
+//   PackageTimeModeQuestion  one radio list «من يحدد المواعيد؟» (D-3107): «أنا أحدد المواعيد» (fixed, D-3101: the
+//                            student sees them and picks nothing) · «الطالب يختار من أوقاتي المتاحة» (slots, the
+//                            default) · «الطالب يقترح أوقاته وأنا أأكّد» (agreed); + «عدد الحصص في الأسبوع» (1..7)
+//                            for slots and agreed only (fixed: the number is the times' count)
 //   PackageSlotsEditor       the teacher's weekly times: per weekday a wrap of time chips and «أضف وقت» (the time
 //                            picker, 5-minute steps); a chip is removed with its ×, a booked one shows a lock and
 //                            stays; one line «أضفت N من الأوقات، وكل طالب يختار M منها» and the problem when fewer
-//                            than the weekly number. Plain values: [onChanged] gets the new list.
+//                            than the weekly number. [fixed]: the imposed times instead (1..7, one line «الطالب
+//                            يحضر N في الأسبوع بهالمواعيد»). Plain values: [onChanged] gets the new list.
 library;
 
 import 'package:flutter/material.dart';
@@ -43,7 +46,8 @@ Future<String?> pickPackageTime(BuildContext context, int day) async {
   return t == null ? null : packageRoundedClock(t.hour, t.minute);
 }
 
-/// Slots or by agreement, and the weekly number. [locked]: drawn faded, nothing changes.
+/// Who sets the times of a one-to-one package (fixed | slots | agreed), and the weekly number (not for fixed).
+/// [locked]: drawn faded, nothing changes.
 class PackageTimeModeQuestion extends StatelessWidget {
   const PackageTimeModeQuestion({
     super.key,
@@ -56,7 +60,7 @@ class PackageTimeModeQuestion extends StatelessWidget {
     this.weeklyError,
   });
 
-  /// slots | agreed
+  /// fixed | slots | agreed
   final String mode;
   final int weekly;
   final ValueChanged<String> onMode;
@@ -67,28 +71,35 @@ class PackageTimeModeQuestion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    Widget option(String k, String title, String hint, IconData icon) => TeaOption(
-          key: ValueKey('package.time_mode.$k'),
-          icon: icon,
-          title: title,
-          hint: hint,
-          selected: mode == k,
-          onTap: locked ? () {} : () => onMode(k),
+    Widget option(String k, String title, String hint, IconData icon) => Semantics(
+          inMutuallyExclusiveGroup: true,
+          checked: mode == k,
+          child: TeaOption(
+            key: ValueKey('package.time_mode.$k'),
+            icon: icon,
+            title: title,
+            hint: hint,
+            inline: true,
+            selected: mode == k,
+            onTap: locked ? () {} : () => onMode(k),
+          ),
         );
     return TeaLabeled(
-      'pko_times_q'.tr,
+      'w27t_times_q'.tr,
       Opacity(
         opacity: locked ? kPackageLockedOpacity : 1,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          TeaGrid(min: 200, children: [
-            option('slots', 'pko_time_slots'.tr, 'pko_time_slots_sub'.tr, Icons.event_available_outlined),
-            option('agreed', 'pko_time_agreed'.tr, 'pko_time_agreed_sub'.tr, Icons.handshake_outlined),
-          ]),
+          option('fixed', 'w27t_tm_fixed'.tr, 'w27t_tm_fixed_sub'.tr, Icons.event_note_outlined),
+          const SizedBox(height: AppSpace.xs),
+          option('slots', 'w27t_tm_slots'.tr, 'w27t_tm_slots_sub'.tr, Icons.event_available_outlined),
+          const SizedBox(height: AppSpace.xs),
+          option('agreed', 'w27t_tm_agreed'.tr, 'w27t_tm_agreed_sub'.tr, Icons.handshake_outlined),
           if (error != null)
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.xxs),
               child: Text(error!, key: const ValueKey('package.error.time_mode'), style: AppType.meta(context).copyWith(color: c.danger)),
             ),
+          if (mode != 'fixed') ...[
           const SizedBox(height: AppSpace.sm),
           IgnorePointer(
             ignoring: locked,
@@ -103,18 +114,21 @@ class PackageTimeModeQuestion extends StatelessWidget {
               onChanged: locked ? null : (v) => onWeekly(v ?? weekly),
             ),
           ),
+          ],
         ]),
       ),
     );
   }
 }
 
-/// The teacher's weekly times. [weekly] = how many each student picks.
+/// The teacher's weekly times. [weekly] = how many each student picks. [fixed] (D-3101): the times the teacher
+/// imposes on the one student, 1..7 of them (the weekly number is their count).
 class PackageSlotsEditor extends StatefulWidget {
-  const PackageSlotsEditor({super.key, required this.slots, required this.weekly, required this.onChanged, this.error, this.pickTime, this.confirmRemove});
+  const PackageSlotsEditor({super.key, required this.slots, required this.weekly, required this.onChanged, this.error, this.pickTime, this.confirmRemove, this.fixed = false});
 
   final List<PackageTime> slots;
   final int weekly;
+  final bool fixed;
   final ValueChanged<List<PackageTime>> onChanged;
   final String? error;
   final PackageTimePicker? pickTime;
@@ -132,8 +146,8 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
 
   Future<void> _add(int day) async {
     if (_picking) return;
-    if (widget.slots.length >= kPackageMaxSlots) {
-      showAppNotice('pko_slots_max'.tr, error: true);
+    if (widget.slots.length >= (widget.fixed ? kPackageMaxWeekly : kPackageMaxSlots)) {
+      showAppNotice((widget.fixed ? 'w27t_err_fixed_max' : 'pko_slots_max').tr, error: true);
       return;
     }
     setState(() => _picking = true);
@@ -212,10 +226,12 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final n = widget.slots.length, m = widget.weekly;
-    final few = n < m;
-    final line = n == 0
-        ? 'pko_slots_none'.tr
-        : 'pko_slots_count'.tr.replaceAll('{n}', appNumber(n)).replaceAll('{m}', appNumber(m));
+    final few = !widget.fixed && n < m;
+    final line = widget.fixed
+        ? (n == 0 ? 'w27t_fixed_none_line'.tr : 'w27t_fixed_line'.tr.replaceAll('{weekly}', packageWeeklyText(n)))
+        : n == 0
+            ? 'pko_slots_none'.tr
+            : 'pko_slots_count'.tr.replaceAll('{n}', appNumber(n)).replaceAll('{m}', appNumber(m));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       for (var day = 0; day < 7; day++) ...[
         if (day > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),

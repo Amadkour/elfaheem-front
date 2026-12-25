@@ -231,6 +231,7 @@ class PkdPackage {
     this.counts = const PkdCounts(),
     this.lastRequestAt,
     this.pausedByAdmin = false,
+    this.hasSchedule,
   });
 
   factory PkdPackage.fromJson(Map<String, dynamic> j) {
@@ -259,6 +260,8 @@ class PkdPackage {
       pausedByAdmin: j['paused_by_admin'] == true ||
           const {'paused_admin', 'admin_paused'}.contains(_str(j['state'])) ||
           (_str(j['status']) == 'paused' && (j['paused_by'] == 'admin' || j['paused_by'] is num)),
+      // D-3102: the row says whether a group has its weekly schedule (`has_schedule`, or the `schedule` itself)
+      hasSchedule: j['has_schedule'] is bool ? j['has_schedule'] as bool : (j.containsKey('schedule') ? j['schedule'] is Map : null),
     );
   }
 
@@ -274,6 +277,12 @@ class PkdPackage {
 
   /// The super admin paused it (post-moderation, D-2930): not the teacher's own switch, and he cannot reopen it.
   final bool pausedByAdmin;
+
+  /// A group's weekly schedule is set (D-3102); null = the server did not say.
+  final bool? hasSchedule;
+
+  /// A group students can see with no weekly schedule yet (D-3102): the desk nudges «حدّد مواعيد المجموعة».
+  bool get needsSchedule => groupType == 'group' && hasSchedule == false && state != 'draft';
 
   /// A slots package with fewer free times than one student needs takes nobody more (D-2937).
   bool get slotsShort => timeMode == 'slots' && slotsFree != null && slotsFree! < (weeklySessions ?? 1);
@@ -312,6 +321,7 @@ class PkdPackage {
         counts: counts,
         lastRequestAt: lastRequestAt,
         pausedByAdmin: pausedByAdmin,
+        hasSchedule: hasSchedule,
       );
 }
 

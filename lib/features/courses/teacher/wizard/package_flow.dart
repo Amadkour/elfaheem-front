@@ -12,7 +12,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
-import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart' show packageOfferChips;
+import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart' show packageOfferChips, packageTimesLine;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:provider/provider.dart';
 
@@ -76,7 +76,8 @@ class CfTeachingTypeFields extends StatelessWidget {
   }
 }
 
-/// A small row for a package (the wizard and the review): title, how it is taught, price, seats, state.
+/// A small row for a package (the wizard and the review): title, how it is taught, price, seats, state, and who sets
+/// its times in one line (D-3100: the times are the package's, never the course's).
 class PackageMiniRow extends StatelessWidget {
   const PackageMiniRow({super.key, required this.package, this.onEdit});
 
@@ -103,9 +104,10 @@ class PackageMiniRow extends StatelessWidget {
       packagePriceLabel(package.finalPrice, package.currency),
       if (seats != null) _t('$seats مقعداً', '$seats seats'),
     ].join(' · ');
+    final times = packageTimesLine(package.offer, schedule: package.schedule, sessionsCount: package.sessionsCount);
     return Semantics(
       button: onEdit != null,
-      label: '${package.title}. $sub. $label',
+      label: [package.title, sub, if (times.isNotEmpty) times, label].join('. '),
       excludeSemantics: true,
       child: Material(
         color: c.cardBg,
@@ -122,6 +124,8 @@ class PackageMiniRow extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Text(package.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
                     Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                    if (times.isNotEmpty)
+                      Text(times, key: ValueKey('wizard.package.${package.id}.times'), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textDark)),
                   ]),
                 ),
                 const SizedBox(width: AppSpace.sm),

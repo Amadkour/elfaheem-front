@@ -9,6 +9,7 @@
 //                  state (the admins' pause apart from the teacher's own), the open switch and Edit (the package
 //                  form); tapping it opens that package's students
 //   one primary    «باقة جديدة» (the same form, this course fixed)
+//   a calm nudge   under a published group with no weekly schedule (D-3102): «حدّد مواعيد المجموعة» opens its form
 //
 // Draws nothing for anyone but the course's teacher / an admin (the server answers 404), nor for a course that
 // neither sells by package nor has packages. Follows `package_request_updated` of the course (EventOrPoll).
@@ -462,6 +463,10 @@ class PkdPackageCard extends StatelessWidget {
             if (p.counts.waitlisted > 0)
               Text(pkdWaitlistedText(p.counts.waitlisted), key: ValueKey('pkd.package.${p.id}.waitlisted'), style: AppType.meta(context)),
             if (p.timeMode == 'slots' && p.slotsFree != null) Text(pkdSlotsFreeText(p.slotsFree!), style: AppType.meta(context)),
+            if (p.needsSchedule) ...[
+              const SizedBox(height: AppSpace.xs),
+              PkdScheduleNudge(key: ValueKey('pkd.package.${p.id}.schedule_nudge'), onTap: busy ? null : onEdit),
+            ],
             const SizedBox(height: AppSpace.xs),
             Row(children: [
               AppSwitch(
@@ -513,6 +518,51 @@ class _PkdSeatsBar extends StatelessWidget {
             ),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+/// Under a published group with no weekly schedule (D-3102): its students read «المواعيد يعلنها المعلم» until the
+/// teacher sets it; one calm row that opens the package form.
+class PkdScheduleNudge extends StatelessWidget {
+  const PkdScheduleNudge({super.key, this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(AppRadius.tile);
+    return Semantics(
+      button: true,
+      label: '${'w27t_desk_nudge'.tr}. ${'w27t_desk_nudge_sub'.tr}',
+      excludeSemantics: true,
+      child: Material(
+        color: c.kit.well,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppTouch.min),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+              child: Row(children: [
+                Icon(Icons.event_note_outlined, size: AppIconSize.md, color: c.primary),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text('w27t_desk_nudge'.tr, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
+                    Text('w27t_desk_nudge_sub'.tr, style: AppType.meta(context)),
+                  ]),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textMedium),
+              ]),
+            ),
+          ),
+        ),
       ),
     );
   }

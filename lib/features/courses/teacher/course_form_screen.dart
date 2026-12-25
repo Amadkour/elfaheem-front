@@ -142,8 +142,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       _draft.quranOffered = widget.programKind == 'quran' || p.programKind == 'quran';
       _draft.address.text = p.address;
       _draft.address.addListener(() => p.setAddress(_draft.address.text));
-      // the weekly times open on the review of a remote or mixed course (their recurring meetings are offered there)
-      if (p.deliveryMode != 'in_person') _draft.openMore.add(WizardMore.schedule);
+      // D-3100: the course no longer asks for weekly times (they belong to its packages), so nothing opens them here
       _fadeCtrl.forward();
       if (pk && _isEdit) unawaited(_loadPackages());
     });

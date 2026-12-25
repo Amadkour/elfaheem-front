@@ -127,7 +127,7 @@ void main() {
     test('seat requests off: the switch is hidden; agreed times still force approve', () {
       AppConfig.disableList = [kSeatRequestsFeature];
       expect(centre().approvalShown, isFalse);
-      final ind = PackageDraft(courseId: 1, mode: 'live', groupType: 'individual', title: 'x');
+      final ind = PackageDraft(courseId: 1, mode: 'live', groupType: 'individual', timeMode: 'agreed', title: 'x');
       expect(ind.approvalShown, isTrue);
       expect(ind.toLinkedJson()['approval'], 'approve');
     });

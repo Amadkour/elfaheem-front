@@ -27,7 +27,10 @@ void main() {
     final d = PackageDraft()..courseId = 3..mode = 'recorded'..title = 'Tajweed in 8';
     expect(packageFormErrors(d), isEmpty);
     expect((d..mode = 'live').toLinkedJson()['max_students'], 10);
-    expect(packageFormErrors(d..mode = 'live'..seats = null).keys, ['max_students']);
+    // D-3102: an open group also needs its weekly schedule
+    expect(packageFormErrors(d..mode = 'live'..seats = null).keys, ['schedule', 'max_students']);
+    expect(packageFormErrors(d..open = false).keys, ['max_students']);
+    d.open = true;
     expect((d..mode = 'recorded').toLinkedJson().containsKey('max_students'), isFalse);
     expect(d.toLinkedJson().containsKey('subject'), isFalse);
   });

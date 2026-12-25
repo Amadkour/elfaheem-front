@@ -46,7 +46,8 @@ void main() {
 
     test('agreed times are always sent approve, even with seat requests off', () {
       AppConfig.disableList = [kSeatRequestsFeature];
-      final d = draft(mode: 'live', groupType: 'individual');
+      // D-3101: a new individual package starts on slots; the student proposing his times is chosen
+      final d = draft(mode: 'live', groupType: 'individual')..timeMode = 'agreed';
       expect(d.effectiveTimeMode, 'agreed');
       expect(d.toLinkedJson()['approval'], 'approve');
     });

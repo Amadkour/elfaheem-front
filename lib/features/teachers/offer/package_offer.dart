@@ -20,8 +20,9 @@ const List<String> kPackageGroupTypes = ['individual', 'group'];
 /// center = the teacher's centre; home = the student's home (individual only); agreed = no place fixed.
 const List<String> kPackageOfferPlaces = ['center', 'home', 'agreed'];
 
-/// fixed = the group's weekly schedule; slots = the teacher lists his times, the student picks; agreed = the student
-/// proposes his own times and the teacher confirms.
+/// fixed = the teacher sets the times: a group's weekly schedule, or (individual, D-3101) the weekly times he imposes
+/// in `time_slots` (the student sees them and picks nothing); slots = the teacher lists his free times, the student
+/// picks; agreed = the student proposes his own times and the teacher confirms.
 const List<String> kPackageTimeModes = ['fixed', 'slots', 'agreed'];
 
 /// What a booking asks (`offer.contact`): nothing, the name and phone, or those and the home address.
@@ -205,7 +206,8 @@ class PackageOffer {
   /// The area's name in the app's language.
   String? get areaName => AppConfig.lang == 'ar' ? (areaNameAr ?? areaNameEn) : (areaNameEn ?? areaNameAr);
 
-  /// fixed | slots | agreed | null (recorded).
+  /// fixed | slots | agreed | null (recorded). An individual `fixed` package (D-3101) carries its imposed weekly
+  /// times in [timeSlots], as `slots` does its free ones.
   final String? timeMode;
   final int? weeklySessions;
   final List<PackageTime> timeSlots;
@@ -238,7 +240,8 @@ class PackageOffer {
   bool get isIndividual => groupType == 'individual';
   bool get isGroup => groupType == 'group';
 
-  /// The student chooses (slots) or proposes (agreed) his own weekly times when he books.
+  /// The student chooses (slots) or proposes (agreed) his own weekly times when he books; never for a group or an
+  /// individual `fixed` package (the teacher set them, D-3101).
   bool get studentPicksTimes => isIndividual && (timeMode == 'slots' || timeMode == 'agreed');
 
   /// Booking sends a request the teacher accepts before payment.

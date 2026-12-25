@@ -7,7 +7,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName;
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packageScheduleText;
 
 /// individual → «انفرادي», group → «جماعي»; null (recorded) → ''.
 String packageTypeLabel(String? groupType) => switch (groupType) {
@@ -78,3 +80,23 @@ List<String> packageOfferChips(PackageOffer o, {bool forStudent = false}) => [
       packagePlaceLabelV2(o.place, forStudent: forStudent),
       if (o.isIndividual) packageTimeModeLabel(o.timeMode, forTeacher: !forStudent),
     ].where((x) => x.isNotEmpty).toList();
+
+/// The weekly times listed one after another: "Sunday 5:00 PM, Tuesday 5:00 PM".
+String packageTimesListText(List<PackageTime> times) => times.map(packageTimeText).join(AppConfig.lang == 'ar' ? '، ' : ', ');
+
+/// The teacher's one line for «who sets the times» (D-3101, D-3107), the same on every teacher screen:
+///   group                the schedule in words, or «ما حددت مواعيد المجموعة» while it has none;
+///   individual fixed     the imposed times ("Sunday 5:00 PM, Tuesday 5:00 PM");
+///   individual slots     "The student picks 2 of your times";
+///   individual agreed    "By agreement".
+/// [schedule] / [sessionsCount]: the group's recurrence and its sessions (the package's own). '' for recorded.
+String packageTimesLine(PackageOffer o, {Map<String, dynamic>? schedule, int sessionsCount = 0}) {
+  if (o.groupType == null) return '';
+  if (o.isGroup) return packageScheduleText(schedule, sessionsCount) ?? 'w27t_line_group_none'.tr;
+  return switch (o.timeMode) {
+    'fixed' => o.timeSlots.isEmpty ? 'w27t_line_fixed_none'.tr : packageTimesListText(o.timeSlots),
+    'slots' => 'w27t_line_slots'.tr.replaceAll('{n}', appNumber(o.weeklySessions ?? 1)),
+    'agreed' => 'w27t_line_agreed'.tr,
+    _ => '',
+  };
+}

@@ -40,6 +40,9 @@ Map<String, dynamic> _linked({String mode = 'in_person', String? place = 'center
       'offer': ?offer,
     };
 
+/// A group's weekly schedule (D-3102: an open group needs one).
+const Map<String, dynamic> _weekly = {'freq': 'weekly', 'interval': 1, 'weekdays': [0, 2], 'start_date': '2027-01-03', 'start_time': '17:00', 'end_time': '18:00'};
+
 PackageDraft _draft({required String mode, String? groupType, String? place, String? timeMode, int? weekly, List<PackageTime>? slots}) {
   final d = PackageDraft()
     ..courseId = 5
@@ -53,6 +56,7 @@ PackageDraft _draft({required String mode, String? groupType, String? place, Str
     ..weeklySessions = weekly;
   if (slots != null) d.timeSlots.addAll(slots);
   if (place == 'center') d.location = 'حي النخيل، شارع الأمير سلطان';
+  if (d.kind == 'group') d.schedule = Map<String, dynamic>.from(_weekly);
   // the form's place change re-reads the untouched seats (home = 1)
   d.seats = PackageSeatRule.defaultSeats(mode, d.place, groupType: d.kind);
   return d;
@@ -192,8 +196,8 @@ void main() {
         'approval': 'approve', 'location': null, 'arrange_with_student': false, 'save_center_address': false,
       });
       expect(d.toLinkedJson()['max_students'], 1);
-      // a group never meets at the student's home
-      expect(packageFormErrors(d..groupType = 'group').keys, ['place']);
+      // a group never meets at the student's home (and, open, needs its schedule: D-3102)
+      expect(packageFormErrors(d..groupType = 'group').keys, ['place', 'schedule']);
     });
 
     test('one-to-one live with the teacher\'s times', () {
@@ -229,7 +233,7 @@ void main() {
 
     test('the centre needs its address; one-to-one needs 1..7 a week', () {
       expect(packageFormErrors(_draft(mode: 'in_person', groupType: 'group', place: 'center')..location = '').keys, ['location']);
-      expect(packageFormErrors(_draft(mode: 'live', groupType: 'individual', weekly: 9)).keys, ['weekly_sessions']);
+      expect(packageFormErrors(_draft(mode: 'live', groupType: 'individual', timeMode: 'agreed', weekly: 9)).keys, ['weekly_sessions']);
     });
   });
 

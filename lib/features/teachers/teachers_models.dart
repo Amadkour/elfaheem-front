@@ -1893,15 +1893,25 @@ class PackageDraft {
   String? get kind => mode == null || mode == 'recorded' ? null : (groupType ?? (place == 'home' ? 'individual' : 'group'));
   bool get isIndividual => kind == 'individual';
 
-  /// The time mode that is sent: a group's fixed schedule, an individual's slots or agreed (agreed by default).
+  /// The time mode that is sent: a group's fixed schedule; an individual's «who sets the times» (D-3101, D-3107):
+  /// fixed (the teacher imposes them), agreed (the student proposes), else slots (the student picks from the
+  /// teacher's free times, the default of a new package).
   String? get effectiveTimeMode => switch (kind) {
         null => null,
         'group' => 'fixed',
-        _ => timeMode == 'slots' ? 'slots' : 'agreed',
+        _ => timeMode == 'fixed' || timeMode == 'agreed' ? timeMode : 'slots',
       };
 
-  /// The weekly number of an individual package (2 until the teacher picks).
-  int? get effectiveWeekly => isIndividual ? (weeklySessions ?? kPackageDefaultWeekly) : null;
+  /// An individual package whose times the teacher imposes (D-3101): one student in them, the weekly number is their
+  /// count.
+  bool get isIndividualFixed => isIndividual && effectiveTimeMode == 'fixed';
+
+  /// The weekly number of an individual package (2 until the teacher picks; the imposed times' count when fixed).
+  int? get effectiveWeekly {
+    if (!isIndividual) return null;
+    if (isIndividualFixed) return timeSlots.isEmpty ? 1 : (timeSlots.length > kPackageMaxWeekly ? kPackageMaxWeekly : timeSlots.length);
+    return weeklySessions ?? kPackageDefaultWeekly;
+  }
 
   /// The teacher must approve whatever the switch says: the student proposes the times (D-2936).
   bool get approvalForced => effectiveTimeMode == 'agreed';
@@ -1985,7 +1995,9 @@ class PackageDraft {
     j['group_type'] = kind;
     j['time_mode'] = tm;
     j['weekly_sessions'] = effectiveWeekly;
-    j['time_slots'] = tm == 'slots' ? [for (final s in sortPackageTimes(timeSlots)) s.toJson()] : <Map<String, dynamic>>[];
+    // the student's free choices (slots) or the teacher's imposed times (individual fixed, D-3101); a group sends none
+    final listsTimes = tm == 'slots' || isIndividualFixed;
+    j['time_slots'] = listsTimes ? [for (final s in sortPackageTimes(timeSlots)) s.toJson()] : <Map<String, dynamic>>[];
     // D-2938: an edit sends the stored approval untouched (or leaves it out) until the teacher moves the switch
     if (kind == null) {
       j['approval'] = 'auto';
@@ -2005,7 +2017,10 @@ class PackageDraft {
       j['overbook'] = 'none';
       j['overbook_limit'] = null;
     }
-    if (PackageSeatRule.usesSeats(mode)) {
+    if (isIndividualFixed) {
+      // D-3101: one student in the imposed times; another student at other times is another package
+      j['max_students'] = 1;
+    } else if (PackageSeatRule.usesSeats(mode)) {
       j['max_students'] = seats ?? maxStudents;
     } else {
       j.remove('max_students');

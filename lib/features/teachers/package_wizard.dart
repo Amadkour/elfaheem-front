@@ -412,6 +412,8 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
           'bad_value' when field != null => {packageErrorBlock(field): text},
           'package_locked' => {for (final f in lockedFields) packageErrorBlock(f): 'pko_locked_field'.tr},
           'slot_in_use' => {'time_slots': 'pko_slot_in_use'.tr},
+          // D-3102: a group opened without its weekly schedule
+          'schedule_required' => {'schedule': 'w27t_err_schedule'.tr},
           'feature_disabled' when homeOff => {'place': text},
           _ => const {},
         };
@@ -852,21 +854,30 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     });
   }
 
-  /// A group's fixed weekly schedule (the recurrence slot), or one-to-one's slots / agreement and weekly number.
+  /// A group published before D-3102 with no schedule may get its schedule set once, students or not.
+  bool get _scheduleFirstSet => widget.package != null && RecurrenceRule.fromJson(widget.package!.schedule) == null;
+
+  /// A group's fixed weekly schedule (the recurrence slot): the teacher sets it, the students see it and pick nothing
+  /// (D-3102, D-3107). One-to-one: who sets the times (fixed | slots | agreed), the times and the weekly number.
   Widget _timesQuestion(BuildContext context) {
     final c = context.colors;
     if (_d.kind == 'group') {
       final slot = widget.recurrenceSlot ?? _pickerSlot;
+      final schedLocked = _isLocked('schedule') && !_scheduleFirstSet;
       return TeaLabeled(
         'pko_times_group'.tr,
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('pko_times_group_sub'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
+          Text('w27t_group_sub'.tr, key: const ValueKey('package.times.group_sub'), style: AppType.meta(context).copyWith(color: c.textMedium)),
           const SizedBox(height: AppSpace.xs),
           Opacity(
-            opacity: _isLocked('schedule') ? kPackageLockedOpacity : 1,
-            child: IgnorePointer(ignoring: _isLocked('schedule'), child: slot(context, _d.schedule, (r) => _set(() => _d.schedule = r))),
+            opacity: schedLocked ? kPackageLockedOpacity : 1,
+            child: IgnorePointer(ignoring: schedLocked, child: slot(context, _d.schedule, (r) => _set(() => _d.schedule = r))),
           ),
-          if (_isLocked('schedule')) ...[
+          if (_isLocked('schedule') && _scheduleFirstSet) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text('w27t_first_set_note'.tr, key: const ValueKey('package.times.first_set'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+          ],
+          if (schedLocked) ...[
             const SizedBox(height: AppSpace.xs),
             Text(t('انضم طلاب لهذي الباقة: الجدول وتاريخ البدء ما يتغيران.', 'Students have joined: the schedule and the start date no longer change.'),
                 style: AppType.meta(context).copyWith(color: c.textMedium)),
@@ -875,8 +886,9 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         ]),
       );
     }
-    final mode = _d.effectiveTimeMode ?? 'agreed';
+    final mode = _d.effectiveTimeMode ?? 'slots';
     final weekly = _d.effectiveWeekly ?? PackageDraft.kPackageDefaultWeekly;
+    final fixed = mode == 'fixed';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       PackageTimeModeQuestion(
         key: const ValueKey('package.times'),
@@ -888,12 +900,13 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         onMode: (m) => _set(() => _d.timeMode = m),
         onWeekly: (n) => _set(() => _d.weeklySessions = n),
       ),
-      if (mode == 'slots') ...[
+      if (mode == 'slots' || fixed) ...[
         const SizedBox(height: AppSpace.sm),
         PackageSlotsEditor(
-          key: const ValueKey('package.slots'),
+          key: ValueKey(fixed ? 'package.slots.fixed' : 'package.slots'),
           slots: _d.timeSlots,
           weekly: weekly,
+          fixed: fixed,
           error: _all['time_slots'],
           pickTime: widget.pickTime,
           confirmRemove: (t) => appConfirm(context, message: 'pko_slot_requested_confirm'.tr.replaceAll('{t}', packageTimeText(t)), danger: true, confirmLabel: 'pko_remove_time'.tr),
@@ -1018,7 +1031,14 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       ]),
       if (_d.mode != null) ...[
         _gap(),
-        if (seatsUsed)
+        // D-3101: imposed times hold one student; another student at other times is another package
+        if (_d.isIndividualFixed)
+          Row(key: const ValueKey('package.seats.fixed'), children: [
+            ExcludeSemantics(child: Icon(Icons.person_outline_rounded, size: AppIconSize.md, color: context.colors.textMedium)),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: Text('w27t_fixed_one'.tr, style: AppType.label(context).copyWith(color: context.colors.textDark))),
+          ])
+        else if (seatsUsed)
           AppNumberField(
             key: ValueKey('package.seats.${_d.mode}.${_d.place}.${_d.kind}'),
             initialValue: _d.seats,

@@ -20,8 +20,8 @@ import 'package:flutter_education_app/features/courses/seats/seat_plan_section.d
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show seatRequestsOff;
 import 'package:flutter_education_app/core/plural.dart' show countText;
 
-/// The four things a course needs to be published. Privacy, the weekly times and the extras are not steps: they are the
-/// review's folded "More options" ([WizardMore]), so no field of the old seven steps is gone.
+/// The four things a course needs to be published. Privacy, the weekly times (a legacy course only, D-3100) and the
+/// extras are not steps: they are the review's folded "More options" ([WizardMore]).
 enum CourseWizardStep {
   basics(Icons.notes_rounded, 'th_wz_s_basics'),
   audience(Icons.school_outlined, 't1_wz_s_audience'),
@@ -134,13 +134,20 @@ CourseWizardStep? wizardFirstIssue(CourseFormDraft d, CourseFormProvider p) {
   return null;
 }
 
-/// The five things the review counts: title, price, audience, privacy, weekly times.
+/// D-3100: times belong to the package, never to the course. The weekly-times card (and its auto meetings) is kept
+/// only for a legacy course: one being edited, not sold by package, that already has saved times, so its data is
+/// neither lost nor hidden. A new course never asks for them.
+bool wizardKeepsSchedule(CourseFormDraft d, CourseFormProvider p) =>
+    d.isEdit && !p.soldByPackage && !CourseWizardStep.packagesFlow && (p.form.schedules.isNotEmpty || p.pendingSchedules.isNotEmpty);
+
+/// The things the review counts: title, price, audience, privacy (indices 0..3), and the weekly times of a legacy
+/// course ([wizardKeepsSchedule]) last.
 List<bool> wizardReadiness(CourseFormDraft d, CourseFormProvider p) => [
       d.hasBasics,
       (double.tryParse(d.price.text) ?? 0) > 0,
       p.targets.isNotEmpty && wizardStepIssue(CourseWizardStep.audience, d, p) == null,
       wizardMoreIssue(WizardMore.privacy, d) == null,
-      p.form.schedules.isNotEmpty || p.pendingSchedules.isNotEmpty,
+      if (wizardKeepsSchedule(d, p)) p.form.schedules.isNotEmpty || p.pendingSchedules.isNotEmpty,
     ];
 
 String _num(double? v) => v == null ? '' : appNumber(v, decimals: 2);
@@ -316,11 +323,12 @@ String wizardSubjectKey(CourseFormDraft d, CourseFormProvider p) =>
   return ((v * (100 - dp) / 100 * 100).roundToDouble() / 100, v);
 }
 
-/// "Get your course ready": the cover, the description, the weekly times, the first class, published.
+/// "Get your course ready": the cover, the description, the weekly times (a legacy course only, D-3100), the first
+/// class, published.
 List<(String, bool)> wizardReadyItems(CourseFormDraft d, CourseFormProvider p) => [
       ('t1_wz_rd_cover'.tr, d.logoBytes != null || (d.coverUrl ?? '').isNotEmpty),
       ('t1_wz_rd_desc'.tr, d.descAr.text.trim().isNotEmpty || d.descEn.text.trim().isNotEmpty),
-      ('t1_wz_rd_weekly'.tr, p.form.schedules.isNotEmpty || p.pendingSchedules.isNotEmpty),
+      if (wizardKeepsSchedule(d, p)) ('t1_wz_rd_weekly'.tr, p.form.schedules.isNotEmpty || p.pendingSchedules.isNotEmpty),
       ('t1_wz_rd_first'.tr, (d.course?.sessionsCount ?? 0) > 0),
       ('t1_wz_rd_publish'.tr, d.isEdit && d.isPublished),
     ];

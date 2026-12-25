@@ -530,7 +530,7 @@ class WizardStepBody extends StatelessWidget {
     final f = flow!;
     final more = <(WizardMore, List<Widget>)>[
       (WizardMore.privacy, _privacy(context)),
-      (WizardMore.schedule, _schedule(context, p)),
+      // D-3100: a course sold by package never holds weekly times (each package has its own, shown above)
       (WizardMore.extras, _extras(context, p)),
     ].where((m) => m.$2.any((w) => !_hidden(w))).toList();
     final ar = AppConfig.lang == 'ar';
@@ -576,6 +576,11 @@ class WizardStepBody extends StatelessWidget {
           ok: hasOpen,
           onEdit: () => actions.goTo(CourseWizardStep.pricing),
         ),
+        // D-3100: the times belong to each package; the review lists them, one row per package
+        for (final pk in f.packages) ...[
+          const SizedBox(height: AppSpace.xs),
+          PackageMiniRow(key: ValueKey('wizard.review.package.${pk.id}'), package: pk, onEdit: f.onEdit == null ? null : () => f.onEdit!(pk)),
+        ],
         if (!hasOpen) ...[
           const SizedBox(height: AppSpace.sm),
           WzNote(
@@ -630,7 +635,8 @@ class WizardStepBody extends StatelessWidget {
     // the folded cards, each with the sections it holds (a card whose every section is switched off is left out)
     final more = <(WizardMore, List<Widget>)>[
       (WizardMore.privacy, _privacy(context)),
-      (WizardMore.schedule, _schedule(context, p)),
+      // D-3100: the weekly times stay only on a legacy course that already has them
+      if (wizardKeepsSchedule(draft, p)) (WizardMore.schedule, _schedule(context, p)),
       (WizardMore.extras, _extras(context, p)),
     ].where((m) => m.$2.any((w) => !_hidden(w))).toList();
     return [

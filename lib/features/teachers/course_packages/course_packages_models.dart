@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule;
 import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 
@@ -256,14 +257,23 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
     e['place'] = 'pko_home_individual'.tr;
   }
   if (d.mode == 'in_person' && d.place == 'center' && d.location.trim().isEmpty) e['location'] = 'pko_address_required'.tr;
-  // D-2936: one-to-one times — 1..7 a week, and at least that many listed times when the student picks from them
-  if (d.isIndividual) {
+  // D-3101: the teacher imposes the times of a one-to-one package: 1..7 of them, the weekly number is their count
+  if (d.isIndividualFixed) {
+    if (d.timeSlots.isEmpty) e['time_slots'] = 'w27t_err_fixed_none'.tr;
+    if (d.timeSlots.length > kPackageMaxWeekly) e['time_slots'] = 'w27t_err_fixed_max'.tr;
+  } else if (d.isIndividual) {
+    // D-2936: one-to-one times — 1..7 a week, and at least that many listed times when the student picks from them
     final w = d.effectiveWeekly ?? 0;
     if (w < 1 || w > kPackageMaxWeekly) e['weekly_sessions'] = 'pko_weekly_range'.tr;
     if (d.effectiveTimeMode == 'slots') {
       if (d.timeSlots.length < w) e['time_slots'] = 'pko_slots_few'.tr.replaceAll('{m}', '$w');
       if (d.timeSlots.length > kPackageMaxSlots) e['time_slots'] = 'pko_slots_max'.tr;
     }
+  }
+  // D-3102: a group opened to students needs its weekly schedule (a closed draft may wait). A package students
+  // already joined is left alone: its schedule is set once from the form when it has none, never required.
+  if (d.kind == 'group' && d.open && !locked && RecurrenceRule.fromJson(d.schedule) == null) {
+    e['schedule'] = 'w27t_err_schedule'.tr;
   }
   final title = d.title.trim();
   if (title.length < 3) e['title'] = t('اكتب اسم من 3 أحرف على الأقل', 'Write a name of at least 3 characters');
@@ -275,7 +285,10 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
   if (w != null && (w < kPackageMinWeeks || w > kPackageMaxWeeks)) e['duration_weeks'] = t('المدة من 1 إلى 104 أسابيع', 'The length is 1 to 104 weeks');
   if (d.price < 0) e['price'] = t('السعر ما يقل عن صفر', 'The price cannot be below zero');
   if (d.price > 1000000) e['price'] = t('السعر كبير جداً', 'The price is too high');
-  if (PackageSeatRule.error(d.mode, d.seats, booked: booked) case final s?) e['max_students'] = s;
+  // an individual package with imposed times holds one student (D-3101): no seats asked
+  if (!d.isIndividualFixed) {
+    if (PackageSeatRule.error(d.mode, d.seats, booked: booked) case final s?) e['max_students'] = s;
+  }
   if (d.discountPercent < 0 || d.discountPercent > 90) e['discount_percent'] = t('الخصم من 0 إلى 90٪', 'The discount runs from 0 to 90 %');
   if (d.overbook != 'none' && d.overbook != 'waitlist') e['overbook'] = t('اختر وش يصير عند الاكتمال', 'Choose what happens when full');
   if (!locked && d.startDate != null) {
