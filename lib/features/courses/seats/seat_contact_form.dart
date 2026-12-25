@@ -165,9 +165,14 @@ class SeatContactFields extends StatelessWidget {
     this.area2,
     this.showErrors = false,
     this.addressRequired = true,
+    this.addressFields = true,
   });
 
   final TextEditingController name, phone, address, landmark, notes;
+
+  /// False: only the name and the phone (and the notes) are drawn: no area picker, address or landmark (a package
+  /// that is not at the student's home, D-2955).
+  final bool addressFields;
 
   /// False: the address is optional (a remote or centre seat, D-2910).
   final bool addressRequired;
@@ -194,25 +199,27 @@ class SeatContactFields extends StatelessWidget {
       const SizedBox(height: AppSpace.md),
       AppPhoneField(key: const ValueKey('seat_contact.phone'), controller: phone, label: 'r2_seat_contact_phone'.tr, required: true),
       const SizedBox(height: AppSpace.md),
-      EduAreaPicker(key: const ValueKey('seat_contact.area'), loadAreas: loadAreas, level1: area1, level2: area2, onChanged: onArea),
-      const SizedBox(height: AppSpace.md),
-      AppField(
-          key: const ValueKey('seat_contact.address'),
-          controller: address,
-          label: 'r2_seat_contact_address'.tr,
-          hint: 'r2_seat_contact_address_hint'.tr,
-          required: addressRequired,
-          maxLines: 2,
-          maxLength: 300,
-          errorText: addressRequired ? need(address) : null),
-      const SizedBox(height: AppSpace.md),
-      AppField(
-          key: const ValueKey('seat_contact.landmark'),
-          controller: landmark,
-          label: 'r2_seat_contact_landmark'.tr,
-          hint: 'r2_seat_contact_landmark_hint'.tr,
-          maxLength: 200),
-      const SizedBox(height: AppSpace.md),
+      if (addressFields) ...[
+        EduAreaPicker(key: const ValueKey('seat_contact.area'), loadAreas: loadAreas, level1: area1, level2: area2, onChanged: onArea),
+        const SizedBox(height: AppSpace.md),
+        AppField(
+            key: const ValueKey('seat_contact.address'),
+            controller: address,
+            label: 'r2_seat_contact_address'.tr,
+            hint: 'r2_seat_contact_address_hint'.tr,
+            required: addressRequired,
+            maxLines: 2,
+            maxLength: 300,
+            errorText: addressRequired ? need(address) : null),
+        const SizedBox(height: AppSpace.md),
+        AppField(
+            key: const ValueKey('seat_contact.landmark'),
+            controller: landmark,
+            label: 'r2_seat_contact_landmark'.tr,
+            hint: 'r2_seat_contact_landmark_hint'.tr,
+            maxLength: 200),
+        const SizedBox(height: AppSpace.md),
+      ],
       AppField(key: const ValueKey('seat_contact.notes'), controller: notes, label: 'r2_seat_contact_notes'.tr, maxLines: 3, maxLength: 500),
       const SizedBox(height: AppSpace.md),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

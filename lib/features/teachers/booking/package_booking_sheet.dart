@@ -1,6 +1,7 @@
 // lib/features/teachers/booking/package_booking_sheet.dart — booking ONE package, in one sheet (D-2955):
 //   1 times       an individual package whose times the student picks (slots) or proposes (agreed)
-//   2 my details  the teacher approves first, or the package is at the student's home (name, phone, the address)
+//   2 my details  the server asks them (`offer.contact` basic = name + phone, home = + the address; an older server:
+//                 a request or a home visit). Only a home package draws the area / address / landmark fields.
 //   3 confirm     the package, the place, the times, the price (the coupon box on a direct paid booking) and ONE
 //                 primary button: «أرسل الطلب» (approval) or «كمّل للدفع» / «احجز» (direct)
 // An accepted request goes straight to step 3 (times and details were sent with it). The sheet sends the booking
@@ -27,6 +28,7 @@ import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponQuote, CouponTarget, couponsOff;
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 import 'package:flutter_education_app/features/teachers/booking/package_times_picker.dart';
+import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teachersErrorCode;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show minutesText, sessionsText;
@@ -36,29 +38,31 @@ enum BkStep { times, details, confirm }
 /// What the student sends.
 class BkBookingChoice {
   const BkBookingChoice({this.times = const [], this.contact, this.couponCode});
-  final List<BkTime> times;
+  final List<PackageTime> times;
   final SeatContact? contact;
   final String? couponCode;
 }
 
-/// The place of a package in the student's words («في المركز» / «في بيتك» / «بالاتفاق مع المعلم»); null = online.
-String? bkPlaceLabel(BkPackage p) {
+/// The place of a package: center | home | agreed (null = not in person). The offer's, else the legacy fields.
+String? bkPlaceOf(BkPackage p) {
   final pk = p.package;
-  final place = p.offer?.place ?? (pk.mode == 'in_person' ? (pk.hub.arrangeWithStudent ? 'agreed' : pk.place) : null);
-  return switch (place) {
-    'center' => 'pkb_place_center'.tr,
-    'home' => 'pkb_place_home'.tr,
-    'agreed' => 'pkb_place_agreed'.tr,
-    _ => null,
-  };
+  return p.offer?.place ?? (pk.mode == 'in_person' ? (pk.hub.arrangeWithStudent ? 'agreed' : pk.place) : null);
 }
 
-/// Who it is for («انفرادي» / «جماعي»); null for a recorded package or an older server.
-String? bkTypeLabel(BkPackage p) => switch (p.offer?.groupType) {
-      'individual' => 'pkb_type_individual'.tr,
-      'group' => 'pkb_type_group'.tr,
-      _ => null,
-    };
+/// The place in the student's words, the SAME on the card, the sheet and the package page: the shared labels
+/// («في المركز» / «في بيتك»), and «المكان بالاتفاق مع المعلم» for a place by agreement; null = online.
+String? bkPlaceLabel(BkPackage p) {
+  final place = bkPlaceOf(p);
+  if (place == 'agreed') return 'pkb_place_agreed'.tr;
+  final l = packagePlaceLabelV2(place, forStudent: true);
+  return l.isEmpty ? null : l;
+}
+
+/// Who it is for («انفرادي» / «جماعي», the shared label); null for a recorded package or an older server.
+String? bkTypeLabel(BkPackage p) {
+  final l = packageTypeLabel(p.offer?.groupType);
+  return l.isEmpty ? null : l;
+}
 
 /// The times in one line: the group's schedule, «تختار ٢ أوقات من المتاح» or «تحدد أوقاتك مع المعلم».
 String? bkTimesSummary(BkPackage p, {String? schedule}) {
@@ -68,6 +72,30 @@ String? bkTimesSummary(BkPackage p, {String? schedule}) {
   return schedule;
 }
 
+/// The contact box of an in-person package agrees only what is really open (D-2957): the place when it is by
+/// agreement, the times when the student proposes them (or an older package has no schedule). Fixed or picked times
+/// are never "agreed". [schedule]: the package has a fixed weekly schedule.
+(bool place, bool time) bkContactOpen(BkPackage? p, {bool schedule = false}) {
+  final o = p?.offer;
+  final place = p != null && bkPlaceOf(p) == 'agreed';
+  final time = o == null ? !schedule : (o.isIndividual && o.timeMode == 'agreed');
+  return (place, time);
+}
+
+/// The box agrees something with the teacher (else it only offers a message).
+bool bkContactAgrees(BkPackage? p, {bool schedule = false}) {
+  final (place, time) = bkContactOpen(p, schedule: schedule);
+  return place || time;
+}
+
+/// The box's sentence: the place and the time / the place / the time / just a question; [seated] = I hold a seat.
+String bkContactBody(BkPackage? p, {bool seated = false, bool schedule = false}) => switch (bkContactOpen(p, schedule: schedule)) {
+      (true, true) => (seated ? 'u6_agree_body_mine' : 'u6_agree_body').tr,
+      (true, false) => (seated ? 'pkb_contact_place_mine' : 'pkb_contact_place').tr,
+      (false, true) => (seated ? 'pkb_contact_time_mine' : 'pkb_contact_time').tr,
+      (false, false) => (seated ? 'pkb_contact_any_mine' : 'pkb_contact_any').tr,
+    };
+
 /// Is a step needed for this package and this booking?
 List<BkStep> bkStepsFor(BkPackage p) {
   final st = p.package.myEnrollment?.status;
@@ -75,7 +103,7 @@ List<BkStep> bkStepsFor(BkPackage p) {
   if (st == 'approved' || st == 'pending_payment' || st == 'offered') return const [BkStep.confirm];
   return [
     if (p.offer?.studentPicksTimes ?? false) BkStep.times,
-    if (p.approves || p.package.asksAddress) BkStep.details,
+    if (p.asksDetails) BkStep.details,
     BkStep.confirm,
   ];
 }
@@ -89,7 +117,7 @@ class PackageBookingController extends ChangeNotifier {
     String prefillPhone = '',
     this.loadAreas,
     this.closesOn,
-    List<BkTime?>? times,
+    List<PackageTime?>? times,
   })  : _p = package,
         times = times ?? [...package.mine?.times ?? const []] {
     final c = package.package.myEnrollment?.contact;
@@ -117,10 +145,10 @@ class PackageBookingController extends ChangeNotifier {
   BkPackage get package => _p;
   late List<BkStep> steps;
   int index = 0;
-  List<BkTime?> times;
+  List<PackageTime?> times;
 
   /// Times the server refused (409 time_taken), marked on the picker until picked again.
-  List<BkTime> refused = const [];
+  List<PackageTime> refused = const [];
   late final TextEditingController name, phone, address, landmark, notes;
   EduArea? area1, area2;
   int? areaId;
@@ -130,9 +158,9 @@ class PackageBookingController extends ChangeNotifier {
 
   BkStep get step => steps[index.clamp(0, steps.length - 1)];
   bool get first => index == 0;
-  bool get addressRequired => _p.package.asksAddress;
+  bool get addressRequired => _p.asksAddress;
 
-  List<BkTime> get picked => [for (final t in times) ?t];
+  List<PackageTime> get picked => [for (final t in times) ?t];
 
   /// What the step still lacks (null = may go on).
   String? get problem => switch (step) {
@@ -154,9 +182,9 @@ class PackageBookingController extends ChangeNotifier {
   bool get showsCoupon => step == BkStep.confirm && !_p.package.isFree && !primaryIsRequest && !couponsOff();
   bool get primaryIsRequest => primaryLabel == 'pkb_send_request'.tr;
 
-  void setTimes(List<BkTime?> next) {
+  void setTimes(List<PackageTime?> next) {
     times = next;
-    refused = [for (final r in refused) if (!next.contains(r)) r];
+    refused = [for (final r in refused) if (!next.any((t) => t != null && t.same(r))) r];
     error = null;
     notifyListeners();
   }
@@ -179,9 +207,12 @@ class PackageBookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  SeatContact? get contact => steps.contains(BkStep.details)
-      ? SeatContact(name: name.text, phone: phone.text, address: address.text, landmark: landmark.text, notes: notes.text, areaId: areaId)
-      : null;
+  SeatContact? get contact => !steps.contains(BkStep.details)
+      ? null
+      : addressRequired
+          ? SeatContact(name: name.text, phone: phone.text, address: address.text, landmark: landmark.text, notes: notes.text, areaId: areaId)
+          // not a home visit: the name and the phone only (no area, address or landmark is drawn or sent)
+          : SeatContact(name: name.text, phone: phone.text, notes: notes.text);
 
   BkBookingChoice get choice => BkBookingChoice(times: picked, contact: contact, couponCode: coupon?.coupon.code);
 
@@ -228,9 +259,9 @@ class PackageBookingController extends ChangeNotifier {
     final lost = bkTakenTimes(e);
     final fresh = reload == null ? null : await reload!();
     if (fresh != null) _p = fresh;
-    final gone = {...lost, for (final s in _p.offer?.slots ?? const <BkSlot>[]) if (s.taken) s.time};
-    refused = [...gone];
-    times = [for (final t in times) if (t != null && !gone.contains(t)) t];
+    final gone = [...lost, for (final s in _p.offer?.timeSlots ?? const <PackageTime>[]) if (s.taken) s.copyWith(taken: false)];
+    refused = gone;
+    times = [for (final t in times) if (t != null && !bkHasTime(gone, t)) t];
     steps = bkStepsFor(_p);
     final at = steps.indexOf(BkStep.times);
     if (at >= 0) index = at;
@@ -346,7 +377,7 @@ class PackageBookingSheetView extends StatelessWidget {
       ]),
       children: [
         switch (k.step) {
-          BkStep.times => PackageTimesPicker(offer: p.offer ?? const BkOffer(), times: k.times, refused: k.refused, onChanged: k.setTimes),
+          BkStep.times => PackageTimesPicker(offer: p.offer ?? const PackageOffer(), times: k.times, refused: k.refused, onChanged: k.setTimes),
           BkStep.details => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
               Text((k.addressRequired ? 'pkb_details_home' : 'pkb_details_hint').tr, style: AppType.meta(context)),
               AppSpace.gapSm,
@@ -362,6 +393,7 @@ class PackageBookingSheetView extends StatelessWidget {
                 onArea: k.setArea,
                 showErrors: k.tried,
                 addressRequired: k.addressRequired,
+                addressFields: k.addressRequired,
               ),
             ]),
           BkStep.confirm => _summary(context, k),
@@ -376,15 +408,15 @@ class PackageBookingSheetView extends StatelessWidget {
     final p = k.package;
     final pk = p.package;
     final place = bkPlaceLabel(p);
-    final address = p.offer?.placeAddress;
-    final times = k.picked.isNotEmpty ? k.picked : (p.mine?.times ?? const <BkTime>[]);
+    final address = p.placeAddress;
+    final times = k.picked.isNotEmpty ? k.picked : (p.mine?.times ?? const <PackageTime>[]);
     final q = k.coupon;
     final price = q == null ? packagePriceLabel(pk.finalPrice, pk.currency) : packagePriceLabel(q.priceAfter, pk.currency);
     final rows = <(IconData, String, String)>[
       (Icons.inventory_2_outlined, 'pkb_sum_package'.tr, pk.title),
       if (bkTypeLabel(p) case final t?) (Icons.person_outline_rounded, 'pkb_sum_type'.tr, t),
-      if (place != null) (Icons.place_outlined, 'pkb_sum_place'.tr, [place, ?address ?? p.offer?.area].join(' · ')),
-      if (times.isNotEmpty) (Icons.schedule_rounded, 'pkb_sum_times'.tr, [for (final t in [...times]..sort((a, b) => a.order.compareTo(b.order))) t.label].join('، ')),
+      if (place != null) (Icons.place_outlined, 'pkb_sum_place'.tr, [place, ?address ?? p.area].join(' · ')),
+      if (times.isNotEmpty) (Icons.schedule_rounded, 'pkb_sum_times'.tr, [for (final t in sortPackageTimes(times)) bkTimeLabel(t)].join('، ')),
       if (!pk.isRecorded) (Icons.event_repeat_rounded, 'pkb_sum_sessions'.tr, '${sessionsText(pk.sessionsCount)} × ${minutesText(pk.sessionMinutes)}'),
       (Icons.payments_outlined, 'pkb_sum_price'.tr, price),
     ];
@@ -402,7 +434,7 @@ class PackageBookingSheetView extends StatelessWidget {
         ]),
         AppSpace.gapXs,
       ],
-      if (place != null && address == null && (p.offer?.place == 'center')) ...[
+      if (place != null && p.addressHidden) ...[
         Text('pkb_address_after'.tr, style: AppType.meta(context)),
         AppSpace.gapXs,
       ],
