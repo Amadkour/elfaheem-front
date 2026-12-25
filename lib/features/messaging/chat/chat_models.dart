@@ -121,6 +121,41 @@ class ChatReplyRef {
   }
 }
 
+/// The six quick reactions, in the server's spelling (D-2903).
+const kChatReactions = <String>['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F64F}'];
+
+class ChatReaction {
+  const ChatReaction(this.emoji, this.count);
+  final String emoji;
+  final int count;
+
+  static List<ChatReaction> listFrom(Object? j) => [
+        for (final x in (j as List? ?? const []))
+          if (x is Map) ChatReaction('${x['emoji']}', _intOf(x['count']) ?? 0),
+      ];
+}
+
+/// Who reacted. [user] is null for a classmate a learner is not told about (D-1950).
+class ChatReactor {
+  const ChatReactor(this.emoji, {this.user, this.mine = false});
+  final String emoji;
+  final ChatPerson? user;
+  final bool mine;
+
+  static ChatReactor fromJson(Map j) => ChatReactor('${j['emoji']}', user: ChatPerson.fromJson(j['user']), mine: j['mine'] == true);
+}
+
+/// Pure: the counts after my reaction goes from [was] to [now] (null = none).
+List<ChatReaction> chatApplyReaction(List<ChatReaction> list, String? was, String? now) {
+  if (was == now) return list;
+  final out = [
+    for (final r in list)
+      if (r.emoji == was) ChatReaction(r.emoji, r.count - 1) else if (r.emoji == now) ChatReaction(r.emoji, r.count + 1) else r,
+  ]..removeWhere((r) => r.count <= 0);
+  if (now != null && !list.any((r) => r.emoji == now)) out.add(ChatReaction(now, 1));
+  return out;
+}
+
 /// What the composer may do (the server decides; `services/chat/rules.py`).
 enum ChatComposerState { open, blocked, youBlocked, closed, ended, disabled, requestSent, requestReceived }
 
@@ -191,6 +226,8 @@ class ChatConversation {
     this.canBlock = true,
     this.attachmentsOn = true,
     this.reportOn = true,
+    this.reactionsOn = false,
+    this.voiceOn = false,
   }) : loadedLastId = last?.id;
 
   final int id;
@@ -212,6 +249,9 @@ class ChatConversation {
   String composerReason, composerReasonEn;
   ChatRequestInfo? request;
   bool groupOpen, canManage, canBlock, attachmentsOn, reportOn;
+
+  /// The server's switches (D-2903); an older server says nothing, so off.
+  bool reactionsOn, voiceOn;
   int? memberCount;
 
   /// The course group as a learner sees it (privacy D-1950, O-5): the teacher's announcements only; a reply goes to
@@ -262,12 +302,16 @@ class ChatConversation {
       privateReply: j['private_reply'] == true,
       attachmentsOn: j['attachments_on'] != false,
       reportOn: j['report_on'] != false,
+      reactionsOn: j['reactions_on'] == true,
+      voiceOn: j['voice_on'] == true,
     );
   }
 }
 
 class ChatAttachment {
-  const ChatAttachment({required this.id, required this.name, required this.mime, required this.ext, this.size = 0, this.width, this.height, this.image = false});
+  const ChatAttachment({required this.id, required this.name, required this.mime, required this.ext, this.size = 0, this.width, this.height, this.image = false, this.voice = false, this.durationMs});
+  final bool voice;
+  final int? durationMs;
   final int id;
   final String name, mime, ext;
   final int size;
@@ -283,12 +327,18 @@ class ChatAttachment {
         width: _intOf(j['width']),
         height: _intOf(j['height']),
         image: j['image'] == true,
+        voice: j['voice'] == true,
+        durationMs: _intOf(j['duration_ms']),
       );
 }
 
 /// A file picked in the composer that is not uploaded yet (bytes on the web, a path on phones).
 class ChatLocalFile {
-  ChatLocalFile({required this.name, this.bytes, this.path, this.size = 0});
+  ChatLocalFile({required this.name, this.bytes, this.path, this.size = 0, this.durationMs});
+
+  /// Set on a recorded voice note.
+  final int? durationMs;
+  bool get isVoice => durationMs != null;
   final String name;
   final Uint8List? bytes;
   final String? path;
@@ -299,9 +349,9 @@ class ChatLocalFile {
 
   bool get isImage => const {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'heic'}.contains(name.split('.').last.toLowerCase());
 
-  Map<String, dynamic> toJson() => {'name': name, 'path': path, 'size': size};
+  Map<String, dynamic> toJson() => {'name': name, 'path': path, 'size': size, if (durationMs != null) 'duration_ms': durationMs};
 
-  static ChatLocalFile fromJson(Map j) => ChatLocalFile(name: '${j['name'] ?? 'file'}', path: j['path'] as String?, size: _intOf(j['size']) ?? 0);
+  static ChatLocalFile fromJson(Map j) => ChatLocalFile(name: '${j['name'] ?? 'file'}', path: j['path'] as String?, size: _intOf(j['size']) ?? 0, durationMs: _intOf(j['duration_ms']));
 }
 
 enum ChatSendState { sent, sending, queued, failed }
@@ -326,7 +376,16 @@ class ChatMessage {
     this.autoRetry = false,
     this.error,
     this.replyTo,
+    this.reactions = const [],
+    this.myReaction,
+    this.knowsMine = false,
   });
+
+  List<ChatReaction> reactions;
+  String? myReaction;
+
+  /// Read for me (a page, not an event for everyone), so its reactions are the fresh ones.
+  final bool knowsMine;
 
   /// [error] of a message whose picked file is gone (a web page was reloaded): no retry can send it.
   static const lostFileError = 'chat_attachment_lost';
@@ -376,6 +435,9 @@ class ChatMessage {
       createdAt: chatUtc(j['created_at']),
       deleted: j['deleted'] == true,
       replyTo: ChatReplyRef.fromJson(j['reply_to']),
+      reactions: ChatReaction.listFrom(j['reactions']),
+      myReaction: j['my_reaction'] as String?,
+      knowsMine: j.containsKey('my_reaction'),
     );
   }
 }

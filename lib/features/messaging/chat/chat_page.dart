@@ -31,6 +31,8 @@ import 'package:flutter_education_app/core/share/external_link.dart';
 
 import 'package:flutter_education_app/features/messaging/chat/chat_api.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_models.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_reactions.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_voice.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_sheets.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_widgets.dart';
@@ -42,6 +44,8 @@ import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
 import 'package:provider/provider.dart';
 
 const kChatFeatureKey = 'chat';
+const _kReactionsKey = 'chat.reactions';
+const _kVoiceKey = 'chat.voice';
 const double kChatSplitFrom = 760;
 
 /// From this width a student's hero has room for New message beside the words (Stu1Comm chat).
@@ -1157,6 +1161,7 @@ class _ChatThreadViewState extends State<ChatThreadView> with WidgetsBindingObse
     _saveDraft?.cancel();
     _flashTimer?.cancel();
     if (_draftTouched) _hub.setDraft(widget.conversationId, _text.text);
+    unawaited(ChatVoicePlayer.instance.pause());
     _t.removeListener(_onUpdate);
     if (_ownsController) _hub.release(_t);
     _scroll.dispose();
@@ -1291,6 +1296,21 @@ class _ChatThreadViewState extends State<ChatThreadView> with WidgetsBindingObse
     _focus.requestFocus();
   }
 
+  Future<void> _react(ChatMessage m, String emoji) async {
+    try {
+      await _t.react(m, emoji);
+    } catch (e) {
+      showAppNotice(chatErrorText(e), error: true);
+    }
+  }
+
+  void _sendVoice(ChatLocalFile take) {
+    final reply = _replyTo;
+    setState(() => _replyTo = null);
+    _t.send('', files: [take], replyTo: reply);
+    _toLatest();
+  }
+
   Future<void> _attach() async {
     final picked = await FilePicker.pickFiles(type: FileType.any);
     if (picked.isEmpty) return;
@@ -1305,6 +1325,9 @@ class _ChatThreadViewState extends State<ChatThreadView> with WidgetsBindingObse
     if (mounted) setState(() => _files.addAll(add));
     _focus.requestFocus();
   }
+
+  /// A voice note is being recorded in place of the writing box.
+  bool _recording = false;
 
   final Map<int, Future<String>> _urls = {};
   Future<String> _imageUrl(ChatAttachment a) => _urls[a.id] ??= _hub.api.attachmentLink(a.id);
@@ -1422,7 +1445,13 @@ class _ChatThreadViewState extends State<ChatThreadView> with WidgetsBindingObse
         final showDate = older == null || !chatSameDay(older.createdAt, m.createdAt);
         final failed = m.sendState == ChatSendState.failed;
         final sent = m.id != null;
+        final canReact = sent && !m.deleted && canReply && (conv?.reactionsOn ?? false) && !AppConfig.disableList.contains(_kReactionsKey);
+        final onReact = canReact ? (String e) => _react(m, e) : null;
         final bubble = ChatBubble(
+          onReact: onReact,
+          onReactBar: canReact ? (anchor) => showChatMessageMenu(context, anchor: anchor, myReaction: m.myReaction, onReact: onReact) : null,
+          onReactors: sent && (conv?.reactionsOn ?? false) ? () => showChatReactors(context, widget.conversationId, m.id!) : null,
+          voiceUrl: (a) => _hub.api.attachmentLink(a.id),
           message: m,
           mine: mine,
           tick: chatTickFor(m, peerReadId: group ? null : conv?.peerReadId, peerDeliveredId: group ? null : conv?.peerDeliveredId),
@@ -1437,7 +1466,7 @@ class _ChatThreadViewState extends State<ChatThreadView> with WidgetsBindingObse
           onOpenAttachment: _openAttachment,
           onLink: _openLink,
           onReply: sent && canReply && !m.deleted ? () => _startReply(m) : null,
-          onActions: conv == null || !sent ? null : (anchor) => showChatMessageActions(context, conv, m, mine: mine, anchor: anchor, onReply: canReply && !m.deleted ? () => _startReply(m) : null, onCopy: () => _copy(m)),
+          onActions: conv == null || !sent ? null : (anchor) => showChatMessageActions(context, conv, m, mine: mine, anchor: anchor ?? Rect.zero, onReact: onReact, onReply: canReply && !m.deleted ? () => _startReply(m) : null, onCopy: () => _copy(m)),
           onQuoteTap: m.replyTo == null ? null : () => _jumpTo(m.replyTo!.id),
           onRetry: failed ? () => _t.retry(m) : null,
           onDiscard: failed ? () => _t.discard(m) : null,
@@ -1526,14 +1555,29 @@ class _ChatThreadViewState extends State<ChatThreadView> with WidgetsBindingObse
       );
     }
     if (state != ChatComposerState.open) {
+      _recording = false; // the writing box went away under a take: it is thrown away, not restarted later
       return ChatComposerNotice(
         state: state,
         reason: _reasonOf(conv),
         onUnblock: state == ChatComposerState.youBlocked ? () => unblockFromThread(context, conv, () => _t.reloadHeader()) : null,
       );
     }
+    // voice notes are attachments: not where a reply goes on to the teacher alone (the server refuses them there)
+    final canVoice = conv.voiceOn && !conv.announceOnly && !AppConfig.disableList.contains(_kVoiceKey) && chatCanRecord;
+    if (_recording && canVoice) {
+      return EnterSubmits.none(
+        child: ChatVoiceComposer(
+          enterSends: chatEnterSends,
+          onSend: _sendVoice,
+          onClose: () {
+            if (mounted) setState(() => _recording = false);
+          },
+        ),
+      );
+    }
     return EnterSubmits.none(
       child: ChatComposerBar(
+        onMic: canVoice && _files.isEmpty ? () => setState(() => _recording = true) : null,
         controller: _text,
         focusNode: _focus,
         files: _files,

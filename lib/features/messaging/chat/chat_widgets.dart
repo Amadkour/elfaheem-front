@@ -365,6 +365,7 @@ class _ChatConversationTileState extends State<ChatConversationTile> {
     final (IconData? kindIcon, String body) = switch (last.kind) {
       'image' => (Icons.photo_outlined, last.body.isNotEmpty ? last.body : 'chat_photo'.tr),
       'file' => (Icons.attach_file_rounded, last.body.isNotEmpty ? last.body : 'chat_file'.tr),
+      'voice' => (Icons.mic_none_rounded, 'chat_voice_message'.tr),
       _ => (null, last.body),
     };
     final line = body.replaceAll('\n', ' ');
@@ -792,7 +793,11 @@ class ChatComposerBar extends StatelessWidget {
     this.replyIsMine = false,
     this.onCancelReply,
     this.hint,
+    this.onMic,
   });
+
+  /// Voice notes (D-2903): with nothing written and no file, the send button is the microphone. Null = no microphone.
+  final VoidCallback? onMic;
 
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -889,7 +894,10 @@ class ChatComposerBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpace.xs),
-            ChatSendButton(enabled: canSend, onTap: onSend),
+            if (!canSend && onMic != null)
+              ChatSendButton(enabled: true, onTap: onMic!, icon: Icons.mic_rounded, label: 'chat_voice_record'.tr)
+            else
+              ChatSendButton(enabled: canSend, onTap: onSend),
           ]),
           if (length > maxLength - 200)
             Padding(
@@ -903,7 +911,11 @@ class ChatComposerBar extends StatelessWidget {
 }
 
 class ChatSendButton extends StatelessWidget {
-  const ChatSendButton({super.key, required this.enabled, required this.onTap});
+  const ChatSendButton({super.key, required this.enabled, required this.onTap, this.icon = Icons.send_rounded, this.label});
+  final IconData icon;
+
+  /// Default "Send".
+  final String? label;
   final bool enabled;
   final VoidCallback onTap;
 
@@ -914,10 +926,10 @@ class ChatSendButton extends StatelessWidget {
     final motion = AppMotion.of(context).fast;
     return Semantics(
       button: true,
-      label: 'chat_send'.tr,
+      label: label ?? 'chat_send'.tr,
       enabled: enabled,
       child: Tooltip(
-        message: 'chat_send'.tr,
+        message: label ?? 'chat_send'.tr,
         child: InkResponse(
           onTap: enabled ? onTap : null,
           radius: AppTouch.min / 2 + 4,
@@ -935,7 +947,7 @@ class ChatSendButton extends StatelessWidget {
             child: AnimatedScale(
               duration: motion,
               scale: enabled ? 1 : 0.88,
-              child: Icon(Icons.send_rounded, size: AppIconSize.md, color: enabled ? set.btnFg : c.onHero),
+              child: Icon(icon, size: AppIconSize.md, color: enabled ? set.btnFg : c.onHero),
             ),
           ),
         ),

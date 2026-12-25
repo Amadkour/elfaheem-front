@@ -35999,5 +35999,20 @@
   "ms_add_empty": {"en": "No suggestions right now", "ar": "لا مقترحات الآن"},
   "ms_add_off": {"en": "Suggestions are turned off", "ar": "المقترحات متوقفة"},
   "ms_add_empty_hint": {"en": "Choose your interests and we will suggest courses that suit you.", "ar": "اختر اهتماماتك لنقترح عليك دورات تناسبك."},
-  "ms_interests": {"en": "My interests", "ar": "اهتماماتي"}
+  "ms_interests": {"en": "My interests", "ar": "اهتماماتي"},
+  "chat_voice_record": {"en": "Record a voice note", "ar": "تسجيل رسالة صوتية"},
+  "chat_voice_cancel": {"en": "Delete the recording", "ar": "حذف التسجيل"},
+  "chat_voice_recording": {"en": "Recording", "ar": "جارٍ التسجيل"},
+  "chat_voice_message": {"en": "Voice note", "ar": "رسالة صوتية"},
+  "chat_voice_play": {"en": "Play", "ar": "تشغيل"},
+  "chat_voice_pause": {"en": "Pause", "ar": "إيقاف مؤقت"},
+  "chat_voice_speed": {"en": "Playback speed", "ar": "سرعة التشغيل"},
+  "chat_voice_max": {"en": "Two minutes is the most. Send the note or delete it.", "ar": "الحد الأقصى دقيقتان. أرسل التسجيل أو احذفه."},
+  "chat_voice_denied": {"en": "The microphone is not allowed. Open the device settings, choose this app, and allow the microphone.", "ar": "لم يُسمح باستخدام الميكروفون. افتح إعدادات الجهاز، ثم اختر هذا التطبيق، واسمح بالميكروفون."},
+  "chat_voice_denied_web": {"en": "The microphone is blocked. Allow it from the icon beside the address bar, then try again.", "ar": "الميكروفون محظور. اسمح به من الأيقونة المجاورة لشريط العنوان، ثم أعد المحاولة."},
+  "chat_voice_failed": {"en": "The recording did not work. Try again.", "ar": "تعذّر التسجيل، حاول مجددًا."},
+  "chat_voice_play_failed": {"en": "This voice note could not be played.", "ar": "تعذّر تشغيل الرسالة الصوتية."},
+  "chat_react": {"en": "React", "ar": "تفاعل"},
+  "chat_react_with": {"en": "React with {emoji}", "ar": "التفاعل بـ {emoji}"},
+  "chat_reacted_title": {"en": "Reactions", "ar": "التفاعلات"}
 }

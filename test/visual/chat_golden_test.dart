@@ -18,6 +18,8 @@ import 'package:flutter_education_app/design/app_display.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_api.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_models.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_reactions.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_voice.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,6 +101,8 @@ List<ChatConversation> _rows(bool ar) => ar
         _c(6, "Layla's father", 'Great, thank you', minutes: 9000, muted: true, unread: 3),
       ];
 
+ChatMessage _voice(int id, int minutes, int ms, {int sender = 101}) => ChatMessage(id: id, clientId: 'c$id', conversationId: 1, senderId: sender, kind: 'voice', createdAt: _ago(minutes), attachments: [ChatAttachment(id: id, name: 'voice.m4a', mime: 'audio/mp4', ext: 'm4a', voice: true, durationMs: ms)]);
+
 ChatMessage _m(int id, String body, int minutes, {int sender = 101, String? client}) =>
     ChatMessage(id: id, clientId: client ?? 'c$id', conversationId: 1, body: body, senderId: sender, senderName: 'Ms. Sara', createdAt: _ago(minutes));
 
@@ -115,7 +119,11 @@ ChatThreadController _thread(ChatHub hub, {required bool ar, bool states = true}
       ChatMessage(clientId: 'q2', conversationId: 1, body: ar ? 'سأرسلها عند عودة الاتصال' : 'Sending when back online', senderId: _me, createdAt: _ago(1), sendState: ChatSendState.queued),
       ChatMessage(clientId: 'q3', conversationId: 1, body: ar ? 'الصورة من الدرس' : 'The photo from the lesson', senderId: _me, createdAt: _ago(2), local: [ChatLocalFile(name: 'lesson.png', bytes: png)], sendState: ChatSendState.sending),
     ],
-    _m(15, ar ? 'نعم، سأرسله الآن' : 'Yes, sending it now', 3),
+    _voice(17, 1, 83000),
+    _voice(16, 2, 12000, sender: _me)..reactions = const [ChatReaction('\u{1F44D}', 1)],
+    _m(15, ar ? 'نعم، سأرسله الآن' : 'Yes, sending it now', 3)
+      ..reactions = const [ChatReaction('\u2764\uFE0F', 2), ChatReaction('\u{1F602}', 1)]
+      ..myReaction = '\u2764\uFE0F',
     _m(14, ar ? 'تذكير: الواجب غدًا قبل الساعة الثامنة' : 'Reminder: the homework is due tomorrow before 8', 4),
     _m(13, ar ? 'هل الملف جاهز؟' : 'Is the file ready?', 5),
     _m(12, ar ? 'تم، شكرًا جزيلًا' : 'Done, thank you so much', 6, sender: _me),
@@ -147,6 +155,7 @@ Widget _host(Widget child, {required bool dark, required bool rtl}) {
 
 void main() {
   setUpAll(() async {
+    chatRecorderFactory = () => null; // draws the microphone; nothing records
     translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;
     await _loadFonts();
   });
@@ -192,6 +201,36 @@ void main() {
       hub.registerThread(th);
       return ChatThreadView(conversationId: 1, controller: th, showBack: true);
     }, size: const Size(390, 844), lang: 'ar', dark: false);
+  });
+
+  testWidgets('reactions and voice', (t) async {
+    await shot(t, 'voice', (ar) {
+      final hub = hubWith(ar);
+      final th = _thread(hub, ar: ar, states: false);
+      th.conversation!
+        ..reactionsOn = true
+        ..voiceOn = true;
+      th.firstUnreadKey = null;
+      hub.registerThread(th);
+      return ChatThreadView(conversationId: 1, controller: th, showBack: true);
+    }, size: const Size(390, 844), lang: 'ar', dark: false);
+  });
+
+  testWidgets('menu and recording', (t) async {
+    await shot(t, 'menu', (ar) {
+      return Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Center(
+          child: ChatMessageMenuCard(myReaction: '\u{1F44D}', onReact: (_) {}, entries: [
+            (icon: Icons.reply_rounded, label: 'chat_reply'.tr, danger: false, onTap: () {}),
+            (icon: Icons.copy_rounded, label: 'chat_copy'.tr, danger: false, onTap: () {}),
+            (icon: Icons.flag_outlined, label: 'chat_report_message'.tr, danger: true, onTap: () {}),
+          ]),
+        ),
+        const SizedBox(height: 40),
+        ChatRecordingBar(elapsed: const Duration(seconds: 7), levels: const [0.1, 0.3, 0.8, 0.5, 0.9, 0.4, 0.2, 0.6, 1, 0.7, 0.3, 0.5, 0.8, 0.2], onCancel: () {}, onSend: () {}),
+        ChatComposerBar(controller: TextEditingController(), focusNode: FocusNode(), onSend: () {}, onChanged: (_) {}, onAttach: () {}, onMic: () {}),
+      ]);
+    }, size: const Size(390, 600), lang: 'ar', dark: false);
   });
 
   testWidgets('desktop master-detail', (t) async {

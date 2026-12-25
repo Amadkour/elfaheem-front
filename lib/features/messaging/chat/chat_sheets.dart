@@ -13,6 +13,7 @@ import 'package:flutter_education_app/core/share/external_link.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_api.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_models.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_new_message.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_reactions.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show chatErrorText;
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_widgets.dart';
@@ -155,18 +156,26 @@ void _showMute(BuildContext context, ChatConversation conv) {
   );
 }
 
-Future<void> showChatMessageActions(BuildContext context, ChatConversation conv, ChatMessage m, {required bool mine, Rect? anchor, VoidCallback? onReply, VoidCallback? onCopy}) async {
+/// A message's one menu, at its bubble: the reactions (when [onReact]), then what can be done with it.
+Future<void> showChatMessageActions(BuildContext context, ChatConversation conv, ChatMessage m,
+    {required bool mine, required Rect anchor, VoidCallback? onReply, VoidCallback? onCopy, ValueChanged<String>? onReact}) {
   final canReport = !mine && !AppConfig.disableList.contains(_kReportKey) && m.id != null && !m.deleted;
-  await _showActions(
-    context,
-    title: 'chat_message'.tr,
-    anchor: anchor,
-    actions: [
-      if (onReply != null) ChatMenuAction(icon: Icons.reply_rounded, label: 'chat_reply'.tr, onTap: onReply),
-      if (onCopy != null && (m.body ?? '').trim().isNotEmpty && !m.deleted) ChatMenuAction(icon: Icons.copy_rounded, label: 'chat_copy'.tr, onTap: onCopy),
-      if (canReport) ChatMenuAction(icon: Icons.flag_outlined, danger: true, label: 'chat_report_message'.tr, onTap: () => showChatReportSheet(context, conv, messageId: m.id)),
-    ],
-  );
+  return showChatMessageMenu(context, anchor: anchor, myReaction: m.myReaction, onReact: onReact, entries: [
+    if (onReply != null) (icon: Icons.reply_rounded, label: 'chat_reply'.tr, danger: false, onTap: onReply),
+    if (onCopy != null && (m.body ?? '').trim().isNotEmpty && !m.deleted) (icon: Icons.copy_rounded, label: 'chat_copy'.tr, danger: false, onTap: onCopy),
+    if (canReport) (icon: Icons.flag_outlined, label: 'chat_report_message'.tr, danger: true, onTap: () => showChatReportSheet(context, conv, messageId: m.id)),
+  ]);
+}
+
+/// Who reacted to a message.
+Future<void> showChatReactors(BuildContext context, int conversationId, int messageId) async {
+  try {
+    final items = await _api.reactors(conversationId, messageId);
+    if (!context.mounted || items.isEmpty) return;
+    await showAppSheet<void>(context, (_) => AppSheetContent(title: 'chat_reacted_title'.tr, children: [ChatReactorsList(items: items)]));
+  } catch (e) {
+    showAppNotice(chatErrorText(e), error: true);
+  }
 }
 
 // ── block ────────────────────────────────────────────────────────────────────────────────────────────────────
