@@ -36037,5 +36037,22 @@
   "chat_voice_play_failed": {"en": "This voice note could not be played.", "ar": "تعذّر تشغيل الرسالة الصوتية."},
   "chat_react": {"en": "React", "ar": "تفاعل"},
   "chat_react_with": {"en": "React with {emoji}", "ar": "التفاعل بـ {emoji}"},
-  "chat_reacted_title": {"en": "Reactions", "ar": "التفاعلات"}
+  "chat_reacted_title": {"en": "Reactions", "ar": "التفاعلات"},
+  "bkr_contact_title": {"en": "Your details", "ar": "معلوماتك"},
+  "bkr_contact_card_title": {"en": "Student's details", "ar": "معلومات الطالب"},
+  "bkr_schedule_title": {"en": "Class times", "ar": "مواعيد الحصص"},
+  "bkr_requests_title": {"en": "Booking requests", "ar": "طلبات الحجز"},
+  "bkr_seats_paid": {"en": "paid", "ar": "دفعوا"},
+  "bkr_policy_title": {"en": "Accepting requests", "ar": "قبول الطلبات"},
+  "bkr_policy_entry_sub": {"en": "Approve each booking yourself, or accept it automatically", "ar": "توافق على كل حجز بنفسك أو ينقبل تلقائي"},
+  "bkr_policy_sub": {"en": "For each way you teach, choose whether a student's request waits for your approval or is accepted at once and goes straight to payment.", "ar": "لكل طريقة تدريس، اختر هل طلب الطالب ينتظر موافقتك أو ينقبل على طول ويروح للدفع مباشرة."},
+  "bkr_policy_center": {"en": "In person at the centre", "ar": "حضوري في المركز"},
+  "bkr_policy_home": {"en": "In person by agreement with the student", "ar": "حضوري بالاتفاق مع الطالب"},
+  "bkr_policy_online": {"en": "Online", "ar": "عن بُعد"},
+  "bkr_policy_approve": {"en": "My approval", "ar": "بموافقتي"},
+  "bkr_policy_auto": {"en": "Accept automatically", "ar": "قبول تلقائي"},
+  "bkr_policy_approve_sub": {"en": "You read each request and the student's profile, then accept or decline. Once accepted, the student pays.", "ar": "تشوف كل طلب وملف الطالب، وبعدين تقبل أو ترفض. وإذا قبلته يدفع الطالب."},
+  "bkr_policy_auto_sub": {"en": "A request is accepted at once while a seat is free, and the student goes straight to payment.", "ar": "الطلب ينقبل على طول دام فيه مقعد فاضي، والطالب يروح للدفع مباشرة."},
+  "bkr_policy_saved": {"en": "Saved", "ar": "انحفظ"},
+  "bkr_policy_paid_note": {"en": "Seats count the students who paid: requests are accepted while a seat is not yet paid for, and the first to pay takes it.", "ar": "المقاعد تنحسب باللي دفعوا: الطلبات تنقبل دام فيه مقعد ما أحد دفع له، وأول واحد يدفع ياخذه."}
 }

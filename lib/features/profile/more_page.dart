@@ -72,6 +72,7 @@ import 'package:flutter_education_app/features/store/manage/store_manage_pages.d
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' show TeacherHubPage;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherOnboardingFeature, teacherOnboardingOff;
 import 'package:flutter_education_app/features/ads/ads_pages.dart' show TeacherAdsPage;
+import 'package:flutter_education_app/features/courses/seats/seat_policy_page.dart' show SeatPolicyTile;
 import 'package:flutter_education_app/features/parent/student_link_code_screen.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'package:flutter_education_app/utils/widget/app_navigator.dart' show AppNavigator;
@@ -477,6 +478,8 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
         subtitle: widget.teacher ? null : 'sd_profile_notifications_sub'.tr,
         trailing: AppSwitch(value: p.notificationsEnabled, onChanged: p.toggleNotifications, semanticLabel: 'notifications'.tr),
       ),
+      // how each way of teaching accepts a student's booking request (D-2910)
+      if (widget.teacher) const SeatPolicyTile(),
       if (settingsVisibleCount(prefs, off) > 0)
         AppSettingsTile(
           key: const ValueKey('more.cat.prefs'),

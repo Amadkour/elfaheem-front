@@ -1,8 +1,9 @@
 // lib/features/courses/seats/seat_request_sheet.dart — the student's side of a course that is joined by request:
 //
 //   showSeatRequestSheet(context, courseId:, courseTitle:)   loads the plan and shows ONE of three states:
-//       ask       pick remote or in person (only the offered modes; a full one says "Full" and cannot be picked),
-//                 an optional short note, Send
+//       ask       the class times (the course's weekly schedule), pick remote or in person (only the offered modes;
+//                 a full one says "Full" and cannot be picked), an optional short note, Next: the student's details
+//                 (name + phone on every mode, the address too for a home visit, D-2910), Send
 //       waiting   the request, when it was sent, Cancel
 //       accepted  "Your seat is ready", the in-person address when there is one, Continue (and "Give up my seat")
 //   It resolves true when the student may go on to the course's EXISTING enrol / payment flow: the request is
@@ -20,24 +21,28 @@ import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/features/courses/course_space/course_space_parts.dart' show CourseScheduleChips;
+import 'package:flutter_education_app/features/home/teacher/teacher_models.dart' show CourseSchedule;
 import 'package:flutter_education_app/features/courses/seats/seat_contact_form.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 
 /// See the file header. False when the kill switch is off is never needed: the caller asks only while it is on.
-Future<bool> showSeatRequestSheet(BuildContext context, {required Object courseId, required String courseTitle, SeatsApi? api}) async {
-  final go = await showAppSheet<bool>(
-      context, (_) => _SeatRequestSheet(courseId: courseId, courseTitle: courseTitle, api: api ?? SeatsApi()));
+Future<bool> showSeatRequestSheet(BuildContext context,
+    {required Object courseId, required String courseTitle, SeatsApi? api, List<CourseSchedule> schedules = const []}) async {
+  final go = await showAppSheet<bool>(context,
+      (_) => _SeatRequestSheet(courseId: courseId, courseTitle: courseTitle, api: api ?? SeatsApi(), schedules: schedules));
   return go == true;
 }
 
 class _SeatRequestSheet extends StatefulWidget {
-  const _SeatRequestSheet({required this.courseId, required this.courseTitle, required this.api});
+  const _SeatRequestSheet({required this.courseId, required this.courseTitle, required this.api, this.schedules = const []});
 
   final Object courseId;
   final String courseTitle;
   final SeatsApi api;
+  final List<CourseSchedule> schedules;
 
   @override
   State<_SeatRequestSheet> createState() => _SeatRequestSheetState();
@@ -104,12 +109,11 @@ class _SeatRequestSheetState extends State<_SeatRequestSheet> {
 
   Future<void> _send() async {
     final needs = _plan?.modes.any((m) => m.mode == _mode && m.needsContact) ?? false;
-    SeatContact? contact;
-    if (needs) {
-      final me = _me();
-      contact = await showSeatContactForm(context, prefillName: me.$1, prefillPhone: me.$2, country: me.$3, subtitle: widget.courseTitle);
-      if (contact == null || !mounted) return; // closed the form: nothing is sent
-    }
+    // every request carries the student's details (D-2910): name + phone, and the address for a home visit
+    final me = _me();
+    final contact = await showSeatContactForm(context,
+        prefillName: me.$1, prefillPhone: me.$2, country: me.$3, subtitle: widget.courseTitle, addressRequired: needs);
+    if (contact == null || !mounted) return; // closed the form: nothing is sent
     var goOn = false;
     await _run(() async {
       final r = await widget.api.send(widget.courseId, mode: _mode!, note: _note.text, contact: contact);
@@ -126,7 +130,13 @@ class _SeatRequestSheetState extends State<_SeatRequestSheet> {
     if (mine == null) return;
     final me = _me();
     final next = await showSeatContactForm(context,
-        initial: mine.contact, prefillName: me.$1, prefillPhone: me.$2, country: me.$3, subtitle: widget.courseTitle, editing: true);
+        initial: mine.contact,
+        prefillName: me.$1,
+        prefillPhone: me.$2,
+        country: me.$3,
+        subtitle: widget.courseTitle,
+        editing: true,
+        addressRequired: mine.mode == 'home');
     if (next == null || !mounted) return;
     await _run(() async {
       await widget.api.updateContact(widget.courseId, next);
@@ -175,6 +185,7 @@ class _SeatRequestSheetState extends State<_SeatRequestSheet> {
       onCancel: _cancel,
       onContinue: () => Navigator.of(context).pop(true),
       onEditContact: _editContact,
+      schedules: widget.schedules,
     );
   }
 }
@@ -193,9 +204,13 @@ class SeatRequestBody extends StatelessWidget {
     required this.onContinue,
     this.onEditContact,
     this.busy = false,
+    this.schedules = const [],
   });
 
   final String courseTitle;
+
+  /// The course's weekly class times, shown while the student asks (empty = none set).
+  final List<CourseSchedule> schedules;
   final SeatPlan plan;
 
   /// The mode picked (the ask state).
@@ -240,7 +255,7 @@ class SeatRequestBody extends StatelessWidget {
           if (addr != null) _Fact(icon: Icons.home_work_outlined, label: 'seat_fact_address'.tr, value: addr),
           if (mine.mode == 'home' && mine.contact != null)
             _Fact(icon: Icons.home_work_outlined, label: 'seat_fact_address'.tr, value: mine.contact!.address),
-          if (mine.mode == 'home' && onEditContact != null) _editButton(),
+          if ((mine.mode == 'home' || mine.contact != null) && onEditContact != null) _editButton(),
           const SizedBox(height: AppSpace.sm),
         ],
       );
@@ -262,7 +277,7 @@ class SeatRequestBody extends StatelessWidget {
           if (mine.note != null) _Fact(icon: Icons.notes_rounded, label: 'seat_fact_note'.tr, value: mine.note!),
           if (mine.mode == 'home' && mine.contact != null)
             _Fact(icon: Icons.home_work_outlined, label: 'seat_fact_address'.tr, value: mine.contact!.address),
-          if (mine.mode == 'home' && onEditContact != null) _editButton(),
+          if ((mine.mode == 'home' || mine.contact != null) && onEditContact != null) _editButton(),
           const SizedBox(height: AppSpace.sm),
         ],
       );
@@ -282,7 +297,7 @@ class SeatRequestBody extends StatelessWidget {
       icon: Icons.event_seat_outlined,
       footer: AppButton.primary(
         key: const ValueKey('seat_request.send'),
-        label: (plan.modes.any((m) => m.mode == mode && m.needsContact) ? 'r2_seat_next' : 'seat_send').tr,
+        label: 'r2_seat_next'.tr,
         expand: true,
         busy: busy,
         onPressed: busy || mode == null || allFull ? null : onSend,
@@ -290,6 +305,12 @@ class SeatRequestBody extends StatelessWidget {
       children: [
         if (closed != null) ...[
           AppBanner(icon: Icons.info_outline_rounded, color: c.warning, text: mine?.reason == null ? closed : '$closed\n${mine!.reason}'),
+          const SizedBox(height: AppSpace.md),
+        ],
+        if (schedules.isNotEmpty) ...[
+          Semantics(header: true, child: Text('bkr_schedule_title'.tr, style: AppType.section(context))),
+          const SizedBox(height: AppSpace.xs),
+          CourseScheduleChips(key: const ValueKey('seat_request.schedule'), schedules: schedules),
           const SizedBox(height: AppSpace.md),
         ],
         Text(allFull ? 'seat_all_full'.tr : 'seat_pick_mode'.tr, style: AppType.body(context)),
