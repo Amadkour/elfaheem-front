@@ -223,7 +223,9 @@ class AdvStudentCommPane extends StatelessWidget {
             ? countText(th.unread, ar1: 'رسالة غير مقروءة', ar2: 'رسالتان غير مقروءتين', arFew: '${th.unread} رسائل غير مقروءة', arMany: '${th.unread} رسالة غير مقروءة', en1: '1 unread message', en: '${th.unread} unread messages')
             : (th.open > 0
                 ? countText(th.open, ar1: 'محادثة مفتوحة', ar2: 'محادثتان مفتوحتان', arFew: '${th.open} محادثات مفتوحة', arMany: '${th.open} محادثة مفتوحة', en1: '1 open conversation', en: '${th.open} open conversations')
-                : t('لا محادثات مفتوحة — ابدأ واحدة من هنا', 'No open conversations — start one from here')),
+                : p.removed
+                    ? t('لا محادثات مفتوحة', 'No open conversations')
+                    : t('لا محادثات مفتوحة — ابدأ واحدة من هنا', 'No open conversations — start one from here')),
         badge: th.unread,
         onTap: () => _openThreads(context),
       ),
@@ -231,7 +233,7 @@ class AdvStudentCommPane extends StatelessWidget {
       AdvMeetingsPane(
         meetings: p.meetings,
         actions: flow.actions(context),
-        onBook: mineStudent
+        onBook: mineStudent && !p.removed
             ? () async {
                 final name = context.read<MyAuthProvider>().currentUser?.name ?? '';
                 final made = await showAdvBookingSheet(context, api, advisors: [(me, name)], memberId: p.memberId, studentName: p.shown);
@@ -244,7 +246,7 @@ class AdvStudentCommPane extends StatelessWidget {
   }
 
   Future<void> _openThreads(BuildContext context) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdvThreadsPage(orgId: orgId, memberId: profile.memberId, studentName: profile.shown)));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdvThreadsPage(orgId: orgId, memberId: profile.memberId, studentName: profile.shown, readOnly: profile.removed)));
     onChanged?.call();
   }
 }

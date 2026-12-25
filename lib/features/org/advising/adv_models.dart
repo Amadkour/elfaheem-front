@@ -1096,7 +1096,11 @@ class AdvStudent {
     this.cohort,
     this.primary,
     this.others = const [],
+    this.removed = false,
   });
+
+  /// A former member: listed under "Former students", the file is read only.
+  final bool removed;
 
   final int memberId, userId;
   final String name;
@@ -1116,6 +1120,7 @@ class AdvStudent {
       cohort: _text(j['cohort']),
       primary: p is Map && asInt(asMap(p)['user_id']) != 0 ? AdvPrimary.fromJson(asMap(p)) : null,
       others: [for (final m in asMapList(j['others'])) AdvOther.fromJson(m)],
+      removed: asBool(j['removed']),
     );
   }
 
@@ -2672,6 +2677,7 @@ class AdvCaseProfile {
     this.cohort,
     this.standing,
     this.joinedAt,
+    this.removed = false,
     this.advisors = const [],
     this.stats = const AdvCaseItem(memberId: 0),
     this.meetingsTerm = 0,
@@ -2688,6 +2694,9 @@ class AdvCaseProfile {
   final String? code, level, cohort, standing;
   final AdvNamed? program;
   final DateTime? joinedAt;
+
+  /// A former member: the file is read only (advising directors).
+  final bool removed;
 
   /// Primary first.
   final List<AdvCaseAdvisor> advisors;
@@ -2725,6 +2734,7 @@ class AdvCaseProfile {
       cohort: _text(s['cohort']),
       standing: _text(s['standing']),
       joinedAt: orgParseUtc(s['joined_at']),
+      removed: asBool(s['removed']),
       advisors: advisors,
       stats: AdvCaseItem.fromJson({...st, 'member_id': memberId}),
       meetingsTerm: asInt(st['meetings_term']),

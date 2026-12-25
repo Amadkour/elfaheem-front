@@ -197,9 +197,12 @@ class AdvThreadsView extends StatelessWidget {
 // ═════════════════════════════════════════════════════════════════════════════
 
 class AdvThreadsPage extends StatelessWidget {
-  const AdvThreadsPage({super.key, required this.orgId, this.student = false, this.memberId, this.studentName, this.advisors = const []});
+  const AdvThreadsPage({super.key, required this.orgId, this.student = false, this.memberId, this.studentName, this.advisors = const [], this.readOnly = false});
   final int orgId;
   final bool student;
+
+  /// A former student: no new message.
+  final bool readOnly;
 
   /// Staff: one student's conversations (and "New message" to them).
   final int? memberId;
@@ -214,12 +217,13 @@ class AdvThreadsPage extends StatelessWidget {
         title: student ? t('رسائلي مع المرشد', 'Messages with my advisor') : t('رسائل الإرشاد', 'Advising messages'),
         subtitle: studentName,
         maxWidth: AppWidth.wide.max,
-        child: _AdvThreadsBody(orgId: orgId, student: student, memberId: memberId, studentName: studentName, advisors: advisors),
+        child: _AdvThreadsBody(orgId: orgId, student: student, memberId: memberId, studentName: studentName, advisors: advisors, readOnly: readOnly),
       );
 }
 
 class _AdvThreadsBody extends StatefulWidget {
-  const _AdvThreadsBody({required this.orgId, required this.student, this.memberId, this.studentName, this.advisors = const []});
+  const _AdvThreadsBody({required this.orgId, required this.student, this.memberId, this.studentName, this.advisors = const [], this.readOnly = false});
+  final bool readOnly;
   final int orgId;
   final bool student;
   final int? memberId;
@@ -331,7 +335,7 @@ class _AdvThreadsBodyState extends State<_AdvThreadsBody> {
               },
         onFilter: (f) => _set(_query.withFilter(f)),
         onOpen: _open,
-        onNew: widget.student || widget.memberId != null ? _new : null,
+        onNew: !widget.readOnly && (widget.student || widget.memberId != null) ? _new : null,
         onMore: () => _fetch(more: true),
       );
 }
@@ -416,6 +420,7 @@ class AdvThreadHeader extends StatelessWidget {
         Semantics(header: true, child: Text(x.subjectShown, textDirection: advTextDirection(x.subjectShown), style: AppType.section(context))),
         if (staff) Text(x.studentShown, style: AppType.meta(context).copyWith(color: c.textDark)),
         const SizedBox(height: AppSpace.xs),
+        if (x.removed) ...[const AdvFormerChip(), const SizedBox(height: AppSpace.xs)],
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
           AdvThreadStatusPill(status: x.status, overdue: x.overdue, staff: staff),
           AppBadgePill(x.kindLabel, color: x.kind == 'complaint' ? c.warning : c.primary, icon: x.kind == 'complaint' ? Icons.report_outlined : Icons.forum_outlined),
@@ -428,13 +433,13 @@ class AdvThreadHeader extends StatelessWidget {
               text: staff
                   ? t('سرّية: يقرؤها المرشد الأساسي ومديرو الإرشاد فقط', 'Confidential: only the primary advisor and the advising directors read it')
                   : t('سرّية: يقرؤها مرشدك الأساسي ومدير الإرشاد فقط', 'Confidential: only your primary advisor and the advising director read it')),
-        if (x.unassigned)
+        if (x.unassigned && !x.removed)
           AdvInfoLine(
               icon: Icons.person_search_rounded,
               text: staff
                   ? t('الطالب بلا مرشد بعد: المحادثة في طابور مديري الإرشاد', 'The student has no advisor yet: the conversation waits for the advising directors')
                   : t('لم يُسند إليك مرشد بعد: تصل رسالتك إلى مدير الإرشاد', 'You have no advisor yet: your message goes to the advising director')),
-        if (staff && x.unassigned && onAssign != null)
+        if (staff && x.unassigned && !x.removed && onAssign != null)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
@@ -444,7 +449,7 @@ class AdvThreadHeader extends StatelessWidget {
               label: Text(t('تعيين مرشد', 'Assign an advisor')),
             ),
           ),
-        if (staff && x.slaDueAt != null && !x.closed)
+        if (staff && x.slaDueAt != null && !x.closed && !x.removed)
           AdvInfoLine(
             icon: Icons.alarm_rounded,
             color: x.overdue ? c.danger : null,
@@ -662,7 +667,8 @@ class AdvThreadView extends StatelessWidget {
           ),
         ),
       ),
-      Material(
+      // a former student's conversation is read only: no composer, no reopen
+      if (!x.removed) Material(
         color: c.surface,
         elevation: 0,
         child: Container(
@@ -1044,9 +1050,9 @@ class _AdvThreadBodyState extends State<_AdvThreadBody> {
   Widget build(BuildContext context) {
     final x = _thread;
     final menu = <OrgMenuItem>[
-      if (x != null && !x.closed) OrgMenuItem(icon: Icons.lock_outline_rounded, label: t('إغلاق المحادثة', 'Close the conversation'), onTap: () => _setStatus('closed')),
-      if (x != null && _staff && !x.escalated && !x.closed) OrgMenuItem(icon: Icons.north_rounded, label: t('تصعيد إلى معاملة', 'Escalate to a work item'), danger: true, onTap: _escalate),
-      if (x != null && _staff && _nextStep != null) OrgMenuItem(icon: Icons.north_rounded, label: t('رفع إلى ${advStepLabel(_nextStep!)}', 'Raise to ${advStepLabel(_nextStep!)}'), danger: true, onTap: () => _raise(_nextStep!)),
+      if (x != null && !x.closed && !x.removed) OrgMenuItem(icon: Icons.lock_outline_rounded, label: t('إغلاق المحادثة', 'Close the conversation'), onTap: () => _setStatus('closed')),
+      if (x != null && _staff && !x.escalated && !x.closed && !x.removed) OrgMenuItem(icon: Icons.north_rounded, label: t('تصعيد إلى معاملة', 'Escalate to a work item'), danger: true, onTap: _escalate),
+      if (x != null && _staff && _nextStep != null && !x.removed) OrgMenuItem(icon: Icons.north_rounded, label: t('رفع إلى ${advStepLabel(_nextStep!)}', 'Raise to ${advStepLabel(_nextStep!)}'), danger: true, onTap: () => _raise(_nextStep!)),
     ];
     return OrgPageBody(
       more: menu,

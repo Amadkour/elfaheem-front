@@ -179,9 +179,12 @@ class AdvRequestsView extends StatelessWidget {
 }
 
 class AdvRequestsPage extends StatelessWidget {
-  const AdvRequestsPage({super.key, required this.orgId, required this.manage, this.memberId, this.studentName, this.queue = ''});
+  const AdvRequestsPage({super.key, required this.orgId, required this.manage, this.memberId, this.studentName, this.queue = '', this.readOnly = false});
   final int orgId;
   final bool manage;
+
+  /// A former student: nothing new is filed.
+  final bool readOnly;
 
   /// One student's requests (the 360's "See all").
   final int? memberId;
@@ -196,12 +199,13 @@ class AdvRequestsPage extends StatelessWidget {
         subtitle: studentName,
         helpPageId: 'org.advising',
         maxWidth: AppWidth.wide.max,
-        child: _AdvRequestsBody(orgId: orgId, manage: manage, memberId: memberId, studentName: studentName, queue: queue),
+        child: _AdvRequestsBody(orgId: orgId, manage: manage, memberId: memberId, studentName: studentName, queue: queue, readOnly: readOnly),
       );
 }
 
 class _AdvRequestsBody extends StatefulWidget {
-  const _AdvRequestsBody({required this.orgId, required this.manage, this.memberId, this.studentName, this.queue = ''});
+  const _AdvRequestsBody({required this.orgId, required this.manage, this.memberId, this.studentName, this.queue = '', this.readOnly = false});
+  final bool readOnly;
   final int orgId;
   final bool manage;
   final int? memberId;
@@ -293,7 +297,7 @@ class _AdvRequestsBodyState extends State<_AdvRequestsBody> {
         onSearch: (q) => _set(_query.copyWith(q: q, page: 1)),
         onPage: (p) => _set(_query.copyWith(page: p)),
         onOpen: _open,
-        onNew: _new,
+        onNew: widget.readOnly ? null : _new,
       );
 }
 
@@ -432,6 +436,7 @@ class _Header extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: AppSpace.sm),
+        if (student?.removed ?? false) ...[const AdvFormerChip(), const SizedBox(height: AppSpace.xs)],
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
           AdvStagePill(stage: r.stage, postponed: r.postponed),
           AdvPriorityPill(priority: r.priority),

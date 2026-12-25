@@ -739,7 +739,11 @@ class AdvThread {
     this.createdAt,
     this.sensitive = false,
     this.unassigned = false,
+    this.removed = false,
   });
+
+  /// The student is a former member: the conversation is read only.
+  final bool removed;
 
   final int id, memberId;
   final String studentName;
@@ -792,6 +796,7 @@ class AdvThread {
       createdAt: advUtc(j['created_at']),
       sensitive: asBool(j['sensitive']),
       unassigned: asBool(j['unassigned']),
+      removed: asBool(j['removed']),
     );
   }
 

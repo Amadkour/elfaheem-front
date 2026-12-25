@@ -223,6 +223,17 @@ void main() {
     await expectNoLayoutErrors(tester, () => view(AdvLoad.ready, const AdvPage(), filter: 'unassigned'));
   });
 
+  testWidgets('AdvStudentsView: the directors\' former students', (tester) async {
+    final page = AdvPage<AdvStudent>(
+      items: const [AdvStudent(memberId: 9, name: 'Sara Mahmoud Abdelrahman', code: '2023009', removed: true)],
+      total: 1,
+      facets: const {'former': 1},
+    );
+    await expectNoLayoutErrors(tester, () => AdvStudentsView(load: AdvLoad.ready, manage: true, page: page, filter: 'former', onFilter: (_) {}, onOpen: (_) {}));
+    expect(advStudentFilterLabels(const {'former': 1}).keys, contains('former'));
+    expect(advStudentFilterLabels(const {}).keys, isNot(contains('former')));
+  });
+
   testWidgets('AdvStudentForm: single · multi with "assign anyway" · read only · loading', (tester) async {
     final s = _students.items;
     await expectNoLayoutErrors(

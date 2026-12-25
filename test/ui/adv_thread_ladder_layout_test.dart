@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/org/advising/adv_appt_models.dart';
 import 'package:flutter_education_app/features/org/advising/adv_models.dart';
+import 'package:flutter_education_app/features/org/advising/adv_parts.dart';
 import 'package:flutter_education_app/features/org/advising/adv_threads.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,5 +39,19 @@ void main() {
         ),
       ),
     );
+  });
+
+  testWidgets('a former student\'s conversation: the chip, no composer', (tester) async {
+    final thread = AdvThread.fromJson(const {'id': 2, 'subject': 'متابعة', 'student_name': 'سارة محمود', 'removed': true, 'unassigned': true});
+    expect(thread.removed, isTrue);
+    await expectNoLayoutErrors(
+      tester,
+      () => AdvThreadView(load: AdvLoad.ready, thread: thread, composer: const Text('composer'), onAssign: () {}),
+    );
+    await tester.pumpWidget(layoutHost(AdvThreadView(load: AdvLoad.ready, thread: thread, composer: const Text('composer'), onAssign: () {})));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('composer'), findsNothing);
+    expect(find.byType(AdvFormerChip), findsOneWidget);
+    expect(find.byType(TextButton), findsNothing);
   });
 }

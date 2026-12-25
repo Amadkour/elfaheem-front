@@ -182,7 +182,8 @@ class AdvSupportPane extends StatelessWidget {
 /// The Support section of the 360, loading itself. [onChanged]: a write happened (the 360 reloads its numbers and
 /// timeline).
 class AdvSupportSection extends StatefulWidget {
-  const AdvSupportSection({super.key, required this.orgId, required this.memberId, this.studentName, this.categories = const [], this.manage = false, this.onChanged});
+  const AdvSupportSection({super.key, required this.orgId, required this.memberId, this.studentName, this.categories = const [], this.manage = false, this.readOnly = false, this.onChanged});
+  final bool readOnly;
   final int orgId, memberId;
   final String? studentName;
   final List<AdvCategory> categories;
@@ -328,7 +329,7 @@ class _AdvSupportSectionState extends State<AdvSupportSection> {
         onGrant: _grant,
         onOpenRequest: _openRequest,
         onSeeAll: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => AdvRequestsPage(orgId: widget.orgId, manage: widget.manage, memberId: widget.memberId, studentName: widget.studentName))),
+            builder: (_) => AdvRequestsPage(orgId: widget.orgId, manage: widget.manage, memberId: widget.memberId, studentName: widget.studentName, readOnly: widget.readOnly))),
         onTickItem: _tick,
         onEditPlan: (p) => _plan(plan: p),
         onPlanStatus: _planStatus,
