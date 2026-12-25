@@ -13,6 +13,9 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredCourseForm;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_api.dart';
+import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart' show pkdNewRequestsText;
+import 'package:flutter_education_app/features/home/teacher/queue_work_items.dart' show openTeacherCourseSessions;
 import 'package:flutter_education_app/features/courses/teacher/wizard/package_flow.dart' show PackageMiniRow;
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart' show TeacherCourse;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
@@ -34,9 +37,12 @@ String packagesCountText(int total, int open) {
 
 /// The section «دوراتي»: loads once, then edits its list in place.
 class MyCoursesSection extends StatefulWidget {
-  const MyCoursesSection({super.key, this.api, this.recurrenceSlot, this.onLoaded});
+  const MyCoursesSection({super.key, this.api, this.deskApi, this.recurrenceSlot, this.onLoaded});
 
   final TeachersApi? api;
+
+  /// The waiting package requests of each course (D-2960); tests pass their own.
+  final PackagesDeskApi? deskApi;
   final RecurrenceSlotBuilder? recurrenceSlot;
 
   /// Told after every load and change (the hub's numbers).
@@ -54,6 +60,21 @@ class MyCoursesSectionState extends State<MyCoursesSection> {
   final Set<int> _open = {};
   final Set<int> _busy = {};
   final Set<int> _busyCourse = {};
+
+  /// Course id → package booking requests waiting for me (only courses with packages are asked; quiet on failure).
+  Map<int, int> _requests = const {};
+
+  Future<void> _loadRequests(List<CourseWithPackages> items) async {
+    final api = widget.deskApi ?? PackagesDeskApi();
+    final ids = [for (final c in items) if (c.packages.isNotEmpty) c.course.id];
+    if (ids.isEmpty) return;
+    final found = <int, int>{};
+    await Future.wait([
+      for (final id in ids)
+        api.desk(id).then((d) => found[id] = d.totals.counts.requested).catchError((_) => 0),
+    ]);
+    if (mounted) setState(() => _requests = found);
+  }
 
   @override
   void initState() {
@@ -75,6 +96,7 @@ class MyCoursesSectionState extends State<MyCoursesSection> {
         _loading = false;
       });
       widget.onLoaded?.call(r);
+      unawaited(_loadRequests(r));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -234,6 +256,8 @@ class MyCoursesSectionState extends State<MyCoursesSection> {
             expanded: _open.contains(c.course.id),
             busyCourse: _busyCourse.contains(c.course.id),
             busyPackages: _busy,
+            newRequests: _requests[c.course.id] ?? 0,
+            onRequests: () => openTeacherCourseSessions(context, c.course.id),
             onToggle: () => setState(() => _open.contains(c.course.id) ? _open.remove(c.course.id) : _open.add(c.course.id)),
             onBooking: (v) => _toggleCourse(c, v),
             onEditCourse: () => _editCourse(c),
@@ -279,7 +303,13 @@ class CourseWithPackagesCard extends StatelessWidget {
     this.onPrice,
     this.onSeats,
     this.onOpen,
+    this.newRequests = 0,
+    this.onRequests,
   });
+
+  /// Package booking requests waiting for me in this course (D-2960): «N طلب جديد», opening the course page.
+  final int newRequests;
+  final VoidCallback? onRequests;
 
   final CourseWithPackages data;
   final bool expanded, busyCourse;
@@ -327,6 +357,14 @@ class CourseWithPackagesCard extends StatelessWidget {
                     if (draft) AppStatusBadge(key: ValueKey('mycourses.draft.${course.id}'), label: _t('مسودة', 'Draft'), tone: AppTone.warning),
                     for (final m in course.modes) AppStatusBadge(label: packageModeLabel(m), tone: AppTone.info),
                     Text(packagesCountText(data.packagesTotal, data.packagesOpen), style: AppType.meta(context)),
+                    if (newRequests > 0)
+                      AppChoiceChip(
+                        key: ValueKey('mycourses.requests.${course.id}'),
+                        label: pkdNewRequestsText(newRequests),
+                        icon: Icons.mark_email_unread_outlined,
+                        selected: true,
+                        onTap: onRequests,
+                      ),
                   ]),
                 ]),
               ),

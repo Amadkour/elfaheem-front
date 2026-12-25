@@ -5424,5 +5424,281 @@
   "pkr_none": {
     "ar": "ما فيه باقات متاحة للحجز حاليًا",
     "base_ar": "لا توجد باقات متاحة للحجز حاليًا"
+  },
+  "pkd_title": {
+    "ar": "الباقات",
+    "base_ar": "الباقات"
+  },
+  "pkd_stat_requested": {
+    "ar": "طلبات جديدة",
+    "base_ar": "طلبات جديدة"
+  },
+  "pkd_stat_accepted": {
+    "ar": "مقبول وما دفع",
+    "base_ar": "مقبول ولم يدفع"
+  },
+  "pkd_stat_paid": {
+    "ar": "دفعوا",
+    "base_ar": "دفعوا"
+  },
+  "pkd_stat_free": {
+    "ar": "مقاعد فاضية",
+    "base_ar": "مقاعد متاحة"
+  },
+  "pkd_students_line": {
+    "ar": "{n} طالب في باقات هذي الدورة · {seats} مقعد محجوز",
+    "base_ar": "{n} طالب في باقات هذه الدورة · {seats} مقعد محجوز"
+  },
+  "pkd_course_closed": {
+    "ar": "الحجز مقفل في هذي الدورة: ما يقدر أي طالب يحجز باقاتها.",
+    "base_ar": "الحجز مغلق في هذه الدورة: لا يمكن لأي طالب حجز باقاتها."
+  },
+  "pkd_open_course": {
+    "ar": "افتح الحجز",
+    "base_ar": "افتح الحجز"
+  },
+  "pkd_course_opened": {
+    "ar": "انفتح الحجز في الدورة",
+    "base_ar": "فُتح الحجز في الدورة"
+  },
+  "pkd_new_package": {
+    "ar": "باقة جديدة",
+    "base_ar": "باقة جديدة"
+  },
+  "pkd_empty_packages": {
+    "ar": "ما عندك باقات لهذي الدورة",
+    "base_ar": "لا توجد لديك باقات لهذه الدورة"
+  },
+  "pkd_empty_packages_sub": {
+    "ar": "الطلاب يحجزون هذي الدورة من باقاتها: أضف أول باقة.",
+    "base_ar": "يحجز الطلاب هذه الدورة من خلال باقاتها: أضف الباقة الأولى."
+  },
+  "pkd_untitled": {
+    "ar": "باقة بدون اسم",
+    "base_ar": "باقة بلا اسم"
+  },
+  "pkd_edit": {
+    "ar": "عدّل الباقة",
+    "base_ar": "تعديل الباقة"
+  },
+  "pkd_free": {
+    "ar": "مجانية",
+    "base_ar": "مجانية"
+  },
+  "pkd_seats": {
+    "ar": "المقاعد",
+    "base_ar": "المقاعد"
+  },
+  "pkd_seats_semantic": {
+    "ar": "{taken} من {total} مقعد محجوز",
+    "base_ar": "{taken} من {total} مقعد محجوز"
+  },
+  "pkd_accepted_unpaid": {
+    "ar": "{n} مقبول ينتظر الدفع",
+    "base_ar": "{n} مقبول بانتظار الدفع"
+  },
+  "pkd_open_switch": {
+    "ar": "الحجز في الباقة",
+    "base_ar": "الحجز في الباقة"
+  },
+  "pkd_booking_open": {
+    "ar": "الحجز مفتوح",
+    "base_ar": "الحجز مفتوح"
+  },
+  "pkd_booking_closed": {
+    "ar": "الحجز مقفل",
+    "base_ar": "الحجز مغلق"
+  },
+  "pkd_package_opened": {
+    "ar": "انفتح الحجز في الباقة",
+    "base_ar": "فُتح الحجز في الباقة"
+  },
+  "pkd_package_closed": {
+    "ar": "انقفل الحجز في الباقة",
+    "base_ar": "أُغلق الحجز في الباقة"
+  },
+  "pkd_state_open": {
+    "ar": "مفتوحة",
+    "base_ar": "مفتوحة"
+  },
+  "pkd_state_full": {
+    "ar": "مكتملة",
+    "base_ar": "مكتملة"
+  },
+  "pkd_state_closed": {
+    "ar": "مقفلة",
+    "base_ar": "مغلقة"
+  },
+  "pkd_type_individual": {
+    "ar": "انفرادي",
+    "base_ar": "فردي"
+  },
+  "pkd_type_group": {
+    "ar": "جماعي",
+    "base_ar": "جماعي"
+  },
+  "pkd_place_center": {
+    "ar": "في المركز",
+    "base_ar": "في المركز"
+  },
+  "pkd_place_home": {
+    "ar": "في بيت الطالب",
+    "base_ar": "في منزل الطالب"
+  },
+  "pkd_place_agreed": {
+    "ar": "المكان بالاتفاق",
+    "base_ar": "المكان بالاتفاق"
+  },
+  "pkd_time_fixed": {
+    "ar": "مواعيد ثابتة",
+    "base_ar": "مواعيد ثابتة"
+  },
+  "pkd_time_slots": {
+    "ar": "يختار من مواعيدي",
+    "base_ar": "يختار من مواعيدي"
+  },
+  "pkd_time_agreed": {
+    "ar": "المواعيد بالاتفاق",
+    "base_ar": "المواعيد بالاتفاق"
+  },
+  "pkd_bookings_title": {
+    "ar": "حجوزات الباقات",
+    "base_ar": "حجوزات الباقات"
+  },
+  "pkd_all_packages": {
+    "ar": "كل الباقات",
+    "base_ar": "جميع الباقات"
+  },
+  "pkd_filter_open": {
+    "ar": "الكل المفتوح",
+    "base_ar": "كل المفتوح"
+  },
+  "pkd_filter_requested": {
+    "ar": "طلبات جديدة",
+    "base_ar": "طلبات جديدة"
+  },
+  "pkd_filter_approved": {
+    "ar": "مقبول",
+    "base_ar": "مقبول"
+  },
+  "pkd_filter_paying": {
+    "ar": "يدفع الآن",
+    "base_ar": "يدفع الآن"
+  },
+  "pkd_filter_active": {
+    "ar": "دفعوا",
+    "base_ar": "دفعوا"
+  },
+  "pkd_filter_waitlisted": {
+    "ar": "قائمة الانتظار",
+    "base_ar": "قائمة الانتظار"
+  },
+  "pkd_filter_declined": {
+    "ar": "معتذر عنه",
+    "base_ar": "مرفوض"
+  },
+  "pkd_filter_cancelled": {
+    "ar": "ملغي",
+    "base_ar": "ملغى"
+  },
+  "pkd_filter_expired": {
+    "ar": "انتهت مهلته",
+    "base_ar": "انتهت مهلته"
+  },
+  "pkd_filter_all": {
+    "ar": "الكل",
+    "base_ar": "الكل"
+  },
+  "pkd_empty": {
+    "ar": "ما فيه حجوزات هنا",
+    "base_ar": "لا توجد حجوزات هنا"
+  },
+  "pkd_empty_requested": {
+    "ar": "ما فيه طلبات تنتظرك",
+    "base_ar": "لا توجد طلبات بانتظارك"
+  },
+  "pkd_show_more": {
+    "ar": "عرض المزيد",
+    "base_ar": "عرض المزيد"
+  },
+  "pkd_end_of_list": {
+    "ar": "هذا كل شي",
+    "base_ar": "هذه القائمة كاملة"
+  },
+  "pkd_accept": {
+    "ar": "اقبل",
+    "base_ar": "اقبل"
+  },
+  "pkd_decline": {
+    "ar": "اعتذر",
+    "base_ar": "اعتذر"
+  },
+  "pkd_withdraw": {
+    "ar": "سحب القبول",
+    "base_ar": "سحب القبول"
+  },
+  "pkd_decline_title": {
+    "ar": "تعتذر عن الطلب",
+    "base_ar": "الاعتذار عن الطلب"
+  },
+  "pkd_withdraw_title": {
+    "ar": "تسحب القبول",
+    "base_ar": "سحب القبول"
+  },
+  "pkd_accepted_done": {
+    "ar": "قبلت الطلب، وبلّغنا الطالب يدفع",
+    "base_ar": "قُبل الطلب وأُبلغ الطالب بالدفع"
+  },
+  "pkd_declined_done": {
+    "ar": "اعتذرت عن الطلب",
+    "base_ar": "رُفض الطلب"
+  },
+  "pkd_withdrawn_done": {
+    "ar": "سحبت القبول",
+    "base_ar": "سُحب القبول"
+  },
+  "pkd_err_request_closed": {
+    "ar": "هذا الطلب انرد عليه أو انلغى: حدّثنا القائمة",
+    "base_ar": "تمت الإجابة عن هذا الطلب أو أُلغي: حُدّثت القائمة"
+  },
+  "pkd_err_time_taken": {
+    "ar": "واحد من هالمواعيد صار محجوز لطالب ثاني: اتفق مع الطالب على موعد ثاني",
+    "base_ar": "أحد هذه المواعيد أصبح محجوزًا لطالب آخر: اتفق مع الطالب على موعد آخر"
+  },
+  "pkd_err_full": {
+    "ar": "الباقة اكتملت",
+    "base_ar": "اكتملت الباقة"
+  },
+  "pkd_by_parent": {
+    "ar": "عن طريق ولي الأمر: {name}",
+    "base_ar": "عن طريق ولي الأمر: {name}"
+  },
+  "pkd_by_parent_anon": {
+    "ar": "عن طريق ولي الأمر",
+    "base_ar": "عن طريق ولي الأمر"
+  },
+  "pkd_times": {
+    "ar": "المواعيد",
+    "base_ar": "المواعيد"
+  },
+  "pkd_times_proposed": {
+    "ar": "المواعيد التي اختارها",
+    "base_ar": "المواعيد التي اختارها"
+  },
+  "pkd_reason": {
+    "ar": "السبب",
+    "base_ar": "السبب"
+  },
+  "pkd_hold_until": {
+    "ar": "يدفع الآن: المقعد محجوز له إلى {time}",
+    "base_ar": "يدفع الآن: المقعد محجوز له حتى {time}"
+  },
+  "pkd_approved_on": {
+    "ar": "انقبل في {date} وما دفع بعد",
+    "base_ar": "قُبل في {date} ولم يدفع بعد"
+  },
+  "pkd_paid_amount": {
+    "ar": "دفع {amount}",
+    "base_ar": "دفع {amount}"
   }
 }

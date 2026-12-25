@@ -109,6 +109,8 @@ class _State extends State<TeacherDashboardScreen> {
         'my_courses',
         context.read<TeacherCoursesProvider>().refresh,
         const TeacherCoursesScreen(),
+        // the package booking requests waiting for me (D-2960; = kTeacherPackageRequestsTab, server TABS key)
+        attentionKeys: const ['teacher.package_requests'],
         glyph: 'courses',
       ),
       DashboardItem(
