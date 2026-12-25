@@ -36468,5 +36468,12 @@
   "pkp_pick_day": {"en": "Pick the day", "ar": "اختر اليوم"},
   "pkp_pick_time": {"en": "Pick the time", "ar": "اختر الوقت"},
   "pkp_pay_kind": {"en": "Teacher package", "ar": "باقة معلم"},
-  "pkp_err_contact_not_needed": {"en": "This booking needs no address", "ar": "هذا الحجز ما يحتاج عنوان"}
+  "pkp_err_contact_not_needed": {"en": "This booking needs no address", "ar": "هذا الحجز ما يحتاج عنوان"},
+  "pkp_times_changed": {"en": "The teacher changed the times", "ar": "المعلم غيّر المواعيد"},
+  "pkp_pay_blocked_full": {"en": "The group is full: you can't pay for this seat now", "ar": "المجموعة اكتملت، وما يمديك تدفع الحين"},
+  "pkp_pay_blocked": {"en": "Payment isn't available for this booking right now", "ar": "الدفع مو متاح لهذا الحجز الحين"},
+  "pkp_request_again": {"en": "Ask again", "ar": "اطلب مرة ثانية"},
+  "pkp_err_request_closed": {"en": "This request changed; the page is up to date now", "ar": "الطلب تغيّرت حالته، وحدّثنا لك الصفحة"},
+  "pkp_pay_confirm": {"en": "You'll pay {amount} for «{title}» for {name}.", "ar": "بتدفع {amount} عن «{title}» لـ{name}."},
+  "pkp_pay_confirm_plain": {"en": "You'll pay {amount} for «{title}».", "ar": "بتدفع {amount} عن «{title}»."}
 }

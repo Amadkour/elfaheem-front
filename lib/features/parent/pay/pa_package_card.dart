@@ -6,6 +6,9 @@
 //                  primary action («ادفع الحين») and Cancel as a quiet red link under it (a paid booking too)
 //   PaOfferCard    one package of a course as the parent books it for the child: the same chips, the price, the
 //                  seats left and ONE button (book / request / pay / none)
+// Fix round 2: the amount is the booking's price_due (what the checkout charges), «المعلم غيّر المواعيد» when the
+// teacher confirmed other times, Pay drawn off with the reason when the seat cannot be paid now (the group filled),
+// a declined / expired booking has its own «اطلب مرة ثانية», an agreed place never shows an address line.
 // No calls here: the page (pa_packages_page.dart) passes the values and the taps.
 library;
 
@@ -103,23 +106,30 @@ class PaShapeChips extends StatelessWidget {
       ]);
 }
 
-/// A line with an icon at its start (the times, the address, the deadline).
+/// A line with an icon at its start (the times, the address, the deadline); [warn] draws it in the warning colour.
 class _Line extends StatelessWidget {
-  const _Line({required this.icon, required this.text});
+  const _Line({super.key, required this.icon, required this.text, this.warn = false});
 
   final IconData icon;
   final String text;
+  final bool warn;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: AppSpace.xs),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, size: AppIconSize.sm, color: context.colors.textMedium),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text(text, style: AppType.meta(context))),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final ink = warn ? context.colors.warning : context.colors.textMedium;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.xs),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: AppIconSize.sm, color: ink),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(child: Text(text, style: warn ? AppType.meta(context).copyWith(color: ink) : AppType.meta(context))),
+      ]),
+    );
+  }
 }
+
+/// A booking that ended with no seat may be asked for again (its own button, never the Pay one).
+bool paCanAskAgain(String status) => const {'declined', 'expired'}.contains(status);
 
 /// The teacher's avatar and name over the course's name.
 class _Who extends StatelessWidget {
@@ -143,7 +153,7 @@ class _Who extends StatelessWidget {
 
 /// One booking of a child with a teacher's package.
 class PaPackageCard extends StatelessWidget {
-  const PaPackageCard({super.key, required this.booking, this.onPay, this.onCancel, this.onEditContact});
+  const PaPackageCard({super.key, required this.booking, this.onPay, this.onCancel, this.onEditContact, this.onAskAgain});
 
   final PaChildBooking booking;
 
@@ -153,14 +163,19 @@ class PaPackageCard extends StatelessWidget {
   /// Edit who the teacher calls (null, or a closed booking / one whose contact cannot be edited: no link).
   final Future<void> Function()? onEditContact;
 
+  /// Ask for the package again after a decline or an expiry (null: not drawn).
+  final Future<void> Function()? onAskAgain;
+
   @override
   Widget build(BuildContext context) {
     final b = booking;
     final p = b.package;
     final st = paBookingStatus(b);
     final tone = appKitTone(context, st.tone);
-    final price = paPackagePrice(p.finalPrice, p.currency);
-    final pay = b.canPay ? onPay : null;
+    final price = paPackagePrice(b.amount, p.currency);
+    final stopped = b.payStopped && onPay != null;
+    final pay = b.canPay && !stopped ? onPay : null;
+    final again = paCanAskAgain(b.status) && b.courseId != null ? onAskAgain : null;
     final cancel = b.canCancel ? onCancel : null;
     final contact = b.contact;
     final edit = b.isOpen && b.contactEditable ? onEditContact : null;
@@ -189,6 +204,8 @@ class PaPackageCard extends StatelessWidget {
           ),
         ),
         if (b.times.isNotEmpty) _Line(icon: Icons.schedule_rounded, text: paTimesLabel(b.times)),
+        if (b.timesChanged && b.times.isNotEmpty && b.status != 'declined')
+          _Line(key: ValueKey('pkp.booking.${b.enrollmentId}.changed'), icon: Icons.edit_calendar_outlined, text: 'pkp_times_changed'.tr, warn: true),
         if (b.status == 'active' && b.nextSession != null)
           _Line(icon: Icons.event_rounded, text: paFmt('pkp_next_session', {'when': AppTime.dateTime(b.nextSession!)})),
         if (p.placeAddress != null) _Line(icon: Icons.place_outlined, text: p.placeAddress!),
@@ -217,9 +234,17 @@ class PaPackageCard extends StatelessWidget {
               ),
             ),
         ]),
-        if (pay != null) ...[
+        if (stopped) ...[
+          _Line(key: ValueKey('pkp.booking.${b.enrollmentId}.blocked'), icon: Icons.group_off_outlined, text: paPayBlockedText(b.payBlocked), warn: true),
+          const SizedBox(height: AppSpace.sm),
+          AppButton.primary(key: ValueKey('pkp.booking.${b.enrollmentId}.pay'), label: 'pkp_pay_now'.tr, expand: true, onPressed: null),
+        ] else if (pay != null) ...[
           const SizedBox(height: AppSpace.sm),
           AppButton.primary(key: ValueKey('pkp.booking.${b.enrollmentId}.pay'), label: 'pkp_pay_now'.tr, expand: true, onPressed: pay),
+        ],
+        if (again != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppButton.secondary(key: ValueKey('pkp.booking.${b.enrollmentId}.again'), label: 'pkp_request_again'.tr, expand: true, onPressed: again),
         ],
         if (cancel != null) ...[
           const SizedBox(height: AppSpace.xs),
@@ -250,15 +275,17 @@ class PaOfferCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = package;
     final action = paOfferAction(p);
+    final again = p.myStatus != null && paCanAskAgain(p.myStatus!);
     final label = switch (action) {
       PaOfferAction.book => p.isFree ? 'pkp_book'.tr : 'pkp_book_pay'.tr,
-      PaOfferAction.request => 'pkp_request'.tr,
+      PaOfferAction.request => again ? 'pkp_request_again'.tr : 'pkp_request'.tr,
       PaOfferAction.pay => 'pkp_pay_now'.tr,
       PaOfferAction.waiting => 'pkp_st_requested'.tr,
       PaOfferAction.booked => 'pkp_st_active'.tr,
       PaOfferAction.none => p.full ? 'pkp_full'.tr : 'pkp_closed'.tr,
     };
-    final live = const {PaOfferAction.book, PaOfferAction.request, PaOfferAction.pay}.contains(action);
+    final stopped = action == PaOfferAction.pay && p.payStopped;
+    final live = !stopped && const {PaOfferAction.book, PaOfferAction.request, PaOfferAction.pay}.contains(action);
     final seats = p.seatsLeft;
     return AppCard(
       key: ValueKey('pkp.offer.${p.id}'),
@@ -276,11 +303,15 @@ class PaOfferCard extends StatelessWidget {
           _Line(icon: Icons.place_outlined, text: p.placeAddress!)
         else if (p.areaName != null)
           _Line(icon: Icons.place_outlined, text: p.areaName!),
+        if (p.myTimes.isNotEmpty && p.myStatus != null && !paCanAskAgain(p.myStatus!)) _Line(icon: Icons.schedule_rounded, text: paTimesLabel(p.myTimes)),
+        if (p.myTimesChanged && p.myTimes.isNotEmpty && p.myStatus != 'declined')
+          _Line(key: ValueKey('pkp.offer.${p.id}.changed'), icon: Icons.edit_calendar_outlined, text: 'pkp_times_changed'.tr, warn: true),
+        if (stopped) _Line(key: ValueKey('pkp.offer.${p.id}.blocked'), icon: Icons.group_off_outlined, text: paPayBlockedText(p.myPayBlocked), warn: true),
         if (p.myStatus == 'declined')
           _Line(icon: Icons.info_outline_rounded, text: p.myDeclineReason == null ? 'pkp_st_declined'.tr : paFmt('pkp_st_declined_reason', {'reason': p.myDeclineReason})),
         const SizedBox(height: AppSpace.sm),
         Row(children: [
-          Expanded(child: Text(paPackagePrice(p.finalPrice, p.currency), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context))),
+          Expanded(child: Text(paPackagePrice(p.amount, p.currency), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context))),
           if (seats != null && !p.full)
             Flexible(
               child: Text(

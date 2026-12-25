@@ -6924,5 +6924,33 @@
   "pkp_err_contact_not_needed": {
     "ar": "هذا الحجز ما يحتاج عنوان",
     "base_ar": "هذا الحجز لا يحتاج إلى عنوان"
+  },
+  "pkp_times_changed": {
+    "ar": "المعلم غيّر المواعيد",
+    "base_ar": "غيّر المعلم المواعيد"
+  },
+  "pkp_pay_blocked_full": {
+    "ar": "المجموعة اكتملت، وما يمديك تدفع الحين",
+    "base_ar": "اكتملت المجموعة، ولا يمكنك الدفع الآن"
+  },
+  "pkp_pay_blocked": {
+    "ar": "الدفع مو متاح لهذا الحجز الحين",
+    "base_ar": "الدفع غير متاح لهذا الحجز الآن"
+  },
+  "pkp_request_again": {
+    "ar": "اطلب مرة ثانية",
+    "base_ar": "اطلب مرة أخرى"
+  },
+  "pkp_err_request_closed": {
+    "ar": "الطلب تغيّرت حالته، وحدّثنا لك الصفحة",
+    "base_ar": "تغيّرت حالة هذا الطلب، وحُدّثت الصفحة"
+  },
+  "pkp_pay_confirm": {
+    "ar": "بتدفع {amount} عن «{title}» لـ{name}.",
+    "base_ar": "ستدفع {amount} عن «{title}» لـ{name}."
+  },
+  "pkp_pay_confirm_plain": {
+    "ar": "بتدفع {amount} عن «{title}».",
+    "base_ar": "ستدفع {amount} عن «{title}»."
   }
 }

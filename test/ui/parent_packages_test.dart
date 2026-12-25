@@ -265,11 +265,17 @@ void main() {
     final pay = find.byKey(const ValueKey('pkp.booking.2.pay'));
     expect(pay, findsOneWidget);
     await tester.tap(pay);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // round 2: the amount is said first, then the confirm button pays
+    await tester.tap(find.text('pkp_pay_now'.tr).last);
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     final body = sent is String ? jsonDecode(sent as String) : sent;
     expect((body as Map)['student_id'], 7);
+    expect(body['intent'], 'pay');
     expect(find.text('pkp_st_active'.tr), findsWidgets);
     expect(find.byKey(const ValueKey('pkp.booking.2.pay')), findsNothing);
     await tester.pumpWidget(const SizedBox());
