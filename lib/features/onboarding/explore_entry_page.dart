@@ -1,4 +1,4 @@
-// `/explore?subject=&level=&mode=&lang=` opened by URL (the landing website's hero search). Applies `lang`, then:
+// `/explore?subject=&level=&mode=&lang=` (or `?course=`, one course) opened by URL (the landing website's hero search). Applies `lang`, then:
 // signed out -> guest mode + the guest home + the explorer on top; signed in -> the person's home + the explorer.
 library;
 
@@ -39,6 +39,12 @@ class _ExploreEntryPageState extends State<ExploreEntryPage> {
     if (!mounted) return;
     final auth = context.read<MyAuthProvider>();
     final nav = Navigator.of(context);
+    final course = r.course;
+    if (course != null && course > 0) {
+      openLandingCourse(nav, course,
+          signedIn: auth.isAuthenticated, student: auth.isAuthenticated && auth.isStudent, home: auth.homeRoute);
+      return;
+    }
     if (auth.isAuthenticated) {
       nav.pushNamedAndRemoveUntil(auth.homeRoute, (_) => false);
       openExplorer(nav, categoryId: r.categoryId, mode: r.mode);

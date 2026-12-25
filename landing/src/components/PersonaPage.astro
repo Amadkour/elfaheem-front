@@ -119,6 +119,7 @@ const dictForScript = {
   result: t.find.result,
   years: t.yearsExp,
   view: t.viewCourse,
+  empty: t.noCourses,
 };
 ---
 
@@ -186,7 +187,7 @@ const dictForScript = {
           {
             (['student', 'parent', 'teacher'] as const).map((k) => (
               <a
-                href={`/${lang}/${PERSONA_PATH[k]}/`}
+                href={`/${lang}/${PERSONA_PATH[k]}/#who`}
                 class={`pp-pcard m-jelly pp-pcard--${k}`}
                 aria-current={who === k ? 'page' : undefined}
               >

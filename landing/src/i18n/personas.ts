@@ -238,6 +238,9 @@ export const arP = {
   change: 'غيّر الصف',
   subjCourses: '{courses}',
   browseAll: 'شوف كل الدورات',
+  viewCourse: 'شوف الدورة',
+  stageLabel: 'المرحلة',
+  noCourses: 'لسّا ما فيه دورات لهالصف، شوف باقي الصفوف أو كل الدورات.',
   stats: { students: 'طالب يتعلّم معنا', teachers: 'معلم معنا', courses: 'دورة متاحة' },
   statsLabel: 'أرقامنا',
   bento: {
@@ -406,6 +409,9 @@ export const enP: DictP = {
   change: 'Change grade',
   subjCourses: '{courses}',
   browseAll: 'See all courses',
+  viewCourse: 'View course',
+  stageLabel: 'Stage',
+  noCourses: 'No courses for this grade yet. Try another grade or see all courses.',
   stats: { students: 'students learning with us', teachers: 'teachers with us', courses: 'courses open' },
   statsLabel: 'Our numbers',
   bento: {

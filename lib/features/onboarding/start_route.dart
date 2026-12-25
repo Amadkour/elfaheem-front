@@ -18,12 +18,16 @@ String? decideSignedOutStart({
   return onboardingSeen ? '/guest-search' : '/onboarding';
 }
 
-/// The filters of an `/explore?subject=&level=&mode=&lang=` URL.
+/// The filters of an `/explore?subject=&level=&mode=&lang=` URL; `course=` opens that one course for a student.
 class ExploreRequest {
-  const ExploreRequest({this.subject, this.level, this.mode = 'any', this.lang});
+  const ExploreRequest({this.subject, this.level, this.mode = 'any', this.lang, this.course});
 
   final int? subject;
   final int? level;
+
+  /// The landing's course rows (`/explore?course=12`): the course's student page with its booking, never its
+  /// teacher's settings (the teacher's own `/courses/12`).
+  final int? course;
   final String mode; // any | online | center
   final String? lang; // ar | en
 
@@ -39,6 +43,7 @@ class ExploreRequest {
     return ExploreRequest(
       subject: int.tryParse(q['subject'] ?? ''),
       level: int.tryParse(q['level'] ?? ''),
+      course: int.tryParse(q['course'] ?? ''),
       mode: (mode == 'online' || mode == 'center') ? mode! : 'any',
       lang: (lang == 'ar' || lang == 'en') ? lang : null,
     );

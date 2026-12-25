@@ -55,6 +55,7 @@ function init(root: HTMLElement) {
     result: string;
     years?: string;
     view?: string;
+    empty?: string;
   };
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -171,6 +172,9 @@ function init(root: HTMLElement) {
     u.set('lang', lang);
     return `${app}/explore?${u.toString()}`;
   };
+  // one course for a student: the app's explore entry opens the student's course page with its booking (a guest
+  // too, signing in only to book), never /courses/<id>, which opens the course's own settings for its teacher
+  const courseHref = (id: number) => explore({ course: String(id) });
   const showResults = (levelId: string, scroll: boolean) => {
     if (!res || !resT || !resSubj) return;
     const lv = levelsOf().find((l) => String(l.id) === levelId);
@@ -339,26 +343,44 @@ function init(root: HTMLElement) {
     let stage = first;
     let grade: Grade | null = null;
     let req = 0;
+    const reveal = (scroll: boolean) => {
+      res.hidden = false;
+      res.classList.remove('pp-in');
+      void res.offsetWidth;
+      res.classList.add('pp-in');
+      if (scroll) res.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+    };
     const show = async (scroll: boolean) => {
       const id = ++req;
+      const here = grade || stage;
+      // the card answers the tap at once (its title, scrolled into view), the courses follow: the card sits below
+      // the chips, off screen on a phone, so a choice used to look like it did nothing
+      resT.textContent = name(here);
+      res.setAttribute('aria-busy', 'true');
+      reveal(scroll);
       const q = new URLSearchParams({ stage_id: String(stage.id) });
       if (grade) q.set('grade_id', String(grade.id));
       const m = await getJson<{ courses?: number; items?: Row[] }>('/match?' + q.toString());
       if (id !== req) return;
-      resT.textContent = name(grade || stage);
+      res.removeAttribute('aria-busy');
       resSubj.textContent = '';
-      if (m && typeof m.courses === 'number' && m.courses > 0) {
+      // no answer (rate limited, timed out): the count /options already gave for this grade
+      const known = typeof here.courses === 'number' ? here.courses : null;
+      const total = m && typeof m.courses === 'number' ? m.courses : known;
+      if (total && total > 0) {
         const a = h('span', 'pp-subj pp-sc0');
-        a.append(h('b', '', countText(m.courses, dict.courses)));
+        a.append(h('b', '', countText(total, dict.courses)));
         resSubj.append(a);
+      } else if (total === 0 && dict.empty) {
+        resSubj.append(h('p', 'pp-res__empty', dict.empty));
       }
       if (rows) {
         rows.textContent = '';
-        const list = m && Array.isArray(m.items) ? m.items.filter((r) => r && r.id != null && r.title).slice(0, 4) : [];
+        const list = m && Array.isArray(m.items) ? m.items.filter((r) => r && r.id != null && r.title).slice(0, 6) : [];
         list.forEach((r) => {
           const li = h('li');
           const a = h('a', 'pp-crow');
-          a.href = `${app}/courses/${r.id}?lang=${lang}`;
+          a.href = courseHref(r.id);
           const tt = h('span', 'pp-crow__tt');
           tt.append(h('span', `pp-crow__th pp-cv${r.id % covers}`));
           const t = h('span', 'pp-crow__t', (lang === 'en' && r.title_en) || r.title);
@@ -382,19 +404,14 @@ function init(root: HTMLElement) {
         if (grade) p.grade_id = String(grade.id);
         resAll.href = explore(p);
       }
-      res.hidden = false;
-      res.classList.remove('pp-in');
-      void res.offsetWidth;
-      res.classList.add('pp-in');
-      if (scroll) res.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
     };
-    const pickStage = (s: Stage) => {
+    const pickStage = (s: Stage, scroll = false) => {
       stage = s;
       const gr = (s.grades || []).filter((g) => g && g.id != null && name(g));
       if (gr.length) {
         paintChips(gr, (id) => {
           grade = gr.find((g) => String(g.id) === id) || null;
-          show(false);
+          show(true);
         });
         grade = gr[0];
       } else {
@@ -402,7 +419,7 @@ function init(root: HTMLElement) {
         picked = '';
         if (chipsWrap) chipsWrap.hidden = true;
       }
-      show(false);
+      show(scroll);
     };
     sl.textContent = '';
     stages.forEach((s) => {
@@ -530,7 +547,7 @@ function init(root: HTMLElement) {
     const item = h('div', 'pp-wv');
     if (hidden) item.setAttribute('aria-hidden', 'true');
     const a = h('a', 'pp-wv__card');
-    a.href = `${app}/courses/${c.id}?lang=${lang}`;
+    a.href = courseHref(c.id);
     a.style.setProperty('--j', String(j));
     if (hidden) a.tabIndex = -1;
     const inner = h('span', 'pp-wv__in');
