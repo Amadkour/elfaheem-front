@@ -220,6 +220,19 @@ void main() {
         }));
   });
 
+  testWidgets('a former student: the read-only chip, no change-advisor button', (t) async {
+    final j = sampleAdvProfileJson();
+    j['student'] = {...(j['student'] as Map).cast<String, dynamic>(), 'removed': true};
+    j['can'] = {'flag': false, 'note': false, 'assign': false, 'sensitive': true};
+    final p = AdvCaseProfile.fromJson(j);
+    expect(p.removed, isTrue);
+    await expectNoLayoutErrors(t, () => _sheet(AdvStudentHeader(profile: p)));
+    await t.pumpWidget(layoutHost(_sheet(AdvStudentHeader(profile: p))));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byType(AdvFormerChip), findsOneWidget);
+    expect(find.byType(TextButton), findsNothing);
+  });
+
   group('flags', () {
     testWidgets('pane: open, contacted with accommodations, resolved; hidden count', (t) => expectNoLayoutErrors(t, () => _sheet(_flagsPane())));
     testWidgets('pane: no open flags', (t) => expectNoLayoutErrors(t, () => _sheet(_flagsPane(page: const AdvPage(), view: 'open'))));

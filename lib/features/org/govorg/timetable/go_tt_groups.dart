@@ -84,6 +84,24 @@ int? goTtParseSize(String s) {
   return v == null || v < 1 ? null : v;
 }
 
+/// One suggested merge of small sibling groups.
+class GoTtMerge {
+  const GoTtMerge({required this.text, required this.courseId, required this.ids});
+
+  factory GoTtMerge.fromJson(Map<String, dynamic> j) {
+    final fix = asMap(j['fix']);
+    return GoTtMerge(
+      text: t(asStr(j['text_ar']), asStr(j['text_en'])),
+      courseId: asInt(fix['course_id']),
+      ids: [for (final i in (fix['activity_ids'] is List ? fix['activity_ids'] as List : const [])) asInt(i)],
+    );
+  }
+
+  final String text;
+  final int courseId;
+  final List<int> ids;
+}
+
 class GoTtGroupsApi {
   GoTtGroupsApi(this.orgId, {ApiClient? client}) : _api = client ?? ApiClient();
 
@@ -100,6 +118,15 @@ class GoTtGroupsApi {
       rows: [for (final a in asMapList(j['activities'])) GoTtGroupRow.fromJson(a)],
     );
   }
+
+  /// The data check's `merge_suggested` lines: the sentence, the course and the activities to fold.
+  Future<List<GoTtMerge>> merges(int vid) async => [
+        for (final l in asMapList(asMap(await _api.get('$base/versions/$vid/preflight'))['lines']))
+          if (asStr(l['code']) == 'merge_suggested') GoTtMerge.fromJson(l)
+      ];
+
+  Future<void> merge(int vid, List<int> activityIds, int revision) async =>
+      _api.post('$base/versions/$vid/merge', body: {'activity_ids': activityIds, 'expected_revision': revision});
 
   /// `PUT /versions/{v}/group-sizes`; answers the new revision, the activities and the findings (the re-check).
   Future<Map<String, dynamic>> save(int vid, Map<int, int> sizes, int revision, {bool allowMismatch = false}) async => asMap(await _api.put(
@@ -138,6 +165,7 @@ class _GoTtGroupSizesSheetState extends State<GoTtGroupSizesSheet> {
   String? _error;
   bool _canAllow = false;
   List<String> _left = const [];
+  List<GoTtMerge> _merges = const [];
 
   @override
   void initState() {
@@ -154,6 +182,12 @@ class _GoTtGroupSizesSheetState extends State<GoTtGroupSizesSheet> {
         _revision = r.revision;
         _failed = false;
       });
+      try {
+        final m = await widget.api.merges(widget.versionId);
+        if (mounted) setState(() => _merges = m);
+      } on Object catch (_) {
+        // the suggestions are extra: the sizes stay editable without them
+      }
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
@@ -161,6 +195,22 @@ class _GoTtGroupSizesSheetState extends State<GoTtGroupSizesSheet> {
         _error = orgErrorText(ApiException.from(e));
       });
     }
+  }
+
+  Future<void> _merge(GoTtMerge m) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.api.merge(widget.versionId, m.ids, _revision);
+      await widget.onSaved?.call();
+      await _load();
+      showAppNotice(goTtS('gov_tt_gs_merged', 'دُمجت المجموعات. أعد بناء الجدول لتوزيعها.', 'Groups merged. Build again to place them.'));
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = orgErrorText(ApiException.from(e)));
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _save(Map<int, int> sizes, bool allow) async {
@@ -208,14 +258,17 @@ class _GoTtGroupSizesSheetState extends State<GoTtGroupSizesSheet> {
           : const SizedBox(height: AppSpace.xxxl * 2, child: AppListSkeleton(items: 3, withAvatar: false));
     }
     final shown = widget.courseId == null ? rows : rows.where((r) => r.courseId == widget.courseId).toList();
-    return GoTtGroupSizesBody(rows: shown, busy: _busy, error: _error, canAllow: _canAllow, remaining: _left, onSave: _save);
+    final merges = [for (final m in _merges) if (widget.courseId == null || m.courseId == widget.courseId) m];
+    return GoTtGroupSizesBody(key: ValueKey('gs-$_revision'), merges: merges, onMerge: _merge, rows: shown, busy: _busy, error: _error, canAllow: _canAllow, remaining: _left, onSave: _save);
   }
 }
 
 /// The editor: a size field per activity (grouped by course) with the running total against the enrolment.
 class GoTtGroupSizesBody extends StatefulWidget {
-  const GoTtGroupSizesBody({super.key, required this.rows, required this.onSave, this.busy = false, this.error, this.canAllow = false, this.remaining = const []});
+  const GoTtGroupSizesBody({super.key, required this.rows, required this.onSave, this.busy = false, this.error, this.canAllow = false, this.remaining = const [], this.merges = const [], this.onMerge});
 
+  final List<GoTtMerge> merges;
+  final void Function(GoTtMerge)? onMerge;
   final List<GoTtGroupRow> rows;
   final bool busy;
   final String? error;
@@ -281,6 +334,16 @@ class _GoTtGroupSizesBodyState extends State<GoTtGroupSizesBody> {
       AppSpace.gapSm,
       Flexible(
         child: ListView(shrinkWrap: true, children: [
+          for (final m in widget.merges)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.sm),
+              child: AppBanner(
+                icon: Icons.merge_rounded,
+                text: m.text,
+                color: c.warning,
+                action: widget.onMerge == null ? null : AppButton.ghost(label: goTtS('gov_tt_gs_merge', 'ادمج', 'Merge'), onPressed: widget.busy ? null : () => widget.onMerge!(m)),
+              ),
+            ),
           if (widget.rows.isEmpty) AppEmpty(icon: Icons.groups_outlined, title: goTtS('gov_tt_gs_none', 'ما فيه مجموعات لهذا المقرر.', 'No groups for this course.')),
           for (final tot in totals) ...[
             Text(tot.course, style: AppType.label(context)),

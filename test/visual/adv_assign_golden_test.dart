@@ -27,6 +27,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
+import 'package:flutter_education_app/core/display/display_settings.dart';
+import 'package:flutter_education_app/design/app_display.dart';
 import 'package:flutter_education_app/features/org/advising/adv_advisors_page.dart';
 import 'package:flutter_education_app/features/org/advising/adv_config_page.dart';
 import 'package:flutter_education_app/features/org/advising/adv_distribute_page.dart';
@@ -83,8 +85,8 @@ Widget _host(Widget Function() child, {required bool dark}) {
     provider: theme,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: theme.materialTheme(dark: false),
-      darkTheme: theme.materialTheme(dark: true),
+      theme: displayTheme(theme.materialTheme(dark: false), const DisplayPrefs()),
+      darkTheme: displayTheme(theme.materialTheme(dark: true), const DisplayPrefs()),
       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
       builder: (context, w) => Directionality(textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, child: w!),
       home: RepaintBoundary(key: _shot, child: Builder(builder: (_) => child())),

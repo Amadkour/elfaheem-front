@@ -160,6 +160,7 @@ class LiveEvents {
   static const chatTyping = 'chat_typing';
   static const chatPresence = 'chat_presence';
   static const chatConversation = 'chat_conversation';
+  static const chatReaction = 'chat_reaction';
 
   /// D-1121: a platform admin approved / rejected MY waiting account ({state}); the waiting page reloads.
   static const accountApproval = 'account_approval';

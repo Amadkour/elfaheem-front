@@ -15,6 +15,7 @@
 // Pure (unit-tested): MyExam · nextExam · groupExamsByDay · examCountdown · examPauseOn · activeExamPauses.
 library;
 
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'dart:async';
 
@@ -270,7 +271,7 @@ class _MyExamsViewState extends State<_MyExamsView> {
               for (final (day, items) in groupExamsByDay(list, AppTime.toZone)) ...[
                 AppSectionTitle(
                   _dayTitle(day),
-                  subtitle: t('${items.length} امتحان', items.length == 1 ? '1 exam' : '${items.length} exams'),
+                  subtitle: countText(items.length, ar1: 'امتحان واحد', ar2: 'امتحانان', arFew: '{n} امتحانات', arMany: '{n} امتحانًا', en1: '1 exam', en: '{n} exams'),
                 ),
                 for (final e in items) Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: _ExamCard(e: e)),
               ],
@@ -333,10 +334,9 @@ class _NextExamHeroState extends State<_NextExamHero> {
     final where = next.invigilating ? (next.myRoomName ?? next.roomNames.join('، ')) : next.roomNames.join('، ');
     return AppHero(
       icon: running ? Icons.edit_note_rounded : Icons.hourglass_top_rounded,
-      title: running
-          ? t('امتحان ${next.courseName} الآن', '${next.courseName} exam is on now')
-          : t('امتحانك القادم: ${next.courseName}', 'Next exam: ${next.courseName}'),
-      subtitle: [when, if (where.isNotEmpty) where].join('\n'),
+      // The course name goes on its own line: in the title a long name was cut at 320 px.
+      title: running ? t('امتحانك الآن', 'Your exam is on now') : t('امتحانك القادم', 'Your next exam'),
+      subtitle: [if (next.courseName.isNotEmpty) next.courseName, when, if (where.isNotEmpty) where].join('\n'),
       stats: running
           ? [
               AppHeroStat(icon: Icons.timer_off_rounded, value: AppTime.time(next.end ?? next.start!), label: t('ينتهي', 'ends')),

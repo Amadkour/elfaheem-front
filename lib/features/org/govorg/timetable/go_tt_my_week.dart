@@ -218,8 +218,8 @@ class _MeetingCard extends StatelessWidget {
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
           AppStatusBadge(label: teacher ? _s('gov_tt_my_role_teach', 'أُدرِّس', 'I teach') : _s('gov_tt_my_role_attend', 'أحضر', 'I attend'), tone: teacher ? AppTone.brand : AppTone.info),
           if (item.provisional) AppStatusBadge(label: _s('gov_tt_my_provisional', 'مبدئي', 'Provisional'), tone: AppTone.warning, icon: Icons.hourglass_empty_rounded),
-          if (parity == 'odd') AppStatusBadge(label: _s('gov_tt_my_odd', 'أسبوع فردي', 'Odd week'), tone: AppTone.gold),
-          if (parity == 'even') AppStatusBadge(label: _s('gov_tt_my_even', 'أسبوع زوجي', 'Even week'), tone: AppTone.gold),
+          if (parity == 'odd') AppStatusBadge(label: _s('gov_tt_my_odd', 'أسبوع فردي', 'Odd week')),
+          if (parity == 'even') AppStatusBadge(label: _s('gov_tt_my_even', 'أسبوع زوجي', 'Even week')),
         ]),
         if (item.exceptionText != null) ...[
           const SizedBox(height: AppSpace.sm),

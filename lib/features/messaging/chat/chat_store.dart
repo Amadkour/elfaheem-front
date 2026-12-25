@@ -49,6 +49,11 @@ List<ChatMessage> chatMergeMessages(List<ChatMessage> shown, List<ChatMessage> i
         ..sendState = ChatSendState.sent;
     } else if (mine == null || mine.id == null) {
       byClient[m.clientId] = m;
+    } else if (m.knowsMine) {
+      // a page read for me: its reactions are newer than what was on screen (an event for everyone never is)
+      mine
+        ..reactions = m.reactions
+        ..myReaction = m.myReaction;
     }
   }
   final out = byClient.values.toList()
@@ -197,7 +202,7 @@ class ChatHub extends ChangeNotifier {
     }
     _started = true;
     _sub = LiveEvents.instance.listen(
-      {LiveEvents.chatMessage, LiveEvents.chatReceipt, LiveEvents.chatTyping, LiveEvents.chatPresence, LiveEvents.chatConversation, LiveEvents.connectivity},
+      {LiveEvents.chatMessage, LiveEvents.chatReceipt, LiveEvents.chatTyping, LiveEvents.chatPresence, LiveEvents.chatConversation, LiveEvents.chatReaction, LiveEvents.connectivity},
       _onEvent,
     );
     _streamWasUp = LiveEventsClient.instance.connected.value;
@@ -225,6 +230,8 @@ class ChatHub extends ChangeNotifier {
         onMessageEvent(e.data);
       case LiveEvents.chatReceipt:
         _onReceipt(e.data);
+      case LiveEvents.chatReaction:
+        onReactionEvent(e.data);
       case LiveEvents.chatTyping:
         _onTyping(e.data);
       case LiveEvents.chatPresence:
@@ -247,6 +254,14 @@ class ChatHub extends ChangeNotifier {
 
   @visibleForTesting
   void onMessageEvent(Map<String, dynamic> d) => _onMessage(d);
+
+  @visibleForTesting
+  void onReactionEvent(Map<String, dynamic> d) {
+    final conv = int.tryParse('${d['conversation_id'] ?? ''}');
+    final id = int.tryParse('${d['message_id'] ?? ''}');
+    if (conv == null || id == null) return;
+    _threads[conv]?.onReaction(id, ChatReaction.listFrom(d['reactions']), hasMine: d.containsKey('my_reaction'), mine: d['my_reaction'] as String?);
+  }
 
   /// The server took my message: the list row says so now. Its echo on the stream is late or lost when the stream
   /// is still reconnecting (the moment a queued message goes out); arriving later it changes nothing.
@@ -928,6 +943,40 @@ class ChatThreadController extends ChangeNotifier {
     _notify();
   }
 
+  void onReaction(int messageId, List<ChatReaction> reactions, {bool hasMine = false, String? mine}) {
+    final m = messages.where((x) => x.id == messageId).firstOrNull;
+    if (m == null) return;
+    m.reactions = reactions;
+    if (hasMine) m.myReaction = mine;
+    _notify();
+  }
+
+  /// My reaction on [m]: the same emoji again takes it back. Drawn at once, put back when the server refuses (and the
+  /// refusal is thrown for the screen to say).
+  Future<void> react(ChatMessage m, String emoji) async {
+    final id = m.id;
+    if (id == null || m.deleted) return;
+    final was = m.myReaction, before = m.reactions;
+    final next = was == emoji ? null : emoji;
+    m
+      ..reactions = chatApplyReaction(before, was, next)
+      ..myReaction = next;
+    _notify();
+    try {
+      final (counts, mine) = await _api.react(conversationId, id, next);
+      onReaction(id, counts, hasMine: true, mine: mine);
+    } catch (_) {
+      // only if nothing newer replaced it meanwhile
+      if (m.myReaction == next) {
+        m
+          ..reactions = before
+          ..myReaction = was;
+        _notify();
+      }
+      rethrow;
+    }
+  }
+
   void onTyping(String? name) {
     typingName = name;
     _notify();
@@ -1026,7 +1075,7 @@ class ChatThreadController extends ChangeNotifier {
     final m = ChatMessage(
       clientId: chatNewClientId(),
       conversationId: conversationId,
-      kind: files.isEmpty ? 'text' : 'file',
+      kind: files.isEmpty ? 'text' : (files.every((f) => f.isVoice) ? 'voice' : 'file'),
       body: t.isEmpty ? null : t,
       senderId: hub.myId,
       local: files,

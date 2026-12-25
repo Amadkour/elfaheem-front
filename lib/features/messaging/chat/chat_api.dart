@@ -94,12 +94,25 @@ class ChatApi {
   }
 
   Future<ChatAttachment> upload(int conversationId, ChatLocalFile f) async {
-    final r = await _c.postMultipart('$_b/attachments', fields: {'conversation_id': '$conversationId'}, fileField: 'file', fileName: f.name, filePath: f.path, fileBytes: f.bytes);
+    final fields = {'conversation_id': '$conversationId', if (f.durationMs != null) ...{'voice': 'true', 'duration_ms': '${f.durationMs}'}};
+    final r = await _c.postMultipart('$_b/attachments', fields: fields, fileField: 'file', fileName: f.name, filePath: f.path, fileBytes: f.bytes);
     return ChatAttachment.fromJson(_m(r));
   }
 
   Future<String> attachmentLink(int attachmentId, {bool inline = true}) async =>
       '${_m(await _c.get('$_b/attachments/$attachmentId/link', queryParams: {'inline': inline}))['url']}';
+
+  /// [emoji] null removes mine. Returns the counts and mine as stored.
+  Future<(List<ChatReaction>, String?)> react(int conversationId, int messageId, String? emoji) async {
+    final path = '$_b/conversations/$conversationId/messages/$messageId/reaction';
+    final r = _m(emoji == null ? await _c.delete(path) : await _c.put(path, body: {'emoji': emoji}));
+    return (ChatReaction.listFrom(r['reactions']), r['my_reaction'] as String?);
+  }
+
+  Future<List<ChatReactor>> reactors(int conversationId, int messageId) async {
+    final r = _m(await _c.get('$_b/conversations/$conversationId/messages/$messageId/reactions'));
+    return [for (final x in (r['items'] as List)) ChatReactor.fromJson(_m(x))];
+  }
 
   Future<void> read(int id, int messageId) => _c.post('$_b/conversations/$id/read', body: {'message_id': messageId});
 

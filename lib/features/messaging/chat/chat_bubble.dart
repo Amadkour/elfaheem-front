@@ -21,6 +21,8 @@ import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
 import 'package:flutter_education_app/features/messaging/chat/chat_models.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_reactions.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_voice.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
 import 'package:flutter_education_app/features/messaging/chat/chat_widgets.dart';
 
@@ -235,7 +237,7 @@ String chatReplyPreview(ChatReplyRef r) {
   if (r.hidden) return 'ow_chat_hidden_quote'.tr;
   if (r.deleted) return 'chat_deleted'.tr;
   if (r.body.trim().isNotEmpty) return r.body.replaceAll('\n', ' ');
-  return r.kind == 'image' ? 'chat_photo'.tr : 'chat_file'.tr;
+  return switch (r.kind) { 'image' => 'chat_photo'.tr, 'voice' => 'chat_voice_message'.tr, _ => 'chat_file'.tr };
 }
 
 /// The small block of what a reply answers. Inside a bubble, and above the composer.
@@ -311,7 +313,21 @@ class ChatBubble extends StatefulWidget {
     this.onLink,
     this.onRetry,
     this.onDiscard,
+    this.onReact,
+    this.onReactBar,
+    this.onReactors,
+    this.voiceUrl,
   });
+
+  /// Tap on a chip: toggle mine (D-2903). Null = I may not react.
+  final ValueChanged<String>? onReact;
+
+  /// The hover button of a mouse: the emoji alone, at the bubble's rectangle.
+  final void Function(Rect anchor)? onReactBar;
+  final VoidCallback? onReactors;
+
+  /// The link of a voice note.
+  final Future<String> Function(ChatAttachment a)? voiceUrl;
 
   final ChatMessage message;
   final bool mine, showSender, runStart, runEnd;
@@ -330,7 +346,7 @@ class ChatBubble extends StatefulWidget {
   final void Function(ChatAttachment a)? onOpenAttachment;
   final VoidCallback? onReply;
 
-  /// The message's menu: a rectangle to open it at (a mouse), or null for a sheet (a long press).
+  /// The message's menu: the rectangle to open it at (the button for a mouse, the bubble for a long press).
   final void Function(Rect? anchor)? onActions;
   final VoidCallback? onQuoteTap;
   final ValueChanged<String>? onLink;
@@ -346,7 +362,13 @@ class _ChatBubbleState extends State<ChatBubble> {
   bool _dragging = false;
   bool _armed = false;
 
-  double get _slot => widget.maxWidth > 500 ? 80.0 : 40.0;
+  double get _slot => widget.maxWidth > 500 ? (widget.onReactBar != null ? 116.0 : 80.0) : 40.0;
+  final _bubbleKey = GlobalKey();
+
+  Rect _bubbleRect() {
+    final box = _bubbleKey.currentContext?.findRenderObject() as RenderBox?;
+    return box == null || !box.hasSize ? Rect.zero : box.localToGlobal(Offset.zero) & box.size;
+  }
   static const _swipeAt = 58.0;
 
   void _dragUpdate(DragUpdateDetails d, bool rtl) {
@@ -393,11 +415,14 @@ class _ChatBubbleState extends State<ChatBubble> {
     const bool? tailRight = null; // Stu1Comm: no drawn tail, one sharp corner (below)
 
     final images = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => x.image).toList();
-    final files = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => !x.image).toList();
+    final voices = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => x.voice).toList();
+    final files = m.deleted ? const <ChatAttachment>[] : m.attachments.where((x) => !x.image && !x.voice).toList();
     final localImages = m.local.where((f) => f.isImage && f.bytes != null).toList();
-    final localFiles = m.local.where((f) => !(f.isImage && f.bytes != null)).toList();
+    final localVoices = m.local.where((f) => f.isVoice).toList();
+    final localFiles = m.local.where((f) => !(f.isImage && f.bytes != null) && !f.isVoice).toList();
     final hasMedia = images.isNotEmpty || localImages.isNotEmpty;
     final hasFiles = files.isNotEmpty || localFiles.isNotEmpty;
+    final hasVoice = voices.isNotEmpty || localVoices.isNotEmpty;
 
     final meta = _Meta(time: AppTime.time(m.createdAt), soft: colors.soft, read: failed ? c.danger : colors.read, tick: mine ? widget.tick : null);
     final maxW = widget.maxWidth;
@@ -448,7 +473,7 @@ class _ChatBubbleState extends State<ChatBubble> {
 
     final inset = const EdgeInsets.symmetric(horizontal: AppSpace.sm + 2);
     final List<Widget> rows = [];
-    final captionless = hasMedia && text.isEmpty && !hasFiles && quote == null && sender == null;
+    final captionless = hasMedia && text.isEmpty && !hasFiles && !hasVoice && quote == null && sender == null;
     if (sender != null) rows.add(Padding(padding: const EdgeInsets.fromLTRB(AppSpace.sm + 2, AppSpace.xs, AppSpace.sm + 2, 0), child: sender));
     if (quote != null) rows.add(Padding(padding: EdgeInsets.fromLTRB(AppSpace.sm, sender == null ? AppSpace.sm : AppSpace.xxs, AppSpace.sm, hasMedia || hasFiles ? AppSpace.xxs : 0), child: quote));
     if (hasMedia) {
@@ -478,6 +503,31 @@ class _ChatBubbleState extends State<ChatBubble> {
         ]),
       ));
     }
+    if (hasVoice) {
+      // white on my own gradient, the brand on paper
+      final accent = colors.gradient != null ? colors.ink : chatBrandOn(colors.bg, chatInk(c), min: 3);
+      final on = colors.gradient != null ? colors.bg : chatReadableOn(accent, colors.bg);
+      Widget player(String key, int? ms, {ChatAttachment? a}) => SizedBox(
+            width: math.min(maxW - 20, 270.0),
+            child: ChatVoiceBubble(
+              voiceKey: key,
+              duration: Duration(milliseconds: ms ?? 0),
+              ink: accent,
+              soft: colors.soft,
+              fill: colors.tint,
+              on: on,
+              mime: a?.mime,
+              url: a == null || widget.voiceUrl == null ? null : () => widget.voiceUrl!(a),
+            ),
+          );
+      rows.add(Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.xs, AppSpace.xxs, 0),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final a in voices) player('a${a.id}', a.durationMs, a: a),
+          for (final f in localVoices) player('l${m.clientId}', f.durationMs),
+        ]),
+      ));
+    }
     if (m.deleted) {
       rows.add(Padding(
         padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
@@ -495,7 +545,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       rows.add(Padding(padding: const EdgeInsets.fromLTRB(AppSpace.sm + 2, AppSpace.xxs, AppSpace.sm + 2, AppSpace.xs), child: Align(alignment: AlignmentDirectional.centerStart, widthFactor: 1, child: meta)));
     }
 
-    final hasWideBlock = quote != null || sender != null || hasFiles;
+    final hasWideBlock = quote != null || sender != null || hasFiles || hasVoice;
     Widget content = Column(crossAxisAlignment: hasWideBlock || hasMedia ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: rows);
     if (hasMedia) {
       content = SizedBox(width: mediaW + 6, child: content);
@@ -505,6 +555,7 @@ class _ChatBubbleState extends State<ChatBubble> {
     }
 
     final bubble = ConstrainedBox(
+      key: _bubbleKey,
       constraints: BoxConstraints(maxWidth: maxW),
       child: DecoratedBox(
         decoration: ShapeDecoration(
@@ -520,7 +571,7 @@ class _ChatBubbleState extends State<ChatBubble> {
       ),
     );
 
-    final hoverSlot = widget.pointerFirst && (widget.onReply != null || widget.onActions != null)
+    final hoverSlot = widget.pointerFirst && (widget.onReply != null || widget.onActions != null || widget.onReactBar != null)
         ? SizedBox(
             width: _slot,
             child: IgnorePointer(
@@ -529,6 +580,7 @@ class _ChatBubbleState extends State<ChatBubble> {
                 duration: AppMotion.of(context).fast,
                 opacity: _hover ? 1 : 0,
                 child: Row(mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  if (widget.onReactBar != null && widget.maxWidth > 500) _HoverAction(icon: Icons.add_reaction_outlined, tooltip: 'chat_react'.tr, onTap: (_) => widget.onReactBar!(_bubbleRect())),
                   if (widget.onReply != null && widget.maxWidth > 500) _HoverAction(icon: Icons.reply_rounded, tooltip: 'chat_reply'.tr, onTap: (_) => widget.onReply!()),
                   if (widget.onActions != null) _HoverAction(icon: Icons.more_horiz_rounded, tooltip: 'chat_more'.tr, onTap: widget.onActions!),
                 ]),
@@ -584,11 +636,19 @@ class _ChatBubbleState extends State<ChatBubble> {
     if (widget.onRetry != null) {
       tap = InkWell(borderRadius: BorderRadius.circular(AppRadius.card), onTap: widget.onRetry, child: swiped);
     } else if (!widget.pointerFirst && widget.onActions != null) {
-      tap = GestureDetector(onLongPress: () => widget.onActions!(null), child: swiped);
+      tap = GestureDetector(onLongPress: () => widget.onActions!(_bubbleRect()), child: swiped);
     }
 
     final body = Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       tap,
+      if (!m.deleted && m.reactions.isNotEmpty)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(top: AppSpace.xxs, start: ChatBubbleBorder.tail, end: ChatBubbleBorder.tail),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxW),
+            child: ChatReactionChips(reactions: m.reactions, mine: m.myReaction, onToggle: widget.onReact, onWho: widget.onReactors),
+          ),
+        ),
       if (m.sendState == ChatSendState.queued)
         Padding(
           padding: const EdgeInsets.only(top: 3),

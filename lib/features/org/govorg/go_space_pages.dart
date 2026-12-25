@@ -7,12 +7,17 @@
 // decides who may do what; every page body takes plain values.
 library;
 
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_education_app/core/share/app_links.dart';
+import 'package:flutter_education_app/features/exams/exam_qr_png.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
 
-import '../../admin/admin_common.dart' show askText;
+import '../../admin/admin_common.dart' show askText, t;
 import '../governance/gov_ui.dart' show pickGovPerson;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
@@ -110,11 +115,12 @@ class GoSpaceCard extends StatelessWidget {
                       width: AppSpace.xl,
                       height: AppSpace.xl,
                       child: Semantics(
-                        label: gs('sp_complete_n').replaceAll('{n}', '${(s.completeness * 100).round()}'),
+                        excludeSemantics: true,
                         child: CircularProgressIndicator(value: s.completeness, strokeWidth: 3, backgroundColor: context.colors.kit.track),
                       ),
                     ),
                   ]),
+                  Text(gs('sp_complete_n').replaceAll('{n}', '${(s.completeness * 100).round()}'), style: AppType.meta(context)),
                   _gap,
                   _chips([
                     AppStatusBadge(label: gs('sp_band_${s.band}'), tone: tone, dense: true),
@@ -301,10 +307,10 @@ class GoSpaceBody extends StatelessWidget {
         _gap,
       ],
       _chips([
+        if (s.canManage && onStatus != null && s.status != 'active') AppButton(label: gs('sp_make_active'), icon: Icons.check_circle_outline_rounded, onPressed: () => onStatus!('active')),
         if (onBook != null && s.status == 'active') AppButton(label: gs('sp_book'), icon: Icons.event_available_rounded, variant: AppButtonVariant.secondary, onPressed: onBook),
         if (onReport != null) AppButton(label: gs('sp_report'), icon: Icons.report_problem_rounded, variant: AppButtonVariant.secondary, onPressed: onReport),
         if (s.canEdit && onCapacity != null) AppButton(label: gs('sp_edit_capacity'), icon: Icons.edit_rounded, variant: AppButtonVariant.ghost, onPressed: onCapacity),
-        if (s.canManage && onStatus != null && s.status != 'active') AppButton(label: gs('sp_make_active'), variant: AppButtonVariant.tonal, onPressed: () => onStatus!('active')),
         if (s.canManage && onStatus != null && s.status == 'active')
           AppButton(label: gs('sp_make_out'), variant: AppButtonVariant.ghost, onPressed: () => onStatus!('out_of_service')),
       ]),
@@ -348,10 +354,48 @@ class GoSpaceBody extends StatelessWidget {
         _gap,
         Semantics(header: true, child: Text(gs('sp_qr'), style: AppType.section(context))),
         _gap,
-        SelectableText('https://alfheemacademy.com${s.qrLink}', style: AppType.meta(context)),
+        GoDoorQr(url: '${AppLink.site}${s.qrLink}', name: s.code ?? s.name),
       ],
     ]);
   }
+}
+
+/// The door's QR: the code itself, the link to copy, and the picture to download and print.
+class GoDoorQr extends StatelessWidget {
+  const GoDoorQr({super.key, required this.url, required this.name});
+
+  final String url;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        // the quiet zone stays white in both themes: phone scanners need the contrast
+        QrImageView(data: url, size: AppSpace.xxxl * 3, backgroundColor: Colors.white, semanticsLabel: gs('sp_qr')),
+        _gap,
+        SelectableText(url, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: AppType.meta(context)),
+        _gap,
+        Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, alignment: WrapAlignment.center, children: [
+          AppButton(
+            label: t('نسخ الرابط', 'Copy link'),
+            icon: Icons.copy_rounded,
+            variant: AppButtonVariant.secondary,
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: url));
+              showAppNotice(t('تم نسخ الرابط', 'Link copied'));
+            },
+          ),
+          AppButton(
+            label: t('تنزيل الرمز للطباعة', 'Download to print'),
+            icon: Icons.print_rounded,
+            variant: AppButtonVariant.ghost,
+            onPressed: () => FileSaver.instance.saveFile(
+                name: 'door-qr-${name.replaceAll(RegExp(r'[^A-Za-z0-9\u0600-\u06FF-]+'), '-')}',
+                bytes: qrPng(url, modulepx: 16),
+                fileExtension: 'png',
+                mimeType: MimeType.png),
+          ),
+        ]),
+      ]);
 }
 
 class GoSpacePage extends StatelessWidget {
@@ -775,14 +819,30 @@ class GoBoardBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (board.isEmpty) return ListView(padding: _pad, children: [AppEmpty(icon: Icons.build_circle_rounded, title: gs('sp_board_none'))]);
-    return ListView(padding: _pad, children: [
+    final columns = [
       for (final col in GoBoard.boardColumns)
-        if ((board.columns[col] ?? const []).isNotEmpty) ...[
-          Semantics(header: true, child: Text('${_l('sp_tk_$col', col)} (${board.columns[col]!.length})', style: AppType.section(context))),
-          _gap,
-          for (final t in board.columns[col]!) GoTicketCard(ticket: t, onTap: onOpen == null ? null : () => onOpen!(t)),
-        ],
-    ]);
+        if ((board.columns[col] ?? const []).isNotEmpty)
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Semantics(header: true, child: Text('${_l('sp_tk_$col', col)} (${board.columns[col]!.length})', style: AppType.section(context))),
+            _gap,
+            for (final k in board.columns[col]!) GoTicketCard(ticket: k, onTap: onOpen == null ? null : () => onOpen!(k)),
+          ]),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) => ListView(padding: _pad, children: [
+        if (box.maxWidth < AppWidth.reading.max)
+          ...columns
+        else
+          // side by side, three to a row
+          for (var i = 0; i < columns.length; i += 3)
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var k = 0; k < 3; k++) ...[
+                if (k > 0) const SizedBox(width: AppSpace.md),
+                Expanded(child: i + k < columns.length ? columns[i + k] : const SizedBox.shrink()),
+              ],
+            ]),
+      ]),
+    );
   }
 }
 

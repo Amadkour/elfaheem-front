@@ -1558,13 +1558,15 @@ List<Widget> advWarningSetupTiles(BuildContext context, {required bool leads, re
           ? t('ما وجده الفحص لكل الطلاب، والمتأخرون عن التخرج', 'What the checks found for every student, and who is behind for graduation')
           : t('ما وجده الفحص لطلابك، ومن قد يتأخر تخرجه', 'What the checks found for your students, and who may graduate late'),
       color: c.warning,
-      onTap: () => open('alerts'),
+      key: const ValueKey('alerts'),
+        onTap: () => open('alerts'),
     ),
     if (leads)
       AppActionCard(
         icon: Icons.rule_rounded,
         title: t('قواعد الإنذار المبكر', 'Early-warning rules'),
         subtitle: t('الحدود التي تنبّه المرشد: المعدل، الغياب، الرسوب، التواصل، التخرج', 'The limits that alert the advisor: GPA, absence, fails, contact, graduation'),
+        key: const ValueKey('rules'),
         onTap: () => open('rules'),
       ),
   ];

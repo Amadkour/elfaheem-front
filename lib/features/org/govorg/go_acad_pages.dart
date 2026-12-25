@@ -9,11 +9,13 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/gov/gov_blocks.dart';
+import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show openChatWith;
 
-import '../../admin/admin_common.dart' show askText, confirm;
+import '../../admin/admin_common.dart' show askText, confirm, t;
 import '../governance/gov_ui.dart' show pickGovPerson;
 import '../org_page_header.dart' show OrgPushedPage;
 import '../org_v3.dart' show orgCall;
@@ -128,7 +130,8 @@ class GoRegBody extends StatelessWidget {
     final load = validation?.load ?? me.available.where((a) => selected.contains(a.courseId)).fold<double>(0, (s, a) => s + a.credits);
     final max = validation?.max ?? me.max;
     final blocks = validation?.blocks ?? const <GoRuleBlock>[];
-    return ListView(padding: _pad, children: [
+    final sending = editable && me.holds.isEmpty;
+    final list = ListView(padding: _pad, children: [
       if (t != null)
         _chips([
           AppStatusBadge(label: '${gs('acad_term')} ${t.year}', icon: Icons.event_rounded, dense: true),
@@ -151,8 +154,6 @@ class GoRegBody extends StatelessWidget {
           child: me.available.isEmpty
               ? AppEmpty(icon: Icons.menu_book_rounded, title: gs('acad_no_courses'), message: gs('acad_no_courses_sub'))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('${gs('acad_load')}: ${_hours(load)} / $max ${gs('acad_hours')}', style: AppType.bodyStrong(context)),
-                  _gap,
                   for (final a in me.available)
                     AppSwitchTile(
                       title: [if (a.code.isNotEmpty) a.code, a.name].join(' · '),
@@ -160,22 +161,46 @@ class GoRegBody extends StatelessWidget {
                         '${_hours(a.credits)} ${gs('acad_hours')}',
                         if (a.inPlan) gs('acad_in_plan'),
                         if (!a.ok) gs('acad_not_now'),
+                        if (!a.ok && a.reason.isNotEmpty) AppConfig.lang == 'ar' || a.reasonEn.isEmpty ? a.reason : a.reasonEn,
                       ].join(' · '),
                       value: selected.contains(a.courseId),
-                      onChanged: onToggle == null ? null : (v) => onToggle!(a.courseId, v),
+                      // a course that is not open can only be taken off, never ticked
+                      onChanged: onToggle == null || (!a.ok && !selected.contains(a.courseId)) ? null : (v) => onToggle!(a.courseId, v),
                     ),
                 ]),
         ),
         if (blocks.isNotEmpty) GoSection(title: gs('acad_blocks'), child: GoRuleList(items: blocks)),
         if ((validation?.warnings ?? const []).isNotEmpty) GoSection(title: gs('acad_warnings'), child: GoRuleList(items: validation!.warnings, warning: true)),
-        _gap,
-        AppButton(
-          label: gs(counter ? 'acad_counter_send' : 'acad_send'),
-          icon: Icons.send_rounded,
-          busy: busy,
-          onPressed: selected.isEmpty || blocks.isNotEmpty || onSubmit == null ? null : onSubmit,
-        ),
       ],
+    ]);
+    if (!sending) return list;
+    // the load, why it cannot be sent and the button stay in reach while the courses scroll
+    final c = context.colors;
+    final over = load > max;
+    final reason = blocks.isEmpty ? null : blocks.first.message;
+    return Column(children: [
+      Expanded(child: list),
+      Material(
+        color: c.surface,
+        elevation: 6,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('${gs('acad_load')}: ${_hours(load)} / $max ${gs('acad_hours')}', style: AppType.bodyStrong(context).copyWith(color: over ? c.danger : null)),
+              if (reason != null) Text(reason, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.danger)),
+              const SizedBox(height: AppSpace.xs),
+              AppButton(
+                label: gs(counter ? 'acad_counter_send' : 'acad_send'),
+                icon: Icons.send_rounded,
+                busy: busy,
+                onPressed: selected.isEmpty || blocks.isNotEmpty || onSubmit == null ? null : onSubmit,
+              ),
+            ]),
+          ),
+        ),
+      ),
     ]);
   }
 }
@@ -320,7 +345,7 @@ class _GoRegPageState extends State<GoRegPage> {
         onSubmit: _submit,
       );
     }
-    return OrgPushedPage(title: gs(widget.studentId == null ? 'acad_reg_title' : 'acad_counter_title'), child: body);
+    return OrgPushedPage(title: gs(widget.studentId == null ? 'acad_reg_title' : 'acad_counter_title'), width: AppWidth.reading, child: body);
   }
 }
 
@@ -334,11 +359,14 @@ Future<void> goOpenCounter(BuildContext context, int orgId) async {
 // ═════ the advisor ═════
 
 class GoAdvisorBody extends StatelessWidget {
-  const GoAdvisorBody({super.key, required this.queue, this.onApproveClean, this.onOpen});
+  const GoAdvisorBody({super.key, required this.queue, this.onApproveClean, this.onOpen, this.onMessage});
 
   final GoAdvisorQueue queue;
   final VoidCallback? onApproveClean;
   final void Function(GoRegistration r)? onOpen;
+
+  /// Writes to a student who has not registered.
+  final void Function(int userId)? onMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -373,7 +401,18 @@ class GoAdvisorBody extends StatelessWidget {
             ]),
           ),
         if (q.notRegistered.isNotEmpty)
-          GoSection(title: gs('acad_tile_unregistered'), child: Text(q.notRegistered.map((u) => u.name).join('، '), style: AppType.body(context))),
+          GoSection(
+            title: gs('acad_tile_unregistered'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final u in q.notRegistered)
+                _card(context, [
+                  Row(children: [
+                    Expanded(child: Text(u.name, style: AppType.bodyStrong(context))),
+                    if (onMessage != null) AppIconButton(icon: Icons.chat_bubble_outline_rounded, tooltip: t('مراسلة', 'Message'), onPressed: () => onMessage!(u.userId)),
+                  ]),
+                ]),
+            ]),
+          ),
       ],
     ]);
   }
@@ -405,6 +444,7 @@ class GoAdvisorPage extends StatelessWidget {
                     await reload();
                   }
                 },
+          onMessage: (id) => openChatWith(context, peerId: id, orgId: orgId),
           onOpen: (r) async {
             await goPush(context, GoRegDecidePage(orgId: orgId, regId: r.id));
             await reload();

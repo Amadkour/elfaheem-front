@@ -185,7 +185,7 @@ class AdvStudentHeader extends StatelessWidget {
       ],
     ]);
     final rule = bc.border ?? bc.ink.withValues(alpha: 0.12);
-    return AppBlock(
+    final block = AppBlock(
       tone: tone,
       hero: true,
       child: LayoutBuilder(builder: (context, box) {
@@ -215,6 +215,12 @@ class AdvStudentHeader extends StatelessWidget {
         ]);
       }),
     );
+    if (!p.removed) return block;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      const AdvFormerChip(),
+      const SizedBox(height: AppSpace.xs),
+      block,
+    ]);
   }
 }
 
@@ -1011,12 +1017,13 @@ class _AdvStudentBodyState extends State<_AdvStudentBody> {
   // ── flags ──────────────────────────────────────────────────────────────────
 
   bool _canChange(AdvFlag f) {
+    if (_profile?.removed ?? false) return false;
     final can = _profile?.can ?? const AdvCaseCan();
     if (!f.closed) return can.flag;
     return _manage || (f.owner != null && f.owner!.userId == _me);
   }
 
-  bool _canEdit(AdvFlag f) => _manage || (f.owner != null && f.owner!.userId == _me);
+  bool _canEdit(AdvFlag f) => !(_profile?.removed ?? false) && (_manage || (f.owner != null && f.owner!.userId == _me));
 
   Future<void> _addFlag() async {
     final f = await showAdvFlagSheet(context, _api, memberId: _member, categories: _categories);
@@ -1164,8 +1171,8 @@ class _AdvStudentBodyState extends State<_AdvStudentBody> {
           _loadNotes();
         },
         onMore: () => _loadNotes(more: true),
-        canEdit: (n) => n.mine,
-        canDelete: (n) => n.mine || _manage,
+        canEdit: (n) => !(p?.removed ?? false) && n.mine,
+        canDelete: (n) => !(p?.removed ?? false) && (n.mine || _manage),
         onEdit: _editNote,
         onDelete: _deleteNote,
       ),
@@ -1182,7 +1189,7 @@ class _AdvStudentBodyState extends State<_AdvStudentBody> {
         },
         onMore: () => _loadTimeline(more: true),
       ),
-      support: AdvSupportSection(orgId: _org, memberId: _member, studentName: p?.shown, categories: _categories, manage: _manage, onChanged: _afterWrite),
+      support: AdvSupportSection(orgId: _org, memberId: _member, studentName: p?.shown, categories: _categories, manage: _manage || (p?.removed ?? false), readOnly: p?.removed ?? false, onChanged: _afterWrite),
     );
   }
 }

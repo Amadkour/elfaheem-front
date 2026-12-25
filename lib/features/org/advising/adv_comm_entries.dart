@@ -47,7 +47,8 @@ List<Widget> advCommSetupTiles(BuildContext context, AdvStatus st, ValueChanged<
           ? countText(comm.appointmentsToday, ar1: 'موعد اليوم', ar2: 'موعدان اليوم', arFew: '${comm.appointmentsToday} مواعيد اليوم', arMany: '${comm.appointmentsToday} موعداً اليوم', en1: '1 appointment today', en: '${comm.appointmentsToday} appointments today')
           : (me.leads ? t('كل مواعيد الإرشاد القادمة والسابقة', 'Every advising appointment, upcoming and past') : t('مواعيدك مع طلابك', 'Your appointments with your students')),
       badge: comm.appointmentsToday,
-      onTap: () => open('appointments'),
+      key: const ValueKey('appointments'),
+        onTap: () => open('appointments'),
     ),
     AppActionCard(
       icon: Icons.forum_outlined,
@@ -57,13 +58,15 @@ List<Widget> advCommSetupTiles(BuildContext context, AdvStatus st, ValueChanged<
           : t('أسئلة الطلاب وشكاواهم', 'Students\' questions and complaints'),
       badge: comm.threadsUnread,
       color: comm.threadsUnread > 0 ? c.primary : null,
-      onTap: () => open('threads'),
+      key: const ValueKey('threads'),
+        onTap: () => open('threads'),
     ),
     if (me.advisor)
       AppActionCard(
         icon: Icons.schedule_rounded,
         title: t('ساعاتي المكتبية', 'My office hours'),
         subtitle: t('متى يحجز طلابك، والإجازات', 'When your students can book, and days off'),
+        key: const ValueKey('availability'),
         onTap: () => open('availability'),
       ),
     if (me.leads)
@@ -71,6 +74,7 @@ List<Widget> advCommSetupTiles(BuildContext context, AdvStatus st, ValueChanged<
         icon: Icons.description_outlined,
         title: t('القوالب', 'Templates'),
         subtitle: t('ملاحظات اللقاء والرسائل الجاهزة', 'Meeting notes and ready-made messages'),
+        key: const ValueKey('templates'),
         onTap: () => open('templates'),
       ),
     if (me.leads)
@@ -78,6 +82,7 @@ List<Widget> advCommSetupTiles(BuildContext context, AdvStatus st, ValueChanged<
         icon: Icons.star_outline_rounded,
         title: t('تقييمات اللقاءات', 'Meeting ratings'),
         subtitle: t('استبيان مجهول بعد كل لقاء، يظهر من 5 إجابات', 'An anonymous survey after each meeting, shown from 5 answers'),
+        key: const ValueKey('feedback'),
         onTap: () => open('feedback'),
       ),
   ];
@@ -218,7 +223,9 @@ class AdvStudentCommPane extends StatelessWidget {
             ? countText(th.unread, ar1: 'رسالة غير مقروءة', ar2: 'رسالتان غير مقروءتين', arFew: '${th.unread} رسائل غير مقروءة', arMany: '${th.unread} رسالة غير مقروءة', en1: '1 unread message', en: '${th.unread} unread messages')
             : (th.open > 0
                 ? countText(th.open, ar1: 'محادثة مفتوحة', ar2: 'محادثتان مفتوحتان', arFew: '${th.open} محادثات مفتوحة', arMany: '${th.open} محادثة مفتوحة', en1: '1 open conversation', en: '${th.open} open conversations')
-                : t('لا محادثات مفتوحة — ابدأ واحدة من هنا', 'No open conversations — start one from here')),
+                : p.removed
+                    ? t('لا محادثات مفتوحة', 'No open conversations')
+                    : t('لا محادثات مفتوحة — ابدأ واحدة من هنا', 'No open conversations — start one from here')),
         badge: th.unread,
         onTap: () => _openThreads(context),
       ),
@@ -226,7 +233,7 @@ class AdvStudentCommPane extends StatelessWidget {
       AdvMeetingsPane(
         meetings: p.meetings,
         actions: flow.actions(context),
-        onBook: mineStudent
+        onBook: mineStudent && !p.removed
             ? () async {
                 final name = context.read<MyAuthProvider>().currentUser?.name ?? '';
                 final made = await showAdvBookingSheet(context, api, advisors: [(me, name)], memberId: p.memberId, studentName: p.shown);
@@ -239,7 +246,7 @@ class AdvStudentCommPane extends StatelessWidget {
   }
 
   Future<void> _openThreads(BuildContext context) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdvThreadsPage(orgId: orgId, memberId: profile.memberId, studentName: profile.shown)));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdvThreadsPage(orgId: orgId, memberId: profile.memberId, studentName: profile.shown, readOnly: profile.removed)));
     onChanged?.call();
   }
 }

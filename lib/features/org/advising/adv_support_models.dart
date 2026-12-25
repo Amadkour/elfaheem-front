@@ -261,7 +261,8 @@ class AdvSupportEntity {
 
 /// The student a staff request is about.
 class AdvRequestStudent {
-  const AdvRequestStudent({required this.memberId, this.userId, this.name = '', this.code});
+  const AdvRequestStudent({required this.memberId, this.userId, this.name = '', this.code, this.removed = false});
+  final bool removed;
   final int memberId;
   final int? userId;
   final String name;
@@ -272,6 +273,7 @@ class AdvRequestStudent {
         userId: _id(j['user_id']),
         name: asStr(j['name']).trim(),
         code: _text(j['code']),
+        removed: asBool(j['removed']),
       );
 
   String get shown => name.isEmpty ? '#$memberId' : name;

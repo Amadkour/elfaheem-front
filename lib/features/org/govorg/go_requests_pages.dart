@@ -543,7 +543,7 @@ class GoRequestBody extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: AppSpace.xs),
                 child: AppCard(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text('${gs('ref_${rf.purpose}')} — ${rf.targetName ?? ''}', style: AppType.bodyStrong(context)),
+                    Text([gs('ref_${rf.purpose}'), if ((rf.targetName ?? '').isNotEmpty) rf.targetName!].join(' — '), style: AppType.bodyStrong(context)),
                     Text(gs('ref_status_${rf.status}'), style: AppType.body(context).copyWith(color: c.textMedium)),
                     if (rf.reply != null) Text(rf.reply!, style: AppType.body(context)),
                     if (rf.open && onReferral != null)

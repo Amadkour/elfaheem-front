@@ -1,5 +1,6 @@
 // Gov-org Phase 7 (B6 Controls and the Examinations Unit; D-2600 – D-2609): the payload readers, the string keys
 // and every plain-value body on every screen size.
+import 'package:flutter/widgets.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -96,6 +97,9 @@ final _rota = {
     {'id': 2, 'name': 'أحمد', 'role': 'head', 'points': 1.5, 'status': 'published'},
   ],
   'fairness': {'average': 2.25, 'max': 3, 'spread': 1.5, 'within': false, 'tolerance': 1},
+  'shortages': [
+    {'committee_id': 4, 'slot_id': 1, 'room_id': 2, 'needed': 2, 'assigned': 0, 'missing': 2},
+  ],
 };
 
 final _me = {
@@ -318,7 +322,13 @@ void main() {
     testWidgets('timetable, rota, my exams', (t) async {
       await expectNoLayoutErrors(t, () => GoExTimetableBody(timetable: GoExTimetable.fromJson(_tt), onMove: (_) {}, onPublish: (_) {}));
       await expectNoLayoutErrors(t, () => GoExTimetableBody(timetable: null, onCreate: () {}));
-      await expectNoLayoutErrors(t, () => GoExRotaBody(rota: GoExRota.fromJson(_rota), onPublish: () {}));
+      await expectNoLayoutErrors(t, () => GoExRotaBody(rota: GoExRota.fromJson(_rota), onPublish: () {}, committeeNames: {4: 'لجنة 4 · $_course · 2027-01-10'}));
+      await t.pumpWidget(layoutHost(GoExRotaBody(rota: GoExRota.fromJson(_rota), onPublish: () {}, committeeNames: const {4: 'لجنة 4'})));
+      await t.pump();
+      expect(find.byKey(const ValueKey('go_ex_rota_short')), findsOneWidget);
+      expect(find.text('لجنة 4'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
       await expectNoLayoutErrors(t, () => GoMyExamsBody(data: GoMyExams.fromJson(_me)));
       await expectNoLayoutErrors(t, () => const GoMyExamsBody(data: GoMyExams()));
     });

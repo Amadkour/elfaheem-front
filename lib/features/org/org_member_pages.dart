@@ -180,7 +180,7 @@ class _OrgCard extends StatelessWidget {
             Text(orgTypeLabels()[o['type']] ?? '', style: AppType.meta(context)),
             const SizedBox(height: AppSpace.xs),
             StatusChip(
-              status == 'active' ? t('عضو', 'Member') : status == 'rejected' ? t('مرفوض', 'Declined') : status == 'removed' ? t('أُزيل', 'Removed') : membershipStatusLabels()[status] ?? status,
+              status == 'active' ? t('عضو', 'Member') : status == 'rejected' ? t('مرفوض', 'Declined') : status == 'removed' ? t('عضو سابق', 'Former member') : membershipStatusLabels()[status] ?? status,
               status == 'active' ? c.success : status == 'pending' ? c.warning : status == 'removed' ? c.textMedium : c.danger,
             ),
             // only this organization's membership ended — the account and its other services keep working

@@ -199,7 +199,7 @@ class GoRegistration {
 }
 
 class GoPlanCourse {
-  const GoPlanCourse({required this.courseId, this.code = '', this.name = '', this.credits = 0, this.ok = true, this.inPlan = false});
+  const GoPlanCourse({required this.courseId, this.code = '', this.name = '', this.credits = 0, this.ok = true, this.inPlan = false, this.reason = '', this.reasonEn = ''});
 
   factory GoPlanCourse.fromJson(Map<String, dynamic> j) => GoPlanCourse(
         courseId: asInt(j['course_id']),
@@ -208,6 +208,8 @@ class GoPlanCourse {
         credits: _numOrNull(j['credits']) ?? 0,
         ok: asBool(j['ok'], true),
         inPlan: asBool(j['in_plan']),
+        reason: asStr(j['reason']),
+        reasonEn: asStr(j['reason_en']),
       );
 
   final int courseId;
@@ -216,6 +218,10 @@ class GoPlanCourse {
   final double credits;
   final bool ok;
   final bool inPlan;
+
+  /// Why the course is not open to the student (empty from an older server).
+  final String reason;
+  final String reasonEn;
 }
 
 class GoHoldChip {
