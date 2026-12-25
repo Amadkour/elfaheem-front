@@ -1,6 +1,11 @@
 // lib/features/courses/course_space/course_packages_section.dart — the student's «الباقات» on the course page (PLAN §2):
-// GET /courses/{id}/packages, one card per package (how it is taught, sessions, price, seats left) and a «احجز» button
-// that opens the package's own page, the EXISTING booking flow (join, seat hold, payment). No payment code here.
+// GET /courses/{id}/packages (a visitor reads it too), the AVAILABLE packages only (open, a waiting list, or one I hold
+// or asked for), one card each (how it is taught, sessions, the server's real price, seats left) and ONE button that
+// opens the package's own page with the booking already started (autoJoin): my details for a package the teacher
+// approves first (D-2920), else the existing join / seat hold / payment. No payment code here.
+//
+// D-2920 pending → payment: while a card says «قيد الانتظار» the section watches `package_request_updated` (EventOrPoll,
+// a slow poll only as the fallback); the moment the teacher accepts, the package page opens on the payment by itself.
 library;
 
 import 'dart:async';
@@ -9,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
+import 'package:flutter_education_app/utils/live_events.dart' show LiveEvents;
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredPackagePage;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -81,17 +88,30 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
   bool _loading = true;
   String? _error;
 
+  /// The packages I asked for and the teacher has not answered (D-2920): watched while there is one.
+  EventOrPoll? _watch;
+  Set<int> _waiting = const {};
+  bool _opening = false;
+
   @override
   void initState() {
     super.initState();
     if (!packagesOff()) unawaited(_load());
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _watch?.stop();
+    super.dispose();
+  }
+
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final r = await _api.coursePackages(widget.courseId);
       if (!mounted) return;
@@ -99,7 +119,9 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
         _list = r;
         _loading = false;
       });
+      _afterLoad(r);
     } catch (e) {
+      if (quiet) return;
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -108,10 +130,43 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
     }
   }
 
+  void _afterLoad(CoursePackagesList l) {
+    final now = {for (final p in l.items) if (p.myEnrollment?.status == 'requested') p.id};
+    final accepted = [for (final p in l.items) if (_waiting.contains(p.id) && p.myEnrollment?.status == 'approved') p];
+    _waiting = now;
+    if (now.isNotEmpty && _watch == null) {
+      _watch = EventOrPoll(
+        names: const {LiveEvents.packageRequestUpdated},
+        match: (e) => '${e.data['course_id'] ?? ''}' == '${widget.courseId}',
+        every: const Duration(seconds: 20),
+        fallbackEvery: const Duration(minutes: 2),
+        poll: () => _load(quiet: true),
+      )..start();
+    } else if (now.isEmpty && _watch != null) {
+      _watch!.stop();
+      _watch = null;
+    }
+    // accepted while I was on this page: straight to the payment (only when this page is the one in front)
+    final route = ModalRoute.of(context);
+    if (accepted.isNotEmpty && (route == null || route.isCurrent)) {
+      showAppNotice('pkr_accepted_notice'.tr);
+      unawaited(_book(accepted.first));
+    }
+  }
+
   Future<void> _book(TeacherPackage p) async {
     if (widget.onBook != null) return widget.onBook!(p);
-    await Navigator.of(context).push(MaterialPageRoute<void>(settings: RouteSettings(name: '/packages/${p.id}'), builder: (_) => deferredPackagePage(p.id)));
-    if (mounted) unawaited(_load());
+    if (_opening) return;
+    _opening = true;
+    // the page starts the booking itself, except to look at a seat I hold or a request still waiting
+    final start = packageRequestState(p) != PackageRequestState.waiting && packageJoinActionable(packageJoinState(p));
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+          settings: RouteSettings(name: '/packages/${p.id}'), builder: (_) => deferredPackagePage(p.id, autoJoin: start)));
+    } finally {
+      _opening = false;
+    }
+    if (mounted) unawaited(_load(quiet: true));
   }
 
   @override
@@ -140,21 +195,29 @@ class CoursePackagesView extends StatelessWidget {
   /// A package the student can still book (or queue for) now.
   static bool bookable(TeacherPackage p, bool courseClosed) => !courseClosed && (p.state == 'open' || p.state == 'full');
 
+  /// Shown to a student at all: open, full with a waiting list, or one I hold or asked for (D-2920: «الباقات المتاحة»).
+  static bool shown(TeacherPackage p) {
+    final st = p.myEnrollment?.status;
+    if ((p.myEnrollment?.live ?? false) || st == 'requested' || st == 'approved' || st == 'refund_due') return true;
+    return p.state == 'open' || (p.state == 'full' && p.overbook == 'waitlist');
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final closed = list.courseClosed || list.bookingState == 'closed';
-    final any = list.items.any((p) => !closed && p.state == 'open');
+    final items = [for (final p in list.items) if (shown(p)) p];
+    final any = items.any((p) => !closed && p.state == 'open');
     final note = closed
         ? _t('الحجز مغلق', 'Booking is closed')
         : (!any && list.bookingState != 'open') || (!any && list.sellsByPackage)
-            ? _t('مو متاحة للحجز الحين', 'Not available for booking right now')
+            ? 'pkr_none'.tr
             : null;
     return Column(
       key: const ValueKey('course.packages'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (heading) ...[Text(_t('الباقات', 'Packages'), style: AppType.section(context)), AppSpace.gapSm],
+        if (heading) ...[Text('pkr_packages_title'.tr, style: AppType.section(context)), AppSpace.gapSm],
         if (note != null && showNote) ...[
           Semantics(
             container: true,
@@ -169,9 +232,9 @@ class CoursePackagesView extends StatelessWidget {
               ]),
             ),
           ),
-          if (list.items.isNotEmpty) AppSpace.gapSm,
+          if (items.isNotEmpty) AppSpace.gapSm,
         ],
-        for (final p in list.items) ...[
+        for (final p in items) ...[
           CoursePackageCard(package: p, canBook: bookable(p, closed), closed: closed, onBook: onBook == null ? null : () => onBook!(p)),
           AppSpace.gapSm,
         ],
@@ -197,6 +260,8 @@ class CoursePackageCard extends StatelessWidget {
     final p = package;
     final mine = p.myEnrollment?.status == 'active';
     final held = p.myEnrollment?.live ?? false;
+    final req = packageRequestState(p);
+    final waiting = req == PackageRequestState.waiting;
     final full = p.state == 'full' || p.isFull;
     final left = p.seatsLeft;
     final facts = [
@@ -221,28 +286,62 @@ class CoursePackageCard extends StatelessWidget {
           if (mine) ...[AppSpace.gapXs, AppStatusBadge(label: _t('مشترك', 'Joined'), tone: AppTone.success)],
         ]),
         if (facts.isNotEmpty) Text(facts, style: AppType.meta(context)),
-        AppSpace.gapSm,
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(packagePriceLabel(p.finalPrice, p.currency), style: AppType.figure(context)),
-              ),
-              if (seats != null) Text(seats, style: AppType.meta(context).copyWith(color: full ? c.warning : c.textMedium)),
-            ]),
+        // D-2920: where my request stands, on a line of its own (a badge never squeezes the title)
+        if (waiting || req == PackageRequestState.approved) ...[
+          AppSpace.gapXs,
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: waiting
+                ? AppStatusBadge(key: ValueKey('course.package.pending.${p.id}'), label: 'pkr_waiting_badge'.tr, tone: AppTone.warning, icon: Icons.hourglass_top_rounded)
+                : AppStatusBadge(label: 'pkr_status_approved'.tr, tone: AppTone.success, icon: Icons.check_rounded),
           ),
-          AppSpace.gapSm,
-          if (mine || held)
-            AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: mine ? _t('عرض', 'View') : _t('أكمل الحجز', 'Continue'), onPressed: onBook == null ? null : () async => onBook!())
-          else if (!closed)
-            AppButton.primary(
-              key: ValueKey('course.package.book.${p.id}'),
-              label: full && p.overbook == 'waitlist' ? _t('قائمة الانتظار', 'Waiting list') : full ? _t('عرض', 'View') : _t('احجز', 'Book'),
-              onPressed: onBook == null || !canBook ? null : () async => onBook!(),
+        ],
+        if (waiting || req == PackageRequestState.declined || req == PackageRequestState.ask) ...[
+          AppSpace.gapXs,
+          Text(
+            waiting ? 'pkr_waiting_body'.tr : req == PackageRequestState.declined ? 'pkr_declined_title'.tr : 'pkr_ask_note'.tr,
+            style: AppType.meta(context).copyWith(color: waiting ? c.textDark : c.textMedium),
+          ),
+        ],
+        AppSpace.gapSm,
+        LayoutBuilder(builder: (context, box) {
+          // a narrow card (a phone, large text): the price above, the button the card's full width under it
+          final stacked = box.maxWidth < 340;
+          final price = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(packagePriceLabel(p.finalPrice, p.currency), style: AppType.figure(context)),
             ),
-        ]),
+            if (seats != null) Text(seats, style: AppType.meta(context).copyWith(color: full ? c.warning : c.textMedium)),
+          ]);
+          final tap = onBook == null ? null : () async => onBook!();
+          final Widget? action = waiting
+              ? AppButton.secondary(key: ValueKey('course.package.open.${p.id}'), label: _t('عرض', 'View'), expand: stacked, onPressed: tap)
+              : req == PackageRequestState.approved
+                  ? AppButton.primary(key: ValueKey('course.package.pay.${p.id}'), label: 'pkr_pay_now'.tr, expand: stacked, onPressed: tap)
+                  : mine || held
+                      ? AppButton.secondary(
+                          key: ValueKey('course.package.open.${p.id}'), label: mine ? _t('عرض', 'View') : _t('أكمل الحجز', 'Continue'), expand: stacked, onPressed: tap)
+                      : !closed && (req == PackageRequestState.ask || req == PackageRequestState.declined) && !full
+                          ? AppButton.primary(
+                              key: ValueKey('course.package.ask.${p.id}'),
+                              label: (req == PackageRequestState.declined ? 'pkr_ask_again' : 'pkr_ask').tr,
+                              expand: stacked,
+                              onPressed: !canBook ? null : tap,
+                            )
+                          : !closed
+                              ? AppButton.primary(
+                                  key: ValueKey('course.package.book.${p.id}'),
+                                  label: full && p.overbook == 'waitlist' ? _t('قائمة الانتظار', 'Waiting list') : full ? _t('عرض', 'View') : _t('احجز', 'Book'),
+                                  expand: stacked,
+                                  onPressed: !canBook ? null : tap,
+                                )
+                              : null;
+          if (action == null) return price;
+          if (stacked) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [price, AppSpace.gapSm, action]);
+          return Row(children: [Expanded(child: price), AppSpace.gapSm, action]);
+        }),
       ]),
     );
   }

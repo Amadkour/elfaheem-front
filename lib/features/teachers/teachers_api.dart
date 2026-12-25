@@ -230,6 +230,13 @@ class TeachersApi {
 
   Future<void> leave(int id) => _api.post('/api/v1/packages/$id/leave');
 
+  /// D-2920: the teacher accepts or declines a booking request (a roster row in `requested`).
+  Future<void> decideRequest(int packageId, int enrollmentId, {required bool accept, String? reason}) =>
+      _api.post('/api/v1/packages/$packageId/enrollments/$enrollmentId/decide', body: {
+        'action': accept ? 'accept' : 'decline',
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      });
+
   /// Send for the super admin's review → review_status pending (403 teacher_not_approved / specialty_not_verified,
   /// 409 already_pending / already_approved / package_closed).
   Future<TeacherPackage> submitPackage(int id) async => TeacherPackage.fromJson(await _api.post('/api/v1/packages/$id/submit'));

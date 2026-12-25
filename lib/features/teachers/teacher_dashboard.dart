@@ -120,7 +120,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
         (_) => AppSheetContent(
           title: p.title,
           icon: Icons.groups_rounded,
-          children: [PackageRosterList(load: () => _api.roster(p.id))],
+          children: [PackageRosterList(load: () => _api.roster(p.id), onDecide: (r, accept) => _api.decideRequest(p.id, r.enrollmentId, accept: accept))],
         ),
       );
 

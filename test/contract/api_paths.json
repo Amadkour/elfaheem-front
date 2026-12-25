@@ -2583,6 +2583,7 @@
   "POST /api/v1/packages/{package_id:int}/cover",
   "POST /api/v1/packages/{package_id:int}/duplicate",
   "POST /api/v1/packages/{package_id:int}/enroll",
+  "POST /api/v1/packages/{package_id:int}/enrollments/{enrollment_id:int}/decide",
   "POST /api/v1/packages/{package_id:int}/leave",
   "POST /api/v1/packages/{package_id:int}/status",
   "POST /api/v1/packages/{package_id:int}/submit",

@@ -195,6 +195,10 @@ class LiveEvents {
   /// Sent to a person invited to an organization `{invitation_id, org_id}`.
   static const orgInvitation = 'org_invitation';
 
+  /// D-2920: a package booking the teacher approves first changed `{package_id, course_id, enrollment_id, status}`:
+  /// to the teacher on a new request, to the student on accept / decline (their open page moves to the payment).
+  static const packageRequestUpdated = 'package_request_updated';
+
   /// The legacy silent pushes, sent with `type` (older server) as well as `event`.
   static const silentTypes = {complaints, transfers, payments, payouts};
 
@@ -236,6 +240,7 @@ class LiveEvents {
     gradeCamCover,
     gradeCamLink,
     orgInvitation,
+    packageRequestUpdated,
   };
 
   /// The VISIBLE notifications of the same features (data["type"]) also nudge
