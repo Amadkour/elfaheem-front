@@ -26209,6 +26209,7 @@
   "v5_book_step_hint": {"en": "{action}: {title}", "ar": "{action}: {title}"},
   "sb_subj_mode_remote": {"en": "Remote", "ar": "عن بعد"},
   "sb_subj_mode_inperson": {"en": "In person", "ar": "حضوري"},
+  "sb_subj_mode_both": {"en": "In person and online", "ar": "حضوري وعن بُعد"},
   "sb_subj_rating": {"en": "{n} rating", "ar": "{n} تقييم"},
   "sb_subj_fact_lessons": {"en": "lessons", "ar": "درس"},
   "sb_subj_fact_minutes": {"en": "minutes a class", "ar": "دقيقة لكل حصة"},

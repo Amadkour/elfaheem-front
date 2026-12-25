@@ -1110,7 +1110,11 @@ class _CoursePageState extends State<_CoursePage> {
       title: title,
       subject: c.setup.subject?.nameEn ?? c.setup.subject?.nameAr ?? c.category?.nameEn ?? c.category?.nameAr,
       grade: _subjectGrade(c),
-      kindLabel: c.type == 'live' ? 'bk_kind_live_recorded'.tr : 'bk_kind_recorded'.tr,
+      kindLabel: c.setup.deliveryMode == 'in_person'
+          ? 'sb_subj_mode_inperson'.tr
+          : c.setup.deliveryMode == 'both'
+              ? 'sb_subj_mode_both'.tr
+              : c.type == 'live' ? 'bk_kind_live_recorded'.tr : 'bk_kind_recorded'.tr,
       teacher: teacherName,
       teacherImageUrl: teacher?.imageUrl,
       teacherYears: teacher?.teacherProfile?.experienceYears ?? _hubTeacherYears,
