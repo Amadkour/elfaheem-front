@@ -41,8 +41,13 @@ class _ExploreEntryPageState extends State<ExploreEntryPage> {
     final nav = Navigator.of(context);
     final course = r.course;
     if (course != null && course > 0) {
+      final package = r.package;
       openLandingCourse(nav, course,
-          signedIn: auth.isAuthenticated, student: auth.isAuthenticated && auth.isStudent, home: auth.homeRoute);
+          signedIn: auth.isAuthenticated,
+          student: auth.isAuthenticated && auth.isStudent,
+          parent: auth.isAuthenticated && auth.isParent,
+          home: auth.homeRoute,
+          packageId: package != null && package > 0 ? package : null);
       return;
     }
     if (auth.isAuthenticated) {

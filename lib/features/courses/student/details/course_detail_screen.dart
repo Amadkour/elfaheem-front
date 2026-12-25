@@ -16,7 +16,7 @@ library;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async' show unawaited;
 
-import 'package:flutter_education_app/design/app_tokens.dart' show AppMotion, AppSpace, AppWidth;
+import 'package:flutter_education_app/design/app_tokens.dart' show AppSpace, AppWidth;
 import 'package:flutter_education_app/design/app_states.dart' show AppNeedsConnection;
 import 'package:flutter_education_app/core/offline/sync/offline_reads.dart' show offlineBlocked;
 import 'package:flutter/material.dart';
@@ -94,10 +94,13 @@ import 'package:flutter_education_app/features/home/student/library_saves.dart' 
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_request_sheet.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredPackagePage, loadDeferredShown;
-import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart' show BkCoursePackages;
+import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart' show BkCoursePackages, BkPackagesApi;
+import 'package:flutter_education_app/features/courses/student/details/package_choice_sheet.dart' show openChoosePackage;
 import 'package:flutter_education_app/features/courses/entry_exam/entry_exam.dart';
 import 'package:flutter_education_app/features/courses/entry_exam/entry_exam_card.dart';
 import 'package:flutter_education_app/features/exams/exam_taking_screen.dart' deferred as exam_taking;
+
+String _courseTitle(CourseModel c) => (AppConfig.lang == 'ar' ? (c.titleAr ?? c.titleEn) : (c.titleEn ?? c.titleAr)) ?? '';
 
 void _openRecommendedCourse(BuildContext context, CourseSummary summary) {
   Navigator.of(context).push(
@@ -232,7 +235,7 @@ bool _staffViewer(BuildContext context) {
 
 class CourseDetailScreen extends StatefulWidget {
   const CourseDetailScreen(
-      {super.key, required this.course, this.profileHub, this.initialTab, this.openCheckout = false, this.prefetched});
+      {super.key, required this.course, this.profileHub, this.initialTab, this.openCheckout = false, this.prefetched, this.openPackage});
 
   final CourseModel course;
 
@@ -242,6 +245,10 @@ class CourseDetailScreen extends StatefulWidget {
 
   /// Opens the checkout once the course has loaded (a resumed [PendingIntent], D-1324).
   final bool openCheckout;
+
+  /// Opens this package's booking on top once the course has loaded (the landing's «احجز», D-3104); a package that is
+  /// not this course's, closed or unknown leaves the subject page with a notice and the chooser.
+  final int? openPackage;
 
   /// The course profile already loaded (opened from an old profile entry point); null → loaded on demand.
   final CourseProfileHub? profileHub;
@@ -283,6 +290,11 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       await _provider.init(widget.course, prefetched: widget.prefetched);
       // a guest's "book this course" resumed after the sign-in (D-1324): its checkout, unless already enrolled
       final c = _provider.course;
+      final deep = widget.openPackage;
+      if (deep != null && mounted && _provider.block == null && c.id == widget.course.id) {
+        await _openDeepPackage(c, deep);
+        return;
+      }
       // D-2958: a guest tapped a package before signing in: that package's booking, not the course checkout
       final resumed = widget.openCheckout ? PendingIntent.takeResumedPackage(widget.course.id) : null;
       if (resumed != null && mounted && _provider.block == null && !c.isEnrolled) {
@@ -305,6 +317,30 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
         }
       }
     });
+  }
+
+  /// D-3104: the landing's package, on top of this page, once. Not this course's, closed or unknown: a notice, then the
+  /// chooser of what is open (or the packages page).
+  Future<void> _openDeepPackage(CourseModel c, int packageId) async {
+    final courseId = int.tryParse(c.id);
+    if (courseId == null) return;
+    BkCoursePackages? list;
+    try {
+      list = await BkPackagesApi().coursePackages(courseId);
+    } catch (_) {}
+    if (!mounted) return;
+    final open = list == null ? null : bkOpenPackages(list);
+    final hit = list?.list.items.where((p) => p.id == packageId).firstOrNull;
+    // open now, or one I already hold or asked for (its page shows where it stands)
+    final reachable = hit != null &&
+        ((open?.any((p) => p.id == packageId) ?? false) || (CoursePackagesView.shown(hit) && hit.myEnrollment != null));
+    if (reachable) {
+      await openCoursePackage(context, hit, list: list);
+    } else {
+      showAppNotice('w27s_package_gone'.tr, error: true);
+      await openChoosePackage(context, list, fallback: () => openCoursePackages(context, c, title: _courseTitle(c)));
+    }
+    if (mounted) await _provider.refresh();
   }
 
   @override
@@ -630,16 +666,13 @@ class _CoursePageState extends State<_CoursePage> {
     final spotlight = <Widget>[
       // a course with packages shows them (the way in for one sold by package); the section hides when it has none
       if (!c.isEnrolled && !archived && courseId != null && !packagesOff())
-        KeyedSubtree(
-          key: _packagesAnchor,
-          child: CoursePackagesSection(
-            key: ValueKey('course.packages.$courseId'),
-            courseId: courseId,
-            showNote: courseBookingNote(c) == null,
-            onLoaded: (l) {
-              if (mounted) setState(() => _packages = l);
-            },
-          ),
+        CoursePackagesSection(
+          key: ValueKey('course.packages.$courseId'),
+          courseId: courseId,
+          showNote: courseBookingNote(c) == null,
+          onLoaded: (l) {
+            if (mounted) setState(() => _packages = l);
+          },
         ),
       // the plan ends within a week, or has ended: one calm line (D-210)
       if (accessBannerText(c.access) != null) CourseAccessBanner(access: c.access),
@@ -884,17 +917,20 @@ class _CoursePageState extends State<_CoursePage> {
   /// The course's packages as the section loaded them (the header's «من …» and whether any is open, D-2955).
   BkCoursePackages? _packages;
 
-  /// Where the packages section sits, so «اختر باقة» scrolls to it.
-  final GlobalKey _packagesAnchor = GlobalKey(debugLabel: 'course.packages');
+  /// «اختر باقة» (D-3105): one open package → its booking; several → the chooser sheet; the list not loaded or nothing
+  /// open → the packages page. It used to scroll to the list, which already sat under the button, so a tap did nothing.
+  bool _choosing = false;
 
-  /// «اختر باقة»: the section on this page, else the packages page.
-  void _choosePackage(CourseModel c) {
-    final ctx = _packagesAnchor.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(ctx, duration: AppMotion.of(context).slow, curve: AppMotion.curve, alignment: 0.05);
-      return;
+  Future<void> _choosePackage(CourseModel c) async {
+    if (_choosing) return;
+    _choosing = true;
+    try {
+      await openChoosePackage(context, _packages, fallback: () => openCoursePackages(context, c, title: _courseTitle(c)));
+    } finally {
+      _choosing = false;
     }
-    unawaited(_openEnrollment(context, c));
+    // back on the page: the packages and my booking may have changed
+    if (mounted) await context.read<CourseDetailProvider>().refresh();
   }
 
   /// The booking options of this course's subject and grade (null: not bookable here, or not loaded yet).
@@ -1093,7 +1129,7 @@ class _CoursePageState extends State<_CoursePage> {
         onPrimary = () => _openBooking(c, title);
       case SubjectPrimary.choosePackage:
         primary = 'pkb_choose_package'.tr;
-        onPrimary = () => _choosePackage(c);
+        onPrimary = () => unawaited(_choosePackage(c));
       case SubjectPrimary.join:
         primary = mode == EnrollBarMode.renew
             ? 'course_renew_btn'.tr

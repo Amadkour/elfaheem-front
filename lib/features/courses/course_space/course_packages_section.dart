@@ -59,6 +59,25 @@ String? courseBookingNote(CourseModel c) {
   return null;
 }
 
+/// The packages a student can book right now (open, the course not closed), cheapest first (D-3105: what «اختر باقة»
+/// offers). A full package stays on the page's list, never in the chooser.
+List<TeacherPackage> bkOpenPackages(BkCoursePackages l) {
+  final closed = l.list.courseClosed || l.list.bookingState == 'closed';
+  final open = [for (final p in l.list.items) if (CoursePackagesView.bookable(p, closed) && p.state == 'open') p];
+  open.sort((a, b) => a.finalPrice.compareTo(b.finalPrice));
+  return open;
+}
+
+/// THE way into one package from the course page: its own page, with the booking already started (autoJoin) unless I
+/// only look at it (a seat I hold, a request still waiting, a full package). The section's cards and the chooser
+/// sheet (D-3105) both open a package through here.
+Future<void> openCoursePackage(BuildContext context, TeacherPackage p, {BkCoursePackages? list}) {
+  final b = list?.of(p) ?? BkPackage(p);
+  final start = packageRequestState(p) != PackageRequestState.waiting && packageJoinActionable(bkJoinState(b));
+  return Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: RouteSettings(name: '/packages/${p.id}'), builder: (_) => deferredPackagePage(p.id, autoJoin: start)));
+}
+
 /// Opens the package list of [course] on its own page (the enrol button of a course sold by package leads here).
 Future<void> openCoursePackages(BuildContext context, CourseModel course, {String? title}) => Navigator.of(context).push(MaterialPageRoute<void>(
       settings: const RouteSettings(name: '/course/packages'),
@@ -252,12 +271,8 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
     if (widget.onBook != null) return widget.onBook!(p);
     if (_opening) return;
     _opening = true;
-    // the page starts the booking itself, except to look at a seat I hold, a request still waiting or a full package
-    final b = _list?.of(p) ?? BkPackage(p);
-    final start = packageRequestState(p) != PackageRequestState.waiting && packageJoinActionable(bkJoinState(b));
     try {
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-          settings: RouteSettings(name: '/packages/${p.id}'), builder: (_) => deferredPackagePage(p.id, autoJoin: start)));
+      await openCoursePackage(context, p, list: _list);
     } finally {
       _opening = false;
     }

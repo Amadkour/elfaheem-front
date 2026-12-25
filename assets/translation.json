@@ -36544,5 +36544,8 @@
   "pkp_request_again": {"en": "Ask again", "ar": "اطلب مرة ثانية"},
   "pkp_err_request_closed": {"en": "This request changed; the page is up to date now", "ar": "الطلب تغيّرت حالته، وحدّثنا لك الصفحة"},
   "pkp_pay_confirm": {"en": "You'll pay {amount} for «{title}» for {name}.", "ar": "بتدفع {amount} عن «{title}» لـ{name}."},
-  "pkp_pay_confirm_plain": {"en": "You'll pay {amount} for «{title}».", "ar": "بتدفع {amount} عن «{title}»."}
+  "pkp_pay_confirm_plain": {"en": "You'll pay {amount} for «{title}».", "ar": "بتدفع {amount} عن «{title}»."},
+  "w27s_choose_title": {"en": "Choose your package", "ar": "اختر باقتك"},
+  "w27s_choose_sub": {"en": "Tap a package to book it.", "ar": "اضغط على الباقة المناسبة لك وابدأ الحجز."},
+  "w27s_package_gone": {"en": "This package isn't available now. Choose another one.", "ar": "الباقة غير متاحة الحين، اختر باقة ثانية"}
 }
