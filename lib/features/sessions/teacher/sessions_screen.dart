@@ -37,6 +37,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/sessions/teacher/sessions_provider.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_enrolled_card.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_course_requests.dart';
+import 'package:flutter_education_app/features/courses/packages_desk/course_packages_desk.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 
@@ -806,6 +807,13 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                 child: readiness,
               ),
             overview.builder(context),
+            // the course's packages: prices, who asked and who paid, accept / decline per package (D-2960); the
+            // server answers the course's own teacher only, and a course without packages draws nothing
+            CoursePackagesDesk(
+              courseId: course.id,
+              sellsByPackage: course.sellsByPackage,
+              padding: const EdgeInsets.fromLTRB(kCourseGutter, AppSpace.md, kCourseGutter, 0),
+            ),
             // the students' booking requests of this course: accept or decline here (D-2910)
             // (the server answers only the course's own teacher: anyone else gets nothing drawn)
             CourseSeatRequestsBlock(

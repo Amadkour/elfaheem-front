@@ -1,0 +1,471 @@
+// lib/features/courses/packages_desk/packages_desk_models.dart — what the teacher's course page reads about the
+// course's packages (D-2960): the desk (totals + one row per package, GET /courses/{id}/packages/desk) and the
+// bookings list (GET /courses/{id}/packages/bookings). Plain values, defensive reads: a missing field is a zero,
+// never a crash. The labels of a package's offer (type, place, times) are kept here as small functions.
+library;
+
+import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
+import 'package:flutter_education_app/features/sessions/teacher/students/course_students_logic.dart' show parseServerUtc;
+
+/// The teacher's attention tab of waiting package requests (the server's TABS key; the Courses entry's badge).
+const kTeacherPackageRequestsTab = 'teacher.package_requests';
+
+Map<String, dynamic> _map(Object? v) => v is Map ? v.cast<String, dynamic>() : const {};
+List<Map<String, dynamic>> _maps(Object? v) => [if (v is List) for (final e in v) if (e is Map) e.cast<String, dynamic>()];
+int _int(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+int? _intOrNull(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
+double _dbl(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
+String _str(Object? v) => v == null ? '' : '$v'.trim();
+String? _strOrNull(Object? v) => _str(v).isEmpty ? null : _str(v);
+String _lang(String ar, String en) {
+  final a = AppConfig.lang == 'ar';
+  final first = a ? ar : en;
+  return first.isNotEmpty ? first : (a ? en : ar);
+}
+
+// ── times ─────────────────────────────────────────────────────────────────────
+
+/// One weekly time: [day] 0 = Monday … 6 = Sunday (RecurrenceRule.weekdays), [start] "HH:MM" wall time in the
+/// platform timezone.
+class PkdTime {
+  const PkdTime(this.day, this.start);
+
+  factory PkdTime.fromJson(Map<String, dynamic> j) => PkdTime(_int(j['day']).clamp(0, 6), _str(j['start']));
+
+  final int day;
+  final String start;
+
+  Map<String, dynamic> toJson() => {'day': day, 'start': start};
+
+  /// «الأحد ٤:٠٠ م» / "Sunday 4:00 PM".
+  String get label => '${pkdWeekday(day)} ${AppTime.clock(start)}';
+
+  @override
+  bool operator ==(Object other) => other is PkdTime && other.day == day && other.start == start;
+
+  @override
+  int get hashCode => Object.hash(day, start);
+}
+
+List<PkdTime> pkdTimes(Object? v) => [for (final m in _maps(v)) PkdTime.fromJson(m)];
+
+/// The weekday name of [day] (0 = Monday): 1 Jan 2024 was a Monday.
+String pkdWeekday(int day) => AppTime.wall(DateTime(2024, 1, 1 + day.clamp(0, 6)), pattern: 'EEEE');
+
+// ── labels ────────────────────────────────────────────────────────────────────
+
+String pkdGroupTypeLabel(String? g) => switch (g) {
+      'individual' => 'pkd_type_individual'.tr,
+      'group' => 'pkd_type_group'.tr,
+      _ => '',
+    };
+
+String pkdPlaceLabel(String? p) => switch (p) {
+      'center' => 'pkd_place_center'.tr,
+      'home' => 'pkd_place_home'.tr,
+      'agreed' => 'pkd_place_agreed'.tr,
+      _ => '',
+    };
+
+String pkdTimeModeLabel(String? m) => switch (m) {
+      'fixed' => 'pkd_time_fixed'.tr,
+      'slots' => 'pkd_time_slots'.tr,
+      'agreed' => 'pkd_time_agreed'.tr,
+      _ => '',
+    };
+
+String pkdStateLabel(String s) => switch (s) {
+      'open' => 'pkd_state_open'.tr,
+      'full' => 'pkd_state_full'.tr,
+      _ => 'pkd_state_closed'.tr,
+    };
+
+String pkdRequestsText(int n) => countText(n,
+    ar0: 'لا طلبات', en0: 'No requests',
+    ar1: 'طلب واحد', ar2: 'طلبان', arFew: '{n} طلبات', arMany: '{n} طلبًا', en1: '1 request', en: '{n} requests');
+
+String pkdPaidText(int n) => countText(n,
+    ar0: 'ما دفع أحد', en0: 'nobody paid',
+    ar1: 'دفع طالب واحد', ar2: 'دفع طالبان', arFew: 'دفعوا {n} طلاب', arMany: 'دفعوا {n} طالبًا', en1: '1 paid', en: '{n} paid');
+
+String pkdNewRequestsText(int n) => countText(n,
+    ar1: 'طلب جديد', ar2: 'طلبان جديدان', arFew: '{n} طلبات جديدة', arMany: '{n} طلبًا جديدًا', en1: '1 new request', en: '{n} new requests');
+
+String pkdWeeklyText(int n) => countText(n,
+    ar1: 'حصة في الأسبوع', ar2: 'حصتان في الأسبوع', arFew: '{n} حصص في الأسبوع', arMany: '{n} حصة في الأسبوع',
+    en1: '1 class a week', en: '{n} classes a week');
+
+String pkdSlotsFreeText(int n) => countText(n,
+    ar0: 'ما فيه مواعيد فاضية', en0: 'No free times',
+    ar1: 'موعد واحد فاضي', ar2: 'موعدان فاضيان', arFew: '{n} مواعيد فاضية', arMany: '{n} موعدًا فاضيًا', en1: '1 free time', en: '{n} free times');
+
+// ── counts ────────────────────────────────────────────────────────────────────
+
+/// The booking statuses of a package or a course, as counted by the server.
+class PkdCounts {
+  const PkdCounts({
+    this.requested = 0,
+    this.approved = 0,
+    this.pendingPayment = 0,
+    this.active = 0,
+    this.waitlisted = 0,
+    this.declined = 0,
+    this.cancelled = 0,
+    this.expired = 0,
+    int? open,
+  }) : _open = open;
+
+  factory PkdCounts.fromJson(Object? raw) {
+    final j = _map(raw);
+    return PkdCounts(
+      requested: _int(j['requested']),
+      approved: _int(j['approved']),
+      pendingPayment: _int(j['pending_payment']),
+      active: _int(j['active']),
+      waitlisted: _int(j['waitlisted']),
+      declined: _int(j['declined']),
+      cancelled: _int(j['cancelled']),
+      expired: _int(j['expired']),
+      open: _intOrNull(j['open']),
+    );
+  }
+
+  final int requested, approved, pendingPayment, active, waitlisted, declined, cancelled, expired;
+  final int? _open;
+
+  /// Accepted but not paid yet: approved + holding a seat at the checkout.
+  int get acceptedUnpaid => approved + pendingPayment;
+
+  /// Every booking still in play (the server's `open` filter): waiting, accepted, paying, waitlisted.
+  int get open => _open ?? requested + approved + pendingPayment + waitlisted;
+  int get closed => declined + cancelled + expired;
+  int get all => open + active + closed;
+
+  /// The count of one filter of the bookings page.
+  int of(String status) => switch (status) {
+        'requested' => requested,
+        'approved' => approved,
+        'pending_payment' => pendingPayment,
+        'active' => active,
+        'waitlisted' => waitlisted,
+        'declined' => declined,
+        'cancelled' => cancelled,
+        'expired' => expired,
+        'open' => open,
+        _ => all,
+      };
+
+  PkdCounts operator +(PkdCounts o) => PkdCounts(
+        requested: requested + o.requested,
+        approved: approved + o.approved,
+        pendingPayment: pendingPayment + o.pendingPayment,
+        active: active + o.active,
+        waitlisted: waitlisted + o.waitlisted,
+        declined: declined + o.declined,
+        cancelled: cancelled + o.cancelled,
+        expired: expired + o.expired,
+      );
+}
+
+// ── the desk ──────────────────────────────────────────────────────────────────
+
+class PkdPackage {
+  const PkdPackage({
+    required this.id,
+    this.title = '',
+    this.state = 'closed',
+    this.isOpen = false,
+    this.mode,
+    this.place,
+    this.groupType,
+    this.timeMode,
+    this.weeklySessions,
+    this.price = 0,
+    this.finalPrice = 0,
+    this.currency = 'SAR',
+    this.seatsTotal = 0,
+    this.seatsTaken = 0,
+    this.seatsLeft = 0,
+    this.slotsFree,
+    this.counts = const PkdCounts(),
+    this.lastRequestAt,
+  });
+
+  factory PkdPackage.fromJson(Map<String, dynamic> j) {
+    final total = _int(j['seats_total']), taken = _int(j['seats_taken']);
+    final price = _dbl(j['price']);
+    return PkdPackage(
+      id: _int(j['id']),
+      title: _str(j['title']),
+      state: _str(j['state']).isEmpty ? (j['is_open'] == true ? 'open' : 'closed') : _str(j['state']),
+      isOpen: j['is_open'] == true || (j['is_open'] == null && _str(j['state']) != 'closed'),
+      mode: _strOrNull(j['mode']),
+      place: _strOrNull(j['place']),
+      groupType: _strOrNull(j['group_type']),
+      timeMode: _strOrNull(j['time_mode']),
+      weeklySessions: _intOrNull(j['weekly_sessions']),
+      price: price,
+      finalPrice: j['final_price'] == null ? price : _dbl(j['final_price']),
+      currency: _str(j['currency']).isEmpty ? 'SAR' : _str(j['currency']).toUpperCase(),
+      seatsTotal: total,
+      seatsTaken: taken,
+      seatsLeft: j['seats_left'] == null ? (total - taken).clamp(0, total) : _int(j['seats_left']),
+      slotsFree: _intOrNull(j['slots_free']),
+      counts: PkdCounts.fromJson(j['counts']),
+      lastRequestAt: parseServerUtc(j['last_request_at']),
+    );
+  }
+
+  final int id;
+  final String title, state, currency;
+  final bool isOpen;
+  final String? mode, place, groupType, timeMode;
+  final int? weeklySessions, slotsFree;
+  final double price, finalPrice;
+  final int seatsTotal, seatsTaken, seatsLeft;
+  final PkdCounts counts;
+  final DateTime? lastRequestAt;
+
+  /// The chips of the card: type · place · times (empty labels are left out).
+  List<String> get chips => [
+        pkdGroupTypeLabel(groupType),
+        if (mode == 'in_person') pkdPlaceLabel(place),
+        pkdTimeModeLabel(timeMode),
+        if (groupType == 'individual' && (weeklySessions ?? 0) > 0) pkdWeeklyText(weeklySessions!),
+      ].where((s) => s.isNotEmpty).toList();
+
+  PkdPackage withOpen(bool open) => PkdPackage(
+        id: id,
+        title: title,
+        state: open ? (seatsTotal > 0 && seatsLeft <= 0 ? 'full' : 'open') : 'closed',
+        isOpen: open,
+        mode: mode,
+        place: place,
+        groupType: groupType,
+        timeMode: timeMode,
+        weeklySessions: weeklySessions,
+        price: price,
+        finalPrice: finalPrice,
+        currency: currency,
+        seatsTotal: seatsTotal,
+        seatsTaken: seatsTaken,
+        seatsLeft: seatsLeft,
+        slotsFree: slotsFree,
+        counts: counts,
+        lastRequestAt: lastRequestAt,
+      );
+}
+
+class PkdTotals {
+  const PkdTotals({
+    this.counts = const PkdCounts(),
+    this.packages = 0,
+    this.open = 0,
+    this.students = 0,
+    this.seatsTotal = 0,
+    this.seatsTaken = 0,
+    this.seatsLeft = 0,
+    this.revenuePaid = 0,
+  });
+
+  factory PkdTotals.fromJson(Object? raw) {
+    final j = _map(raw);
+    return PkdTotals(
+      counts: PkdCounts.fromJson(j),
+      packages: _int(j['packages']),
+      open: _int(j['open']),
+      students: _int(j['students']),
+      seatsTotal: _int(j['seats_total']),
+      seatsTaken: _int(j['seats_taken']),
+      seatsLeft: _int(j['seats_left']),
+      revenuePaid: _dbl(j['revenue_paid']),
+    );
+  }
+
+  /// The totals of [packages] when the server sent none (an older server).
+  factory PkdTotals.sum(List<PkdPackage> packages) {
+    var counts = const PkdCounts();
+    var total = 0, taken = 0, left = 0;
+    for (final p in packages) {
+      counts = counts + p.counts;
+      total += p.seatsTotal;
+      taken += p.seatsTaken;
+      left += p.seatsLeft;
+    }
+    return PkdTotals(
+      counts: counts,
+      packages: packages.length,
+      open: packages.where((p) => p.isOpen).length,
+      students: counts.active,
+      seatsTotal: total,
+      seatsTaken: taken,
+      seatsLeft: left,
+    );
+  }
+
+  /// The booking counts (`totals.requested`, … — the same object carries them flat).
+  final PkdCounts counts;
+
+  /// [open] = packages open for booking (not bookings: those are `counts.open`).
+  final int packages, open, students, seatsTotal, seatsTaken, seatsLeft;
+  final double revenuePaid;
+}
+
+class PackagesDesk {
+  const PackagesDesk({
+    required this.courseId,
+    this.nameAr = '',
+    this.nameEn = '',
+    this.bookingClosed = false,
+    this.courseState = '',
+    this.currency = 'SAR',
+    this.totals = const PkdTotals(),
+    this.packages = const [],
+  });
+
+  factory PackagesDesk.fromJson(Object? raw) {
+    final j = _map(raw);
+    final course = _map(j['course']);
+    final packages = [for (final m in _maps(j['packages'])) PkdPackage.fromJson(m)];
+    return PackagesDesk(
+      courseId: _int(course['id']),
+      nameAr: _str(course['name_ar']),
+      nameEn: _str(course['name_en']),
+      bookingClosed: course['booking_closed'] == true,
+      courseState: _str(course['state']),
+      currency: _str(j['currency']).isEmpty ? 'SAR' : _str(j['currency']).toUpperCase(),
+      totals: j['totals'] is Map ? PkdTotals.fromJson(j['totals']) : PkdTotals.sum(packages),
+      packages: packages,
+    );
+  }
+
+  final int courseId;
+  final String nameAr, nameEn, courseState, currency;
+  final bool bookingClosed;
+  final PkdTotals totals;
+  final List<PkdPackage> packages;
+
+  String get courseName => _lang(nameAr, nameEn);
+
+  PackagesDesk withPackage(PkdPackage p) => PackagesDesk(
+        courseId: courseId,
+        nameAr: nameAr,
+        nameEn: nameEn,
+        bookingClosed: bookingClosed,
+        courseState: courseState,
+        currency: currency,
+        totals: totals,
+        packages: [for (final x in packages) x.id == p.id ? p : x],
+      );
+}
+
+// ── the bookings ──────────────────────────────────────────────────────────────
+
+/// The filters of the bookings page, in their order. The quiet ones are shown only while they have rows.
+const kPkdFilters = ['open', 'requested', 'approved', 'pending_payment', 'active', 'waitlisted', 'declined', 'cancelled', 'expired'];
+const kPkdCoreFilters = {'open', 'requested', 'active'};
+
+String pkdFilterLabel(String s) => switch (s) {
+      'open' => 'pkd_filter_open'.tr,
+      'requested' => 'pkd_filter_requested'.tr,
+      'approved' => 'pkd_filter_approved'.tr,
+      'pending_payment' => 'pkd_filter_paying'.tr,
+      'active' => 'pkd_filter_active'.tr,
+      'waitlisted' => 'pkd_filter_waitlisted'.tr,
+      'declined' => 'pkd_filter_declined'.tr,
+      'cancelled' => 'pkd_filter_cancelled'.tr,
+      'expired' => 'pkd_filter_expired'.tr,
+      _ => 'pkd_filter_all'.tr,
+    };
+
+class PkdBooking {
+  const PkdBooking({
+    required this.enrollmentId,
+    required this.packageId,
+    this.packageTitle = '',
+    this.groupType,
+    this.place,
+    this.studentId,
+    this.studentName = '',
+    this.studentAvatar,
+    this.status = '',
+    this.createdAt,
+    this.approvedAt,
+    this.paidAt,
+    this.holdUntil,
+    this.times = const [],
+    this.declineReason,
+    this.byParent = false,
+    this.parentName,
+    this.contact,
+    this.amountPaid,
+    this.currency = 'SAR',
+  });
+
+  factory PkdBooking.fromJson(Map<String, dynamic> j) {
+    final s = _map(j['student']);
+    final c = j['contact'];
+    SeatContact? contact;
+    if (c is Map) {
+      final base = SeatContact.fromJson(c);
+      final area = _strOrNull(c['area_name']) ?? base.areaName;
+      contact = SeatContact(
+          name: base.name, phone: base.phone, address: base.address, landmark: base.landmark, notes: base.notes, areaId: base.areaId, areaName: area);
+      if (contact.name.isEmpty && contact.phone.isEmpty && contact.address.isEmpty) contact = null;
+    }
+    return PkdBooking(
+      enrollmentId: _int(j['enrollment_id'] ?? j['id']),
+      packageId: _int(j['package_id']),
+      packageTitle: _str(j['package_title']),
+      groupType: _strOrNull(j['group_type']),
+      place: _strOrNull(j['place']),
+      studentId: _intOrNull(s['user_id'] ?? s['id']),
+      studentName: _str(s['name']),
+      studentAvatar: _strOrNull(s['avatar_url']),
+      status: _str(j['status']),
+      createdAt: parseServerUtc(j['created_at']),
+      approvedAt: parseServerUtc(j['approved_at']),
+      paidAt: parseServerUtc(j['paid_at']),
+      holdUntil: parseServerUtc(j['hold_until']),
+      times: pkdTimes(j['times']),
+      declineReason: _strOrNull(j['decline_reason']),
+      byParent: j['by_parent'] == true,
+      parentName: _strOrNull(j['parent_name']),
+      contact: contact,
+      amountPaid: j['amount_paid'] == null ? null : _dbl(j['amount_paid']),
+      currency: _str(j['currency']).isEmpty ? 'SAR' : _str(j['currency']).toUpperCase(),
+    );
+  }
+
+  final int enrollmentId, packageId;
+  final String packageTitle, studentName, status, currency;
+  final String? groupType, place, studentAvatar, declineReason, parentName;
+  final int? studentId;
+  final DateTime? createdAt, approvedAt, paidAt, holdUntil;
+  final List<PkdTime> times;
+  final bool byParent;
+  final SeatContact? contact;
+  final double? amountPaid;
+
+  bool get waiting => status == 'requested';
+
+  /// Accepted and not paid: the teacher may withdraw the acceptance (D-2940).
+  bool get acceptedUnpaid => status == 'approved';
+}
+
+class PkdBookingsPage {
+  const PkdBookingsPage({this.items = const [], this.total = 0, this.counts = const PkdCounts()});
+
+  factory PkdBookingsPage.fromJson(Object? raw) {
+    final j = _map(raw);
+    final items = [for (final m in _maps(j['items'])) PkdBooking.fromJson(m)];
+    return PkdBookingsPage(items: items, total: j['total'] == null ? items.length : _int(j['total']), counts: PkdCounts.fromJson(j['counts']));
+  }
+
+  final List<PkdBooking> items;
+  final int total;
+  final PkdCounts counts;
+}

@@ -6945,3 +6945,33 @@ not on screen); the header price is «من» the cheapest open package; nothing 
 one note «المعلم ما فتح الحجز إلى الآن». Courses that are not sold by package keep the old order exactly. Arabic note:
 the owner's «ادفع الحين» / «كمّل للدفع» are written «ادفع الآن» / «أكمل للدفع» because the dialect test bans الحين and
 كمّل in translation.json.
+
+**D-2960 (the course page is where a course's packages are run).** The teacher's course page, Home tab, gains the
+block «الباقات» above the seat requests (`lib/features/courses/packages_desk/`): four numbers (new requests,
+accepted not paid = approved + pending_payment, paid, free seats), one card per package (name, type · place · time
+mode, price, seats bar, «N طلب · M دفعوا», state, the open switch, Edit = the package form) and ONE primary «باقة
+جديدة». Every number comes from one server computation (`GET /courses/{id}/packages/desk`, D-2944), so the strip
+equals the sum of the cards and the student's seats left. The server answers 404 to anyone but the course's teacher /
+an admin and the block draws nothing then, nor for a course that neither sells by package nor has packages. The
+dashboard's «دوراتي» stays the cross-course overview and only gains «N طلب جديد» per course, opening its page.
+
+**D-2961 (the bookings page).** Tapping a number or a card pushes «حجوزات الباقات» (`PackageBookingsPage`), filtered by
+the server (`GET /courses/{id}/packages/bookings?status=&package_id=`). The filters are the server's statuses, not
+merged groups, so each chip's count is the server's and the list under it matches it exactly; the quiet ones (paying,
+waitlist, declined, cancelled, expired) appear only while they have rows. A waiting request has Accept (primary) and
+Decline (ghost); an accepted, unpaid one has a quiet «سحب القبول» (D-2940). Paging is 30 rows with «عرض المزيد».
+
+**D-2962 (decline in one step).** Decline and withdraw open the reason sheet the seat requests use (`SeatReasonBody`:
+optional reason ≤ 300, Cancel / the red confirm). The sheet itself is the confirmation, so there is no extra
+«متأكد؟» dialog before it. A 409 `request_closed` reloads with «هذا الطلب انرد عليه أو انلغى»; a 409 `time_taken`
+tells the teacher the time is now another student's.
+
+**D-2963 (live, without a timer).** The block and the page follow `package_request_updated` of their course through
+`EventOrPoll` (45 s / 30 s while the stream is down, 5 min as the safety net when it is up). The block also reloads
+when the bookings page or the package form closes, so an answer shows on the strip at once.
+
+**D-2964 (the Courses badge).** The teacher shell's Courses entry draws the attention tab `teacher.package_requests`
+(waiting package requests). `AttentionTabs` lives outside this work package, so the key is a literal next to the
+entry and `kTeacherPackageRequestsTab` in `packages_desk_models.dart`; it should move into `AttentionTabs` (and
+`AttentionTabs.all`) with the server's TABS entry. The per-course counts on «دوراتي» are one desk call per course that
+has packages (in parallel, quiet on failure); a `requests_waiting` field on `/me/courses-packages` would save them.
