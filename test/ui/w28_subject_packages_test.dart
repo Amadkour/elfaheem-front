@@ -3,12 +3,17 @@
 //     request instead of «احجز» a second time;
 //   · the cards are spaced between each other only (the page spaces what follows the list);
 //   · the packages page keeps a reading column on a wide window, and holds at every size;
-//   · the chooser sheet says «قيد الانتظار» on a package I already asked for.
+//   · the chooser sheet says «قيد الانتظار» on a package I already asked for;
+//   · the phone's bottom bar keeps the whole «اختر باقة» at 320 px; notes with no price still sit in a card (they
+//     ride over the hero's foot); no «اختر باقتك» heading over an empty list.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/design/app_kit.dart' show AppCard;
 import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
 import 'package:flutter_education_app/features/courses/course_space/course_packages_section.dart';
 import 'package:flutter_education_app/features/courses/student/details/package_choice_sheet.dart';
+import 'package:flutter_education_app/features/courses/student/details/subject_guest_space.dart';
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -101,6 +106,50 @@ void main() {
     expect(rows[0].chips, contains('pkr_waiting_badge'.tr));
     expect(rows[1].chips, isNot(contains('pkr_waiting_badge'.tr)));
     expect(rows[1].price, contains(RegExp('450|٤٥٠')), reason: 'the real price');
+  });
+
+  testWidgets('a 320 px phone: the bottom bar shows the whole «اختر باقة» beside the price', (t) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(320, 640);
+    addTearDown(t.view.reset);
+    for (final scale in [1.0, 1.3]) {
+      await t.pumpWidget(layoutHost(
+          SubjectGuestSpace(title: 'رياضيات ثالث متوسط', teacher: 'سلطان القحطاني', price: 'من ٣٠٠ ر.س', primaryLabel: 'اختر باقة', onPrimary: () {}),
+          scale: scale));
+      await _settle(t);
+      final label = find.descendant(of: find.byKey(const ValueKey('subject.guest.primary')), matching: find.text('اختر باقة'));
+      expect(label, findsOneWidget);
+      // the test font draws every letter a full square wide: the whole label is asserted at the plain size, and large
+      // text only has to hold (no overflow)
+      if (scale == 1.0) expect(t.renderObject<RenderParagraph>(label).didExceedMaxLines, isFalse, reason: 'the label is whole');
+      expect(t.takeException(), isNull);
+    }
+  });
+
+  testWidgets('nothing to book: the note sits in a card, never bare over the hero', (t) async {
+    await t.pumpWidget(layoutHost(
+        SubjectGuestSpace(title: 'رياضيات', teacher: 'سلطان القحطاني', notes: const [Text('المعلم ما فتح الحجز إلى الآن')]),
+        scale: 1));
+    await _settle(t);
+    expect(find.ancestor(of: find.text('المعلم ما فتح الحجز إلى الآن'), matching: find.byType(AppCard)), findsOneWidget);
+    // the transfer status alone (it draws nothing most of the time) is no content: no empty card
+    await t.pumpWidget(layoutHost(
+        SubjectGuestSpace(title: 'رياضيات', teacher: '', status: const SizedBox(key: ValueKey('status'))), scale: 1));
+    await _settle(t);
+    expect(find.ancestor(of: find.byKey(const ValueKey('status')), matching: find.byType(AppCard)), findsNothing);
+  });
+
+  testWidgets('no package listed: the note alone, no «اختر باقتك» heading', (t) async {
+    final none = BkCoursePackages.fromJson(_list([]));
+    await t.pumpWidget(layoutHost(SingleChildScrollView(child: CoursePackagesView(list: none.list, onBook: (_) {})), scale: 1));
+    await t.pump();
+    expect(find.byKey(const ValueKey('course.packages.note')), findsOneWidget);
+    expect(find.text('pkr_packages_title'.tr), findsNothing);
+    final some = BkCoursePackages.fromJson(_list([_pkg(1, 'باقة المجموعة', 300)]));
+    await t.pumpWidget(layoutHost(SingleChildScrollView(child: CoursePackagesView(list: some.list, offers: some.byId, onBook: (_) {})), scale: 1));
+    await t.pump();
+    expect(find.text('pkr_packages_title'.tr), findsOneWidget);
   });
 
   testWidgets('the cards: a gap between them only, nothing after the last one', (t) async {
