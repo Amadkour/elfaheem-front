@@ -278,7 +278,8 @@ void main() {
     Future<_Rec> openFromList(WidgetTester tester, {Object? decideAnswer}) async {
       final rec = _Rec()
         ..answers['/api/v1/courses/4/packages/bookings'] = {
-          'items': [_booking(1, 'requested', extra: {'can_accept': true})],
+          // the row names its time mode (D-3101): without it (and no desk row) an individual booking is a one-tap accept
+          'items': [_booking(1, 'requested', extra: {'can_accept': true, 'time_mode': 'slots'})],
           'total': 1,
           'counts': {'requested': 1},
         }

@@ -854,8 +854,9 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     });
   }
 
-  /// A group published before D-3102 with no schedule may get its schedule set once, students or not.
-  bool get _scheduleFirstSet => widget.package != null && RecurrenceRule.fromJson(widget.package!.schedule) == null;
+  /// A group published before D-3102 with no schedule may get its schedule set once, students or not. "No schedule"
+  /// is the server's: none stored at all (a stored rule the picker cannot read, e.g. no start date, counts as set).
+  bool get _scheduleFirstSet => widget.package != null && (widget.package!.schedule?.isEmpty ?? true);
 
   /// A group's fixed weekly schedule (the recurrence slot): the teacher sets it, the students see it and pick nothing
   /// (D-3102, D-3107). One-to-one: who sets the times (fixed | slots | agreed), the times and the weekly number.
@@ -1151,7 +1152,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       start: start,
       end: start.add(Duration(minutes: _d.sessionMinutes > 0 ? _d.sessionMinutes : 60)),
       fixedCount: _d.sessionsCount > 0 ? _d.sessionsCount : null,
-      enabled: !_isLocked('schedule'),
+      enabled: !_isLocked('schedule') || _scheduleFirstSet,
       label: t('التكرار', 'Repeat'),
       onChanged: (r) {
         if (r != null) _d.startDate = r.startDate;

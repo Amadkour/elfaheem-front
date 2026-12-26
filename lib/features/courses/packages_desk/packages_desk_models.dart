@@ -571,8 +571,18 @@ class PkdBooking {
   /// checkout (pending_payment) holds a seat and the server answers 409 request_closed.
   bool get acceptedUnpaid => status == 'approved' && (canWithdraw ?? true);
 
-  /// An individual booking whose weekly times the teacher confirms on accept (D-2936).
-  bool get confirmsTimes => groupType == 'individual' && times.isNotEmpty;
+  /// An individual booking whose weekly times the student chose and the teacher confirms on accept (D-2936): the
+  /// package's time mode is `slots` or `agreed`. A `fixed` one (D-3101) carries the teacher's own times and is a
+  /// one-tap accept. The mode is the row's `time_mode`, else the desk's [package] row's; neither known (an older
+  /// server) = not confirmed, so being individual alone never adds a request before Accept.
+  bool confirmsTimesWith(PkdPackage? package) {
+    if (groupType != 'individual' || times.isEmpty) return false;
+    final m = timeMode ?? (package?.id == packageId ? package?.timeMode : null);
+    return m == 'slots' || m == 'agreed';
+  }
+
+  /// [confirmsTimesWith] without the desk row.
+  bool get confirmsTimes => confirmsTimesWith(null);
 }
 
 /// The server's `clashes` says something clashes: a non-empty list, a positive count or true.
