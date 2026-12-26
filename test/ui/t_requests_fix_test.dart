@@ -123,6 +123,7 @@ void main() {
               'status': 'requested',
               'by_parent': true,
               'parent': {'name': 'خالد العتيبي'},
+              'contact': {'name': 'خالد العتيبي', 'phone': '+966551234567', 'address': 'حي الملقا'},
             }),
             PackageRosterRow.fromJson({
               'id': 2,
@@ -141,6 +142,13 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const ValueKey('roster.9.parent'))).data, contains('خالد العتيبي'));
     expect(tester.widget<Text>(find.byKey(const ValueKey('roster.10.reason'))).data, contains('المواعيد ما تناسبني'));
     expect(find.text('معتذر عنه'), findsOneWidget, reason: 'the polite word of the filter, not «مرفوض»');
+    final phone = tester.widget<Text>(find.textContaining('+966551234567'));
+    expect(phone.textDirection, TextDirection.ltr, reason: 'a phone reads left to right in the roster too');
+    final para = tester.renderObject<RenderParagraph>(find.descendant(of: find.textContaining('+966551234567'), matching: find.byType(RichText)));
+    expect(para.textDirection, TextDirection.ltr);
+    final plus = para.getBoxesForSelection(const TextSelection(baseOffset: 1, extentOffset: 2)).first;
+    final last = para.getBoxesForSelection(const TextSelection(baseOffset: 13, extentOffset: 14)).first;
+    expect(plus.left, lessThan(last.left), reason: 'the + is drawn before the digits');
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(layoutHost(PackageRosterList(load: () async => const []), scale: 1));
