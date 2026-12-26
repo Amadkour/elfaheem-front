@@ -1045,7 +1045,11 @@ class TeacherProfileView extends StatelessWidget {
 
 class PackagePage extends StatefulWidget {
   const PackagePage(
-      {super.key, required this.packageId, this.initial, this.api, this.hubApi, this.bkApi, this.fromTeacher = false, this.autoJoin = false, this.fromCourse = false});
+      {super.key, required this.packageId, this.initial, this.api, this.hubApi, this.bkApi, this.fromTeacher = false, this.autoJoin = false, this.fromCourse = false, this.autoPay = false});
+
+  /// Opened from the «انقبل طلبك» / «فضى لك مقعد» notice: the payment starts at once — only when my booking still
+  /// waits for it (an old notice of a booking that is paid, declined or ended since starts nothing).
+  final bool autoPay;
 
   /// Opened from its course's page: «افتح الدورة» goes Back to it instead of opening the course a second time.
   final bool fromCourse;
@@ -1121,6 +1125,16 @@ class _PackagePageState extends State<PackagePage> {
       return;
     }
     if ((was == 'requested' || was == 'approved') && now == 'declined') showAppNotice('pkr_declined_notice'.tr, error: true);
+    if (widget.autoPay && !_autoDone) {
+      _autoDone = true;
+      final b = _bk?.id == p.id ? _bk! : BkPackage(p);
+      if (const {'approved', 'offered', 'pending_payment'}.contains(now) && !b.notPayable && !b.paused && !p.isFree && !packagesOff()) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_join());
+        });
+      }
+      return;
+    }
     if (widget.autoJoin && !_autoDone) {
       _autoDone = true;
       final req = packageRequestState(p);

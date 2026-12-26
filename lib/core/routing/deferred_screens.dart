@@ -764,10 +764,11 @@ Widget deferredTeachersTab() =>
     DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.TeachersTab());
 /// A package's page: what the student sees before booking it, and its booking flow (join, hold, pay).
 /// [autoJoin]: the booking starts at once (a package card's button, D-2920). [fromCourse]: opened from its course's
-/// page, so «افتح الدورة» on a paid seat is one Back away.
-Widget deferredPackagePage(int packageId, {bool autoJoin = false, bool fromCourse = false}) => DeferredPage(
+/// page, so «افتح الدورة» on a paid seat is one Back away. [autoPay]: opened from the «انقبل طلبك» / «فضى مقعد» notice:
+/// the payment starts at once when the booking still waits for it.
+Widget deferredPackagePage(int packageId, {bool autoJoin = false, bool fromCourse = false, bool autoPay = false}) => DeferredPage(
     id: 'teacher_discovery',
     load: teacher_discovery.loadLibrary,
-    builder: (_) => teacher_discovery.PackagePage(packageId: packageId, autoJoin: autoJoin, fromCourse: fromCourse));
+    builder: (_) => teacher_discovery.PackagePage(packageId: packageId, autoJoin: autoJoin, fromCourse: fromCourse, autoPay: autoPay));
 Widget deferredStudentAnalytics() =>
     DeferredPage(id: 'student_analytics', load: student_analytics.loadLibrary, builder: (_) => student_analytics.StudentAnalyticsScreen());
