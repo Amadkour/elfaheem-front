@@ -32,7 +32,7 @@ void main() {
     final p = _linked('in_person', place: 'home');
     expect(packageSubjectParts(p), isEmpty);
     expect(packageSubjectParts(_linked('live', subject: 'رياضيات')), ['رياضيات']);
-    expect(packageHowLabel(p), 'حضوري · أذهب إلى الطالب', reason: 'the teacher\'s voice');
+    expect(packageHowLabel(p), 'حضوري · أروح للطالب', reason: 'the teacher\'s voice');
     // the student reads where the class is, not what the teacher does (D-2480)
     expect(packageHowLabel(p, forStudent: true), 'حضوري · في منزل الطالب');
     expect(packageHowLabel(_linked('in_person', place: 'center'), forStudent: true), 'حضوري · في المركز');

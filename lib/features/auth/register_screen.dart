@@ -111,8 +111,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// The optional photo (D-2231): kept on the device until the first sign-in uploads it.
   Uint8List? _photo;
 
-  /// The optional details (username, who invited me) are folded under one button.
+  /// The optional details (photo, date of birth, a phone nothing needs, username, who invited me) are folded under one
+  /// button: the first screen asks only what the server requires.
   bool _moreOpen = false;
+
+  /// The date of birth is asked up front only when the study step's settings require it (the server refuses the study
+  /// step without it); hidden by its kill switch, the server decides.
+  bool _dobRequired(MyAuthProvider p) =>
+      _hasStudyStep(p) && p.studySettings.required.contains('dob') && !AppConfig.disableList.contains('register.dob');
+
+  /// The phone sits on the first screen while it is needed (or not known yet), and when one is already filled in;
+  /// otherwise with the optional details, under the way to verify that may ask for it.
+  bool _phoneFirst(MyAuthProvider p, List<VerifyWay> ways) =>
+      !p.policyLoaded || p.verifyByPhone || ways.isEmpty || ways.first.isPhone ||
+      (!_moreOpen && (_phoneController.text.trim().isNotEmpty || (_pickedWay?.isPhone ?? false)));
 
   DateTime selectedDate = DateTime.now().subtract(
     const Duration(days: 360 * 20),
@@ -193,12 +205,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       return;
     }
-    if (_dobController.text.isEmpty) {
-      Fluttertoast.showToast(
-        msg: 'please select your birth of date',
-        timeInSecForIosWeb: 3,
-        backgroundColor: context.colors.dangerBase,
-      );
+    if (_dobController.text.isEmpty && _dobRequired(context.read<MyAuthProvider>())) {
+      showAppNotice('su_dob_required'.tr, error: true);
       return;
     }
     if (_usernameBlocks) {
@@ -275,7 +283,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       gmail: _emailController.text.trim(),
       phone: _phoneController.text.trim(),
       phoneCountry: _phoneCountry,
-      dob: _dobController.text.trim(),
+      dob: _dobController.text.trim().isEmpty ? null : _dobController.text.trim(), // optional: "" is no date (422)
       password: _passwordController.text,
       name: _fullNameController.text.trim(),
       way: pickedWay?.name,
@@ -389,7 +397,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       : 'phone'.tr,
                   required: needsPhone,
                 ),
-                if (!gate) gap,
               ],
             );
             // shown whenever a phone way is allowed (required only when the picked way needs it)
@@ -491,10 +498,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: _dobController,
                     label: 'dob'.tr,
                   ),
-                  gap,
                 ],
               ),
             );
+    final dobFirst = _dobRequired(provider), phoneFirst = _phoneFirst(provider, ways);
     final submit = AuthButton(
           loading: provider.isLoadingRegistration,
           label: 'auth_create_my_account'.tr,
@@ -512,13 +519,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
               gap,
               _gateRoles(provider),
               gap,
-              ...photo,
-              GatePair(first: nameField, second: phoneField),
-              gap,
-              GatePair(first: emailField, second: passwordField),
+              if (phoneFirst) ...[
+                GatePair(first: nameField, second: phoneField),
+                gap,
+                GatePair(first: emailField, second: passwordField),
+              ] else ...[
+                GatePair(first: nameField, second: emailField),
+                gap,
+                passwordField,
+              ],
               passwordMore,
               gap,
-              dobField,
             ] else ...[
               AuthStepProgress(step: 1, of: _stepsTotal(provider)),
               gap,
@@ -528,14 +539,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
               gap,
               // Join with Google: role sheet -> account created -> signed in
               const GoogleAuthSection(joining: true),
-              // the optional photo (students and parents; a teacher's photo goes with the documents)
-              ...photo,
               nameField,
               gap,
               emailField,
               gap,
-              phoneField,
-              dobField,
+              if (phoneFirst) ...[phoneField, gap],
+              if (dobFirst) ...[dobField, gap],
             // Role: only when the page was not opened for one (the join flow asked it first)
             if (widget.initialRole == null) ParentComponent(
               featureKey: 'register.role',
@@ -557,7 +566,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ],
             const SizedBox(height: AppSpace.xxs),
 
-            // the optional details, folded: the way to verify (the next page can still switch it), @username, who invited me
+            // the optional details, folded: the way to verify (the next page can still switch it), the phone, the photo
+            // (students and parents; a teacher's photo goes with the documents), the date of birth, @username, who invited me
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: AuthLink(
@@ -584,6 +594,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             onChanged: (w) => setState(() => _pickedWay = w),
                           ),
                         ),
+                      if (!phoneFirst) ...[phoneField, gap],
+                      ...photo,
+                      if (!dobFirst) ...[dobField, gap],
                       // @username — optional, checked while typing (kill switch auth.username)
                       ParentComponent(
                         featureKey: kUsernameFeatureKey,

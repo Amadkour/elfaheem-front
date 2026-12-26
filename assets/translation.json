@@ -71096,5 +71096,9 @@
   "price_seal_from": {
     "en": "from",
     "ar": "من"
+  },
+  "su_dob_required": {
+    "en": "Enter your date of birth",
+    "ar": "حط تاريخ ميلادك"
   }
 }

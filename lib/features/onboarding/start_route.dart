@@ -18,13 +18,16 @@ String? decideSignedOutStart({
   return onboardingSeen ? '/guest-search' : '/onboarding';
 }
 
-/// The filters of an `/explore?subject=&level=&mode=&lang=` URL; `course=` opens that one course for a student, and
+/// The filters of an `/explore?subject=&level=&stage_id=&grade_id=&mode=&lang=` URL; `course=` opens that one course for a student, and
 /// `package=` that course's package booking on top of it (the landing's «احجز», D-3104).
 class ExploreRequest {
-  const ExploreRequest({this.subject, this.level, this.mode = 'any', this.lang, this.course, this.package});
+  const ExploreRequest({this.subject, this.level, this.stageId, this.gradeId, this.mode = 'any', this.lang, this.course, this.package});
 
   final int? subject;
   final int? level;
+
+  /// The stage / grade picked on the landing («شوف كل الدورات»): the course filters' own ids (GET /edu/catalog).
+  final int? stageId, gradeId;
 
   /// The landing's course rows (`/explore?course=12`): the course's student page with its booking, never its
   /// teacher's settings (the teacher's own `/courses/12`).
@@ -38,6 +41,10 @@ class ExploreRequest {
   /// The category to open: the level when there is one, else the subject.
   int? get categoryId => level ?? subject;
 
+  /// The explorer's start filters (CourseFilters.fromQuery), null = none.
+  Map<String, dynamic>? get filters =>
+      stageId == null && gradeId == null ? null : {'stage_id': ?stageId, 'grade_id': ?gradeId};
+
   static bool matches(String? route) => route != null && (Uri.tryParse(route)?.path == '/explore');
 
   static ExploreRequest parse(String? route) {
@@ -47,6 +54,8 @@ class ExploreRequest {
     return ExploreRequest(
       subject: int.tryParse(q['subject'] ?? ''),
       level: int.tryParse(q['level'] ?? ''),
+      stageId: int.tryParse(q['stage_id'] ?? ''),
+      gradeId: int.tryParse(q['grade_id'] ?? ''),
       course: int.tryParse(q['course'] ?? ''),
       package: int.tryParse(q['package'] ?? ''),
       mode: (mode == 'online' || mode == 'center') ? mode! : 'any',

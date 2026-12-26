@@ -103,7 +103,7 @@ void main() {
   });
 
   testWidgets('the sheet: the package, then the step; my saved number is drawn', (t) async {
-    final k = PackageBookingController(_bk('group_agreed'), prefillName: 'سلطان الدوسري', prefillPhone: '0551234567', loadAreas: _noAreas);
+    final k = PackageBookingController(_bk('group_agreed'), prefillName: 'سلطان الدوسري', prefillPhone: '0551234567', loadAreas: _noAreas)..editDetails();
     await t.pumpWidget(layoutHost(SingleChildScrollView(child: PackageBookingSheetView(controller: k, onNext: () {})), scale: 1));
     await t.pump();
     final title = k.package.package.title;
@@ -112,6 +112,53 @@ void main() {
     expect(find.text('+966'), findsOneWidget);
     expect(find.text('+20'), findsNothing);
     k.dispose();
+  });
+
+  test('my details have no step when the account has them; an empty name or a home visit still asks', () async {
+    BkBookingChoice? sent;
+    final k = PackageBookingController(_bk('group_agreed'), prefillName: 'سلطان الدوسري', prefillPhone: '+966551234567', loadAreas: _noAreas,
+        enroll: (c) async {
+      sent = c;
+      throw _refusal('contact_invalid');
+    });
+    expect(k.steps, [BkStep.confirm]);
+    await k.next();
+    expect((sent!.contact!.name, sent!.contact!.phone), ('سلطان الدوسري', '+966551234567'));
+    expect(k.step, BkStep.details, reason: 'the server refused them: the step opens with the reason');
+    expect(k.error, isNotNull);
+    expect(k.steps, [BkStep.details, BkStep.confirm]);
+    k.dispose();
+    final noName = PackageBookingController(_bk('group_agreed'), prefillPhone: '+966551234567', loadAreas: _noAreas);
+    expect(noName.step, BkStep.details);
+    noName.dispose();
+    final home = PackageBookingController(_bk('ind_home_slots', offer: {'time_mode': 'fixed', 'contact': 'home'}),
+        prefillName: 'سلطان الدوسري', prefillPhone: '+966551234567', loadAreas: _noAreas);
+    expect(home.step, BkStep.details, reason: 'the address is asked');
+    home.dispose();
+  });
+
+  testWidgets('my details are one row on the confirm step; Edit opens the step and Continue comes back', (t) async {
+    final k = PackageBookingController(_bk('group_agreed'), prefillName: 'سلطان الدوسري', prefillPhone: '+966551234567', loadAreas: _noAreas);
+    await t.pumpWidget(layoutHost(
+        ListenableBuilder(listenable: k, builder: (_, _) => SingleChildScrollView(child: PackageBookingSheetView(controller: k, onNext: k.next, coupon: const SizedBox()))),
+        scale: 1));
+    expect(find.byKey(const ValueKey('pkb.my_details')), findsOneWidget);
+    expect(find.textContaining('سلطان الدوسري', findRichText: true), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('pkb.edit_details')));
+    await t.pump();
+    expect(find.byKey(const ValueKey('seat_contact.name')), findsOneWidget);
+    k.name.text = 'سعد الدوسري';
+    await t.ensureVisible(find.byKey(const ValueKey('pkb.next')));
+    await t.tap(find.byKey(const ValueKey('pkb.next')));
+    await t.pump();
+    expect(k.step, BkStep.confirm);
+    expect(find.textContaining('سعد الدوسري', findRichText: true), findsOneWidget);
+    k.dispose();
+    await expectNoLayoutErrors(t, () {
+      final x = PackageBookingController(_bk('group_agreed'), prefillName: 'عبدالعزيز بن خالد بن محمد العتيبي', prefillPhone: '+966551234567', loadAreas: _noAreas);
+      addTearDown(x.dispose);
+      return SingleChildScrollView(child: PackageBookingSheetView(controller: x, onNext: () {}, coupon: const SizedBox()));
+    });
   });
 
   testWidgets('a wrong number says so on the field once Continue was tried', (t) async {

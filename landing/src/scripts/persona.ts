@@ -66,7 +66,12 @@ type PkDict = {
   free: string;
   fromFree: string;
   full: string;
-  retry: string;
+  failed: string;
+  again: string;
+  unnamed: string;
+  unnamedGroup: string;
+  unnamedIndividual: string;
+  unnamedRecorded: string;
   group: string;
   individual: string;
   online: string;
@@ -94,7 +99,7 @@ function init(root: HTMLElement) {
   const who = root.dataset.who || 'student';
   const app = root.dataset.app || '/app';
   const demandUrl = root.dataset.demand || '';
-  const { getJson } = makeApi(root.dataset.api || '');
+  const { getJson, waitMs } = makeApi(root.dataset.api || '');
   const demandApi = makeApi('');
   // the product's digits (D-2857): personas.ts `locale` / `moneyLocale`, so a product may write Arabic-Indic digits
   const fmt = new Intl.NumberFormat(root.dataset.locale || (lang === 'ar' ? 'ar-u-nu-latn' : 'en'));
@@ -330,16 +335,18 @@ function init(root: HTMLElement) {
     const line = Array.isArray(k.times) ? weekLine(k.times) : '';
     return line || (group || k.time_mode === 'fixed' ? pk.teacherSets : '');
   };
+  const packWhere = (k: Pack, pk: PkDict): string =>
+    k.mode === 'live' ? pk.online : k.mode === 'in_person' ? pk.places[k.place || ''] || dict.modes.in_person || '' : '';
   const packChips = (k: Pack, pk: PkDict): string[] => {
-    const out: string[] = [];
-    if (k.mode === 'recorded') out.push(pk.recorded);
-    else {
-      if (k.group_type === 'group') out.push(pk.group);
-      else if (k.group_type === 'individual') out.push(pk.individual);
-      if (k.mode === 'live') out.push(pk.online);
-      else if (k.mode === 'in_person') out.push(pk.places[k.place || ''] || dict.modes.in_person || '');
-    }
-    return out.filter(Boolean);
+    if (k.mode === 'recorded') return [pk.recorded];
+    const type = k.group_type === 'group' ? pk.group : k.group_type === 'individual' ? pk.individual : '';
+    return [type, packWhere(k, pk)].filter(Boolean);
+  };
+  // a package its teacher never named: what it is («باقة جماعية · أونلاين»), never the course title of the head above it
+  const packUnnamed = (k: Pack, pk: PkDict): string => {
+    if (k.mode === 'recorded') return pk.unnamedRecorded;
+    const type = k.group_type === 'group' ? pk.unnamedGroup : k.group_type === 'individual' ? pk.unnamedIndividual : pk.unnamed;
+    return [type, packWhere(k, pk)].filter(Boolean).join(' · ');
   };
   const plain = (forms: Plural, n: number) =>
     (forms[plural.select(n) as keyof Plural] || forms.other).replace('{n}', fmt.format(n));
@@ -352,11 +359,12 @@ function init(root: HTMLElement) {
     const tx = h('span', 'pp-pk__tx');
     // the name is an inline dir="auto" island, so a Latin name on an Arabic page keeps the row's alignment
     const nm = h('span', 'pp-pk__n');
-    const nmText = h('bdi', '', (k.name || '').trim() || (lang === 'en' && r.title_en) || r.title);
+    const named = (k.name || '').trim();
+    const nmText = h('bdi', '', named || packUnnamed(k, pk));
     nmText.dir = 'auto';
     nm.append(nmText);
     tx.append(nm);
-    const cs = packChips(k, pk);
+    const cs = named ? packChips(k, pk) : []; // an unnamed package's name already says them
     const seats = num(k.seats_left);
     // a group's last few seats are worth saying; a one-to-one package has one seat by nature
     const few = k.group_type === 'group' && k.mode !== 'recorded' && seats != null && seats > 0 && seats <= 5;
@@ -524,12 +532,22 @@ function init(root: HTMLElement) {
       if (grade) p.grade_id = String(grade.id);
       if (m && !list.length && dict.empty) resSubj.append(h('p', 'pp-res__empty', dict.empty));
       else if (!m && dict.pk) {
-        // /match gave no answer (offline, rate limit, an error): say so and lead to every course in the app
-        const line = h('p', 'pp-res__empty pp-res__retry', dict.pk.retry + ' ');
-        const all = h('a', 'pp-res__retry-a', dict.more || '');
-        all.href = explore(p);
-        line.append(all);
-        resSubj.append(line);
+        // /match gave no answer (offline, rate limit, an error): say so with a retry; the link to every course is under it
+        const line = h('p', 'pp-res__empty', dict.pk.failed);
+        line.setAttribute('role', 'status');
+        const again = h('button', 'pp-ghost m-jelly pp-res__again', dict.pk.again);
+        again.type = 'button';
+        again.addEventListener('click', () => show(false));
+        // after a 429 no call goes out before Retry-After: the button counts down instead of doing nothing
+        const tick = () => {
+          if (id !== req) return;
+          const s = Math.ceil(waitMs() / 1000);
+          again.disabled = s > 0;
+          again.textContent = s > 0 ? `${dict.pk!.again} (${fmt.format(s)})` : dict.pk!.again;
+          if (s > 0) window.setTimeout(tick, 1000);
+        };
+        tick();
+        resSubj.append(line, again);
       }
       resSubj.hidden = !resSubj.childElementCount;
       if (resAll) resAll.href = explore(p);
@@ -619,6 +637,8 @@ function init(root: HTMLElement) {
       // the picker is offered only when the endpoint answers for the first subject; else the card stays a join card
       demand(String(top[0].id)).then((ok) => {
         if (!ok || !form) return;
+        // the picker is here: «كيف تنضم» may say the demand is shown on this page
+        root.querySelectorAll<HTMLElement>('[data-live]').forEach((p) => (p.textContent = p.dataset.live || p.textContent));
         paintChips(top, () => {
           if (dStats) dStats.hidden = true;
           if (dNote) dNote.hidden = true;
@@ -652,7 +672,8 @@ function init(root: HTMLElement) {
     return (GLYPHS.find(([re]) => re.test(all)) || [null, '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 21H20v-3"/>'])[1] as string;
   };
 
-  // the subjects marquee (parent, teacher): real subject names, two rows, duplicated for a seamless loop
+  // the subjects marquee (parent, teacher): real subject names, two rows, duplicated for a seamless loop. Too few to fill
+  // the width once (a loop would show the same pill twice) = one still row; a handful = one moving row
   const paintMarquee = () => {
     const sec = $('pp-subjects');
     const m = $('pp-marq');
@@ -662,7 +683,7 @@ function init(root: HTMLElement) {
     if (!sec || !m || src.length < 3) return;
     m.textContent = '';
     const list = src.slice(0, 14);
-    [0, 1].forEach((row) => {
+    (list.length < 6 ? [0] : [0, 1]).forEach((row) => {
       const rowEl = h('div', `pp-mrow${row ? ' is-rev' : ''}`);
       const items = row ? list.slice().reverse() : list;
       [0, 1].forEach((copy) => {
@@ -677,12 +698,20 @@ function init(root: HTMLElement) {
             a.tabIndex = -1;
             a.setAttribute('aria-hidden', 'true');
           }
+          if (copy) a.dataset.copy = '';
           rowEl.append(a);
         });
       });
       m.append(rowEl);
     });
     sec.hidden = false;
+    const fit = () => {
+      const own = Array.from(m.querySelectorAll<HTMLElement>('.pp-mrow:first-child > :not([data-copy])'));
+      const once = own.reduce((w, a) => w + a.offsetWidth + 12, 0); // 12 = the row's gap
+      m.classList.toggle('is-still', once < m.clientWidth);
+    };
+    fit();
+    if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(m);
   };
 
   // the live /options first (a new or removed course shows at once); the copy baked in at build time only when the

@@ -34,6 +34,10 @@ void main() {
       expect(_cb('https://www.alfheemacademy.com/#/payment/callback?status=paid'), isTrue);
       expect(_cb('https://alfheemacademy.com/payment/callback?status=paid'), isTrue);
       expect(_cb('https://alfheemacademy.com/app/payment/callback?status=paid'), isTrue);
+      // the test site
+      expect(_cb('https://alfheemacademy.com/app-test/#/payment/callback?status=paid'), isTrue);
+      expect(_cb('https://alfheemacademy.com/app-test/payment/callback?status=paid'), isTrue);
+      expect(_cb('https://alfheemacademy.com/app-testing/#/payment/callback?status=paid'), isFalse);
       expect(_cb('https://ALFHEEMACADEMY.com/#/payment/callback?status=paid'), isTrue);
     });
 

@@ -2,6 +2,8 @@
 //   1 times       an individual package whose times the student picks (slots) or proposes (agreed)
 //   2 my details  the server asks them (`offer.contact` basic = name + phone, home = + the address; an older server:
 //                 a request or a home visit). Only a home package draws the area / address / landmark fields.
+//                 Skipped when the account already has the name and a valid phone and no address is needed: they are
+//                 one row on the confirm step, «تعديل» opens this step.
 //   3 confirm     the package, the place, the times, the price (the coupon box on a direct paid booking) and ONE
 //                 primary button: «أرسل الطلب» (approval) or «كمّل للدفع» / «احجز» (direct)
 // D-3101 / D-3102 (w27): times belong to the package. Only an individual package left to the student (slots, agreed)
@@ -23,6 +25,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduArea;
+import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/edu_pickers.dart' show EduAreaLoader;
 import 'package:flutter_education_app/features/courses/seats/seat_contact_form.dart' show SeatContactFields, seatAreaLoader, seatLoadPhoneCountries, seatPhoneOk;
@@ -203,7 +206,8 @@ class PackageBookingController extends ChangeNotifier {
     notes = TextEditingController(text: c?.notes ?? '');
     areaId = c?.areaId;
     if (c?.areaId != null && c?.areaName != null) area1 = EduArea(id: c!.areaId!, key: '', nameAr: c.areaName!, nameEn: c.areaName!);
-    steps = bkStepsFor(package);
+    _skipsDetails = !package.asksAddress && detailsKnown;
+    steps = _steps();
   }
 
   final Future<PackageEnrollResult> Function(BkBookingChoice choice)? enroll;
@@ -230,6 +234,31 @@ class PackageBookingController extends ChangeNotifier {
   CouponQuote? coupon;
   bool tried = false, busy = false;
   String? error;
+
+  /// The details are the account's own (name + a phone the server takes, no address asked): no step of their own.
+  bool _skipsDetails = false;
+
+  bool get detailsKnown => name.text.trim().isNotEmpty && seatPhoneOk(phone.text);
+
+  List<BkStep> _steps() => [
+        for (final s in bkStepsFor(_p))
+          if (s != BkStep.details || !_skipsDetails) s,
+      ];
+
+  /// The booking sends my details, on a step of their own or as the confirm step's row.
+  bool get sendsDetails => bkStepsFor(_p).contains(BkStep.details);
+
+  /// The confirm step's «تعديل»: the details step, opened (it stays from here on).
+  void editDetails() {
+    _skipsDetails = false;
+    steps = _steps();
+    final at = steps.indexOf(BkStep.details);
+    if (at < 0) return;
+    index = at;
+    tried = false;
+    error = null;
+    notifyListeners();
+  }
 
   BkStep get step => steps[index.clamp(0, steps.length - 1)];
   bool get first => index == 0;
@@ -289,7 +318,7 @@ class PackageBookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  SeatContact? get contact => !steps.contains(BkStep.details)
+  SeatContact? get contact => !sendsDetails
       ? null
       : addressRequired
           ? SeatContact(name: name.text, phone: phone.text, address: address.text, landmark: landmark.text, notes: notes.text, areaId: areaId)
@@ -340,19 +369,22 @@ class PackageBookingController extends ChangeNotifier {
   }
 
   Future<void> _refused(Object e) async {
-    error = bkBookingErrorText(e);
+    // a group or a fixed package has no picker to go back to: the teacher is busy then, not "pick other times" (T05-3)
+    final picks = steps.contains(BkStep.times);
+    error = bkBookingErrorText(e, picks: picks);
     final code = teachersErrorCode(e);
     // my details were refused (a phone, the area a home package covers): back on the step that asks them, the
     // reason under it, so nobody hunts for what to fix from the confirm step
     if (bkContactRefusals.contains(code)) {
-      final at = steps.indexOf(BkStep.details);
-      if (at >= 0) {
-        index = at;
+      final why = error;
+      if (sendsDetails) {
+        editDetails();
         tried = true;
+        error = why;
       }
       return;
     }
-    if (code != 'time_taken') return;
+    if (code != 'time_taken' || !picks) return;
     // another student took a time meanwhile: read the package again, drop the lost times and go back to the picker
     final lost = bkTakenTimes(e);
     final fresh = reload == null ? null : await reload!();
@@ -360,7 +392,8 @@ class PackageBookingController extends ChangeNotifier {
     final gone = [...lost, for (final s in _p.offer?.timeSlots ?? const <PackageTime>[]) if (s.taken) s.copyWith(taken: false)];
     refused = gone;
     times = [for (final t in times) if (t != null && !bkHasTime(gone, t)) t];
-    steps = bkStepsFor(_p);
+    if (_p.asksAddress) _skipsDetails = false; // the package read again is at my home now
+    steps = _steps();
     final at = steps.indexOf(BkStep.times);
     if (at >= 0) index = at;
   }
@@ -539,6 +572,7 @@ class PackageBookingSheetView extends StatelessWidget {
         ]),
         AppSpace.gapXs,
       ],
+      if (k.sendsDetails) _MyDetailsRow(name: k.name.text.trim(), phone: k.phone.text.trim(), onEdit: k.busy ? null : k.editDetails),
       if (imposed != null) ...[
         AppSpace.gapXs,
         BkImposedTimesBlock(times: imposed),
@@ -554,6 +588,34 @@ class PackageBookingSheetView extends StatelessWidget {
         AppSpace.gapSm,
         coupon ?? CouponField(key: const ValueKey('pkb.coupon'), target: CouponTarget.package, targetId: pk.id, onChanged: k.setCoupon),
       ],
+    ]);
+  }
+}
+
+/// The confirm step's «بياناتك»: the name and the phone the booking sends, who reads them, and «تعديل».
+class _MyDetailsRow extends StatelessWidget {
+  const _MyDetailsRow({required this.name, required this.phone, required this.onEdit});
+
+  final String name, phone;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(key: const ValueKey('pkb.my_details'), children: [
+      Icon(Icons.badge_outlined, size: AppIconSize.sm, color: c.textMedium),
+      const SizedBox(width: AppSpace.xs),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text.rich(TextSpan(children: [
+            TextSpan(text: '${'pkb_step_details'.tr}: ', style: AppType.meta(context)),
+            TextSpan(text: '$name · ${ltrIsolate(phone)}', style: AppType.body(context).copyWith(color: c.textDark)),
+          ])),
+          Text('pkb_details_hint'.tr, style: AppType.meta(context)),
+        ]),
+      ),
+      const SizedBox(width: AppSpace.xs),
+      AppButton.ghost(key: const ValueKey('pkb.edit_details'), label: 'edit'.tr, size: AppButtonSize.sm, onPressed: onEdit),
     ]);
   }
 }

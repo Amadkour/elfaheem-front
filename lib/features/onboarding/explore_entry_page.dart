@@ -1,4 +1,4 @@
-// `/explore?subject=&level=&mode=&lang=` (or `?course=`, one course) opened by URL (the landing website's hero search). Applies `lang`, then:
+// `/explore?subject=&level=&stage_id=&grade_id=&mode=&lang=` (or `?course=`, one course) opened by URL (the landing website's hero search). Applies `lang`, then:
 // signed out -> guest mode + the guest home + the explorer on top; signed in -> the person's home + the explorer.
 library;
 
@@ -52,9 +52,9 @@ class _ExploreEntryPageState extends State<ExploreEntryPage> {
     }
     if (auth.isAuthenticated) {
       nav.pushNamedAndRemoveUntil(auth.homeRoute, (_) => false);
-      openExplorer(nav, categoryId: r.categoryId, mode: r.mode);
+      openExplorer(nav, categoryId: r.categoryId, mode: r.mode, filters: r.filters);
     } else {
-      openGuestExplore(nav, categoryId: r.categoryId, mode: r.mode);
+      openGuestExplore(nav, categoryId: r.categoryId, mode: r.mode, filters: r.filters);
     }
   }
 

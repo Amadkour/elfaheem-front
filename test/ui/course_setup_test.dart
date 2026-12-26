@@ -296,6 +296,8 @@ void main() {
 
     testWidgets('edit: a failed detail call shows Retry instead of the section; Retry loads it', (tester) async {
       await _pumpForm(tester, course: TeacherCourse.fromJson(json));
+      // the seats are unknown and their field hidden while the detail failed: the first step lets go, so Retry is reachable
+      expect(find.byKey(const ValueKey('wizard.place.seats')), findsNothing);
       await _toAudienceStep(tester);
       expect(find.byType(CourseSetupLoadError), findsOneWidget);
       expect(find.byType(CourseSetupSection), findsNothing);
@@ -306,12 +308,20 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.byType(CourseSetupLoadError), findsNothing);
-      expect(find.byType(CourseSetupSection), findsOneWidget, reason: 'who it is for (where moved to the first step, track F)');
+      expect(find.byType(CourseSetupSection), findsOneWidget, reason: 'who it is for');
       await tester.tap(find.byKey(const ValueKey('wizard.back')));
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.widgetWithText(TextField, '12 Tahrir St'), findsOneWidget, reason: 'the centre address on the place question');
+      expect(find.byKey(const ValueKey('wizard.place.seats')), findsOneWidget, reason: 'loaded: the in-person seats are asked');
+      expect(find.widgetWithText(TextField, '12 Tahrir St'), findsNothing, reason: 'each package says where: the course asks no address');
+      await _toAudienceStep(tester);
+      expect(find.byType(CourseSetupSection), findsNothing, reason: 'no seats given: still on the first step (D-2470)');
+      await tester.enterText(
+          find.descendant(of: find.byKey(const ValueKey('wizard.place.seats')), matching: find.byType(TextFormField)).first, '12');
+      await _toAudienceStep(tester);
+      expect(find.byType(CourseSetupSection), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6)); // the notice's timer
     });
   });
 

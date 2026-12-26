@@ -84,7 +84,7 @@ void main() {
 
   testWidgets('the details step of an agreed package asks no address (no address / area / landmark field)', (t) async {
     final k = PackageBookingController(bk(1, groupAgreed), prefillName: 'سعد', prefillPhone: '0550000000');
-    k.index = k.steps.indexOf(BkStep.details);
+    k.editDetails();
     await t.pumpWidget(layoutHost(SingleChildScrollView(child: PackageBookingSheetView(controller: k, onNext: () {}, coupon: const SizedBox())), scale: 1));
     await t.pump();
     expect(find.byKey(const ValueKey('seat_contact.name')), findsOneWidget);
