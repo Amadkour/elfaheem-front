@@ -7,9 +7,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/storage_service.dart';
+import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/attention/attention_service.dart';
 import 'package:flutter_education_app/core/routing/app_routes.dart';
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show kDeferredQuietTime;
 import 'package:flutter_education_app/core/routing/pending_intent.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/main.dart' show navigatorKey;
@@ -42,11 +44,13 @@ void main() {
     await ApiClient.instance.saveTokens(access: 'a', refresh: 'r');
     auth = MyAuthProvider(storage: storage);
     pushes = _Pushes();
+    final theme = ThemeConfigProvider(api: ApiClient());
     await tester.pumpWidget(ChangeNotifierProvider<MyAuthProvider>.value(
       value: auth,
       child: MaterialApp(
         navigatorKey: navigatorKey,
         navigatorObservers: [pushes],
+        builder: (_, w) => ThemeConfigScope(provider: theme, child: w!), // the progress bar of a loading part reads its colours
         onGenerateRoute: (s) => MaterialPageRoute(settings: s, builder: (_) => const SizedBox()),
       ),
     ));
@@ -63,6 +67,7 @@ void main() {
     final out = List.of(pushes.names);
     navigatorKey.currentState!.popUntil((r) => r.isFirst);
     await tester.pump();
+    await tester.pump(kDeferredQuietTime); // a tap that loads a part waits this long before its progress bar
     return out;
   }
 

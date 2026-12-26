@@ -95,7 +95,7 @@ void main() {
     expect(text('too_many_links'), contains('revoke an old one'));
     expect(text('material_draft_shared', 'This draft has a live share link — revoke it first'), 'This draft has a live share link — revoke it first');
     AppConfig.lang = 'ar';
-    expect(text('material_draft_not_ready'), contains('قيد الإعداد'));
+    expect(text('material_draft_not_ready'), contains('للحين يتجهّز'));
     for (final k in translation.entries.where((e) => e.key.startsWith('vmerge_link_')).map((e) => e.value)) {
       final m = k as Map<String, dynamic>;
       expect((m['en'] as String).isNotEmpty && (m['ar'] as String).isNotEmpty, isTrue);

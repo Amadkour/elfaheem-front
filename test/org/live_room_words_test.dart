@@ -153,6 +153,8 @@ void main() {
     }
     // GuestLiveInfo keeps the server's `auto_join` (a DIRECT link: no lobby, no name step) — not a pre-join flag.
     hits.removeWhere((h) => h.contains('guest_live_api.dart') && h.contains("j['auto_join']"));
+    // PackagePage.autoJoin starts a package BOOKING from its card (D-2920): the same word, not the live pre-join page.
+    hits.removeWhere((h) => RegExp(r'\b(PackagePage|deferredPackagePage)\(').hasMatch(h));
     expect(hits, isEmpty, reason: hits.join('\n'));
     final prejoin = File('lib/features/live/room/prejoin.dart').readAsStringSync();
     expect(prejoin.contains('_maybeAutoJoin'), isFalse);
