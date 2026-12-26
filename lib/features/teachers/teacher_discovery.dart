@@ -1928,12 +1928,19 @@ class PackageView extends StatelessWidget {
       final address = onAddress != null && seated && p.asksAddress && p.myEnrollment?.status != 'waitlisted'
           ? PackageAddressBox(contact: p.myEnrollment?.contact, onEdit: onAddress!, busy: busy)
           : null;
-      // the box says where the booking stands, unless its headline is about something else (a limit, a paused package,
-      // a closed course)
+      // the box says where the booking stands only when its headline is that booking's own; about anything else (a
+      // limit, a paused package, a closed course, a full package, a failed payment) the status line stays
+      final boxSaysStatus = !limited && !shut && !(paused && !mine) &&
+          (waiting ||
+              req == PackageRequestState.declined ||
+              (approvedReq && state == PackageJoinState.pay) ||
+              state == PackageJoinState.pendingPayment ||
+              state == PackageJoinState.offered ||
+              state == PackageJoinState.active);
       final block = booking != null && bkStatusShows(booking!)
           ? PackageBookingStatus(
               package: booking!,
-              saidStatus: !limited && !shut && !(paused && !mine),
+              saidStatus: boxSaysStatus,
               saidAmount: payable,
               saidNotPayable: notPayable,
             )
