@@ -757,7 +757,10 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       if (!mounted) return;
       if (inside == null || opening) _scrollTo(block);
       if (inside == null) return;
-      if (!opening) return _scrollTo(inside);
+      if (!opening) {
+        _scrollTo(inside);
+        return;
+      }
       final m = AppMotion.of(context);
       _errTimer = Timer(m.slow + m.fast, () => _scrollTo(inside));
     });
@@ -1357,11 +1360,13 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       // D-2937: a one-to-one package has no waiting list (its seats and times say when it is full)
       if (_d.mode != 'recorded' && !_d.isIndividual) ...[
         const SizedBox(height: AppSpace.sm),
-        TeaGrid(min: 170, columns: 2, children: [
-          for (final o in const ['none', 'waitlist'])
-            TeaOption(
-                key: ValueKey('package.overbook.$o'), title: packageOverbookLabel(o), hint: packageOverbookHelp(o), selected: _d.overbook == o, onTap: () => _set(() => _d.overbook = o)),
-        ]),
+        TeaLabeled(
+          'tof_full_q'.tr,
+          TeaGrid(min: 170, columns: 2, children: [
+            for (final (o, k) in const [('none', 'tof_full_none'), ('waitlist', 'tof_full_wait')])
+              TeaOption(key: ValueKey('package.overbook.$o'), title: k.tr, hint: '${k}_sub'.tr, selected: _d.overbook == o, onTap: () => _set(() => _d.overbook = o)),
+          ]),
+        ),
       ],
       if (!packagesPhoneOff()) ...[
         const SizedBox(height: AppSpace.xs),
@@ -1530,7 +1535,7 @@ class _PackageOutlineEditorState extends State<PackageOutlineEditor> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           Expanded(
-            child: Text('${t('الجزء', 'Part')} ${i + 1}',
+            child: Text('${t('الجزء', 'Part')} ${appNumber(i + 1)}',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textMedium, fontWeight: FontWeight.w600)),
           ),
           AppIconButton(
@@ -1573,7 +1578,7 @@ class _PackageOutlineEditorState extends State<PackageOutlineEditor> {
                 child: AppField(
                   key: ValueKey('package.outline.point.$i.$j'),
                   controller: ctl.points[j],
-                  label: '${t('نقطة', 'Point')} ${j + 1}',
+                  label: '${t('نقطة', 'Point')} ${appNumber(j + 1)}',
                   maxLength: kPackageOutlinePointMax,
                   onChanged: (v) {
                     part.points[j] = v;
@@ -1627,7 +1632,7 @@ class _PackageOutlineEditorState extends State<PackageOutlineEditor> {
           onPressed: full ? null : _addPart,
         ),
         Text(
-          t('${_o.length} من $kPackageOutlineMaxParts جزء', '${_o.length} of $kPackageOutlineMaxParts parts'),
+          t('${appNumber(_o.length)} من ${appNumber(kPackageOutlineMaxParts)} جزء', '${_o.length} of $kPackageOutlineMaxParts parts'),
           style: AppType.meta(context).copyWith(color: c.textMedium),
         ),
       ]),

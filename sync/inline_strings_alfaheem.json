@@ -940,7 +940,7 @@
     "هذا الغلاف بانتظار موافقة الإدارة؛ يرى الطلاب الغلاف المعتمد حتى ذلك الحين.": "هالغلاف ينتظر موافقة الإدارة، والطلاب يشوفون الغلاف المعتمد لين توافق.",
     "لا غلاف بعد": "ما فيه غلاف للحين",
     "أضف جزءاً": "أضف جزء",
-    "${_o.length} من $kPackageOutlineMaxParts جزءاً": "${_o.length} من $kPackageOutlineMaxParts جزء",
+    "${_o.length} من $kPackageOutlineMaxParts جزءاً": "${appNumber(_o.length)} من ${appNumber(kPackageOutlineMaxParts)} جزء",
     "حرّك الجزء لأعلى": "حرّك الجزء لفوق",
     "حرّك الجزء لأسفل": "حرّك الجزء لتحت",
     "بلغ الجزء $kPackageOutlineMaxPoints نقطة": "وصل الجزء $kPackageOutlineMaxPoints نقطة",
