@@ -49,10 +49,17 @@ String? paImposedTimesLine(PaOfferPackage p) {
 
 /// A group's days and time in one sentence (the package's schedule), or «المواعيد يعلنها المعلم قبل البدء» when the
 /// teacher has not set it yet (D-3102); null for a package that is not a group.
-String? paGroupScheduleText(PaOfferPackage p) {
-  if (p.shape.groupType != 'group') return null;
-  return packageScheduleText(p.schedule, p.shape.sessionsCount) ?? 'w27b_times_announced'.tr;
+String? paGroupScheduleText(PaOfferPackage p) => paGroupScheduleLine(p.shape, p.schedule);
+
+/// [paGroupScheduleText] for any package shape and its schedule (the offer and the booked package).
+String? paGroupScheduleLine(PaPackageShape shape, Map<String, dynamic>? schedule) {
+  if (shape.groupType != 'group') return null;
+  return packageScheduleText(schedule, shape.sessionsCount) ?? 'w27b_times_announced'.tr;
 }
+
+/// The days and time line of a child's BOOKED group (D-3102): drawn while the booking is open (asked, accepted,
+/// paying, active); null for a closed booking or a package that is not a group.
+String? paBookedScheduleLine(PaChildBooking b) => b.isOpen ? paGroupScheduleLine(b.package.shape, b.package.schedule) : null;
 
 String paPackagePrice(double v, String currency) {
   if (v <= 0) return 'pkp_free'.tr;
@@ -210,6 +217,7 @@ class PaPackageCard extends StatelessWidget {
     final edit = b.isOpen && b.contactEditable ? onEditContact : null;
     final deadline = pay == null ? null : b.payDeadline;
     final by = b.bookedByLabel;
+    final groupTimes = paBookedScheduleLine(b);
     return AppCard(
       key: ValueKey('pkp.booking.${b.enrollmentId}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -232,7 +240,8 @@ class PaPackageCard extends StatelessWidget {
             ]),
           ),
         ),
-        if (b.times.isNotEmpty) _Line(icon: Icons.schedule_rounded, text: paTimesLabel(b.times)),
+        if (groupTimes != null) _Line(key: ValueKey('pkp.booking.${b.enrollmentId}.schedule'), icon: Icons.schedule_rounded, text: groupTimes),
+        if (b.times.isNotEmpty && groupTimes == null) _Line(icon: Icons.schedule_rounded, text: paTimesLabel(b.times)),
         if (b.timesChanged && b.times.isNotEmpty && b.status != 'declined')
           _Line(key: ValueKey('pkp.booking.${b.enrollmentId}.changed'), icon: Icons.edit_calendar_outlined, text: 'pkp_times_changed'.tr, warn: true),
         if (b.status == 'active' && b.nextSession != null)

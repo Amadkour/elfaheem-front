@@ -110,7 +110,8 @@ class PaPackageShape {
               _ => 'pkp_mode_in_person'.tr,
             },
         },
-        if (weeklySessions case final int w when w > 0)
+        // the weekly count is an individual's choice; a group's schedule line already says its days
+        if (weeklySessions case final int w when w > 0 && individual)
           countText(w,
               ar1: 'حصة أسبوعيًا', ar2: 'حصتان أسبوعيًا', arFew: '{n} حصص أسبوعيًا', arMany: '{n} حصة أسبوعيًا', en1: '1 session a week', en: '{n} sessions a week')
         else if (timeMode == 'fixed')
@@ -134,7 +135,16 @@ PaPackageShape _shape(Map<String, dynamic> j) {
 
 /// The package of a child's booking.
 class PaBookedPackage {
-  const PaBookedPackage({required this.id, this.title = '', this.shape = const PaPackageShape(), this.price = 0, this.finalPrice = 0, this.currency = '', this.placeAddress});
+  const PaBookedPackage({
+    required this.id,
+    this.title = '',
+    this.shape = const PaPackageShape(),
+    this.price = 0,
+    this.finalPrice = 0,
+    this.currency = '',
+    this.placeAddress,
+    this.schedule,
+  });
 
   factory PaBookedPackage.fromJson(Object? raw) {
     final j = _map(raw);
@@ -147,6 +157,10 @@ class PaBookedPackage {
       finalPrice: j['final_price'] == null ? price : _d(j['final_price']),
       currency: _s(j['currency']),
       placeAddress: _shape(j).place == 'agreed' ? null : _sn(j['place_address'] ?? _map(j['offer'])['place_address']),
+      schedule: switch (j['schedule'] ?? _map(j['offer'])['schedule']) {
+        final Map m when m.isNotEmpty => Map<String, dynamic>.from(m),
+        _ => null,
+      },
     );
   }
 
@@ -158,6 +172,9 @@ class PaBookedPackage {
 
   /// The exact address: sent only once the teacher accepted the child (D-2935).
   final String? placeAddress;
+
+  /// A group's weekly schedule (the recurrence rule), null until the teacher sets it (D-3102).
+  final Map<String, dynamic>? schedule;
 }
 
 /// One booking of a child with a teacher's package.

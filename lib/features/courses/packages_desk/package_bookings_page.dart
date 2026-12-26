@@ -290,7 +290,7 @@ class PackageBookingsList extends StatelessWidget {
 
   /// Accept: one tap, or (an individual booking with weekly times) the sheet where the teacher confirms them.
   Future<void> _accept(BuildContext context, PkdBooking b) async {
-    if (!b.confirmsTimes) {
+    if (!b.confirmsTimesWith(controller.desk?.packages.where((p) => p.id == b.packageId).firstOrNull)) {
       if (!await _clashOk(context, b)) return;
       await controller.decide(b, accept: true);
       return;

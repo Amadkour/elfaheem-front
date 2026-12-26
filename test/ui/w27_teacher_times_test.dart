@@ -7,8 +7,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart' show RecurrencePicker;
 import 'package:flutter_education_app/features/courses/packages_desk/course_packages_desk.dart' show PkdPackageCard, PkdScheduleNudge;
-import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart' show PkdPackage;
+import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart' show PkdBooking, PkdPackage, PkdTime;
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/course_form_draft.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/package_flow.dart' show PackageMiniRow;
@@ -217,6 +218,61 @@ void main() {
         await expectNoLayoutErrors(t, () => PackageWizardForm(draft: d, course: _course, recurrenceSlot: packageRecurrencePlaceholder, onSave: () {}),
             act: (t) async => expect(find.byKey(const ValueKey('package.times.group_sub'), skipOffstage: false), d.kind == 'group' ? findsOneWidget : findsNothing));
       }
+    });
+  });
+
+  group('the first set of a locked group (D-3102, fix round)', () {
+    // the real RecurrencePicker (no recurrenceSlot): its own `enabled` must follow the first-set rule
+    Future<RecurrencePicker> pump(WidgetTester t, {Map<String, dynamic>? stored}) async {
+      final saved = TeacherPackage.fromJson({...packageJson(), 'group_type': 'group', 'schedule': stored});
+      t.view.physicalSize = const Size(1400, 3600);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(layoutHost(PackageWizardForm(
+          draft: _group(schedule: stored), course: _course, package: saved, locked: true, booked: 3, lockedFields: const ['schedule', 'start_date'], onSave: () {})));
+      await t.pump();
+      return t.widget<RecurrencePicker>(find.byType(RecurrencePicker, skipOffstage: false));
+    }
+
+    testWidgets('a published group with no schedule: the real picker is enabled, students or not', (t) async {
+      final picker = await pump(t);
+      expect(picker.enabled, isTrue, reason: 'the IgnorePointer is lifted AND the picker itself is enabled');
+      expect(find.byKey(const ValueKey('package.times.first_set'), skipOffstage: false), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a stored schedule the picker cannot read (no start date) counts as set: locked', (t) async {
+      final picker = await pump(t, stored: {'freq': 'weekly', 'interval': 1, 'weekdays': [0, 2], 'start_time': '17:00', 'end_time': '18:00'});
+      expect(picker.enabled, isFalse, reason: 'the server would answer package_locked');
+      expect(find.byKey(const ValueKey('package.times.first_set'), skipOffstage: false), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a set schedule stays locked', (t) async {
+      expect((await pump(t, stored: _weekly)).enabled, isFalse);
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('the desk accept asks for times only when the student chose them (D-3101, fix round)', () {
+    PkdBooking b(String? timeMode, {String group = 'individual'}) => PkdBooking(
+        enrollmentId: 1, packageId: 9, groupType: group, timeMode: timeMode, status: 'requested', times: const [PkdTime(6, '17:00')]);
+    PkdPackage pkg(String timeMode, {int id = 9}) => PkdPackage.fromJson({'id': id, 'title': 'x', 'state': 'open', 'group_type': 'individual', 'time_mode': timeMode});
+
+    test('the row\'s time_mode decides', () {
+      expect(b('slots').confirmsTimes, isTrue);
+      expect(b('agreed').confirmsTimes, isTrue);
+      expect(b('fixed').confirmsTimes, isFalse, reason: 'the teacher\'s own times: a one-tap accept');
+      expect(b('slots', group: 'group').confirmsTimes, isFalse);
+      expect(b('fixed').confirmsTimesWith(pkg('slots')), isFalse, reason: 'the row wins over the desk');
+    });
+
+    test('an older server (no time_mode): the desk package row, else never only because it is individual', () {
+      expect(b(null).confirmsTimes, isFalse);
+      expect(b(null).confirmsTimesWith(pkg('fixed')), isFalse);
+      expect(b(null).confirmsTimesWith(pkg('slots')), isTrue);
+      expect(b(null).confirmsTimesWith(pkg('slots', id: 10)), isFalse, reason: 'another package\'s row is not read');
     });
   });
 
