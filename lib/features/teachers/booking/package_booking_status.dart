@@ -82,6 +82,9 @@ class PackageBookingStatus extends StatelessWidget {
     final payBy = status == 'approved' ? p.mine?.payBy : null;
     final changed = (p.mine?.timesChanged ?? false) && status != 'declined' && times.isNotEmpty;
     final due = (status == 'pending_payment' || status == 'offered') ? p.mine?.priceDue : null;
+    // my receipt: what this seat was paid and when (the payment's own amount, the same the parent and the teacher see)
+    final paid = status == 'active' ? p.mine?.paidAmount : null;
+    final paidAt = paid == null ? null : p.mine?.paidAt;
     final (IconData icon, Color tone) = switch (status) {
       'requested' => (Icons.hourglass_top_rounded, c.warning),
       'declined' => (Icons.info_outline_rounded, c.textMedium),
@@ -116,6 +119,16 @@ class PackageBookingStatus extends StatelessWidget {
           ),
         if (due != null)
           row(Icons.payments_outlined, 'pkb_amount_due'.tr, Text(packagePriceLabel(due, p.package.currency), key: const ValueKey('pkb.status.due'), style: body)),
+        if (paid != null)
+          row(
+            Icons.receipt_long_outlined,
+            'pkb_paid_amount'.tr,
+            Text(
+              [packagePriceLabel(paid, p.package.currency), if (paidAt != null) AppTime.date(paidAt)].join(AppConfig.lang == 'ar' ? '، ' : ', '),
+              key: const ValueKey('pkb.status.paid'),
+              style: body,
+            ),
+          ),
         if (reason != null)
           row(Icons.chat_bubble_outline_rounded, 'pkb_reason'.tr, UserText(reason, key: const ValueKey('pkb.status.reason'), style: body)),
         if (times.isNotEmpty)

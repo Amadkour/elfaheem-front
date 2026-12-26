@@ -63,6 +63,7 @@ class BkMine {
     this.payable,
     this.paid,
     this.paidAt,
+    this.paidAmount,
   });
 
   static BkMine? fromJson(Object? raw) {
@@ -82,6 +83,7 @@ class BkMine {
       // what I paid: `paid` true/false or an amount, `paid_at` (or `paid_amount`)
       paid: switch (j['paid']) { final bool b => b, final num n => n > 0, _ => switch (_num(j['paid_amount'])) { final double a => a > 0, _ => null } },
       paidAt: teachersParseUtc(j['paid_at']),
+      paidAmount: switch (_num(j['paid_amount'])) { final double a when a > 0 => a, _ => null },
     );
   }
 
@@ -111,6 +113,10 @@ class BkMine {
 
   /// When I paid; null = not paid, or not sent.
   final DateTime? paidAt;
+
+  /// What this seat was paid (the server's `paid_amount`: the payment's own amount, never the package's price now);
+  /// null = nothing paid, or an older server.
+  final double? paidAmount;
 }
 
 /// A booking of mine that ended (`ended_booking`): a seat hold that ran out, an acceptance that ran out unpaid or was

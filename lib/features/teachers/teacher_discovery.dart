@@ -1181,17 +1181,31 @@ class _PackagePageState extends State<PackagePage> {
     final c = StoreCheckout.fromJson({...?r.checkout, 'url': r.checkoutUrl});
     if (c == null || !c.canOpen) return;
     unawaited(_load()); // the held seat, so a lost connection after paying never shows "pay" again
-    await openPointsPaymentPage(context, c.url);
-    // the webhook settles the seat: read the package again until it leaves pending_payment (30 s at most)
-    for (var i = 0; i < 6 && mounted; i++) {
-      final p = await _load();
-      if (p == null || p.myEnrollment?.status != 'pending_payment') break;
-      await Future<void>.delayed(const Duration(seconds: 5));
+    final back = await openPointsPaymentPage(context, c.url);
+    if (!mounted) return;
+    // closed without paying, or the card was refused: nothing to wait for. One read says where the seat stands and the
+    // Pay button is free again at once (it used to stay busy for 30 s)
+    final gaveUp = back == 'cancelled' || back == 'failed';
+    setState(() => _busy = true);
+    try {
+      // the webhook settles the seat: read the package again until it leaves pending_payment (30 s at most)
+      for (var i = 0; i < (gaveUp ? 1 : 10) && mounted; i++) {
+        final p = await _load();
+        if (p == null || p.myEnrollment?.status != 'pending_payment') break;
+        if (!gaveUp) await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
-    setState(() => _unconfirmed = _p?.myEnrollment?.status == 'pending_payment');
-    if (_p?.myEnrollment?.status == 'active') {
-      showAppNotice(t('دُفع مقعدك. أهلاً بك في الباقة', 'Your seat is paid. Welcome to the package'));
+    final now = _p?.myEnrollment?.status;
+    setState(() => _unconfirmed = !gaveUp && now == 'pending_payment');
+    if (now == 'active') {
+      showAppNotice('pkb_paid_welcome'.tr);
+    } else if (back == 'failed') {
+      showAppNotice('pkb_pay_failed'.tr, error: true);
+    } else if (back == 'cancelled' && now == 'pending_payment') {
+      showAppNotice('pkb_pay_left'.tr);
     } // every other answer (held, declined, paid without a seat) is said by the page itself
   }
 
