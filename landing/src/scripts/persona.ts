@@ -28,7 +28,49 @@ type Course = {
 type Grade = Lv & { number?: number };
 type Stage = Lv & { grades?: Grade[]; contact_only?: boolean };
 type Opts = { subjects?: Subj[]; study_subjects?: Study[]; stages?: Stage[] };
-type Row = { id: number; title: string; title_en?: string | null; price?: number | null; currency?: string | null; teacher?: string | null };
+// a course's open package on /match (D-3103): public fields only. day 0..6 = Monday..Sunday, start 'HH:MM' platform
+// wall time; mode live | recorded | in_person; place center | home | agreed; time_mode fixed | slots | agreed
+type PackTime = { day: number; start: string };
+type Pack = {
+  id: number;
+  name?: string | null;
+  group_type?: string | null;
+  mode?: string | null;
+  place?: string | null;
+  time_mode?: string | null;
+  times?: PackTime[] | null;
+  weekly_sessions?: number | null;
+  sessions_count?: number | null;
+  session_minutes?: number | null;
+  price?: number | null;
+  currency?: string | null;
+  seats_left?: number | null;
+};
+type Row = {
+  id: number;
+  title: string;
+  title_en?: string | null;
+  price?: number | null;
+  currency?: string | null;
+  teacher?: string | null;
+  packages?: Pack[] | null;
+  packages_total?: number | null;
+};
+type PkDict = {
+  list: string;
+  book: string;
+  all: string;
+  from: string;
+  group: string;
+  individual: string;
+  online: string;
+  recorded: string;
+  places: Record<string, string>;
+  pickFromTeacher: string;
+  proposeTimes: string;
+  teacherSets: string;
+  seatsLeft: Plural;
+};
 type Tch = { name?: string; first_name?: string; subject_ar?: string; subject_en?: string; years?: number | null; avatar_url?: string | null };
 type Review = { name: string; stars: number; text: string; lang: string; kind: string; course: string | null; teacher: string | null };
 type Demand = {
@@ -46,7 +88,7 @@ function init(root: HTMLElement) {
   const who = root.dataset.who || 'student';
   const app = root.dataset.app || '/app';
   const demandUrl = root.dataset.demand || '';
-  const { getJson, blocked } = makeApi(root.dataset.api || '');
+  const { getJson } = makeApi(root.dataset.api || '');
   const demandApi = makeApi('');
   // the product's digits (D-2857): personas.ts `locale` / `moneyLocale`, so a product may write Arabic-Indic digits
   const fmt = new Intl.NumberFormat(root.dataset.locale || (lang === 'ar' ? 'ar-u-nu-latn' : 'en'));
@@ -65,6 +107,7 @@ function init(root: HTMLElement) {
     years?: string;
     view?: string;
     empty?: string;
+    pk?: PkDict;
   };
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -114,7 +157,8 @@ function init(root: HTMLElement) {
   // ---- options: the study finder (main page, student, parent), subject chips (teacher), the subjects marquee
   const chipsWrap = $('pp-chips-wrap');
   const chips = $('pp-chips');
-  const go = $<HTMLAnchorElement>('pp-go');
+  // the main page's button keeps the id the landing editor looks for (content/landing-content.js)
+  const go = $<HTMLAnchorElement>('pp-go') || $<HTMLAnchorElement>('pp-find-go');
   let subjects: Subj[] = [];
   let studies: Study[] = [];
   let picked = '';
@@ -245,11 +289,96 @@ function init(root: HTMLElement) {
       return fmt.format(n);
     }
   };
-  // the matching courses: title, teacher, price, each opening the course's student page in the app
+  // the days and time of a package's weekly times, in the platform's wall time as the server sent them (never
+  // converted): «الأحد والثلاثاء ٥:٠٠ م»; several start times give one group per time
+  const dayFmt = new Intl.DateTimeFormat(root.dataset.locale || lang, { weekday: 'long', timeZone: 'UTC' });
+  const timeFmt = new Intl.DateTimeFormat(root.dataset.locale || lang, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+  const listFmt = typeof Intl.ListFormat === 'function' ? new Intl.ListFormat(lang, { type: 'conjunction' }) : null;
+  const weekLine = (times: PackTime[]): string => {
+    const byStart = new Map<string, number[]>();
+    times.forEach((x) => {
+      const d = Number(x && x.day);
+      const st = x && typeof x.start === 'string' ? x.start : '';
+      if (!Number.isInteger(d) || d < 0 || d > 6 || !/^\d{1,2}:\d{2}$/.test(st)) return;
+      const days = byStart.get(st) || [];
+      if (!days.includes(d)) days.push(d);
+      byStart.set(st, days);
+    });
+    const week = (d: number) => (d + 1) % 7; // the Saudi week starts on Sunday
+    return Array.from(byStart.entries())
+      .sort((x, y) => x[0].localeCompare(y[0]))
+      .map(([st, days]) => {
+        // 2024-01-01 was a Monday, so day d (0 = Monday) is 2024-01-(1 + d)
+        const names = days.sort((x, y) => week(x) - week(y)).map((d) => dayFmt.format(new Date(Date.UTC(2024, 0, 1 + d))));
+        const [hh, mm] = st.split(':').map(Number);
+        const at = timeFmt.format(new Date(Date.UTC(2024, 0, 1, hh, mm)));
+        return `${listFmt ? listFmt.format(names) : names.join(', ')} ${at}`;
+      })
+      .join(lang === 'ar' ? '، ' : '; ');
+  };
+  const packTimes = (k: Pack, pk: PkDict): string => {
+    if (k.mode === 'recorded') return '';
+    const group = k.group_type === 'group';
+    if (!group && k.time_mode === 'slots') return pk.pickFromTeacher;
+    if (!group && k.time_mode === 'agreed') return pk.proposeTimes;
+    const line = Array.isArray(k.times) ? weekLine(k.times) : '';
+    return line || (group || k.time_mode === 'fixed' ? pk.teacherSets : '');
+  };
+  const packChips = (k: Pack, pk: PkDict): string[] => {
+    const out: string[] = [];
+    if (k.mode === 'recorded') out.push(pk.recorded);
+    else {
+      if (k.group_type === 'group') out.push(pk.group);
+      else if (k.group_type === 'individual') out.push(pk.individual);
+      if (k.mode === 'live') out.push(pk.online);
+      else if (k.mode === 'in_person') out.push(pk.places[k.place || ''] || dict.modes.in_person || '');
+    }
+    return out.filter(Boolean);
+  };
+  const plain = (forms: Plural, n: number) =>
+    (forms[plural.select(n) as keyof Plural] || forms.other).replace('{n}', fmt.format(n));
+  const PACKS = 4;
+  // one row of a course's packages: name, chips, times, price, «احجز» -> that package's booking in the app (D-3104)
+  const packRow = (r: Row, k: Pack, pk: PkDict) => {
+    const li = h('li');
+    const a = h('a', 'pp-pk');
+    a.href = explore({ course: String(r.id), package: String(k.id) });
+    const tx = h('span', 'pp-pk__tx');
+    // the name is an inline dir="auto" island, so a Latin name on an Arabic page keeps the row's alignment
+    const nm = h('span', 'pp-pk__n');
+    const nmText = h('bdi', '', (k.name || '').trim() || (lang === 'en' && r.title_en) || r.title);
+    nmText.dir = 'auto';
+    nm.append(nmText);
+    tx.append(nm);
+    const cs = packChips(k, pk);
+    const seats = num(k.seats_left);
+    // a group's last few seats are worth saying; a one-to-one package has one seat by nature
+    const few = k.group_type === 'group' && k.mode !== 'recorded' && seats != null && seats > 0 && seats <= 5;
+    if (cs.length || few) {
+      const chipsEl = h('span', 'pp-pk__c');
+      cs.forEach((c) => chipsEl.append(h('span', 'pp-pk__chip', c)));
+      if (few) chipsEl.append(h('span', 'pp-pk__chip is-seats', plain(pk.seatsLeft, seats as number)));
+      tx.append(chipsEl);
+    }
+    const when = packTimes(k, pk);
+    if (when) tx.append(h('span', 'pp-pk__w', when));
+    const e = h('span', 'pp-pk__e');
+    const pr = money(k.price, k.currency || r.currency);
+    if (pr) e.append(h('b', 'pp-crow__p', pr));
+    e.append(h('span', 'pp-pk__go', pk.book));
+    a.append(tx, e);
+    li.append(a);
+    return li;
+  };
+  // the matching courses: one block per course. Its head (title, teacher, «من X») opens the course's student page in
+  // the app to choose a package there; under it the course's open packages, each opening its own booking (D-3103).
+  // A course with no packages, or an older server's answer (no `packages` key), keeps the single row.
   const paintRows = (ul: HTMLElement, list: Row[]) => {
     ul.textContent = '';
+    const pk = dict.pk;
     list.forEach((r) => {
-      const li = h('li');
+      const packs = pk && Array.isArray(r.packages) ? r.packages.filter((k) => k && k.id != null) : [];
+      const li = h('li', packs.length ? 'pp-cblk' : undefined);
       const a = h('a', 'pp-crow');
       a.href = courseHref(r.id);
       const tt = h('span', 'pp-crow__tt');
@@ -265,11 +394,25 @@ function init(root: HTMLElement) {
       }
       tt.append(tx);
       const e = h('span', 'pp-crow__e');
-      const pr = money(r.price, r.currency);
-      if (pr) e.append(h('b', 'pp-crow__p', pr));
+      const prices = packs.map((k) => k.price).filter((n): n is number => typeof n === 'number' && isFinite(n) && n > 0);
+      const low = prices.length ? Math.min(...prices) : r.price;
+      const pr = money(low, (packs.length && packs[0].currency) || r.currency);
+      if (pr) e.append(h('b', 'pp-crow__p', packs.length > 1 && pk ? pk.from.replace('{p}', pr) : pr));
       if (dict.view) e.append(h('span', 'pp-crow__go', dict.view));
       a.append(tt, e);
       li.append(a);
+      if (packs.length && pk) {
+        const pl = h('ul', 'pp-pks');
+        pl.setAttribute('aria-label', `${pk.list}: ${t.textContent}`);
+        packs.slice(0, PACKS).forEach((k) => pl.append(packRow(r, k, pk)));
+        li.append(pl);
+        const total = num(r.packages_total) ?? packs.length;
+        if (total > PACKS) {
+          const more = h('a', 'pp-pk__all', pk.all);
+          more.href = courseHref(r.id);
+          li.append(more);
+        }
+      }
       ul.append(li);
     });
     ul.hidden = !list.length;
@@ -309,75 +452,8 @@ function init(root: HTMLElement) {
   };
   const SHOWN = 8;
 
-  // the main page: subject chips (+ any subject) x the subject's mode chips -> the button lists the courses below it
-  const finder = () => {
-    const fs = $('pp-fs');
-    const fsWrap = $('pp-fs-wrap');
-    const fm = $('pp-fm');
-    const goF = $<HTMLAnchorElement>('pp-find-go');
-    const out = $('pp-find-out');
-    const rows = $('pp-find-rows');
-    const empty = $('pp-find-empty');
-    const all = $<HTMLAnchorElement>('pp-find-all');
-    if (!fs || !fm || !goF) return undefined;
-    let subj: Study | null = null;
-    let delivery = '';
-    let forced = false;
-    let req = 0;
-    const paintModes = () => {
-      const ms = modesOf(subj, null, null);
-      // a mode the subject has no course in, or one the last subject forced (its only mode), is not a choice
-      if ((delivery && !ms.includes(delivery)) || forced) delivery = '';
-      forced = ms.length === 1;
-      if (forced) delivery = ms[0];
-      const items = (ms.length > 1 ? ['any', ...ms] : ms).map((m) => ({ id: m, label: dict.modes[m] || m }));
-      radios(fm, items, delivery || 'any', (id) => {
-        delivery = id === 'any' ? '' : id;
-        refresh();
-      });
-    };
-    const refresh = () => {
-      if (out && !out.hidden) show(false);
-    };
-    const show = async (scroll: boolean) => {
-      if (!out || !rows || !empty) return;
-      const id = ++req;
-      out.setAttribute('aria-busy', 'true');
-      const m = await getJson<{ courses?: number; items?: Row[] }>('/match?' + matchQuery(subj, delivery, null, null));
-      if (id !== req) return;
-      out.removeAttribute('aria-busy');
-      if (!m || !Array.isArray(m.items)) {
-        if (!blocked()) window.location.href = goF.href; // no answer: the app's explore page lists them
-        return;
-      }
-      const list = m.items.filter((r) => r && r.id != null && r.title);
-      paintRows(rows, list.slice(0, SHOWN));
-      empty.hidden = list.length > 0;
-      if (all) all.hidden = !(typeof m.courses === 'number' && m.courses > SHOWN);
-      out.hidden = false;
-      if (scroll) out.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
-    };
-    goF.addEventListener('click', (e) => {
-      if (goF.dataset.fixed) return; // the landing editor chose where it leads
-      e.preventDefault();
-      show(true);
-    });
-    return (list: Study[]) => {
-      const items = [{ id: '', label: (fs.querySelector('[data-id=""]')?.textContent || '').trim() }].concat(
-        list.slice(0, 16).map((s) => ({ id: s.key, label: name(s) })),
-      );
-      radios(fs, items, '', (k) => {
-        subj = list.find((s) => s.key === k) || null;
-        paintModes();
-        refresh();
-      });
-      paintModes();
-      if (fsWrap) fsWrap.hidden = false;
-    };
-  };
-  const paintFinder = who === 'all' ? finder() : undefined;
-
-  // student / parent: stage chips -> grade chips (+ the whole stage) -> subject chips -> mode chips -> the courses card
+  // main page (D-3106: «طالب» selected), student, parent: stage chips -> grade chips (+ the whole stage) -> subject chips
+  // -> mode chips -> the courses card
   const stageFlow = (stages: Stage[]): boolean => {
     const sw = $('pp-stages-wrap');
     const sl = $('pp-stages');
@@ -490,6 +566,7 @@ function init(root: HTMLElement) {
     }
     pickStage(first);
     go?.addEventListener('click', (e) => {
+      if (go.dataset.fixed) return; // the landing editor chose where it leads
       e.preventDefault();
       show(true);
     });
@@ -509,10 +586,6 @@ function init(root: HTMLElement) {
     subjects = (o && Array.isArray(o.subjects) ? o.subjects : []).filter((s) => s && s.id != null && name(s));
     studies = studyList(o);
     paintMarquee();
-    if (paintFinder) {
-      if (studies.length) paintFinder(studies);
-      return;
-    }
     if (who === 'teacher') {
       const top = subjects.filter((s) => s.key).slice(0, 8);
       if (!top.length) return;

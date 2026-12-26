@@ -489,25 +489,25 @@
   justify-content: center;
   color: var(--k-primary);
 }
-.pp .pp-pcard[aria-current='page'] {
+.pp .pp-pcard:is([aria-current='page'], [aria-current='true']) {
   border-color: transparent;
   color: var(--k-white);
   background: linear-gradient(135deg, var(--k-primary), var(--k-warm));
   box-shadow: 0 18px 34px color-mix(in srgb, var(--k-primary) 35%, transparent);
 }
-.pp .pp-pcard--parent[aria-current='page'] {
+.pp .pp-pcard--parent:is([aria-current='page'], [aria-current='true']) {
   background: linear-gradient(135deg, var(--k-parent), var(--k-parent-b));
   box-shadow: 0 18px 34px color-mix(in srgb, var(--k-parent) 35%, transparent);
 }
-.pp .pp-pcard--teacher[aria-current='page'] {
+.pp .pp-pcard--teacher:is([aria-current='page'], [aria-current='true']) {
   background: linear-gradient(135deg, var(--k-teacher), var(--k-teacher-b));
   box-shadow: 0 18px 34px color-mix(in srgb, var(--k-teacher) 35%, transparent);
 }
-.pp-pcard[aria-current='page'] .pp-pico {
+.pp-pcard:is([aria-current='page'], [aria-current='true']) .pp-pico {
   background: color-mix(in srgb, var(--k-white) 20%, transparent);
   color: var(--k-white);
 }
-.pp-pcard[aria-current='page'] .pp-pchk {
+.pp-pcard:is([aria-current='page'], [aria-current='true']) .pp-pchk {
   display: flex;
 }
 .pp-pcard--parent .pp-pchk {
@@ -2309,7 +2309,7 @@
     width: 28px;
     height: 28px;
   }
-  .pp-pcard[aria-current='page'] .pp-pchk {
+  .pp-pcard:is([aria-current='page'], [aria-current='true']) .pp-pchk {
     display: none;
   }
   .pp-intro {
@@ -2636,3 +2636,43 @@
 /* the main page's finder: the matching courses under its button (persona.ts finder) */
 .pp-find__out { display: grid; gap: 10px; }
 .pp-find__out .pp-res__empty { padding: 10px 14px; border-radius: 14px; background: var(--pp-well); }
+
+/* a course's packages under it in the results (persona.ts paintRows, D-3103): the course head, then one row per package
+   (name, chips, times, price, «احجز»); on a phone the chips and times wrap under the name, price and button at the end */
+.pp-cblk { display: grid; gap: 6px; padding: 6px; border-radius: 20px; border: 1.5px solid var(--pp-line); }
+.pp-cblk > .pp-crow { background: transparent; }
+.pp-pks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pp .pp-pk {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 52px; padding: 10px 14px; border-radius: 14px; text-decoration: none;
+  background: var(--pp-well); color: var(--pp-text); font-size: 14px; line-height: 1.4;
+  transition: transform 0.2s;
+}
+.pp-pk:hover { transform: translateY(-2px); }
+.pp-pk__tx { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.pp-pk__n { font-weight: 700; overflow-wrap: anywhere; }
+.pp-pk__c { display: flex; flex-wrap: wrap; gap: 4px; }
+.pp-pk__chip {
+  padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--pa-tint); color: var(--pa);
+}
+.pp-pk__chip.is-seats { background: var(--k-warm-tint); color: var(--k-warm-ink); }
+.pp-pk__w { font-size: 12.5px; color: var(--pp-muted); overflow-wrap: anywhere; }
+.pp-pk__e { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.pp-pk__go {
+  background: linear-gradient(135deg, var(--k-btn-a), var(--k-btn-b)); color: var(--k-white);
+  border-radius: 999px; padding: 6px 16px; font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.pp .pp-pk__all {
+  justify-self: center; padding: 6px 12px; font-size: 13.5px; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+@media (max-width: 480px) {
+  .pp-pk { flex-wrap: wrap; row-gap: 8px; }
+  .pp-pk__tx { flex: 1 1 100%; }
+  .pp-pk__e { flex: 1 1 100%; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-pk, .pp-crow { transition: none; }
+  .pp-pk:hover, .pp-crow:hover { transform: none; }
+}

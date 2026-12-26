@@ -51,6 +51,8 @@ const hasBakedStats = !!stats && statKeys.some((k) => approx(stats[k]));
 const items = ((testimonials as Array<Record<string, string>>) || []).filter((x) => x && x.name);
 
 const isStudent = who === 'student';
+// D-3106: the main page opens with «طالب» selected, so its finder speaks to the student (labels, note, results card)
+const fv = isAll ? t.persona.student : v;
 const isParent = who === 'parent';
 const isTeacher = who === 'teacher';
 
@@ -124,6 +126,7 @@ const dictForScript = {
   years: t.yearsExp,
   view: t.viewCourse,
   empty: t.noCourses,
+  pk: t.pk,
 };
 ---
 
@@ -138,6 +141,8 @@ const dictForScript = {
   jsonLd={jsonLd}
 >
   {isAll && <script is:inline slot="head" set:html={lcBoot} />}
+  {isAll && <link rel="prefetch" slot="head" href={`/${lang}/${PERSONA_PATH.parent}/`} />}
+  {isAll && <link rel="prefetch" slot="head" href={`/${lang}/${PERSONA_PATH.teacher}/`} />}
   <div class="pp" data-who={who}>
     <a class="skip" href="#pp-main">{t.skip}</a>
     <header class="pp-head">
@@ -193,7 +198,7 @@ const dictForScript = {
               <a
                 href={`/${lang}/${PERSONA_PATH[k]}/#who`}
                 class={`pp-pcard m-jelly pp-pcard--${k}`}
-                aria-current={who === k ? 'page' : undefined}
+                aria-current={who === k ? 'page' : isAll && k === 'student' ? 'true' : undefined}
               >
                 <span class="pp-pico">
                   <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24">
@@ -257,50 +262,13 @@ const dictForScript = {
               }
             </ul>
 
-            {
-              isAll && (
-                <form id="book" class="pp-card pp-pick pp-find" aria-label={v.pickLabel} onsubmit="return false">
-                  <span class="pp-find__h">{v.pickLabel}</span>
-                  <div class="pp-pick__grp" id="pp-fs-wrap" hidden>
-                    <span id="pp-fs-l" class="pp-pick__l">{t.find.subject}</span>
-                    <div role="radiogroup" aria-labelledby="pp-fs-l" class="pp-chips" id="pp-fs">
-                      <button type="button" class="pp-chip m-jelly" role="radio" aria-checked="true" data-id="">
-                        {t.find.any}
-                      </button>
-                    </div>
-                  </div>
-                  <div class="pp-pick__grp">
-                    <span id="pp-fm-l" class="pp-pick__l">{t.find.mode}</span>
-                    <div role="radiogroup" aria-labelledby="pp-fm-l" class="pp-chips" id="pp-fm">
-                      {(['any', 'online', 'in_person'] as const).map((m, i) => (
-                        <button type="button" class="pp-chip m-jelly" role="radio" aria-checked={i === 0 ? 'true' : 'false'} data-id={m}>
-                          {t.find.modes[m]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <a id="pp-find-go" class="pp-btn m-jelly" href={exploreHref} data-signup={joinHref} data-courses={exploreHref}>
-                    <span id="lc-button">{v.cta}</span>
-                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
-                      <path d={ICON.arrow} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                  </a>
-                  <div id="pp-find-out" class="pp-find__out" aria-live="polite" hidden>
-                    <p class="pp-res__empty" id="pp-find-empty" hidden>{t.find.noMatch}</p>
-                    <ul class="pp-crows" id="pp-find-rows" hidden />
-                    <a class="pp-res__all" id="pp-find-all" href={exploreHref} hidden>{t.browseAll}</a>
-                  </div>
-                  <span class="pp-pick__note">{v.formNote}</span>
-                </form>
-              )
-            }
-            <form id={isAll ? undefined : 'book'} class="pp-card pp-pick" aria-label={v.cta} onsubmit="return false" hidden={isTeacher || isAll}>
+            <form id="book" class="pp-card pp-pick" aria-label={v.cta} onsubmit="return false" hidden={isTeacher}>
               <div class="pp-pick__grp" id="pp-stages-wrap" hidden>
                 <span id="pp-stages-l" class="pp-pick__l">{t.stageLabel}</span>
                 <div role="radiogroup" aria-labelledby="pp-stages-l" class="pp-chips" id="pp-stages"></div>
               </div>
               <div class="pp-pick__grp" id="pp-chips-wrap" hidden>
-                <span id="pp-chips-l" class="pp-pick__l">{v.pickLabel}</span>
+                <span id="pp-chips-l" class="pp-pick__l">{fv.pickLabel}</span>
                 <div role="radiogroup" aria-labelledby="pp-chips-l" class="pp-chips" id="pp-chips"></div>
               </div>
               {
@@ -318,21 +286,26 @@ const dictForScript = {
                   </Fragment>
                 )
               }
-              <a id="pp-go" class="pp-btn m-jelly" href={isTeacher ? joinHref : exploreHref}
-                >{v.cta}<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
+              <a
+                id={isAll ? 'pp-find-go' : 'pp-go'}
+                class="pp-btn m-jelly"
+                href={isTeacher ? joinHref : exploreHref}
+                data-signup={isAll ? joinHref : undefined}
+                data-courses={isAll ? exploreHref : undefined}
+                ><span id={isAll ? 'lc-button' : undefined}>{v.cta}</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
                   ><path d={ICON.arrow} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
                   ></path></svg
                 ></a
               >
-              <span class="pp-pick__note">{v.formNote}</span>
+              <span class="pp-pick__note">{fv.formNote}</span>
             </form>
 
             {
-              !isTeacher && !isAll && (
+              !isTeacher && (
                 <section id="pp-res" class="pp-card pp-res" aria-labelledby="pp-res-t" hidden>
                   <div class="pp-res__head">
                     <span class="pp-res__tt">
-                      <span class="pp-res__k">{v.resEyebrow}</span>
+                      <span class="pp-res__k">{fv.resEyebrow}</span>
                       <span class="pp-res__t" id="pp-res-t" />
                     </span>
                     <button type="button" class="pp-ghost m-jelly" id="pp-res-change">
@@ -345,7 +318,7 @@ const dictForScript = {
                     {t.browseAll}
                   </a>
                   <a class="pp-btn pp-btn--ink m-jelly" href={joinHref}>
-                    {v.resCta}
+                    {fv.resCta}
                   </a>
                 </section>
               )
