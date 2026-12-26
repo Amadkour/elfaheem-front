@@ -220,7 +220,7 @@ class TeacherProfile {
     this.nextFreeIsDay = false,
     this.studentsCount,
     this.isFavorite,
-    this.from = (price: null, currency: '', subjectPackages: null),
+    this.from = (price: null, currency: '', subjectPackages: null, freeTrial: false),
     this.packages = const [],
     this.reviews = const [],
     this.verified = const [],

@@ -23,8 +23,8 @@ import 'package:flutter_education_app/features/notebook/notebooks_page.dart' def
 import 'package:flutter_education_app/features/exams/student_v2/my_exams_screen.dart' deferred as my_exams;
 import 'package:flutter_education_app/features/exams/workspace/ws_strings.dart' show examWorkspaceOn;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart'
-    show DeferredPage, loadDeferredShown, deferredGamesTab, deferredNahwTab, deferredQuranTab, deferredStoreTab, deferredStudentAnalytics, deferredTeachersTab;
-import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherDiscoveryFeature;
+    show DeferredPage, loadDeferredShown, deferredGamesTab, deferredMyTeachersPage, deferredNahwTab, deferredQuranTab, deferredStoreTab, deferredStudentAnalytics, deferredTeachersTab;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherDiscoveryFeature, packagesOff;
 
 // The shells (WideShell / RailShell / MobileShell), DashboardItem and the top-bar icons live in the design layer
 // (D-062); re-exported here for the home screens that still import them from this file.
@@ -65,6 +65,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (!Helpers.AppConfig.disableList.contains('student_tab_${e.label}') &&
             // the exams redesign's own switch: without it the exams stay on each course's page
             !(e.label == 'exams' && !examWorkspaceOn()) &&
+            // package bookings: an account, and packages switched on
+            !(e.label == 'my_bookings' && (GuestState.active || packagesOff())) &&
             // Learning Hub v2 teachers (D-1629): the contract's own switch
             !(e.label == 'teachers' && Helpers.AppConfig.disableList.contains(kTeacherDiscoveryFeature)))
           e,
@@ -220,10 +222,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
           messageKey: 'guest_locked_teachers',
           child: deferredTeachersTab(),
         ),
-        // an accepted booking that waits for my payment (D-3125); its place is «معلميّ» › «حجوزاتي»
-        attentionKeys: GuestState.active ? const [] : const [AttentionTabs.packagesToPay],
         mobileGroup: _learn,
         hint: 'learn_hint_teachers',
+        area: AppArea.learn,
+      ),
+      // «حجوزاتي», one tap from More: my package bookings, then my teachers (kill switch packages). Its badge is an
+      // accepted booking that waits for my payment (D-3125)
+      DashboardItem(
+        Icons.event_available_outlined,
+        Icons.event_available_rounded,
+        'my_bookings',
+        null,
+        deferredMyTeachersPage(asTab: true),
+        titleKey: 'mbk_title',
+        attentionKeys: const [AttentionTabs.packagesToPay],
+        mobileGroup: _learn,
+        hint: 'learn_hint_my_bookings',
         area: AppArea.learn,
       ),
       // Arabic grammar (D-1349, kill switch student_tab_nahw): levels, lessons, exercises graded on the device
@@ -281,7 +295,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: IdentityRequestGate(child: LayoutBuilder(
           builder: (context, constraints) {
             final unread = context.watch<NotificationsProvider>().unreadCount;
-            return EntitySearchScope(child: AppShell(
+            return EntitySearchScope(coursePage: true, child: AppShell(
               width: constraints.maxWidth,
               currentIndex: _currentIndex,
               onTap: (i) {

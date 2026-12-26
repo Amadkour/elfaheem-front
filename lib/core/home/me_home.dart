@@ -54,6 +54,7 @@ import '../offline/app_connectivity.dart';
 import '../offline/sync/offline_reads.dart' show isTransportFailure;
 import '../offline/sync/read_cache.dart';
 import 'package:flutter_education_app/core/startup_gate.dart';
+import 'home_booking.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Small parsers (null-safe, never throw)
@@ -387,6 +388,9 @@ class MeHome {
   /// book, id, name_ar, name_en, image_url, program_kind (courses), teacher_name (courses), book_kind, author, pages
   /// (books), saved_at}` (HomeSavedItem.fromHome reads it); empty when none or from an older server.
   List<Map<String, dynamic>> get librarySaved => meHomeMapList(raw['library_saved']);
+
+  /// Students: my open bookings of teachers' packages (D-3130), what waits for my payment first.
+  List<HomeBooking> get packageBookings => HomeBooking.listOf(raw['package_bookings']);
 
   /// Students with a study grade: `grade_subjects` (home v2), raw: the grade, its subjects and the next grade's
   /// (HomeLevels.fromHome reads it); null when none or from an older server.
@@ -842,7 +846,7 @@ class MeHomeService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   static MeHome _withoutSide(Map<String, dynamic> raw) =>
-      MeHome.fromJson({...raw, 'courses_progress': const [], 'journey': null, 'journey_hint': null, 'study_prompt': false});
+      MeHome.fromJson({...raw, 'courses_progress': const [], 'package_bookings': const [], 'journey': null, 'journey_hint': null, 'study_prompt': false});
 
   /// The app mode / organization changed: the side's blocks of a home cached for the other side (its courses,
   /// the journey card) are dropped at once — never the other side's courses on screen — and the new side's home is

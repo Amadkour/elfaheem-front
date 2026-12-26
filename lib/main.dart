@@ -1014,6 +1014,17 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
         if (packageId != null && packageId > 0 && !AppConfig.disableList.contains('packages')) {
           return _fade(_Guard(child: deferredPackagePage(packageId)), settings);
         }
+      case 'teachers.mine': // my teachers and bookings by URL / a reload: a student's page, any other role goes home
+        if (AppConfig.disableList.contains('packages')) break;
+        if (_roleIs(context, 'student')) return _fade(_Guard(child: deferredMyTeachersPage()), settings);
+        return _fade(const _Guard(child: _RedirectHome()), settings);
+      case 'parent.packages': // a child's bookings by URL / a reload: a parent's page, any other role goes home
+      case 'parent.child_packages':
+        if (AppConfig.disableList.contains('packages')) break;
+        if (_roleIs(context, 'parent')) {
+          return _fade(_Guard(child: deferredParentPackagesPage(childId: page!.intParam('childId'))), settings);
+        }
+        return _fade(const _Guard(child: _RedirectHome()), settings);
       case 'course':
         final id = page!.intParam('courseId');
         if (id != null) return _fade(_Guard(child: CoursePageLoader(courseId: id)), settings); // the one course page (D-111)
@@ -1193,6 +1204,12 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
         return _fade(_NotFoundScreen(routeName: settings.name), settings);
     }
   }
+}
+
+/// Signed out (the guard then sends to the login) or signed in as [role]; a missing role reads as a student.
+bool _roleIs(BuildContext context, String role) {
+  final auth = context.read<MyAuthProvider>();
+  return !auth.isAuthenticated || (auth.currentUser?.role ?? 'student') == role;
 }
 
 // Every named route: the theme's page transition (app_motion_kit.dart, D-580: a fade + glide from the reading end,

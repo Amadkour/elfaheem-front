@@ -15,6 +15,7 @@ library;
 import '../../config/app_config.dart';
 import '../../core/api_client.dart';
 import '../../core/base_provider.dart';
+import '../../core/home/home_booking.dart';
 import 'parent_pulse.dart';
 
 /// ISO string → UTC instant. A naive timestamp (no zone) is the server's UTC.
@@ -181,7 +182,11 @@ class ParentChildOverview {
     this.books = const [],
     this.booksTotal = 0,
     this.pulse,
+    this.packageBookings = const [],
   });
+
+  /// The child's open bookings of teachers' packages (D-3130), what waits for the parent's payment first.
+  final List<HomeBooking> packageBookings;
 
   final int id;
   final String name, imageUrl;
@@ -225,6 +230,7 @@ class ParentChildOverview {
       books: [for (final b in _maps(j['books'])) ?ParentShelfCourse.tryParse(b)],
       booksTotal: _int(j['books_total']) ?? 0,
       pulse: ParentPulse.tryParse(j['pulse']),
+      packageBookings: HomeBooking.listOf(j['package_bookings']),
     );
   }
 }

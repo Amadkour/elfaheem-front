@@ -1128,7 +1128,7 @@ class _TeacherProfileScreenState extends State<ProfileScreen> {
                   role: auth.currentUser?.role,
                   push: _push,
                   logoutBox: exitBox,
-                  leadBoxes: [?studentGradesBox(context, push: _push), ?orgBox],
+                  leadBoxes: [?studentBookingsBox(context), ?studentGradesBox(context, push: _push), ?orgBox],
                   deleteRow: deleteRow,
                   between: extra,
                   wrap: inMe,

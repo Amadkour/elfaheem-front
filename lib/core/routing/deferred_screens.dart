@@ -108,6 +108,7 @@ import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' 
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' deferred as teacher_onboarding;
 import 'package:flutter_education_app/features/analytics/student/student_analytics_screen.dart' deferred as student_analytics;
 import 'package:flutter_education_app/features/live/meeting_links_page.dart' deferred as meeting_links;
+import 'package:flutter_education_app/features/parent/pay/pa_packages_page.dart' deferred as pa_packages;
 import 'package:flutter_education_app/features/rewards/my_rewards_page.dart' deferred as my_rewards;
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart' deferred as points_wallet;
 import 'package:flutter_education_app/features/calendar/calendar_screen.dart' deferred as calendar_screen;
@@ -763,8 +764,12 @@ Widget deferredTeacherHub() =>
 Widget deferredTeachersTab() =>
     DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.TeachersTab());
 /// My teachers, with my open package bookings on top (D-3125).
-Widget deferredMyTeachersPage() =>
-    DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.MyTeachersPage());
+/// [asTab]: a tab of the student home (no page under it, so "New teacher" opens the Teachers tab).
+Widget deferredMyTeachersPage({bool asTab = false}) =>
+    DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.MyTeachersPage(asTab: asTab));
+/// A parent's child's package bookings by URL (D-2965); null = the first child.
+Widget deferredParentPackagesPage({int? childId}) =>
+    DeferredPage(id: 'pa_packages_page', load: pa_packages.loadLibrary, builder: (_) => pa_packages.PaPackagesPage(childId: childId));
 /// A package's page: what the student sees before booking it, and its booking flow (join, hold, pay).
 /// [autoJoin]: the booking starts at once (a package card's button, D-2920). [fromCourse]: opened from its course's
 /// page, so «افتح الدورة» on a paid seat is one Back away. [autoPay]: opened from the «انقبل طلبك» / «فضى مقعد» notice:

@@ -6,7 +6,9 @@
 //
 // One call, GET /entities/search (what the viewer may open, grouped by kind), 300 ms after typing stops, nothing
 // under 2 characters, a stale answer ignored. ↑ / ↓ + Enter pick, Esc closes; a pick opens the full page of that
-// student, course, teacher or category (EntityNavigator: no panel is under a palette).
+// student, course, teacher or category (EntityNavigator: no panel is under a palette). With `coursePage` (the student's
+// home) a course opens THE course page, `/courses/<id>`, as the catalogue does: the entity page of a course the student
+// is not in is only its public facts, with no way to join.
 library;
 
 import 'package:flutter_education_app/design/app_side_sheet.dart';
@@ -18,6 +20,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/entities/entities_api.dart';
 import 'package:flutter_education_app/core/entities/entity_ref.dart';
+import 'package:flutter_education_app/core/routing/app_routes.dart';
 
 import '../app_keyboard.dart' show AppCommandPaletteScope;
 import '../app_kit.dart';
@@ -31,18 +34,21 @@ const entitySearchDebounce = Duration(milliseconds: 300);
 
 /// Ctrl+K opens [showEntitySearch] while [child] is on the top route.
 class EntitySearchScope extends StatelessWidget {
-  const EntitySearchScope({super.key, required this.child, this.enabled = true});
+  const EntitySearchScope({super.key, required this.child, this.enabled = true, this.coursePage = false});
 
   final Widget child;
+
+  /// A course opens its course page (a learner), not its entity page.
+  final bool coursePage;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) =>
-      AppCommandPaletteScope(enabled: enabled, onOpen: () => showEntitySearch(context), child: child);
+      AppCommandPaletteScope(enabled: enabled, onOpen: () => showEntitySearch(context, coursePage: coursePage), child: child);
 }
 
-/// The search palette; a pick opens its full page.
-Future<void> showEntitySearch(BuildContext context) async {
+/// The search palette; a pick opens its full page ([openEntityPick]).
+Future<void> showEntitySearch(BuildContext context, {bool coursePage = false}) async {
   EntityRef? picked;
   void select(BuildContext ctx, EntityRef ref) {
     picked = ref;
@@ -86,7 +92,17 @@ Future<void> showEntitySearch(BuildContext context) async {
     );
   }
   final ref = picked;
-  if (ref != null && context.mounted) EntityNavigator.open(context, ref);
+  if (ref != null && context.mounted) openEntityPick(context, ref, coursePage: coursePage);
+}
+
+/// Opens what was picked in the palette: with [coursePage] a course goes to the one course page (its URL survives a
+/// reload), everything else to its entity page.
+void openEntityPick(BuildContext context, EntityRef ref, {bool coursePage = false}) {
+  if (coursePage && ref.kind == EntityKind.course) {
+    Navigator.of(context).pushNamed(AppRoutes.location(AppRoutes.course.id, {'courseId': ref.id}));
+    return;
+  }
+  EntityNavigator.open(context, ref);
 }
 
 /// The palette's body (a field, then the hits grouped by kind). [search] replaces the server (tests).

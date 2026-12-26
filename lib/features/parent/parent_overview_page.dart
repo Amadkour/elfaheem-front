@@ -19,8 +19,11 @@
 // ParentOverviewBody takes plain values (test/ui/parent_home_layout_test.dart).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
+import 'package:flutter_education_app/core/home/home_booking.dart';
 import 'package:flutter_education_app/core/offline/app_connectivity.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -29,6 +32,7 @@ import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoin
 import 'package:flutter_education_app/design/boot_splash.dart' show SplashState;
 import 'package:flutter_education_app/design/home_kit.dart' show HomeHeader;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show ErrorRetry;
+import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
@@ -41,6 +45,8 @@ import 'parent_overview.dart';
 import 'parent_pulse.dart';
 import 'parent_pulse_widgets.dart';
 import 'parent_reports_page.dart';
+import 'pay/pa_package_card.dart' show paPackagePrice;
+import 'pay/pa_packages_page.dart' show PaPackagesPage;
 
 class ParentOverviewPage extends StatefulWidget {
   const ParentOverviewPage({
@@ -79,10 +85,22 @@ class _ParentOverviewPageState extends State<ParentOverviewPage> with AutomaticK
   void initState() {
     super.initState();
     AppConnectivity.instance.online.addListener(_onConnectivity);
+    // a child's booking moved (accepted, paid, cancelled): the bookings card follows
+    _bookings = LiveEvents.instance.listen({LiveEvents.packageRequestUpdated}, (_) => _reload());
   }
+
+  StreamSubscription<LiveEvent>? _bookings;
+
+  void _reload() {
+    if (mounted) context.read<ParentOverviewProvider>().load(silent: true);
+  }
+
+  void _openBookings(ParentChildOverview ch) => paPush<void>(context, PaPackagesPage(childId: ch.id),
+      settings: RouteSettings(name: '/parent/children/${ch.id}/packages')).then((_) => _reload());
 
   @override
   void dispose() {
+    _bookings?.cancel();
     AppConnectivity.instance.online.removeListener(_onConnectivity);
     super.dispose();
   }
@@ -120,6 +138,7 @@ class _ParentOverviewPageState extends State<ParentOverviewPage> with AutomaticK
             onOpenChild: _openChild,
             onAddChild: widget.onAddChild,
             onBook: widget.onBook,
+            onOpenBookings: _openBookings,
           ),
           if (widget.footer != null)
             Padding(
@@ -162,7 +181,11 @@ class ParentOverviewBody extends StatefulWidget {
     this.onBook,
     this.onOpenCourse,
     this.onOpenLibrary,
+    this.onOpenBookings,
   });
+
+  /// A child's bookings of teachers' packages (the bookings card's row).
+  final ValueChanged<ParentChildOverview>? onOpenBookings;
 
   /// "Book a new subject for <child>"; null = not offered.
   final ValueChanged<int>? onBook;
@@ -418,6 +441,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
       onLink: widget.onOpenLink,
     );
     return frame(hero, [
+      ?ParentBookingsCard.of([ch], onOpen: widget.onOpenBookings),
       PaColumns(start: [insights, week], end: [six, ?road, ?marks, ?promo], startFlex: 2, endFlex: 1),
       ?subjects,
       if (d != null) _shelf(d, ch),
@@ -465,6 +489,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
       ],
     );
     return frame(hero, [
+      ?ParentBookingsCard.of(shown, onOpen: widget.onOpenBookings),
       LayoutBuilder(
         builder: (context, box) => PaGrid(
           stretch: false,
@@ -487,6 +512,53 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
         onLink: widget.onOpenLink,
       ),
     ]);
+  }
+}
+
+/// «حجوزات المعلمين» on the parent home (D-3130): one row per child with an open booking, a payment first ("A booking
+/// waits for payment for Reem"); a tap opens that child's bookings, where it is paid. From the overview's own data.
+class ParentBookingsCard extends StatelessWidget {
+  const ParentBookingsCard({super.key, required this.children, this.onOpen});
+
+  final List<ParentChildOverview> children;
+  final ValueChanged<ParentChildOverview>? onOpen;
+
+  /// Null when none of [children] has an open booking.
+  static Widget? of(List<ParentChildOverview> children, {ValueChanged<ParentChildOverview>? onOpen}) {
+    final having = [for (final c in children) if (c.packageBookings.isNotEmpty) c];
+    if (having.isEmpty) return null;
+    bool pays(ParentChildOverview c) => c.packageBookings.any((b) => b.needsMe);
+    return ParentBookingsCard(
+        key: const ValueKey('pa.today.bookings'), onOpen: onOpen, children: [...having.where(pays), ...having.where((c) => !pays(c))]);
+  }
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        title: 'pkp_title'.tr,
+        child: PaStack(gap: AppSpace.xs, children: [for (final c in children) _row(context, c)]),
+      );
+
+  Widget _row(BuildContext context, ParentChildOverview ch) {
+    final b = ch.packageBookings.firstWhere((x) => x.needsMe, orElse: () => ch.packageBookings.first);
+    final pays = ch.packageBookings.where((x) => x.needsMe).length;
+    final title = switch (b.step) {
+      HomeBookingStep.pay => 'pa_bk_pay_for',
+      HomeBookingStep.confirm => 'pa_bk_confirm_for',
+      HomeBookingStep.blocked => 'pa_bk_blocked_for',
+      HomeBookingStep.waitTeacher => 'pa_bk_wait_for',
+      HomeBookingStep.waitSeat => 'pa_bk_seat_for',
+    };
+    return AppTile(
+      key: ValueKey('pa.today.booking.${ch.id}'),
+      icon: b.needsMe ? Icons.payments_outlined : Icons.hourglass_top_rounded,
+      title: paFmt(title, {'name': ch.name.trim().split(' ').first}),
+      subtitle: [b.name, if (b.step == HomeBookingStep.pay && b.amount > 0) paPackagePrice(b.amount, b.currency)].join(' · '),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (pays > 1) AppCountBadge(count: pays),
+        const Icon(Icons.chevron_right_rounded, size: AppIconSize.md),
+      ]),
+      onTap: onOpen == null ? null : () => onOpen!(ch),
+    );
   }
 }
 
