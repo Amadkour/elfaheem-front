@@ -63,7 +63,7 @@ List<CourseModel> _courses() {
 void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
-  setUp(bkUseCairo);
+  setUp(bkUseRiyadh);
 
   Future<void> render(WidgetTester t, String name, Widget Function() build,
           {bool grow = false, bool scaffold = true, Future<void> Function(WidgetTester)? act}) =>

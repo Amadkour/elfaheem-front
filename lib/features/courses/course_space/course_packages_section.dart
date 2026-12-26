@@ -27,7 +27,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
 import 'package:flutter_education_app/utils/live_events.dart' show LiveEvents;
 import 'package:flutter_education_app/core/plural.dart';
-import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredPackagePage;
+import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredPackagePage, loadDeferredShown;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel;
 import 'package:flutter_education_app/features/parent/pay/pa_book_page.dart' deferred as pa_book;
@@ -98,7 +98,7 @@ Future<void> openParentCoursePackages(NavigatorState nav, int courseId, {ApiClie
   } catch (_) {}
   if (!nav.mounted) return;
   if (kids.isEmpty) {
-    await pa_book.loadLibrary();
+    if (!await loadDeferredShown('pa_book', pa_book.loadLibrary)) return;
     if (!nav.mounted) return;
     showAppNotice('pkb_parent_no_child'.tr);
     unawaited(nav.push(MaterialPageRoute<void>(settings: const RouteSettings(name: '/parent/book'), builder: (_) => pa_book.ParentBookPage())));
@@ -112,7 +112,7 @@ Future<void> openParentCoursePackages(NavigatorState nav, int courseId, {ApiClie
     if (picked == null || !nav.mounted) return;
     kid = picked;
   }
-  await pa_packages.loadLibrary();
+  if (!await loadDeferredShown('pa_packages', pa_packages.loadLibrary)) return;
   if (!nav.mounted) return;
   unawaited(nav.push(MaterialPageRoute<void>(
     settings: RouteSettings(name: '/courses/$courseId/packages'),
