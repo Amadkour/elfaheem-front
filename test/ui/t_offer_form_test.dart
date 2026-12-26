@@ -95,6 +95,8 @@ void main() {
       expect(packageFirstErrorBlock(const {'location': 'x', 'schedule': 'x'}), 'place');
       expect(packageFirstErrorBlock(const {'start_date': 'x'}), 'more');
       expect(packageFirstErrorBlock(const {'outline': 'x', 'max_students': 'x'}), 'seats');
+      expect(packageFirstMoreField(const {'start_date': 'x', 'outline': 'x'}), 'outline');
+      expect(packageFirstMoreField(const {'overbook': 'x'}), isNull);
     });
 
     testWidgets('Save with no name scrolls the name field into view', (t) async {
@@ -123,7 +125,7 @@ void main() {
       await t.tap(save);
       await _settle(t);
       expect(find.byKey(const ValueKey('package.error.start_date')), findsOneWidget);
-      expect(find.byKey(const ValueKey('package.start')).hitTestable(), findsOneWidget);
+      expect(_onScreen(t, find.byKey(const ValueKey('package.start'))), isTrue, reason: 'the marked field, not only the header');
       // the server refuses the name: it comes into view
       d.startDate = null;
       await t.pumpWidget(layoutHost(form(errors: const {'title': 'Taken'}), scale: 1));

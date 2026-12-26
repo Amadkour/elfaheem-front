@@ -34,6 +34,7 @@
 // الحجز», and the review wording and panels stay only for an old package with no course.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -223,6 +224,12 @@ String? packageFirstErrorBlock(Map<String, String> errs) {
   }
   return 'more';
 }
+
+/// The fields inside «خيارات أكثر» that have their own mark to scroll to, in the order they are drawn.
+const List<String> kPackageMoreFields = ['description', 'cover', 'outline', 'duration_weeks', 'start_date', 'discount_percent'];
+
+/// The first problem inside «خيارات أكثر» that has its own mark (null = none: the options' header is shown).
+String? packageFirstMoreField(Map<String, String> errs) => kPackageMoreFields.where(errs.containsKey).firstOrNull;
 
 /// The form's block of a server field (422 `bad_value {field}`, 400 `package_locked {fields}`).
 String packageErrorBlock(String field) => switch (field) {
@@ -667,6 +674,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
 
   @override
   void dispose() {
+    _errTimer?.cancel();
     _title.dispose();
     _desc.dispose();
     _goal.dispose();
@@ -720,21 +728,38 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
 
   /// The form's blocks a problem scrolls to (a long form on a phone: the marked field is often above the button).
   final Map<String, GlobalKey> _anchors = {
-    for (final k in const ['course', 'mode', 'type', 'place', 'times', 'title', 'numbers', 'price', 'seats', 'more']) k: GlobalKey(debugLabel: 'package.anchor.$k'),
+    for (final k in const ['course', 'mode', 'type', 'place', 'times', 'title', 'numbers', 'price', 'seats', 'more', ...kPackageMoreFields])
+      k: GlobalKey(debugLabel: 'package.anchor.$k'),
   };
 
   /// A problem inside the folded options opened them.
   bool _moreForced = false;
 
-  /// Brings the first problem (in the form's order) into view, opening «خيارات أكثر» when it is inside.
+  /// Waits for the folded options to open before the scroll to a field inside them.
+  Timer? _errTimer;
+
+  void _scrollTo(String anchor) {
+    final ctx = _anchors[anchor]?.currentContext;
+    if (!mounted || ctx == null || !ctx.mounted) return;
+    Scrollable.ensureVisible(ctx, alignment: 0.08, duration: AppMotion.of(context).base, curve: AppMotion.curve);
+  }
+
+  /// Brings the first problem (in the form's order) into view, opening «خيارات أكثر» when it is inside: its header
+  /// first, then (once open) the marked field itself.
   void _showFirstError(Map<String, String> errs) {
-    final anchor = packageFirstErrorBlock(errs);
-    if (anchor == null) return;
-    if (anchor == 'more' && !_moreForced) setState(() => _moreForced = true);
+    final block = packageFirstErrorBlock(errs);
+    if (block == null) return;
+    _errTimer?.cancel();
+    final inside = block == 'more' ? packageFirstMoreField(errs) : null;
+    final opening = block == 'more' && !(widget.moreOpen || _moreForced);
+    if (opening) setState(() => _moreForced = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _anchors[anchor]?.currentContext;
-      if (!mounted || ctx == null || !ctx.mounted) return;
-      Scrollable.ensureVisible(ctx, alignment: 0.08, duration: AppMotion.of(context).base, curve: AppMotion.curve);
+      if (!mounted) return;
+      if (inside == null || opening) _scrollTo(block);
+      if (inside == null) return;
+      if (!opening) return _scrollTo(inside);
+      final m = AppMotion.of(context);
+      _errTimer = Timer(m.slow + m.fast, () => _scrollTo(inside));
     });
   }
 
@@ -1226,6 +1251,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     final c = context.colors;
     Widget label(String s) => Padding(padding: const EdgeInsets.only(bottom: AppSpace.xs), child: Text(s, style: AppType.section(context)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(key: _anchors['description']),
       AppField(
         key: const ValueKey('package.description'),
         controller: _desc,
@@ -1255,16 +1281,19 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       ),
       _gap(),
       label(t('الغلاف', 'Cover')),
+      SizedBox(key: _anchors['cover']),
       _cover(context),
       _gap(),
       label(t('محتوى الباقة', 'What the package covers')),
       Text(t('قسّم الباقة إلى أجزاء، ولكل جزء نقاطه. يشوفها الطالب قبل ما ينضم.', 'Split the package into parts, each with its points. Students see it before they join.'),
           style: AppType.meta(context).copyWith(color: c.textMedium)),
       const SizedBox(height: AppSpace.sm),
+      SizedBox(key: _anchors['outline']),
       PackageOutlineEditor(key: const ValueKey('package.outline'), outline: _d.outline, onChanged: () => _set(() {})),
       _err(context, 'outline'),
       _gap(),
       label('tof_more_length'.tr),
+      SizedBox(key: _anchors['duration_weeks']),
       AppNumberField(
         key: const ValueKey('package.weeks'),
         initialValue: _d.durationWeeks,
@@ -1274,7 +1303,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         helper: _all['duration_weeks'],
         onChanged: (v) => _set(() => _d.durationWeeks = v?.toInt()),
       ),
-      const SizedBox(height: AppSpace.sm),
+      SizedBox(key: _anchors['start_date'], height: AppSpace.sm),
       TeaPick(
         key: const ValueKey('package.start'),
         label: t('تبدأ', 'Starts'),
@@ -1299,6 +1328,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       ],
       _gap(),
       label('tof_more_price'.tr),
+      SizedBox(key: _anchors['discount_percent']),
       AppNumberField(
         key: const ValueKey('package.discount'),
         initialValue: _d.discountPercent,
