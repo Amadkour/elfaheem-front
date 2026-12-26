@@ -426,7 +426,7 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
         PaHeroStat(valueFirst: true, label: 'pa_pay_fig_invoices'.tr, value: fig(f.invoices)),
         PaHeroStat(valueFirst: true, label: 'pa_pay_status_review'.tr, value: fig(f.review)),
         if (_ending.isNotEmpty)
-          PaHeroStat(valueFirst: true, label: paT('اشتراكات تنتهي قريبًا', 'Ending soon'), value: appDigits('${ending.length}'))
+          PaHeroStat(valueFirst: true, label: paT('اشتراكات تنتهي قريب', 'Ending soon'), value: appDigits('${ending.length}'))
         else
           PaHeroStat(valueFirst: true, label: 'pa_pay_tab_refunded'.tr, value: fig(f.refunded)),
       ],
@@ -498,7 +498,7 @@ class _ParentPaymentsPageState extends State<ParentPaymentsPage> {
           title: paT('رسوم تفعيل الحساب', 'Account fee'),
           child: Text(
             [
-              paT('دُفعت مرة واحدة: ${_amount(_fee!.amount, _fee!.currency)}', 'Paid once: ${_amount(_fee!.amount, _fee!.currency)}'),
+              paT('اندفعت مرة وحدة: ${_amount(_fee!.amount, _fee!.currency)}', 'Paid once: ${_amount(_fee!.amount, _fee!.currency)}'),
               if (_fee!.at != null) AppTime.date(_fee!.at!),
             ].join(paT('، ', ', ')),
             style: AppType.meta(context),
@@ -533,7 +533,7 @@ class _Ending extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppCard(
-        title: paT('اشتراكات تنتهي قريبًا', 'Subscriptions ending soon'),
+        title: paT('اشتراكات تنتهي قريب', 'Subscriptions ending soon'),
         child: PaStack(gap: AppSpace.sm, children: [
           for (final (i, r) in rows.indexed)
             Row(children: [
@@ -544,15 +544,15 @@ class _Ending extends StatelessWidget {
                   Text([r.sub.name, kidOf(r.kid)?.firstName ?? ''].where((x) => x.isNotEmpty).join(paT('، ', ', ')),
                       maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(fontWeight: FontWeight.w700)),
                   Text(
-                    '${r.sub.daysLeft <= 0 ? paT('ينتهي اليوم', 'Ends today') : countText(r.sub.daysLeft, ar1: 'ينتهي غدًا', ar2: 'ينتهي بعد يومين', arFew: 'ينتهي بعد {n} أيام', arMany: 'ينتهي بعد {n} يومًا', en1: 'Ends tomorrow', en: 'Ends in {n} days')}${paT('، ', ', ')}${AppTime.date(r.sub.endsAt, pattern: 'd MMMM')}',
+                    '${r.sub.daysLeft <= 0 ? paT('ينتهي اليوم', 'Ends today') : countText(r.sub.daysLeft, ar1: 'ينتهي بكرة', ar2: 'ينتهي بعد يومين', arFew: 'ينتهي بعد {n} أيام', arMany: 'ينتهي بعد {n} يوم', en1: 'Ends tomorrow', en: 'Ends in {n} days')}${paT('، ', ', ')}${AppTime.date(r.sub.endsAt, pattern: 'd MMMM')}',
                     style: AppType.meta(context),
                   ),
                 ]),
               ),
               const SizedBox(width: AppSpace.xs),
               i == 0
-                  ? AppButton.hot(label: paT('جدِّد', 'Renew'), size: AppButtonSize.sm, onPressed: () => AppNavigator.openCourse(r.sub.courseId))
-                  : AppButton.secondary(label: paT('جدِّد', 'Renew'), size: AppButtonSize.sm, onPressed: () => AppNavigator.openCourse(r.sub.courseId)),
+                  ? AppButton.hot(label: paT('جدّد', 'Renew'), size: AppButtonSize.sm, onPressed: () => AppNavigator.openCourse(r.sub.courseId))
+                  : AppButton.secondary(label: paT('جدّد', 'Renew'), size: AppButtonSize.sm, onPressed: () => AppNavigator.openCourse(r.sub.courseId)),
             ]),
         ]),
       );
@@ -745,7 +745,7 @@ class _ByChild extends StatelessWidget {
                       Text(k.firstName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context)),
                       Text(
                         countText(f.invoices,
-                            ar1: 'فاتورة واحدة', ar2: 'فاتورتان', arFew: '{n} فواتير', arMany: '{n} فاتورة', en1: '1 invoice', en: '{n} invoices'),
+                            ar1: 'فاتورة وحدة', ar2: 'فاتورتين', arFew: '{n} فواتير', arMany: '{n} فاتورة', en1: '1 invoice', en: '{n} invoices'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppType.meta(context),

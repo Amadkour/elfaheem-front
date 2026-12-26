@@ -756,7 +756,8 @@ class _KindStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final kit = context.colors.kit;
     final o = c.options!;
-    final minutes = bkFill('bk_class_minutes', {'n': appDigits('${o.classMinutes}')});
+    final minutes = countText(o.classMinutes,
+        ar1: 'الحصة دقيقة وحدة', ar2: 'الحصة دقيقتين', arFew: 'الحصة {n} دقائق', arMany: 'الحصة {n} دقيقة', en1: '1 minute a class', en: '{n} minutes a class');
     String? price(String kind) {
       final p = c.mode == null ? null : o.price(kind, c.mode!);
       return p == null ? null : bkMoney(p, o.currency);

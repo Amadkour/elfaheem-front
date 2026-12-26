@@ -61,7 +61,7 @@ String teacherDocTypeLabel(String d) => switch (d) {
 
 String teacherStatusLabel(String? s) => switch (s) {
       'approved' => _t('معتمد', 'Approved'),
-      'pending' => _t('قيد المراجعة', 'Under review'),
+      'pending' => _t('تحت المراجعة', 'Under review'),
       'rejected' => _t('مرفوض', 'Rejected'),
       'draft' => _t('مسودة', 'Draft'),
       _ => _t('ما بدأ', 'Not started'),
@@ -100,24 +100,24 @@ String packageHowLabel(TeacherPackage p, {bool forStudent = false}) {
 
 String packageStatusLabel(String s) => switch (s) {
       'published' => _t('منشورة', 'Published'),
-      'paused' => _t('متوقفة مؤقتاً', 'Paused'),
+      'paused' => _t('موقّفة مؤقتًا', 'Paused'),
       'closed' => _t('مغلقة', 'Closed'),
       _ => _t('مسودة', 'Draft'),
     };
 
 /// One line per overbooking choice (the wizard shows it under the choice).
 String packageOverbookLabel(String o) => switch (o) {
-      'allow' => _t('السماح بالزيادة', 'Allow extra seats'),
+      'allow' => _t('اسمح بالزيادة', 'Allow extra seats'),
       'waitlist' => _t('قائمة انتظار', 'Waiting list'),
-      _ => _t('بلا زيادة', 'No extra seats'),
+      _ => _t('بدون زيادة', 'No extra seats'),
     };
 
 String packageOverbookHelp(String o) => switch (o) {
-      'allow' => _t('يستمر الحجز بعد اكتمال المقاعد، وتقرر أنت كيف تستوعبهم.',
+      'allow' => _t('الحجز يستمر بعد ما تكتمل المقاعد، وأنت تقرر كيف تستوعبهم.',
           'Booking stays open after the seats fill; you decide how to fit everyone.'),
-      'waitlist' => _t('عند الاكتمال ينضم الطلاب لقائمة انتظار دون دفع، ويُرقّى الأول عند خروج أحد.',
+      'waitlist' => _t('إذا اكتملت، الطلاب يدخلون قائمة انتظار بدون دفع، وأول واحد ياخذ المقعد إذا طلع أحد.',
           'When full, students join a waiting list without paying; the first moves up when a seat frees.'),
-      _ => _t('عند اكتمال المقاعد يتوقف الحجز.', 'Booking stops when the seats are full.'),
+      _ => _t('إذا اكتملت المقاعد يوقف الحجز.', 'Booking stops when the seats are full.'),
     };
 
 // ── parsing helpers ──────────────────────────────────────────────────────────
@@ -447,7 +447,7 @@ String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents
   switch (step) {
     case TeacherStep.profile:
       if (d.name.trim().length < 2) return _t('اكتب اسمك مثل ما يشوفه الطلاب', 'Write your name as students will see it');
-      if (d.name.trim().length > 120) return _t('الاسم أطول من 120 حرفاً', 'The name is longer than 120 characters');
+      if (d.name.trim().length > 120) return _t('الاسم أطول من 120 حرف', 'The name is longer than 120 characters');
       if (d.gender == null) return _t('اختر: معلم أو معلمة', 'Choose: male or female teacher');
       if (d.bio.trim().length < 20) return _t('اكتب نبذة من 20 حرف على الأقل', 'Write an introduction of at least 20 characters');
       if (d.bio.trim().length > 4000) return _t('النبذة أطول من 4000 حرف', 'The introduction is longer than 4000 characters');
@@ -459,7 +459,7 @@ String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents
     case TeacherStep.documents:
       if (documents < 1) return _t('ارفع مستند واحد على الأقل (شهادة أو إجازة)', 'Attach at least one document (an ijazah or a certificate)');
       if (missing.isNotEmpty) {
-        return _t('ارفع المستندات المطلوبة أولاً: ${missing.map((m) => m.title).join('، ')}',
+        return _t('ارفع المستندات المطلوبة أول: ${missing.map((m) => m.title).join('، ')}',
             'Upload the required documents first: ${missing.map((m) => m.title).join(', ')}');
       }
       return null;
@@ -1241,10 +1241,10 @@ PackageReviewState packageReviewState(TeacherPackage p) {
 }
 
 String packageReviewStateLabel(PackageReviewState s) => switch (s) {
-      PackageReviewState.pending => _t('قيد المراجعة', 'Under review'),
+      PackageReviewState.pending => _t('تحت المراجعة', 'Under review'),
       PackageReviewState.approved => _t('معتمدة', 'Approved'),
       PackageReviewState.rejected => _t('مرفوضة', 'Rejected'),
-      PackageReviewState.draft => _t('لم تُرسل للمراجعة', 'Not sent for review'),
+      PackageReviewState.draft => _t('ما انرسلت للمراجعة', 'Not sent for review'),
     };
 
 /// price × (1 − discount %), rounded to cents (what the server's `final_price` is).
@@ -1563,10 +1563,10 @@ List<PackageRefundDue> packageRefundsFromJson(Object? raw) {
 
 /// Why the payment is owed back, as one plain sentence.
 String packageRefundReasonText(String reason) => switch (reason) {
-      'left' => _t('ترك الطالب الباقة قبل وصول الدفعة.', 'The student left the package before the payment arrived.'),
-      'closed' => _t('أُغلقت الباقة قبل وصول الدفعة.', 'The package was closed before the payment arrived.'),
-      'duplicate' => _t('دفع الطالب لمقعد مدفوع من قبل.', 'The student paid for a seat that was already paid.'),
-      _ => _t('لم تمنح هذه الدفعة مقعداً.', 'This payment gave no seat.'),
+      'left' => _t('الطالب طلع من الباقة قبل ما توصل الدفعة.', 'The student left the package before the payment arrived.'),
+      'closed' => _t('انقفلت الباقة قبل ما توصل الدفعة.', 'The package was closed before the payment arrived.'),
+      'duplicate' => _t('الطالب دفع لمقعد مدفوع من قبل.', 'The student paid for a seat that was already paid.'),
+      _ => _t('هالدفعة ما أعطت مقعد.', 'This payment gave no seat.'),
     };
 
 List<TeacherPackage> packagesFromJson(Object? raw) {
@@ -2080,7 +2080,7 @@ class PackageOutlinePart {
 /// The outline's problems (empty = fine): a part with points needs a title, and the server's limits.
 String? packageOutlineError(List<PackageOutlinePart> outline) {
   if (outline.length > kPackageOutlineMaxParts) {
-    return _t('المحتوى $kPackageOutlineMaxParts جزءاً على الأكثر', 'The outline has $kPackageOutlineMaxParts parts at most');
+    return _t('المحتوى $kPackageOutlineMaxParts جزء على الأكثر', 'The outline has $kPackageOutlineMaxParts parts at most');
   }
   for (final o in outline) {
     if (o.points.length > kPackageOutlineMaxPoints) {
@@ -2100,7 +2100,7 @@ Map<String, String> packageStepErrors(PackageStep step, PackageDraft d, {DateTim
   switch (step) {
     case PackageStep.basics:
       if (d.subject == null || d.subject!.trim().isEmpty) e['subject'] = _t('اختر المادة', 'Choose the subject');
-      if (d.title.trim().length < 3) e['title'] = _t('اكتب عنواناً من 3 أحرف على الأقل', 'Write a title of at least 3 characters');
+      if (d.title.trim().length < 3) e['title'] = _t('اكتب عنوان من 3 أحرف على الأقل', 'Write a title of at least 3 characters');
       if (d.title.trim().length > 200) e['title'] = _t('العنوان أطول من 200 حرف', 'The title is longer than 200 characters');
       if (d.description.trim().length > 4000) e['description'] = _t('الوصف أطول من 4000 حرف', 'The description is longer than 4000 characters');
       if (d.needsLocation && d.location.trim().isEmpty && d.area == null && !d.arrangeWithStudent) e['location'] = 'u6_wz_place_needed'.tr;
@@ -2111,24 +2111,24 @@ Map<String, String> packageStepErrors(PackageStep step, PackageDraft d, {DateTim
       if (w != null && (w < kPackageMinWeeks || w > kPackageMaxWeeks)) e['duration_weeks'] = _t('المدة من 1 إلى 104 أسابيع', 'The length is 1 to 104 weeks');
       if (packageOutlineError(d.outline) case final o?) e['outline'] = o;
     case PackageStep.schedule:
-      if (d.sessionsCount < 1 || d.sessionsCount > 200) e['sessions_count'] = _t('عدد الجلسات من 1 إلى 200', 'Sessions run from 1 to 200');
-      if (d.sessionMinutes < 15 || d.sessionMinutes > 240) e['session_minutes'] = _t('مدة الجلسة من 15 إلى 240 دقيقة', 'A session lasts 15 to 240 minutes');
+      if (d.sessionsCount < 1 || d.sessionsCount > 200) e['sessions_count'] = _t('عدد الحصص من 1 إلى 200', 'Sessions run from 1 to 200');
+      if (d.sessionMinutes < 15 || d.sessionMinutes > 240) e['session_minutes'] = _t('مدة الحصة من 15 إلى 240 دقيقة', 'A session lasts 15 to 240 minutes');
       if (d.startDate == null) {
         e['start_date'] = _t('اختر تاريخ البدء', 'Choose the start date');
       } else if (!locked) {
         final n = today ?? DateTime.now();
-        if (d.startDate!.isBefore(DateTime(n.year, n.month, n.day))) e['start_date'] = _t('تاريخ البدء في الماضي', 'The start date is in the past');
+        if (d.startDate!.isBefore(DateTime(n.year, n.month, n.day))) e['start_date'] = _t('تاريخ البدء فات', 'The start date is in the past');
       }
     case PackageStep.price:
-      if (d.price < 0) e['price'] = _t('السعر لا يقل عن صفر', 'The price cannot be below zero');
-      if (d.price > 1000000) e['price'] = _t('السعر كبير جداً', 'The price is too high');
+      if (d.price < 0) e['price'] = _t('السعر ما يقل عن صفر', 'The price cannot be below zero');
+      if (d.price > 1000000) e['price'] = _t('السعر كبير مرة', 'The price is too high');
       if (d.discountPercent < 0 || d.discountPercent > 90) e['discount_percent'] = _t('الخصم من 0 إلى 90٪', 'The discount runs from 0 to 90 %');
       if (d.maxStudents < 1 || d.maxStudents > 500) e['max_students'] = _t('عدد الطلاب من 1 إلى 500', 'Students run from 1 to 500');
       if (d.overbook == 'allow' && d.overbookLimit != null && (d.overbookLimit! < 1 || d.overbookLimit! > 500)) {
-        e['overbook_limit'] = _t('المقاعد الإضافية من 1 إلى 500، أو اتركها فارغة بلا حد',
+        e['overbook_limit'] = _t('المقاعد الإضافية من 1 إلى 500، أو اتركها فاضية بدون حد',
             'Extra seats run from 1 to 500, or leave it blank for no limit');
       }
-      if (!kPackageOverbook.contains(d.overbook)) e['overbook'] = _t('اختر ماذا يحدث عند الاكتمال', 'Choose what happens when full');
+      if (!kPackageOverbook.contains(d.overbook)) e['overbook'] = _t('اختر وش يصير عند الاكتمال', 'Choose what happens when full');
   }
   return e;
 }

@@ -347,11 +347,11 @@ class _ParentChildPageState extends State<ParentChildPage> {
     if (a != null && a.streak != null && a.studyMinutes != null) {
       return [
         _MiniStat(
-          value: countText(a.streak!, ar0: appNumber(0), ar1: 'يوم واحد', ar2: 'يومان', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days'),
-          label: paT('نشاط متتالٍ', 'In a row'),
+          value: countText(a.streak!, ar0: appNumber(0), ar1: 'يوم واحد', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يوم', en1: '1 day', en: '{n} days'),
+          label: paT('نشاط ورا بعض', 'In a row'),
         ),
-        _MiniStat(value: paShortTime(a.studyMinutes!), label: paT('مذاكرة هذا الأسبوع', 'Study this week')),
-        if (a.certificates != null) _MiniStat(value: appNumber(a.certificates!), label: paT('شهادات هذا الشهر', 'Certificates this month')),
+        _MiniStat(value: paShortTime(a.studyMinutes!), label: paT('مذاكرة هالأسبوع', 'Study this week')),
+        if (a.certificates != null) _MiniStat(value: appNumber(a.certificates!), label: paT('شهادات هالشهر', 'Certificates this month')),
       ];
     }
     if (pulse == null) return const [];
@@ -485,7 +485,7 @@ class _CourseFoldState extends State<_CourseFold> {
               AppStatusBadge(
                 label: switch (widget.tone) {
                   'strength' => 'pa_course_tone_success'.tr,
-                  'focus' => paT('تحتاج اهتمامًا', 'Needs attention'),
+                  'focus' => paT('تحتاج اهتمام', 'Needs attention'),
                   _ => paT('مستقرة', 'Steady'),
                 },
                 tone: switch (widget.tone) { 'strength' => AppTone.success, 'focus' => AppTone.warning, _ => AppTone.neutral },
@@ -691,7 +691,7 @@ class _ParentChildCoursePageState extends State<ParentChildCoursePage> {
     );
     final from = parentUtc(x['enrolled_at']), to = parentUtc(x['ends_at']);
     final dates = [
-      if (from != null) paT('مشترك منذ ${AppTime.date(from)}', 'Since ${AppTime.date(from)}'),
+      if (from != null) paT('مشترك من ${AppTime.date(from)}', 'Since ${AppTime.date(from)}'),
       if (to != null) paT('تنتهي في ${AppTime.date(to)}', 'ends ${AppTime.date(to)}'),
     ].join(paT('، ', ', '));
     final big = AppProgressRing(
@@ -754,7 +754,7 @@ class _ParentChildCoursePageState extends State<ParentChildCoursePage> {
     final compare = rows.isEmpty
         ? null
         : AppCard(
-            title: paT('مقارنة بالفصل', 'Against the class'),
+            title: paT('مقارنة مع الفصل', 'Against the class'),
             child: PaStack(gap: AppSpace.sm, children: [
               for (final r in rows)
                 Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -770,7 +770,7 @@ class _ParentChildCoursePageState extends State<ParentChildCoursePage> {
                   const SizedBox(height: AppSpace.xxs),
                   PaMarkerBar(value: r.$2!, marker: r.$3, color: (kit.sparkFor(AppAreaScope.of(context)) ?? kit.warmTone).color),
                 ]),
-              PaNote(icon: Icons.visibility_outlined, text: paT('متوسط الفصل فقط، دون بيانات أي طالب آخر.', 'The class average only, never another student.')),
+              PaNote(icon: Icons.visibility_outlined, text: paT('متوسط الفصل بس، بدون بيانات أي طالب ثاني.', 'The class average only, never another student.')),
             ]),
           );
 

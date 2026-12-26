@@ -132,7 +132,7 @@ class PaReportFigures {
     if (_n(_att, 'scheduled') == 0) return 'pl_att_none_short'.tr;
     final missed = (_n(_att, 'scheduled') - _n(_att, 'attended')).toInt();
     return countText(missed,
-        ar0: 'لم تفت أي حصة', ar1: 'فاتت حصة واحدة', ar2: 'فاتت حصتان', arFew: 'فاتت {n} حصص', arMany: 'فاتت {n} حصة', en0: 'None missed', en1: '1 class missed', en: '{n} classes missed');
+        ar0: 'ما فاتت أي حصة', ar1: 'فاتت حصة وحدة', ar2: 'فاتت حصتين', arFew: 'فاتت {n} حصص', arMany: 'فاتت {n} حصة', en0: 'None missed', en1: '1 class missed', en: '{n} classes missed');
   }
 
   Widget? get attendanceDelta => _delta(_att['rate'] as num?, (_prev['attendance_rate'] ?? _prev['attendance_percentage']) as num?);
@@ -142,7 +142,7 @@ class PaReportFigures {
   String get examsNote {
     final taken = _n(_s, 'exams_taken').toInt();
     if (taken == 0) return 'pl_k_exams_none'.tr;
-    final count = countText(taken, ar1: 'اختبار واحد', ar2: 'اختباران', arFew: '{n} اختبارات', arMany: '{n} اختبارًا', en1: '1 exam', en: '{n} exams');
+    final count = countText(taken, ar1: 'اختبار واحد', ar2: 'اختبارين', arFew: '{n} اختبارات', arMany: '{n} اختبار', en1: '1 exam', en: '{n} exams');
     final passed = appNumber(_n(_s, 'exams_passed'));
     return paT('$count، النجاح في $passed', '$count, $passed passed');
   }
@@ -154,9 +154,9 @@ class PaReportFigures {
       ? paFmt('pa_n_of_m', {'n': appNumber(_n(_hw, 'on_time') + _n(_hw, 'late')), 'm': appNumber(_n(_hw, 'due'))})
       : (_n(_s, 'assignments_submitted') > 0 ? appNumber(_n(_s, 'assignments_submitted')) : '—');
   String get homeworkNote => _n(_hw, 'due') == 0
-      ? paT('لا واجبات مستحقة', 'None due')
+      ? paT('ما فيه واجبات مطلوبة', 'None due')
       : countText(missingHw,
-          ar0: 'كلها سُلِّمت', ar1: 'واجب واحد لم يُسلَّم', ar2: 'واجبان لم يُسلَّما', arFew: '{n} واجبات لم تُسلَّم', arMany: '{n} واجبًا لم يُسلَّم', en0: 'All handed in', en1: '1 not handed in', en: '{n} not handed in');
+          ar0: 'كلها تسلّمت', ar1: 'واجب واحد ما تسلّم', ar2: 'واجبين ما تسلّمت', arFew: '{n} واجبات ما تسلّمت', arMany: '{n} واجب ما تسلّم', en0: 'All handed in', en1: '1 not handed in', en: '{n} not handed in');
   Widget? get homeworkDelta => missingHw == 0 ? null : PaDelta(up: false, text: appNumber(missingHw));
 
   String get study => paShortTime(_n(_s, 'study_minutes').toInt());
@@ -204,7 +204,7 @@ class PaReportBody extends StatelessWidget {
           flush: true,
           icon: Icons.schedule_rounded,
           title: 'pl_sec_attendance'.tr,
-          hint: paT('الحصص المجدولة في هذه الفترة', 'The scheduled classes of this period'),
+          hint: paT('الحصص المجدولة في هالفترة', 'The scheduled classes of this period'),
           child: _attendance(context),
         );
         final courseCard = courses.isEmpty
@@ -213,14 +213,14 @@ class PaReportBody extends StatelessWidget {
                 flush: true,
                 icon: Icons.menu_book_outlined,
                 title: 'sv_pl_sec_courses'.tr,
-                hint: paT('اضغط على أي دورة لفتح تفاصيلها', 'Tap a course for its details'),
+                hint: paT('اضغط على أي دورة عشان تفتح تفاصيلها', 'Tap a course for its details'),
                 child: PaStack(gap: AppSpace.xs, children: [for (final x in courses) _courseRow(context, x)]),
               );
         final trend = PlSection(
           flush: true,
           icon: Icons.bar_chart_rounded,
           title: 'pl_sec_trend'.tr,
-          hint: switch ('${_trend['unit']}') { 'month' => paT('شهرًا بشهر', 'Month by month'), 'week' => paT('أسبوعًا بأسبوع', 'Week by week'), _ => paT('يومًا بيوم', 'Day by day') },
+          hint: switch ('${_trend['unit']}') { 'month' => paT('شهر بشهر', 'Month by month'), 'week' => paT('أسبوع بأسبوع', 'Week by week'), _ => paT('يوم بيوم', 'Day by day') },
           child: PaTrendBars(unit: '${_trend['unit']}', points: plList(_trend['points'])),
         );
         final homework = _n(_hw, 'due') <= 0
@@ -229,7 +229,7 @@ class PaReportBody extends StatelessWidget {
                 flush: true,
                 icon: Icons.description_outlined,
                 title: 'pl_sec_homework'.tr,
-                hint: paT('في الموعد ومتأخر وغير مُسلَّم', 'On time, late and not handed in'),
+                hint: paT('في الموعد ومتأخر وما تسلّم', 'On time, late and not handed in'),
                 child: _homework(context),
               );
         return PaStack(children: [
@@ -249,7 +249,7 @@ class PaReportBody extends StatelessWidget {
             flush: true,
             icon: Icons.bar_chart_rounded,
             title: paT('الأرقام', 'The figures'),
-            hint: paT('السهم يقارن بالفترة السابقة', 'The arrow compares with the period before'),
+            hint: paT('السهم يقارن مع الفترة اللي قبلها', 'The arrow compares with the period before'),
             child: _figures(context, scaled),
           ),
           if (profile != null) ParentChildMarksSection.maybe(profile: profile!, teachers: teachers),
@@ -376,7 +376,7 @@ class PaReportBody extends StatelessWidget {
       if (_n(_att, 'short_stays') > 0)
         _line(context, kit.warn.color, plFmt('pl_att_short', {'n': _att['short_stays']}))
       else if (_n(_s, 'sessions_attended') > 0)
-        _line(context, kit.ok.color, paT('لم يغادر أي حصة مبكرًا.', 'Left no class early.')),
+        _line(context, kit.ok.color, paT('ما طلع من أي حصة بدري.', 'Left no class early.')),
       if (_att['avg_presence_percentage'] != null)
         _line(context, kit.primaryTone.color, paT('متوسط البقاء في الحصة ${PaReportFigures.pct(_att['avg_presence_percentage'])}', 'In class ${PaReportFigures.pct(_att['avg_presence_percentage'])} of the time on average')),
       if (missed.isNotEmpty) ...[
@@ -502,7 +502,7 @@ class PaReportBody extends StatelessWidget {
             const SizedBox(height: AppSpace.xxs),
             Wrap(spacing: AppSpace.xxs + AppBorder.focus, runSpacing: AppSpace.xxs, children: [
               AppStatusBadge(
-                label: countText(attended, ar0: 'لم يحضر', ar1: 'حضر حصة', ar2: 'حضر حصتين', arFew: 'حضر {n} حصص', arMany: 'حضر {n} حصة', en0: 'None attended', en1: '1 class', en: '{n} classes'),
+                label: countText(attended, ar0: 'ما حضر', ar1: 'حضر حصة', ar2: 'حضر حصتين', arFew: 'حضر {n} حصص', arMany: 'حضر {n} حصة', en0: 'None attended', en1: '1 class', en: '{n} classes'),
               ),
               AppStatusBadge(label: paShortTime(_n(x, 'minutes').toInt())),
               if (exam != null)
@@ -512,7 +512,7 @@ class PaReportBody extends StatelessWidget {
                 ),
               if (missed > 0)
                 AppStatusBadge(
-                  label: countText(missed, ar1: 'فاتت حصة', ar2: 'فاتت حصتان', arFew: 'فاتت {n} حصص', arMany: 'فاتت {n} حصة', en1: '1 missed', en: '{n} missed'),
+                  label: countText(missed, ar1: 'فاتت حصة', ar2: 'فاتت حصتين', arFew: 'فاتت {n} حصص', arMany: 'فاتت {n} حصة', en1: '1 missed', en: '{n} missed'),
                   tone: AppTone.danger,
                 ),
             ]),
@@ -650,7 +650,7 @@ class _DetailsState extends State<_Details> {
       1 => (
           paT('الحصة', 'Class'),
           [for (final x in widget.log) (x, true, '${x['session']}', _when(x['at'], plLabel(x, 'course')), paShortTime(_n(x, 'minutes').toInt()))],
-          paT('لا حصص في هذه الفترة.', 'No classes in this period.')
+          paT('ما فيه حصص في هالفترة.', 'No classes in this period.')
         ),
       2 => (
           paT('الواجب', 'Homework'),
@@ -658,7 +658,7 @@ class _DetailsState extends State<_Details> {
             for (final x in widget.assignments)
               (x, true, '${x['title']}', _when(x['at']), x['marks'] == null ? '—' : '${appNumber(x['marks'] as num, decimals: 1)}/${x['total'] is num ? appNumber(x['total'] as num, decimals: 1) : '—'}'),
           ],
-          paT('لا واجبات في هذه الفترة.', 'No homework in this period.')
+          paT('ما فيه واجبات في هالفترة.', 'No homework in this period.')
         ),
       _ => (
           paT('الاختبار', 'Exam'),
@@ -719,7 +719,7 @@ class _DetailsState extends State<_Details> {
       flush: true,
       icon: Icons.grid_view_rounded,
       title: paT('التفاصيل', 'Details'),
-      hint: paT('كل ما سُجِّل في هذه الفترة', 'Everything recorded in this period'),
+      hint: paT('كل اللي تسجّل في هالفترة', 'Everything recorded in this period'),
       trailing: wide ? SizedBox(width: _tabs, child: tabs) : null,
       child: PaStack(gap: AppSpace.sm, children: [if (!wide) tabs, table]),
     );

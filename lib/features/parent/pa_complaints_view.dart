@@ -53,13 +53,13 @@ class PaComplaintsView extends StatelessWidget {
       action: rows.isEmpty ? null : Flexible(flex: 0, child: AppStatusBadge(label: appDigits('${rows.length}'))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (failed && !loading) ...[
-          AppBanner(icon: Icons.cloud_off_rounded, text: paT('تعذّر تحميل القائمة كاملة.', 'The list could not be loaded in full.'), color: context.colors.warning),
+          AppBanner(icon: Icons.cloud_off_rounded, text: paT('ما قدرنا نحمّل القائمة كاملة.', 'The list could not be loaded in full.'), color: context.colors.warning),
           const SizedBox(height: AppSpace.sm),
         ],
         if (loading && rows.isEmpty)
           const AppListSkeleton(items: 3, padding: EdgeInsets.zero)
         else if (rows.isEmpty)
-          Text(paT('لم ترسل أي شكوى بعد.', 'You have not sent a complaint yet.'), style: AppType.meta(context))
+          Text(paT('ما أرسلت أي شكوى للحين.', 'You have not sent a complaint yet.'), style: AppType.meta(context))
         else
           for (final (i, r) in rows.indexed) ...[
             if (i > 0) Divider(height: AppSpace.lg, color: context.colors.kit.line),
@@ -72,8 +72,8 @@ class PaComplaintsView extends StatelessWidget {
       band: kids.length > 1 ? const PaSwitcherBand() : null,
       hero: PaHero(
         kicker: paT('الشكاوى والدعم', 'Complaints and support'),
-        title: paT('ماذا حدث؟ نحن نسمعك', 'What happened? We are listening'),
-        subtitle: paT('نردّ عليك عادةً خلال يوم عمل، وتتابع الشكوى من هنا.', 'We usually answer within a working day, and you follow it here.'),
+        title: paT('وش صار؟ حنا نسمعك', 'What happened? We are listening'),
+        subtitle: paT('نردّ عليك بالعادة خلال يوم عمل، وتتابع الشكوى من هنا.', 'We usually answer within a working day, and you follow it here.'),
       ),
       body: PaColumns(startFlex: 2, endFlex: 1, start: [
         ChangeNotifierProvider<ComplaintProvider>(
@@ -156,7 +156,7 @@ class PaComplaintForm extends StatefulWidget {
           ComplaintCategory.payment => paT('الدفع والاسترداد', 'Payment and refund'),
           ComplaintCategory.technical => paT('التطبيق', 'The app'),
           ComplaintCategory.student => paT('طالب', 'A student'),
-          ComplaintCategory.general => paT('غير ذلك', 'Something else'),
+          ComplaintCategory.general => paT('شي ثاني', 'Something else'),
         };
 
   @override
@@ -208,7 +208,7 @@ class _PaComplaintFormState extends State<PaComplaintForm> {
     );
     if (!mounted) return;
     if (sent == null) {
-      showAppNotice(paT('تعذّر الإرسال. حاول مرة أخرى.', 'It could not be sent. Try again.'), error: true);
+      showAppNotice(paT('ما قدرنا نرسلها. جرّب مرة ثانية.', 'It could not be sent. Try again.'), error: true);
       return;
     }
     showAppNotice(paT('وصلتنا شكواك.', 'We have your complaint.'));
@@ -230,14 +230,14 @@ class _PaComplaintFormState extends State<PaComplaintForm> {
     return AppCard(
       title: paT('شكوى جديدة', 'A new complaint'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(paT('ما نوعها؟', 'What kind?'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: context.colors.textDark)),
+        Text(paT('وش نوعها؟', 'What kind?'), style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: context.colors.textDark)),
         const SizedBox(height: AppSpace.xs),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
           for (final k in PaComplaintForm.kinds)
             AppChip(key: ValueKey('pa.cmp.kind.${k.name}'), label: PaComplaintForm.kindLabel(k.toJson()), selected: _kind == k, onTap: () => setState(() => _kind = k)),
         ]),
         if (widget.kids.isNotEmpty) ...[
-          label(paT('بخصوص مَن؟', 'About whom?')),
+          label(paT('بخصوص مين؟', 'About whom?')),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
             for (final k in widget.kids)
               AppChip(key: ValueKey('pa.cmp.kid.${k.id}'), label: k.firstName, selected: _kid == k.id, onTap: () => setState(() => _kid = k.id)),
@@ -250,7 +250,7 @@ class _PaComplaintFormState extends State<PaComplaintForm> {
           controller: _title,
           label: paT('العنوان', 'Title'),
           maxLength: 200,
-          errorText: _tried && !_titleOk ? paT('اكتب عنوانًا من 3 أحرف على الأقل', 'At least 3 letters') : null,
+          errorText: _tried && !_titleOk ? paT('اكتب عنوان من 3 أحرف على الأقل', 'At least 3 letters') : null,
           onChanged: (_) => _tried ? setState(() {}) : null,
         ),
         const SizedBox(height: AppSpace.md),
@@ -259,7 +259,7 @@ class _PaComplaintFormState extends State<PaComplaintForm> {
           controller: _body,
           label: paT('التفاصيل', 'Details'),
           maxLines: 4,
-          errorText: _tried && !_bodyOk ? paT('اشرح ما حدث في 10 أحرف على الأقل', 'At least 10 letters') : null,
+          errorText: _tried && !_bodyOk ? paT('اشرح وش صار في 10 أحرف على الأقل', 'At least 10 letters') : null,
           onChanged: (_) => _tried ? setState(() {}) : null,
         ),
         const SizedBox(height: AppSpace.md),
@@ -268,7 +268,7 @@ class _PaComplaintFormState extends State<PaComplaintForm> {
           child: Row(children: [
             Icon(Icons.attach_file_rounded, size: AppIconSize.md, color: context.colors.textMedium),
             const SizedBox(width: AppSpace.xs),
-            Expanded(child: Text(paT('أرفق صورة أو ملفًا (اختياري)', 'Attach a picture or a file (optional)'), style: AppType.meta(context))),
+            Expanded(child: Text(paT('أرفق صورة أو ملف (اختياري)', 'Attach a picture or a file (optional)'), style: AppType.meta(context))),
             const SizedBox(width: AppSpace.xs),
             AppButton.secondary(key: const ValueKey('pa.cmp.file'), label: paT('اختيار', 'Choose'), size: AppButtonSize.sm, onPressed: busy ? null : p.pickComplaintFile),
           ]),

@@ -55,7 +55,7 @@ void main() {
       expect(find.text('فردي'), findsNothing, reason: p.mode);
       expect(find.text('دورة الرياضيات'), findsWidgets);
       expect(find.text(packageHowLabel(p, forStudent: true)), findsOneWidget);
-      final agrees = find.text('المواعيد يتفق عليها المعلم مع الطلاب');
+      final agrees = find.text('المعلم يتفق مع الطلاب على المواعيد');
       expect(agrees, p.mode == 'recorded' ? findsNothing : findsOneWidget, reason: p.mode);
       if (p.mode == 'recorded') expect(find.text('المواعيد'), findsNothing);
     }

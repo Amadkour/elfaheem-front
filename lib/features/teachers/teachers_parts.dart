@@ -23,18 +23,18 @@ import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 // ── counts ───────────────────────────────────────────────────────────────────
 
 String sessionsText(int n) =>
-    countText(n, ar1: 'حصة واحدة', ar2: 'حصتان', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 class', en: '{n} classes');
+    countText(n, ar1: 'حصة وحدة', ar2: 'حصتين', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 class', en: '{n} classes');
 
 String minutesText(int n) =>
-    countText(n, ar1: 'دقيقة واحدة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
+    countText(n, ar1: 'دقيقة وحدة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
 
 String seatsLeftText(int n) => countText(n,
-    ar0: 'لا مقاعد متبقية',
+    ar0: 'ما باقي مقاعد',
     en0: 'No seats left',
-    ar1: 'مقعد واحد متبقٍ',
-    ar2: 'مقعدان متبقيان',
-    arFew: '{n} مقاعد متبقية',
-    arMany: '{n} مقعداً متبقياً',
+    ar1: 'باقي مقعد واحد',
+    ar2: 'باقي مقعدين',
+    arFew: 'باقي {n} مقاعد',
+    arMany: 'باقي {n} مقعد',
     en1: '1 seat left',
     en: '{n} seats left');
 
@@ -72,38 +72,38 @@ String? packagePlaceText({required bool inPerson, String? location, TeacherArea?
 }
 
 String studentsText(int n) =>
-    countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالباً', en1: '1 student', en: '{n} students');
+    countText(n, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students');
 
 String reviewsText(int n) => countText(n,
-    ar0: 'لا تقييمات بعد', en0: 'No reviews yet', ar1: 'تقييم واحد', ar2: 'تقييمان', arFew: '{n} تقييمات', arMany: '{n} تقييماً', en1: '1 review', en: '{n} reviews');
+    ar0: 'ما فيه تقييمات للحين', en0: 'No reviews yet', ar1: 'تقييم واحد', ar2: 'تقييمين', arFew: '{n} تقييمات', arMany: '{n} تقييم', en1: '1 review', en: '{n} reviews');
 
 String packagesText(int n) =>
-    countText(n, ar0: 'لا باقات', en0: 'No packages', ar1: 'باقة واحدة', ar2: 'باقتان', arFew: '{n} باقات', arMany: '{n} باقة', en1: '1 package', en: '{n} packages');
+    countText(n, ar0: 'ما فيه باقات', en0: 'No packages', ar1: 'باقة وحدة', ar2: 'باقتين', arFew: '{n} باقات', arMany: '{n} باقة', en1: '1 package', en: '{n} packages');
 
 String yearsText(int n) =>
-    countText(n, ar1: 'سنة واحدة', ar2: 'سنتان', arFew: '{n} سنوات', arMany: '{n} سنة', en1: '1 year', en: '{n} years');
+    countText(n, ar1: 'سنة وحدة', ar2: 'سنتين', arFew: '{n} سنوات', arMany: '{n} سنة', en1: '1 year', en: '{n} years');
 
 String teachersText(int n) =>
-    countText(n, ar1: 'معلم واحد', ar2: 'معلمان', arFew: '{n} معلمين', arMany: '{n} معلماً', en1: '1 teacher', en: '{n} teachers');
+    countText(n, ar1: 'معلم واحد', ar2: 'معلمين', arFew: '{n} معلمين', arMany: '{n} معلم', en1: '1 teacher', en: '{n} teachers');
 
 /// "3 of 10 seats": the noun follows the total.
 String seatsTakenText(int taken, int max) => countText(max,
-    ar1: '$taken من مقعد واحد', ar2: '$taken من مقعدين', arFew: '$taken من {n} مقاعد', arMany: '$taken من {n} مقعداً', en1: '$taken of 1 seat', en: '$taken of {n} seats');
+    ar1: '$taken من مقعد واحد', ar2: '$taken من مقعدين', arFew: '$taken من {n} مقاعد', arMany: '$taken من {n} مقعد', en1: '$taken of 1 seat', en: '$taken of {n} seats');
 
 String waitingText(int n) => countText(n,
-    ar1: 'طالب واحد في الانتظار', ar2: 'طالبان في الانتظار', arFew: '{n} طلاب في الانتظار', arMany: '{n} طالباً في الانتظار', en1: '1 waiting', en: '{n} waiting');
+    ar1: 'طالب واحد في الانتظار', ar2: 'طالبين في الانتظار', arFew: '{n} طلاب في الانتظار', arMany: '{n} طالب في الانتظار', en1: '1 waiting', en: '{n} waiting');
 
 String weeksText(int n) =>
-    countText(n, ar1: 'أسبوع واحد', ar2: 'أسبوعان', arFew: '{n} أسابيع', arMany: '{n} أسبوعاً', en1: '1 week', en: '{n} weeks');
+    countText(n, ar1: 'أسبوع واحد', ar2: 'أسبوعين', arFew: '{n} أسابيع', arMany: '{n} أسبوع', en1: '1 week', en: '{n} weeks');
 
 String outlinePartsText(int n) =>
-    countText(n, ar0: 'لا أجزاء', en0: 'No parts', ar1: 'جزء واحد', ar2: 'جزءان', arFew: '{n} أجزاء', arMany: '{n} جزءاً', en1: '1 part', en: '{n} parts');
+    countText(n, ar0: 'ما فيه أجزاء', en0: 'No parts', ar1: 'جزء واحد', ar2: 'جزأين', arFew: '{n} أجزاء', arMany: '{n} جزء', en1: '1 part', en: '{n} parts');
 
 String outlinePointsText(int n) =>
-    countText(n, ar0: 'لا نقاط', en0: 'No points', ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points');
+    countText(n, ar0: 'ما فيه نقاط', en0: 'No points', ar1: 'نقطة وحدة', ar2: 'نقطتين', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points');
 
 String paidSeatsText(int n) => countText(n,
-    ar0: 'لا مقاعد مدفوعة', en0: 'No paid seats', ar1: 'مقعد مدفوع', ar2: 'مقعدان مدفوعان', arFew: '{n} مقاعد مدفوعة', arMany: '{n} مقعداً مدفوعاً', en1: '1 paid seat', en: '{n} paid seats');
+    ar0: 'ما فيه مقاعد مدفوعة', en0: 'No paid seats', ar1: 'مقعد مدفوع', ar2: 'مقعدين مدفوعة', arFew: '{n} مقاعد مدفوعة', arMany: '{n} مقعد مدفوع', en1: '1 paid seat', en: '{n} paid seats');
 
 /// Languages a teacher can tick (codes are what the profile stores).
 const List<String> kTeacherLanguages = ['ar', 'en', 'fr', 'ur', 'tr', 'id'];
@@ -596,11 +596,11 @@ class PackageSummaryCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text(t('ملخص الباقة', 'Package summary'), style: AppType.overline(context).copyWith(color: c.textMedium)),
         const SizedBox(height: AppSpace.xs),
-        Text(d.title.trim().isEmpty ? t('بلا عنوان بعد', 'No title yet') : d.title.trim(),
+        Text(d.title.trim().isEmpty ? t('بدون عنوان للحين', 'No title yet') : d.title.trim(),
             maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.section(context).copyWith(color: c.textDark)),
         const SizedBox(height: AppSpace.sm),
         line(Icons.menu_book_rounded,
-            '${d.subject == null ? t('المادة لم تُختر', 'No subject yet') : teacherSubjectLabel(d.subject!)} · ${packageLevelLabel(d.level)}'),
+            '${d.subject == null ? t('ما اخترت المادة', 'No subject yet') : teacherSubjectLabel(d.subject!)} · ${packageLevelLabel(d.level)}'),
         line(Icons.place_rounded,
             [
               packageDeliveryLabel(d.delivery),
@@ -614,12 +614,12 @@ class PackageSummaryCard extends StatelessWidget {
             if (d.outline.isNotEmpty) outlinePartsText(d.outline.length),
           ].join(' · ')),
         line(Icons.schedule_rounded,
-            packageScheduleText(d.schedule, d.sessionsCount) ?? t('بلا جدول: تتفق على المواعيد مع طلابك', 'No schedule: you agree the times with your students')),
+            packageScheduleText(d.schedule, d.sessionsCount) ?? t('بدون جدول: تتفق على المواعيد مع طلابك', 'No schedule: you agree the times with your students')),
         if (packageFirstDay(d.schedule, d.startDate) case final first?) line(Icons.event_rounded, packageStartsText(first)),
         line(Icons.groups_rounded, [
           studentsText(d.maxStudents),
           packageOverbookLabel(d.overbook),
-          if (d.overbook == 'allow') d.overbookLimit == null ? t('بلا حد', 'no limit') : t('حتى ${d.overbookLimit} إضافية', 'up to ${d.overbookLimit} extra'),
+          if (d.overbook == 'allow') d.overbookLimit == null ? t('بدون حد', 'no limit') : t('حتى ${d.overbookLimit} إضافية', 'up to ${d.overbookLimit} extra'),
         ].join(' · ')),
         const SizedBox(height: AppSpace.xs),
         PackagePriceText(price: d.price, finalPrice: total, currency: d.currency, discountPercent: d.discountPercent),
@@ -713,8 +713,8 @@ class PackageReviewPanel extends StatelessWidget {
             icon: Icons.feedback_outlined,
             color: c.danger,
             text: reason.isEmpty
-                ? t('لم تُعتمد الباقة. عدّلها وأرسلها من جديد.', 'The package was not approved. Change it and send it again.')
-                : t('لم تُعتمد الباقة. سبب المراجعة:', 'The package was not approved. The reviewer wrote:'),
+                ? t('ما انعتمدت الباقة. عدّلها وأرسلها من جديد.', 'The package was not approved. Change it and send it again.')
+                : t('ما انعتمدت الباقة. سبب المراجعة:', 'The package was not approved. The reviewer wrote:'),
             reason: reason,
           ),
           if (onEditResubmit != null) ...[
@@ -723,7 +723,7 @@ class PackageReviewPanel extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: AppButton.primary(
                 key: const ValueKey('package.review.resubmit'),
-                label: t('عدّل وأعد الإرسال', 'Edit and resubmit'),
+                label: t('عدّل وأرسلها من جديد', 'Edit and resubmit'),
                 icon: Icons.edit_rounded,
                 size: AppButtonSize.sm,
                 onPressed: onEditResubmit,
@@ -738,9 +738,9 @@ class PackageReviewPanel extends StatelessWidget {
             icon: Icons.hourglass_top_rounded,
             color: c.warning,
             text: p.reviewSubmittedAt == null
-                ? t('الباقة قيد المراجعة. تُنشر للطلاب فور اعتمادها، ونرسل لك إشعاراً.',
+                ? t('الباقة تحت المراجعة. تنشر للطلاب أول ما تنعتمد، ونرسل لك إشعار.',
                     'The package is under review. It is published for students once approved, and we will let you know.')
-                : t('أُرسلت للمراجعة في ${AppTime.date(p.reviewSubmittedAt!)}. تُنشر للطلاب فور اعتمادها.',
+                : t('انرسلت للمراجعة في ${AppTime.date(p.reviewSubmittedAt!)}. تنشر للطلاب أول ما تنعتمد.',
                     'Sent for review on ${AppTime.date(p.reviewSubmittedAt!)}. It is published for students once approved.'),
           ),
         ];
@@ -751,7 +751,7 @@ class PackageReviewPanel extends StatelessWidget {
               key: const ValueKey('package.review.changes_waiting'),
               icon: Icons.pending_actions_rounded,
               color: c.warning,
-              text: t('تعديلاتك بانتظار موافقة الإدارة. يرى الطلاب النسخة المعتمدة حتى تُقبل.',
+              text: t('تعديلاتك تنتظر موافقة الإدارة. الطلاب يشوفون النسخة المعتمدة لين تنقبل.',
                   'Your changes are waiting for approval. Students see the approved version until they are accepted.'),
             )
           else if (reason.isNotEmpty)
@@ -759,7 +759,7 @@ class PackageReviewPanel extends StatelessWidget {
               key: const ValueKey('package.review.changes_rejected'),
               icon: Icons.feedback_outlined,
               color: c.danger,
-              text: t('لم تُقبل تعديلاتك الأخيرة، وبقيت النسخة المعتمدة. سبب المراجعة:',
+              text: t('ما انقبلت تعديلاتك الأخيرة، والنسخة المعتمدة باقية. سبب المراجعة:',
                   'Your last changes were not accepted; the approved version stays. The reviewer wrote:'),
               reason: reason,
             )
@@ -768,7 +768,7 @@ class PackageReviewPanel extends StatelessWidget {
               key: const ValueKey('package.review.live'),
               icon: Icons.verified_outlined,
               color: c.success,
-              text: t('الباقة معتمدة. أي تعديل تحفظه ينتظر موافقة الإدارة، وتبقى النسخة الحالية ظاهرة للطلاب.',
+              text: t('الباقة معتمدة. أي تعديل تحفظه ينتظر موافقة الإدارة، والنسخة الحالية تبقى ظاهرة للطلاب.',
                   'The package is approved. Any change you save waits for approval, and students keep seeing the current version.'),
             ),
         ];

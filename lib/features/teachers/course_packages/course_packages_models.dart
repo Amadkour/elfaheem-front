@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule;
 import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
@@ -236,7 +237,11 @@ class PackageSeatRule {
     String t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
     if (seats == null || seats < 1) return t('عدد المقاعد 1 على الأقل', 'Seats: at least 1');
     if (seats > 500) return t('عدد المقاعد 500 على الأكثر', 'Seats: 500 at most');
-    if (seats < booked) return t('المحجوز $booked مقعد، ما تنزل عنه', '$booked are booked, do not go below that');
+    if (seats < booked) {
+      return countText(booked,
+          ar1: 'فيه مقعد واحد محجوز، ما تنزل عنه', ar2: 'فيه مقعدين محجوزة، ما تنزل عنها', arFew: 'فيه {n} مقاعد محجوزة، ما تنزل عنها', arMany: 'فيه {n} مقعد محجوز، ما تنزل عنها',
+          en1: '1 is booked, do not go below that', en: '{n} are booked, do not go below that');
+    }
     return null;
   }
 }

@@ -190,9 +190,9 @@ class _PaCalendarPageState extends State<PaCalendarPage> {
       title: _loading
           ? paT('مواعيدك وحصص أبنائك', "Your appointments and your children's classes")
           : appDigits(countText(week,
-              ar0: 'لا مواعيد لك هذا الأسبوع', ar1: 'لديك موعد واحد هذا الأسبوع', ar2: 'لديك موعدان هذا الأسبوع', arFew: 'لديك {n} مواعيد هذا الأسبوع', arMany: 'لديك {n} موعدًا هذا الأسبوع',
+              ar0: 'ما عندك مواعيد هالأسبوع', ar1: 'عندك موعد واحد هالأسبوع', ar2: 'عندك موعدين هالأسبوع', arFew: 'عندك {n} مواعيد هالأسبوع', arMany: 'عندك {n} موعد هالأسبوع',
               en0: 'Nothing on your calendar this week', en1: 'One appointment this week', en: '{n} appointments this week')),
-      subtitle: paT('مواعيدك، ومعها حصص أبنائك بألوانهم إن أردت عرضها.', "Your appointments, with your children's classes in their colours if you want them."),
+      subtitle: paT('مواعيدك، ومعها حصص أبنائك بألوانهم إذا تبي تعرضها.', "Your appointments, with your children's classes in their colours if you want them."),
       action: AppConfig.disableList.contains(kQuickMeetingFeatureKey)
           ? null
           : PaGlassButton(key: const ValueKey('pa.cal.quick'), icon: Icons.videocam_outlined, label: paT('اجتماع سريع', 'Meet now'), onPressed: _quick),
@@ -279,7 +279,7 @@ class _PaCalendarPageState extends State<PaCalendarPage> {
     final day = AppCard(
       title: _day == _today ? paT('اليوم، $dayName', 'Today, $dayName') : dayName,
       child: dayRows.isEmpty
-          ? Text(paT('لا مواعيد ولا حصص في هذا اليوم.', 'Nothing on this day.'), style: AppType.meta(context))
+          ? Text(paT('ما فيه مواعيد ولا حصص في هاليوم.', 'Nothing on this day.'), style: AppType.meta(context))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (i, r) in dayRows.indexed) ...[
                 if (i > 0) Divider(height: AppSpace.md, color: context.colors.kit.line),
@@ -288,9 +288,9 @@ class _PaCalendarPageState extends State<PaCalendarPage> {
             ]),
     );
     final upcoming = AppCard(
-      title: paT('مواعيدي القادمة', 'My next appointments'),
+      title: paT('مواعيدي الجاية', 'My next appointments'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (next.isEmpty) Text(paT('لا مواعيد قادمة هذا الشهر.', 'Nothing ahead this month.'), style: AppType.meta(context)),
+        if (next.isEmpty) Text(paT('ما فيه مواعيد جاية هالشهر.', 'Nothing ahead this month.'), style: AppType.meta(context)),
         for (final (i, e) in next.indexed) ...[
           if (i > 0) const SizedBox(height: AppSpace.md),
           _NextRow(event: e, soon: e.start.difference(_nowUtc) < const Duration(days: 3), onTap: () => _open(e)),

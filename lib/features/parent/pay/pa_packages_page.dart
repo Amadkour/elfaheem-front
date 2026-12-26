@@ -29,6 +29,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
@@ -121,6 +122,11 @@ mixin _OwnChildren<T extends StatefulWidget> on State<T> {
     super.dispose();
   }
 }
+
+/// "Pick 3 weekly times", the noun after its count.
+String _pickTimesText(int n) => countText(n,
+    ar1: 'اختر موعد واحد بالأسبوع', ar2: 'اختر موعدين بالأسبوع', arFew: 'اختر {n} مواعيد بالأسبوع', arMany: 'اختر {n} موعد بالأسبوع',
+    en1: 'Pick 1 weekly time', en: 'Pick {n} weekly times');
 
 /// One child's «حجوزات المعلمين».
 class PaPackagesPage extends StatefulWidget {
@@ -367,7 +373,9 @@ class PaPackagesView extends StatelessWidget {
               ? 'pkp_hero_empty'.tr
               : toPay > 0
                   ? paFmt('pkp_hero_to_pay', {'n': appNumber(toPay)})
-                  : paFmt('pkp_hero_count', {'n': appNumber(d.items.length)}),
+                  : countText(d.items.length,
+                      ar1: 'حجز واحد مع المعلمين', ar2: 'حجزين مع المعلمين', arFew: '{n} حجوزات مع المعلمين', arMany: '{n} حجز مع المعلمين',
+                      en1: '1 booking with teachers', en: '{n} bookings with teachers'),
       subtitle: first.isEmpty ? 'pkp_hero_sub'.tr : paFmt('pkp_hero_sub_name', {'name': first}),
       leading: childId == 0 ? null : PaKidAvatar(id: childId, name: childName, size: AppHero.leadingSize(paWide(context))),
       stats: d == null || d.unlinked || d.items.isEmpty
@@ -584,7 +592,7 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
   Future<void> _next() async {
     final step = _steps[_at];
     if (step == _Step.times && !_timesOk) {
-      showAppNotice(paFmt('pkp_pick_n', {'n': appNumber(_weekly)}), error: true);
+      showAppNotice(_pickTimesText(_weekly), error: true);
       return;
     }
     if (step == _Step.details && !_detailsOk) {
@@ -738,7 +746,7 @@ class PaSlotPicker extends StatelessWidget {
                         } else if (next.length < weekly) {
                           next.add(PaTime(s.day, s.start));
                         } else {
-                          showAppNotice(paFmt('pkp_pick_n', {'n': appNumber(weekly)}));
+                          showAppNotice(_pickTimesText(weekly));
                           return;
                         }
                         onChanged(next);

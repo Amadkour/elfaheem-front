@@ -137,7 +137,7 @@ class _ParentMorePageState extends State<ParentMorePage> {
         title: 'pa_link_child'.tr,
         subtitle: pending > 0
             ? countText(pending,
-                ar1: 'طلب واحد قيد المراجعة', ar2: 'طلبان قيد المراجعة', arFew: '{n} طلبات قيد المراجعة', arMany: '{n} طلبًا قيد المراجعة', en1: '1 request in review', en: '{n} requests in review')
+                ar1: 'طلب واحد تحت المراجعة', ar2: 'طلبين تحت المراجعة', arFew: '{n} طلبات تحت المراجعة', arMany: '{n} طلب تحت المراجعة', en1: '1 request in review', en: '{n} requests in review')
             : 'pa_link_sub'.tr,
         count: pending,
         onTap: widget.onOpenLink,
@@ -197,7 +197,7 @@ class _ParentMorePageState extends State<ParentMorePage> {
         title: 'pa_link_child'.tr,
         meta: pending > 0
             ? countText(pending,
-                ar1: 'طلب واحد قيد المراجعة', ar2: 'طلبان قيد المراجعة', arFew: '{n} طلبات قيد المراجعة', arMany: '{n} طلبًا قيد المراجعة', en1: '1 request in review', en: '{n} requests in review')
+                ar1: 'طلب واحد تحت المراجعة', ar2: 'طلبين تحت المراجعة', arFew: '{n} طلبات تحت المراجعة', arMany: '{n} طلب تحت المراجعة', en1: '1 request in review', en: '{n} requests in review')
             : 'pa_link_sub'.tr,
         badge: pending,
         filled: true,

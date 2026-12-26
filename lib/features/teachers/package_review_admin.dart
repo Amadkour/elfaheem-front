@@ -48,7 +48,7 @@ const int kPackageRejectMin = 3, kPackageRejectMax = 500;
 
 String? packageRejectReasonError(String reason) {
   final r = reason.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
-  if (r.length < kPackageRejectMin) return t('اكتب السبب (3 أحرف على الأقل) ليعرف المعلم ما يعدّله', 'Write the reason (3 characters at least) so the teacher knows what to change');
+  if (r.length < kPackageRejectMin) return t('اكتب السبب (3 أحرف على الأقل) عشان يعرف المعلم وش يعدّل', 'Write the reason (3 characters at least) so the teacher knows what to change');
   if (r.length > kPackageRejectMax) return t('السبب أطول من 500 حرف', 'The reason is longer than 500 characters');
   return null;
 }
@@ -56,7 +56,7 @@ String? packageRejectReasonError(String reason) {
 String packageReviewStatusLabel(String s) => switch (s) {
       'approved' => t('معتمدة', 'Approved'),
       'rejected' => t('مرفوضة', 'Rejected'),
-      _ => t('بانتظار المراجعة', 'Waiting'),
+      _ => t('تنتظر المراجعة', 'Waiting'),
     };
 
 // ── model ────────────────────────────────────────────────────────────────────
@@ -185,12 +185,12 @@ String packageFieldLabel(String f) => switch (f) {
       'cover_url' => t('الغلاف', 'Cover'),
       'area_id' => t('المنطقة', 'Area'),
       'arrange_with_student' => t('الموعد بالاتفاق مع الطالب', 'Time agreed with the student'),
-      'show_phone' => t('إظهار رقم الهاتف', 'Show the phone number'),
+      'show_phone' => t('إظهار رقم الجوال', 'Show the phone number'),
       _ => f,
     };
 
 String weeksText(int n) =>
-    plural.countText(n, ar1: 'أسبوع واحد', ar2: 'أسبوعان', arFew: '{n} أسابيع', arMany: '{n} أسبوعاً', en1: '1 week', en: '{n} weeks');
+    plural.countText(n, ar1: 'أسبوع واحد', ar2: 'أسبوعين', arFew: '{n} أسابيع', arMany: '{n} أسبوع', en1: '1 week', en: '{n} weeks');
 
 /// One field's value in the reader's words ("—" when empty); a price is printed in [currency].
 String packageFieldValue(String f, Object? v, {int sessions = 0, String currency = ''}) {
@@ -337,10 +337,10 @@ class _PackageReviewQueuePageState extends State<PackageReviewQueuePage> {
     } else if (_items.isEmpty) {
       list = AppEmpty(
         icon: Icons.inventory_2_outlined,
-        title: _tab == 0 ? t('لا باقات تنتظر المراجعة', 'No package waits for review') : t('لا باقات هنا', 'No packages here'),
+        title: _tab == 0 ? t('ما فيه باقات تنتظر المراجعة', 'No package waits for review') : t('ما فيه باقات هنا', 'No packages here'),
         message: _tab == 0
-            ? t('تظهر هنا كل باقة جديدة يرسلها معلم، وكل تعديل على باقة معتمدة.', 'Every new package a teacher sends, and every edit of an approved one, shows here.')
-            : t('جرّب حالة أخرى.', 'Try another status.'),
+            ? t('تطلع هنا كل باقة جديدة يرسلها معلم، وكل تعديل على باقة معتمدة.', 'Every new package a teacher sends, and every edit of an approved one, shows here.')
+            : t('جرّب حالة ثانية.', 'Try another status.'),
       );
     } else {
       list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -363,22 +363,22 @@ class _PackageReviewQueuePageState extends State<PackageReviewQueuePage> {
       title: t('مراجعة الباقات', 'Package review'),
       kicker: t('مراجعة الباقات', 'Package review'),
       headline: pending == null
-          ? t('باقات المعلمين قبل ما يراها الطلاب', 'Teacher packages before students see them')
+          ? t('باقات المعلمين قبل ما يشوفها الطلاب', 'Teacher packages before students see them')
           : plural.countText(pending,
-              ar0: 'لا توجد باقات تنتظر المراجعة',
-              ar1: 'باقة واحدة تنتظر المراجعة',
-              ar2: 'باقتان تنتظران المراجعة',
+              ar0: 'ما فيه باقات تنتظر المراجعة',
+              ar1: 'باقة وحدة تنتظر المراجعة',
+              ar2: 'باقتين تنتظر المراجعة',
               arFew: '{n} باقات تنتظر المراجعة',
               arMany: '{n} باقة تنتظر المراجعة',
               en0: 'No package waits for review',
               en1: 'One package waits for review',
               en: '{n} packages wait for review'),
-      line: t('الباقة الجديدة تُنشر عند اعتمادها، وتعديل الباقة المعتمدة ينتظر هنا وتبقى النسخة المعتمدة ظاهرة.',
+      line: t('الباقة الجديدة تنشر إذا انعتمدت، وتعديل الباقة المعتمدة ينتظر هنا والنسخة المعتمدة تبقى ظاهرة.',
           'A new package is published when approved; an approved package\'s edit waits here while the approved copy stays live.'),
       width: AppWidth.content,
       onRefresh: _load,
       helpPageId: 'admin.teacher_documents',
-      stats: [if (pending != null) AppHeroStat(value: '$pending', label: t('بانتظار المراجعة', 'Waiting for review'))],
+      stats: [if (pending != null) AppHeroStat(value: '$pending', label: t('تنتظر المراجعة', 'Waiting for review'))],
       body: ListView(padding: SupPage.bodyPadding(context), children: [
         AppTabs(
           key: const ValueKey('package.review.tabs'),
@@ -395,7 +395,7 @@ class _PackageReviewQueuePageState extends State<PackageReviewQueuePage> {
             key: const ValueKey('package.review.off'),
             icon: Icons.info_outline_rounded,
             color: context.colors.warning,
-            text: t('مراجعة الباقات متوقفة الآن: تُنشر الباقات دون مراجعة.', 'Package review is switched off: packages are published without a review.'),
+            text: t('مراجعة الباقات موقّفة الحين: الباقات تنشر بدون مراجعة.', 'Package review is switched off: packages are published without a review.'),
           ),
           const SizedBox(height: AppSpace.sm),
         ],
@@ -491,11 +491,11 @@ class _PackageReviewDetailPageState extends State<_PackageReviewDetailPage> {
     final it = _item;
     final ok = await appConfirm(context,
         message: it.isChanges
-            ? t('اعتماد التعديلات؟ تظهر للطلاب فوراً ويصل المعلمَ إشعار.', 'Approve the changes? Students see them at once and the teacher is notified.')
-            : t('اعتماد «${it.package.title}»؟ تُنشر للطلاب ويصل المعلمَ إشعار.', 'Approve "${it.package.title}"? It is published to students and the teacher is notified.'),
+            ? t('تعتمد التعديلات؟ تظهر للطلاب على طول ويوصل المعلم إشعار.', 'Approve the changes? Students see them at once and the teacher is notified.')
+            : t('تعتمد «${it.package.title}»؟ تنشر للطلاب ويوصل المعلم إشعار.', 'Approve "${it.package.title}"? It is published to students and the teacher is notified.'),
         confirmLabel: t('اعتمد', 'Approve'));
     if (!ok || !mounted) return;
-    await _decide(() => widget.api.approve(it.package.id, submittedAt: it.submittedAtRaw), t('اعتُمدت', 'Approved'));
+    await _decide(() => widget.api.approve(it.package.id, submittedAt: it.submittedAtRaw), t('انعتمدت', 'Approved'));
   }
 
   Future<void> _reject() async {
@@ -510,7 +510,7 @@ class _PackageReviewDetailPageState extends State<_PackageReviewDetailPage> {
     );
     if (reason == null || !mounted) return;
     final it = _item;
-    await _decide(() => widget.api.reject(it.package.id, reason, submittedAt: it.submittedAtRaw), t('أُعيدت للمعلم مع السبب', 'Sent back to the teacher with the reason'));
+    await _decide(() => widget.api.reject(it.package.id, reason, submittedAt: it.submittedAtRaw), t('رجعت للمعلم مع السبب', 'Sent back to the teacher with the reason'));
   }
 
   Future<void> _decide(Future<Object?> Function() fn, String done) async {
@@ -610,7 +610,7 @@ class PackageReviewDetail extends StatelessWidget {
       if (it.isChanges && it.pending.isNotEmpty)
         AppSection(
           title: t('الحالي والمقترح', 'Live and proposed'),
-          subtitle: t('تبقى النسخة الحالية ظاهرة للطلاب حتى تعتمد التعديل.', 'The live copy stays on show until you approve the edit.'),
+          subtitle: t('النسخة الحالية تبقى ظاهرة للطلاب لين تعتمد التعديل.', 'The live copy stays on show until you approve the edit.'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final f in it.pending.keys) ...[
               PackageChangeRow(
@@ -798,8 +798,8 @@ class _PackageRejectFormState extends State<PackageRejectForm> {
         AppField(
           key: const ValueKey('package.reject.reason'),
           controller: _reason,
-          label: t('السبب (يراه المعلم)', 'The reason (the teacher sees it)'),
-          hint: t('مثال: وصف الباقة لا يذكر المستوى المطلوب', 'e.g. The description does not say which level it is for'),
+          label: t('السبب (يشوفه المعلم)', 'The reason (the teacher sees it)'),
+          hint: t('مثال: وصف الباقة ما يذكر المستوى المطلوب', 'e.g. The description does not say which level it is for'),
           maxLines: 4,
           maxLength: kPackageRejectMax,
           required: true,

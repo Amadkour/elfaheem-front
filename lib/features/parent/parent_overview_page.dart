@@ -333,7 +333,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
         Text(
           pending > 0
               ? countText(pending,
-                  ar1: 'لديك طلب ربط واحد قيد المراجعة.', ar2: 'لديك طلبا ربط قيد المراجعة.', arFew: 'لديك {n} طلبات ربط قيد المراجعة.', arMany: 'لديك {n} طلب ربط قيد المراجعة.',
+                  ar1: 'عندك طلب ربط واحد تحت المراجعة.', ar2: 'عندك طلبين ربط تحت المراجعة.', arFew: 'عندك {n} طلبات ربط تحت المراجعة.', arMany: 'عندك {n} طلب ربط تحت المراجعة.',
                   en1: 'One link request is waiting for review.', en: '{n} link requests are waiting for review.')
               : 'pa_empty_card_sub'.tr,
           textAlign: TextAlign.center,
@@ -438,7 +438,7 @@ class _ParentOverviewBodyState extends State<ParentOverviewBody> {
     ];
     final today = d.sessionsToday;
     final classes = countText(today,
-        ar0: 'لا حصص اليوم', ar1: 'حصة واحدة اليوم', ar2: 'حصتان اليوم', arFew: '{n} حصص اليوم', arMany: '{n} حصة اليوم',
+        ar0: 'ما فيه حصص اليوم', ar1: 'حصة وحدة اليوم', ar2: 'حصتين اليوم', arFew: '{n} حصص اليوم', arMany: '{n} حصة اليوم',
         en0: 'no classes today', en1: '1 class today', en: '{n} classes today');
     final title = paFmt(live.isEmpty ? 'pa_all_title' : 'pa_all_title_live', {'classes': appDigits(classes)});
     final atts = [for (final c in d.children) ?c.attendancePct30d];
@@ -688,10 +688,10 @@ class ParentChildOverviewCard extends StatelessWidget {
     final exam = ch.nextExam;
     final hot = ch.openAlerts > 0;
     final courses = countText(ch.courses,
-        ar0: 'لا دورات', ar1: 'دورة واحدة', ar2: 'دورتان', arFew: '{n} دورات', arMany: '{n} دورة',
+        ar0: 'ما فيه دورات', ar1: 'دورة وحدة', ar2: 'دورتين', arFew: '{n} دورات', arMany: '{n} دورة',
         en0: 'no courses', en1: '1 course', en: '{n} courses');
     final classes = countText(ch.todaySessions.length,
-        ar0: 'لا حصص اليوم', ar1: 'حصة واحدة اليوم', ar2: 'حصتان اليوم', arFew: '{n} حصص اليوم', arMany: '{n} حصة اليوم',
+        ar0: 'ما فيه حصص اليوم', ar1: 'حصة وحدة اليوم', ar2: 'حصتين اليوم', arFew: '{n} حصص اليوم', arMany: '{n} حصة اليوم',
         en0: 'no classes today', en1: '1 class today', en: '{n} classes today');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Semantics(
@@ -725,7 +725,8 @@ class ParentChildOverviewCard extends StatelessWidget {
                 child: Center(
                   widthFactor: 1,
                   child: AppStatusBadge(
-                    label: hot ? paFmt('pa_open_alerts_n', {'n': appDigits('${ch.openAlerts}')}) : 'pl_ov_alerts_none'.tr,
+                    label: hot ? countText(ch.openAlerts,
+                        ar1: 'تنبيه واحد مفتوح', ar2: 'تنبيهين مفتوحة', arFew: '{n} تنبيهات مفتوحة', arMany: '{n} تنبيه مفتوح', en1: '1 open alert', en: '{n} open alerts') : 'pl_ov_alerts_none'.tr,
                     tone: hot ? AppTone.danger : AppTone.success,
                   ),
                 ),

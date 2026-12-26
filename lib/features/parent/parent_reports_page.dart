@@ -297,7 +297,7 @@ class _ChildHero extends StatelessWidget {
 
   static String _minutes(int n) => n >= 60
       ? paShortTime(n)
-      : countText(n, ar1: 'دقيقة واحدة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
+      : countText(n, ar1: 'دقيقة وحدة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
 
   @override
   Widget build(BuildContext context) {
@@ -311,8 +311,8 @@ class _ChildHero extends StatelessWidget {
       if (prev.containsKey('score') && (_n(prev, 'score') != _n(score, 'value')))
         (
           _n(score, 'value') >= _n(prev, 'score'),
-          (_n(score, 'value') >= _n(prev, 'score') ? paT('ارتفع التقييم ', 'Score up ') : paT('انخفض التقييم ', 'Score down ')) +
-              countText((_n(score, 'value') - _n(prev, 'score')).abs().round(), ar1: 'نقطة واحدة', ar2: 'نقطتين', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points'),
+          (_n(score, 'value') >= _n(prev, 'score') ? paT('زاد التقييم ', 'Score up ') : paT('نزل التقييم ', 'Score down ')) +
+              countText((_n(score, 'value') - _n(prev, 'score')).abs().round(), ar1: 'نقطة وحدة', ar2: 'نقطتين', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points'),
         ),
       if (_n(prev, 'study_minutes') > 0 && _n(s, 'study_minutes') != _n(prev, 'study_minutes'))
         (_n(s, 'study_minutes') > _n(prev, 'study_minutes'),
@@ -492,11 +492,11 @@ class PaScoreSheet extends StatelessWidget {
         // the server's bands (parent_report_service.py)
         PaGrid(columns: MediaQuery.textScalerOf(ctx).scale(1) > 1.2 ? 1 : 2, gap: AppSpace.xs, children: [
           for (final b in [
-            ('excellent', paT('80 فأكثر', '80 and up'), kit.ok.color),
+            ('excellent', paT('80 وأكثر', '80 and up'), kit.ok.color),
             ('good', paT('60 إلى 79', '60 to 79'), kit.primaryTone.color),
             ('fair', paT('40 إلى 59', '40 to 59'), kit.warn.color),
             ('attention', paT('أقل من 40', 'Under 40'), kit.live.color),
-            ('inactive', paT('لا بيانات', 'No data'), kit.fieldEdge),
+            ('inactive', paT('ما فيه بيانات', 'No data'), kit.fieldEdge),
           ])
             Row(children: [
               SizedBox.square(dimension: AppSpace.xs, child: DecoratedBox(decoration: BoxDecoration(color: b.$3, shape: BoxShape.circle))),

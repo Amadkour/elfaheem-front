@@ -108,9 +108,9 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
   Future<void> _markRefunded(PackageRefundDue r) async {
     final amount = packagePriceLabel(r.amount, r.currency);
     final ok = await appConfirm(context,
-        message: t('هل رددت $amount إلى ${r.studentName} عند مزوّد الدفع؟ تُزال الدفعة من القائمة ويُسجَّل ذلك.',
+        message: t('رجّعت $amount لـ ${r.studentName} عند مزوّد الدفع؟ بنشيل الدفعة من القائمة ونسجّل إنها رجعت.',
             'Did you refund $amount to ${r.studentName} at the payment provider? The payment leaves the list and this is logged.'),
-        confirmLabel: t('تمّ الردّ', 'Mark refunded'));
+        confirmLabel: t('رجع المبلغ', 'Mark refunded'));
     if (!ok || !mounted) return;
     setState(() => _refunding = r.paymentId);
     try {
@@ -120,7 +120,7 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
         _refunds?.removeWhere((x) => x.paymentId == r.paymentId);
         _refunding = null;
       });
-      showAppNotice(t('سُجّل الردّ', 'The refund is recorded'));
+      showAppNotice(t('سجّلنا إن المبلغ رجع', 'The refund is recorded'));
     } catch (e) {
       if (!mounted) return;
       final gone = teachersErrorCode(e) == 'not_due'; // another admin did it already
@@ -193,7 +193,7 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
         key: const ValueKey('teacher.review.tabs'),
         items: [
           for (final s in kTeacherReviewStatuses) AppTabItem(teacherStatusLabel(s)),
-          AppTabItem(t('مبالغ للردّ', 'Refunds due')),
+          AppTabItem(t('مبالغ لازم ترجع', 'Refunds due')),
         ],
         index: _tab,
         onChanged: (i) {
@@ -313,7 +313,7 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
         if (pending != null) AppHeroStat(value: '$pending', label: t('بانتظار المراجعة', 'Waiting for review')),
         if (pending != null && _waitDays() != null)
           AppHeroStat(value: plural.daysText(_waitDays()!), label: 'a2g_avg_wait'.tr),
-        if (_refunds != null) AppHeroStat(value: '${_refunds!.length}', label: t('مبالغ للردّ', 'Refunds due')),
+        if (_refunds != null) AppHeroStat(value: '${_refunds!.length}', label: t('مبالغ لازم ترجع', 'Refunds due')),
       ],
       body: ListView(padding: SupPage.bodyPadding(context), children: [filters, list]),
     );
@@ -405,8 +405,8 @@ class PackageRefundsList extends StatelessWidget {
     if (l.isEmpty) {
       return AppEmpty(
         icon: Icons.verified_outlined,
-        title: t('لا مبالغ بانتظار الردّ', 'No refunds are waiting'),
-        message: t('تظهر هنا كل دفعة باقة وصلت ولا مقعد لها.', 'A package payment that arrives with no seat to give shows here.'),
+        title: t('ما فيه مبالغ تنتظر ترجع', 'No refunds are waiting'),
+        message: t('تطلع هنا كل دفعة باقة وصلت وما لها مقعد.', 'A package payment that arrives with no seat to give shows here.'),
       );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -454,7 +454,7 @@ class PackageRefundCard extends StatelessWidget {
         Text(packageRefundReasonText(r.reason), style: AppType.body(context).copyWith(color: c.textDark)),
         if (r.paidAt != null) ...[
           const SizedBox(height: AppSpace.xxs),
-          Text('${t('دُفعت', 'Paid')} ${AppTime.dateTime(r.paidAt!)}',
+          Text('${t('اندفعت', 'Paid')} ${AppTime.dateTime(r.paidAt!)}',
               maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
         ],
         const SizedBox(height: AppSpace.sm),
@@ -462,7 +462,7 @@ class PackageRefundCard extends StatelessWidget {
           alignment: AlignmentDirectional.centerEnd,
           child: AppButton.tonal(
             key: ValueKey('package.refund.done.${r.paymentId}'),
-            label: t('تمّ الردّ', 'Mark refunded'),
+            label: t('رجع المبلغ', 'Mark refunded'),
             icon: DirIcons.undo,
             size: AppButtonSize.sm,
             busy: busy,

@@ -264,7 +264,7 @@ class PaPackageCard extends StatelessWidget {
           if (p.shape.sessionsCount > 0)
             Flexible(
               child: Text(
-                countText(p.shape.sessionsCount, ar1: 'حصة واحدة', ar2: 'حصتان', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 session', en: '{n} sessions'),
+                countText(p.shape.sessionsCount, ar1: 'حصة وحدة', ar2: 'حصتين', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 session', en: '{n} sessions'),
                 textAlign: TextAlign.end,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -336,7 +336,9 @@ class PaOfferCard extends StatelessWidget {
         const SizedBox(height: AppSpace.xs),
         PaShapeChips(shape: p.shape),
         if (p.shape.timeMode == 'slots' && p.slots.isNotEmpty)
-          _Line(icon: Icons.schedule_rounded, text: paFmt('pkp_slots_free', {'n': appNumber(p.freeSlots)})),
+          _Line(icon: Icons.schedule_rounded, text: countText(p.freeSlots,
+                  ar0: 'ما فيه مواعيد متاحة بالأسبوع', ar1: 'موعد واحد متاح بالأسبوع', ar2: 'موعدين متاحة بالأسبوع', arFew: '{n} مواعيد متاحة بالأسبوع', arMany: '{n} موعد متاح بالأسبوع',
+                  en0: 'No free times this week', en1: '1 free time this week', en: '{n} free times this week')),
         // the times the teacher set (a group, an individual fixed): said on the card, nothing to pick (D-3101)
         if (paImposedTimesLine(p) case final line? when p.myTimes.isEmpty || p.myStatus == null || paCanAskAgain(p.myStatus!))
           _Line(key: ValueKey('pkp.offer.${p.id}.imposed'), icon: Icons.event_available_rounded, text: line),
@@ -356,7 +358,7 @@ class PaOfferCard extends StatelessWidget {
           if (seats != null && !p.full)
             Flexible(
               child: Text(
-                countText(seats, ar1: 'مقعد واحد متبقٍ', ar2: 'مقعدان متبقيان', arFew: '{n} مقاعد متبقية', arMany: '{n} مقعدًا متبقيًا', en1: '1 seat left', en: '{n} seats left'),
+                countText(seats, ar1: 'باقي مقعد واحد', ar2: 'باقي مقعدين', arFew: 'باقي {n} مقاعد', arMany: 'باقي {n} مقعد', en1: '1 seat left', en: '{n} seats left'),
                 textAlign: TextAlign.end,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

@@ -45,16 +45,16 @@ String _fmt(String key, Map<String, Object?> params) {
 }
 
 String _sessions(int n) =>
-    countText(n, ar1: 'حصة واحدة', ar2: 'حصتين', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 class', en: '{n} classes');
+    countText(n, ar1: 'حصة وحدة', ar2: 'حصتين', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 class', en: '{n} classes');
 
 String _homework(int n) =>
-    countText(n, ar1: 'واجب واحد', ar2: 'واجبين', arFew: '{n} واجبات', arMany: '{n} واجبًا', en1: '1 homework', en: '{n} homework');
+    countText(n, ar1: 'واجب واحد', ar2: 'واجبين', arFew: '{n} واجبات', arMany: '{n} واجب', en1: '1 homework', en: '{n} homework');
 
 String _exams(int n) =>
-    countText(n, ar1: 'اختبار واحد', ar2: 'اختبارين', arFew: '{n} اختبارات', arMany: '{n} اختبارًا', en1: '1 exam', en: '{n} exams');
+    countText(n, ar1: 'اختبار واحد', ar2: 'اختبارين', arFew: '{n} اختبارات', arMany: '{n} اختبار', en1: '1 exam', en: '{n} exams');
 
 String _dates(int n) =>
-    countText(n, ar1: 'موعد واحد', ar2: 'موعدين', arFew: '{n} مواعيد', arMany: '{n} موعدًا', en1: '1 date', en: '{n} dates');
+    countText(n, ar1: 'موعد واحد', ar2: 'موعدين', arFew: '{n} مواعيد', arMany: '{n} موعد', en1: '1 date', en: '{n} dates');
 
 int _n(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 

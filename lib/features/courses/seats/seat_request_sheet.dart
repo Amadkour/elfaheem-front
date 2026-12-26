@@ -360,7 +360,7 @@ class SeatModeOption extends StatelessWidget {
   static String _few(int? n) => n == null
       ? 'r2_seat_few'.tr
       : countText(n,
-          ar1: 'بقي مقعد واحد', ar2: 'بقي مقعدان', arFew: 'بقي {n} مقاعد', arMany: 'بقي {n} مقعدًا', en1: '1 seat left', en: '{n} seats left');
+          ar1: 'باقي مقعد واحد', ar2: 'باقي مقعدين', arFew: 'باقي {n} مقاعد', arMany: 'باقي {n} مقعد', en1: '1 seat left', en: '{n} seats left');
 
   @override
   Widget build(BuildContext context) {

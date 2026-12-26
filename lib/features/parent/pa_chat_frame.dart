@@ -48,15 +48,15 @@ class PaInboxFrame extends StatelessWidget {
       ? _PaFrame(
           kicker: paT('الإشعارات', 'Notifications'),
           title: appDigits(countText(unread,
-              ar0: 'لا إشعارات جديدة', ar1: 'إشعار جديد واحد', ar2: 'إشعاران جديدان', arFew: '{n} إشعارات جديدة', arMany: '{n} إشعارًا جديدًا',
+              ar0: 'ما فيه إشعارات جديدة', ar1: 'إشعار جديد واحد', ar2: 'إشعارين جديدة', arFew: '{n} إشعارات جديدة', arMany: '{n} إشعار جديد',
               en0: 'No new notifications', en1: '1 new notification', en: '{n} new notifications')),
-          subtitle: paT('آخر ما حدث مع أبنائك ومعلميهم ومدفوعاتك.', 'The latest from your children, their teachers and your payments.'),
+          subtitle: paT('آخر اللي صار مع أبنائك ومعلميهم ومدفوعاتك.', 'The latest from your children, their teachers and your payments.'),
           child: child,
         )
       : _PaFrame(
           kicker: paT('الوارد', 'Inbox'),
           title: appDigits(countText(waiting,
-              ar0: 'لا شيء ينتظر ردّك', ar1: 'أمر واحد ينتظر ردّك', ar2: 'أمران ينتظران ردّك', arFew: '{n} أمور تنتظر ردّك', arMany: '{n} أمرًا ينتظر ردّك',
+              ar0: 'ما فيه شي ينتظر ردّك', ar1: 'أمر واحد ينتظر ردّك', ar2: 'أمرين تنتظر ردّك', arFew: '{n} أمور تنتظر ردّك', arMany: '{n} أمر ينتظر ردّك',
               en0: 'Nothing waits for you', en1: '1 thing waits for your answer', en: '{n} things wait for your answer')),
           subtitle: paT('المطلوب منك والإشعارات والعروض، كلها هنا.', 'What is asked of you, notifications and offers, all here.'),
           child: child,

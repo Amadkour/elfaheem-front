@@ -86,8 +86,8 @@ class PaChildTabPage extends StatelessWidget {
               hero: PaHero(
                 kicker: childName.isEmpty ? tab : '$tab${paT('، ', ', ')}$childName',
                 plainKicker: true,
-                title: consent ? paT('بيانات $first بانتظار موافقتك', "$first's data waits for your consent") : title,
-                subtitle: consent ? paT('تظهر هنا بعد موافقتك بصفتك ولي الأمر.', 'It shows here once you agree as the parent.') : subtitle,
+                title: consent ? paT('بيانات $first تنتظر موافقتك', "$first's data waits for your consent") : title,
+                subtitle: consent ? paT('تطلع هنا بعد موافقتك لأنك ولي الأمر.', 'It shows here once you agree as the parent.') : subtitle,
                 leading: PaKidAvatar(id: childId, name: childName, size: AppHero.leadingSize(wide)),
                 stats: consent ? const [] : stats,
                 bottom: consent ? null : bottom,
@@ -106,8 +106,8 @@ class PaChildTabPage extends StatelessWidget {
 /// "3 hours 20 minutes" for a sentence.
 String _longTime(int minutes) {
   final h = minutes ~/ 60, m = minutes % 60;
-  final hours = countText(h, ar1: 'ساعة', ar2: 'ساعتان', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 hour', en: '{n} hours');
-  final mins = countText(m, ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
+  final hours = countText(h, ar1: 'ساعة', ar2: 'ساعتين', arFew: '{n} ساعات', arMany: '{n} ساعة', en1: '1 hour', en: '{n} hours');
+  final mins = countText(m, ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
   if (h == 0) return mins;
   if (m == 0) return hours;
   return paT('$hours و$mins', '$hours $mins');
@@ -125,8 +125,8 @@ String paShortTime(int minutes) {
 String paGamesTitle(V4ParentGames? s, {required bool month}) {
   if (s == null) return paT('وقت اللعب', 'Time played');
   final min = month ? s.minutes30d : s.minutes7d;
-  if (min <= 0) return appDigits(month ? paT('لا لعب في آخر 30 يومًا', 'No play in the last 30 days') : paT('لا لعب في آخر 7 أيام', 'No play in the last 7 days'));
-  final head = month ? paT('وقت اللعب هذا الشهر: ', 'Time played this month: ') : paT('وقت اللعب هذا الأسبوع: ', 'Time played this week: ');
+  if (min <= 0) return appDigits(month ? paT('ما فيه لعب في آخر 30 يوم', 'No play in the last 30 days') : paT('ما فيه لعب في آخر 7 أيام', 'No play in the last 7 days'));
+  final head = month ? paT('وقت اللعب هالشهر: ', 'Time played this month: ') : paT('وقت اللعب هالأسبوع: ', 'Time played this week: ');
   return '$head${_longTime(min)}';
 }
 
@@ -146,7 +146,7 @@ class PaGamesRange extends StatelessWidget {
           constraints: BoxConstraints(maxWidth: paWide(context) ? _max : double.infinity),
           child: AppTabs(
             key: const ValueKey('games.summary.range'),
-            items: [AppTabItem(appDigits(paT('آخر 7 أيام', 'Last 7 days'))), AppTabItem(appDigits(paT('آخر 30 يومًا', 'Last 30 days')))],
+            items: [AppTabItem(appDigits(paT('آخر 7 أيام', 'Last 7 days'))), AppTabItem(appDigits(paT('آخر 30 يوم', 'Last 30 days')))],
             index: index,
             onChanged: onChanged,
             expand: true,
@@ -175,8 +175,8 @@ class ParentGamesSummaryView extends StatelessWidget {
         child: AppEmpty(
           key: const ValueKey('games.summary.empty'),
           icon: Icons.emoji_events_rounded,
-          title: paT('لا ألعاب بعد', 'No games played yet'),
-          message: paT('تظهر هنا مدة اللعب والألعاب المنجزة.', 'Time played and games finished show here.'),
+          title: paT('ما فيه ألعاب للحين', 'No games played yet'),
+          message: paT('تطلع هنا مدة اللعب والألعاب اللي خلصت.', 'Time played and games finished show here.'),
         ),
       );
     }
@@ -197,7 +197,7 @@ class ParentGamesSummaryView extends StatelessWidget {
               ? null
               : AppStatusBadge(
                   icon: diff > 0 ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded,
-                  label: '${paShortTime(diff.abs())} ${month ? paT('عن الشهر السابق', 'on last month') : paT('عن الأسبوع السابق', 'on last week')}',
+                  label: '${paShortTime(diff.abs())} ${month ? paT('عن الشهر اللي قبله', 'on last month') : paT('عن الأسبوع اللي قبله', 'on last week')}',
                   tone: diff > 0 ? AppTone.success : AppTone.neutral,
                 ),
         ),
@@ -205,7 +205,7 @@ class ParentGamesSummaryView extends StatelessWidget {
           key: const ValueKey('games.summary.finished'),
           icon: Icons.emoji_events_outlined,
           tone: kit.accent(AppAccent.sun),
-          label: paT('ألعاب منجزة', 'Games finished'),
+          label: paT('ألعاب خلصت', 'Games finished'),
           value: appNumber(done),
           tag: s.bySubject.isEmpty || month
               ? null
@@ -213,13 +213,13 @@ class ParentGamesSummaryView extends StatelessWidget {
         ),
       ]),
       AppCard(
-        title: days.isEmpty ? null : paT('اللعب يومًا بيوم', 'Play, day by day'),
+        title: days.isEmpty ? null : paT('اللعب يوم بيوم', 'Play, day by day'),
         action: days.isEmpty ? null : Flexible(flex: 0, child: Text(paT('بالدقائق', 'in minutes'), style: AppType.meta(context))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (days.isNotEmpty) ...[_DayBars(days: days), const SizedBox(height: AppSpace.md)],
           PaNote(
             icon: Icons.shield_outlined,
-            text: paT('هذا ملخص خفيف: وقت اللعب وعدد الألعاب المنجزة فقط، دون أسماء الألعاب ولا الشارات.',
+            text: paT('هذا ملخص خفيف: وقت اللعب وعدد الألعاب اللي خلصت بس، بدون أسماء الألعاب ولا الشارات.',
                 'A light summary: time played and the number of games finished, without the games or the badges.'),
           ),
         ]),
@@ -326,15 +326,15 @@ String paQuranTitle(QuranProgress? p) {
   if (p.juzDone > 0) {
     return countText(p.juzDone,
         ar1: 'جزء كامل محفوظ',
-        ar2: 'جزآن كاملان محفوظان',
+        ar2: 'جزأين كاملة محفوظة',
         arFew: '{n} أجزاء كاملة محفوظة',
-        arMany: '{n} جزءًا كاملًا محفوظًا',
+        arMany: '{n} جزء كامل محفوظ',
         en1: 'One whole juz memorized',
         en: '{n} whole juz memorized');
   }
-  if (p.memorizedTotal == 0) return paT('لا حفظ مسجّل بعد', 'Nothing memorized yet');
+  if (p.memorizedTotal == 0) return paT('ما فيه حفظ مسجّل للحين', 'Nothing memorized yet');
   return countText(p.memorizedTotal,
-      ar1: 'آية واحدة محفوظة', ar2: 'آيتان محفوظتان', arFew: '{n} آيات محفوظة', arMany: '{n} آية محفوظة', en1: 'One ayah memorized', en: '{n} ayahs memorized');
+      ar1: 'آية وحدة محفوظة', ar2: 'آيتين محفوظة', arFew: '{n} آيات محفوظة', arMany: '{n} آية محفوظة', en1: 'One ayah memorized', en: '{n} ayahs memorized');
 }
 
 String? paQuranSubtitle(QuranMeta? m, QuranProgress? p) {
@@ -409,10 +409,10 @@ class _ParentQuranViewState extends State<ParentQuranView> {
     final pct = p.juz[_juz] ?? 0;
     final inJuz = m.surahsInJuz(_juz);
     final state = pct >= 100
-        ? paT('محفوظ كاملًا', 'Fully memorized')
+        ? paT('محفوظ كامل', 'Fully memorized')
         : pct > 0
             ? paT('محفوظ منه ${appPercent(pct.round())}', '${appPercent(pct.round())} memorized')
-            : paT('لم يبدأ بعد', 'Not begun yet');
+            : paT('ما بدأ للحين', 'Not begun yet');
     final map = AppCard(
       title: paT('خريطة الأجزاء', 'The juz map'),
       action: Flexible(
@@ -422,7 +422,7 @@ class _ParentQuranViewState extends State<ParentQuranView> {
           child: Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, alignment: WrapAlignment.end, children: [
             legend(kit.ok.color, paT('محفوظ', 'Memorized')),
             legend(begun, paT('قيد الحفظ', 'In progress')),
-            legend(kit.track, paT('لم يبدأ', 'Not begun')),
+            legend(kit.track, paT('ما بدأ', 'Not begun')),
           ]),
         ),
       ),
@@ -466,7 +466,7 @@ class _ParentQuranViewState extends State<ParentQuranView> {
     final recent = AppCard(
       title: paT('آخر التسميع', 'Last recitations'),
       child: p.recent.isEmpty
-          ? Text(paT('لا تسميع مسجّل بعد.', 'No recitation yet.'), style: AppType.body(context).copyWith(color: c.textMedium))
+          ? Text(paT('ما فيه تسميع مسجّل للحين.', 'No recitation yet.'), style: AppType.body(context).copyWith(color: c.textMedium))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final e in p.recent.take(4)) _Recitation(entry: e, meta: m)]),
     );
 
@@ -494,7 +494,7 @@ class _ParentQuranViewState extends State<ParentQuranView> {
         ),
       ),
       child: rows.isEmpty
-          ? Text(paT('لا سور قيد الحفظ الآن.', 'No surah in progress now.'), style: AppType.body(context).copyWith(color: c.textMedium))
+          ? Text(paT('ما فيه سور تنحفظ الحين.', 'No surah in progress now.'), style: AppType.body(context).copyWith(color: c.textMedium))
           : PaGrid(stretch: false, columns: wide ? 3 : 1, gap: AppSpace.xs, children: [for (final (s, q) in rows) _SurahTile(surah: s, progress: q)]),
     );
 
@@ -624,7 +624,9 @@ class _SurahTile extends StatelessWidget {
               Expanded(
                 child: Text(surah.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
               ),
-              Text(paT('${appNumber(q.memorized)} من ${appNumber(q.total)} آية', '${q.memorized} of ${q.total} ayahs'), style: AppType.meta(context)),
+              Text(countText(q.total,
+                  ar1: '${appNumber(q.memorized)} من آية وحدة', arFew: '${appNumber(q.memorized)} من {n} آيات', arMany: '${appNumber(q.memorized)} من {n} آية',
+                  en1: '${q.memorized} of 1 ayah', en: '${q.memorized} of {n} ayahs'), style: AppType.meta(context)),
             ]),
             const SizedBox(height: AppSpace.xxs),
             AppProgressBar(
@@ -666,13 +668,17 @@ String paNahwTitle(List<NahwLevel>? levels) {
   return at == null ? paT('النحو', 'Arabic grammar') : paT('النحو: ${at.title}', 'Grammar: ${at.title}');
 }
 
+/// The lessons of the whole course after "of": "٥ دروس", "١٢ درس".
+String _lessons(int n) =>
+    countText(n, ar1: 'درس واحد', ar2: 'درسين', arFew: '{n} دروس', arMany: '{n} درس', en1: '1 lesson', en: '{n} lessons');
+
 String? paNahwSubtitle(List<NahwLevel>? levels) {
   if (levels == null) return null;
   final s = _nahwSum(levels);
   if (s.total == 0) return null;
-  if (s.done == 0) return paT('لم يُنجز أي درس بعد من أصل ${appNumber(s.total)}.', 'No lesson finished yet of ${s.total}.');
+  if (s.done == 0) return paT('ما خلّص أي درس للحين من أصل ${_lessons(s.total)}.', 'No lesson finished yet of ${s.total}.');
   final last = s.last == null ? '' : paT('، وآخر درس «${s.last!.title}»', ', the last one “${s.last!.title}”');
-  return paT('أُنجز ${appNumber(s.done)} من ${appNumber(s.total)} درسًا$last.', '${s.done} of ${s.total} lessons finished$last.');
+  return paT('خلّص ${appNumber(s.done)} من أصل ${_lessons(s.total)}$last.', '${s.done} of ${s.total} lessons finished$last.');
 }
 
 List<Widget> paNahwStats(List<NahwLevel>? levels) {
@@ -701,7 +707,7 @@ class ParentNahwView extends StatelessWidget {
       return error == null ? const AppListSkeleton(items: 3, padding: EdgeInsets.zero) : AppCard(child: AppErrorState(message: error, onRetry: onRetry));
     }
     if (all.isEmpty) {
-      return AppCard(child: AppEmpty(icon: Icons.short_text_rounded, title: paT('لا دروس متاحة بعد', 'No lessons yet')));
+      return AppCard(child: AppEmpty(icon: Icons.short_text_rounded, title: paT('ما فيه دروس متاحة للحين', 'No lessons yet')));
     }
     return PaStack(children: [for (final (i, l) in all.indexed) _LevelCard(level: l, n: i + 1)]);
   }
@@ -741,7 +747,7 @@ class _LevelCard extends StatelessWidget {
           ),
           const SizedBox(width: AppSpace.xs),
           AppStatusBadge(
-            label: done ? paT('مكتمل', 'Finished') : begun ? paT('قيد التعلم', 'Learning') : paT('لم يبدأ', 'Not begun'),
+            label: done ? paT('مكتمل', 'Finished') : begun ? paT('يتعلّمه الحين', 'Learning') : paT('ما بدأ', 'Not begun'),
             tone: done ? AppTone.success : begun ? AppTone.warning : AppTone.neutral,
           ),
         ]),
