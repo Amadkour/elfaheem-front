@@ -45,9 +45,9 @@ String packagesFlowSummary(List<TeacherPackage> packages) {
   if (packages.isEmpty) return _t('ما فيه باقات للحين', 'No packages yet');
   final open = packages.where((p) => p.isOpenNow).length;
   final total = countText(packages.length,
-      ar1: 'باقة واحدة', ar2: 'باقتان', arFew: '{n} باقات', arMany: '{n} باقة', en1: '1 package', en: '{n} packages');
+      ar1: 'باقة وحدة', ar2: 'باقتين', arFew: '{n} باقات', arMany: '{n} باقة', en1: '1 package', en: '{n} packages');
   final opened = countText(open,
-      ar0: 'ما فيها باقة مفتوحة', ar1: 'واحدة مفتوحة', ar2: 'ثنتين مفتوحة', arFew: '{n} مفتوحة', arMany: '{n} مفتوحة', en0: 'none open', en1: '1 open', en: '{n} open');
+      ar0: 'ما فيها باقة مفتوحة', ar1: 'وحدة مفتوحة', ar2: 'ثنتين مفتوحة', arFew: '{n} مفتوحة', arMany: '{n} مفتوحة', en0: 'none open', en1: '1 open', en: '{n} open');
   return '$total · $opened';
 }
 

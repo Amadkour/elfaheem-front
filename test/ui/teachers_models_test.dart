@@ -441,7 +441,7 @@ void main() {
       AppConfig.lang = 'en';
       expect(teachersErrorText(changed), 'The teacher changed this package since you opened it — reload');
       AppConfig.lang = 'ar';
-      expect(teachersErrorText(changed), contains('أعد التحميل'));
+      expect(teachersErrorText(changed), contains('حدّث الصفحة'));
     });
   });
 
