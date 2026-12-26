@@ -5,7 +5,6 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
