@@ -29,10 +29,6 @@ bool pkdAcceptAsksTimes(String? timeMode) => timeMode == 'slots' || timeMode == 
 /// [a] and [b] hold the same weekly times (in any order).
 bool pkdSameTimes(List<PkdTime> a, List<PkdTime> b) => a.length == b.length && a.toSet().containsAll(b) && b.toSet().containsAll(a);
 
-/// [l] by day, then start.
-List<PkdTime> pkdSortTimes(Iterable<PkdTime> l) =>
-    [...l]..sort((a, b) => a.day != b.day ? a.day - b.day : a.start.compareTo(b.start));
-
 /// Opens the sheet; true = the request was accepted.
 Future<bool> showBookingAcceptTimes(
   BuildContext context, {

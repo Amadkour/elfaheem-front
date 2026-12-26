@@ -469,6 +469,10 @@ class PkdPackageCard extends StatelessWidget {
                 for (final s in chips) AppStatusBadge(label: s, tone: AppTone.info, dense: true),
               ]),
             ],
+            if (p.timesLine case final times?) ...[
+              const SizedBox(height: AppSpace.xs),
+              AppInfoRow(Icons.schedule_rounded, times, key: ValueKey('pkd.package.${p.id}.times')),
+            ],
             const SizedBox(height: AppSpace.sm),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(

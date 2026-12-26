@@ -294,7 +294,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(layoutHost(_host(c)));
     await _frames(tester, 3);
-    expect(find.text('8:00 – 8:50 ص'), findsOneWidget);
+    expect(find.text('8:00 – 8:50\u00A0ص'), findsOneWidget);
 
     // a Ramadan profile: the server sends other clock times for the same periods; the grid shows them as they are
     final (r, _) = await _loaded(_boardJson(periods: [
@@ -304,7 +304,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(layoutHost(_host(r)));
     await _frames(tester, 3);
-    expect(find.text('9:30 – 10:10 ص'), findsOneWidget);
+    expect(find.text('9:30 – 10:10\u00A0ص'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

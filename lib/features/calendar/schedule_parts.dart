@@ -1357,6 +1357,7 @@ class CalAgendaTile extends StatelessWidget {
 
 /// "Lecture" · "Exam" · "Meeting" · "Live session" — the first word of a row's meta line.
 String calSourceLabelShort(CalEvent e) => switch (e.source) {
+      _ when e.isPackageClass => t('حصة', 'Class'),
       'timetable' => e.kind == 'lab' ? t('معمل', 'Lab') : (e.kind == 'section' ? t('سكشن', 'Section') : t('محاضرة', 'Lecture')),
       'extra' => t('فترة خاصة', 'Special period'),
       'exam' => t('امتحان', 'Exam'),

@@ -33,6 +33,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/api_error_text.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
+import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart' show packageClashText;
 import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 
@@ -53,6 +54,11 @@ String teachersErrorText(Object e) {
   if (e is TimeoutException) return ApiMessages.timeout;
   // a seat held again and again without paying (B8): the page shows it with the time left (PackageView.holdUntil)
   if (teachersErrorCode(e) == 'seat_hold_limit') return 'u6_limit_body'.tr;
+  // my own package clashes with another of mine (D-3111): which day, which time, which package
+  if (teachersErrorCode(e) == 'time_taken' && (e as ApiException).detail['clashes'] is List) {
+    final l = PackageClash.listFrom(e.detail);
+    if (l.isNotEmpty) return l.map(packageClashText).join('\n');
+  }
   return apiErrorText(ApiException.from(e));
 }
 

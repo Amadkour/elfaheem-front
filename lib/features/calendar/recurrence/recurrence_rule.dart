@@ -9,12 +9,14 @@
 //                       rule says "for 8 sessions" ([sessions]) and, read in another zone, names the rule's zone
 //   RecurrenceRule.matches / firstDate   the server's occurrence test (calendar_series._matches), so a page can show
 //                       the first REAL date ("Starts Sun 29 Nov", not a skipped Saturday)
-//   recurrenceWeekOrder the weekday chips' order (Saturday first in Arabic, Monday first in English)
+//   recurrenceWeekOrder the ONE order of the weekdays on every screen (Sunday first in Arabic and in the Saudi
+//                       market, Monday first in English elsewhere)
 //
 // Pure Dart (no widget), so the packages wizard and the tests use it without a screen.
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 
@@ -33,9 +35,11 @@ const kRecurrenceReminderDefault = 15;
 /// The kill switch that hides the Repeat section (and the course's "Repeating meeting" entry).
 const kRecurringFeatureKey = 'calendar.recurring';
 
-/// The weekday chips' order on the wire scale (0 = Monday): Saturday first in Arabic, Monday first in English.
+/// The order the weekdays are read in, on the wire scale (0 = Monday): the Saudi week, Sunday first, in Arabic and
+/// whenever the market's week starts on Sunday; Monday first in English elsewhere. Chips, rows, sentences and lists
+/// of times all follow it.
 List<int> recurrenceWeekOrder([String? lang]) =>
-    (lang ?? AppConfig.lang) == 'ar' ? const [5, 6, 0, 1, 2, 3, 4] : const [0, 1, 2, 3, 4, 5, 6];
+    (lang ?? AppConfig.lang) == 'ar' || AppMarket.weekStart == DateTime.sunday ? const [6, 0, 1, 2, 3, 4, 5] : const [0, 1, 2, 3, 4, 5, 6];
 
 /// Wire weekday (0 = Monday) of a date.
 int recurrenceWeekdayOf(DateTime d) => d.weekday - 1;
@@ -347,7 +351,7 @@ String recurrenceDayName(int wire, [String? lang]) => ((lang ?? AppConfig.lang) 
 /// language is [lang] (describeRule switches it); the clock follows AppTime's 12h / 24h unless [h24] says.
 List<String> recurrenceDayTimes(RecurrenceRule r, String lang, {bool? h24, bool range = false}) {
   if (r.allDay || r.startTime == null) return const [];
-  final order = lang == 'ar' ? const [6, 0, 1, 2, 3, 4, 5] : recurrenceWeekOrder(lang);
+  final order = recurrenceWeekOrder(lang);
   final on = r.meetingDays.toSet();
   return [
     for (final d in order)
@@ -367,7 +371,7 @@ String _join(List<String> items, bool ar) {
 
 /// In a sentence the days read Sunday first in Arabic ("الجمعة والسبت", "الأحد والثلاثاء"), Monday first in English.
 List<String> _days(List<int> wire, String lang) {
-  final order = lang == 'ar' ? const [6, 0, 1, 2, 3, 4, 5] : recurrenceWeekOrder(lang);
+  final order = recurrenceWeekOrder(lang);
   final set = wire.toSet();
   return [for (final d in order) if (set.contains(d)) recurrenceDayName(d, lang)];
 }
@@ -416,12 +420,12 @@ String _describe(RecurrenceRule r, bool ar, bool? h24, {bool sessions = false, b
   if (r.allDay || r.startTime == null) {
     parts.add(ar ? 'في أي وقت' : 'any time');
   } else if (r.perDay) {
-    // each weekday with its own start: «كل أسبوع، الأحد 5:00 م · الثلاثاء 10:00 ص» (the days are named here, so the
+    // each weekday with its own start: «كل أسبوع، الأحد 5:00 م، الثلاثاء 10:00 ص» (the days are named here, so the
     // step says only how often)
     parts[0] = countText(n,
         ar1: 'كل أسبوع', ar2: 'كل أسبوعين', arFew: 'كل {n} أسابيع', arMany: 'كل {n} أسبوعًا',
         en1: 'Every week', en: 'Every {n} weeks');
-    parts.add(recurrenceDayTimes(r, lang, h24: h24).join(' · '));
+    parts.add(recurrenceDayTimes(r, lang, h24: h24).join(ar ? '، ' : ', '));
     if (withZone && r.tz.isNotEmpty && r.tz != AppTime.zoneId) {
       final z = AppTime.zoneInfo(r.tz);
       parts.add(ar ? 'بتوقيت ${z.ar}' : '${z.en} time');

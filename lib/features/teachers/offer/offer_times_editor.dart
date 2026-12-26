@@ -124,13 +124,18 @@ class PackageTimeModeQuestion extends StatelessWidget {
 /// The teacher's weekly times. [weekly] = how many each student picks. [fixed] (D-3101): the times the teacher
 /// imposes on the one student, 1..7 of them (the weekly number is their count).
 class PackageSlotsEditor extends StatefulWidget {
-  const PackageSlotsEditor({super.key, required this.slots, required this.weekly, required this.onChanged, this.error, this.pickTime, this.confirmRemove, this.fixed = false});
+  const PackageSlotsEditor({super.key, required this.slots, required this.weekly, required this.onChanged, this.error, this.pickTime, this.confirmRemove, this.fixed = false, this.clashes = const [], this.errorKey});
 
   final List<PackageTime> slots;
   final int weekly;
   final bool fixed;
   final ValueChanged<List<PackageTime>> onChanged;
   final String? error;
+
+  /// The listed times that clash with another package's class: each is marked and said under its own day; [errorKey]
+  /// marks the first of them (the form scrolls to it).
+  final List<PackageClash> clashes;
+  final GlobalKey? errorKey;
   final PackageTimePicker? pickTime;
 
   /// Asked before a time an open request picked is removed (the request then has to choose again); null = removed
@@ -175,6 +180,7 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
   Widget _chip(BuildContext context, PackageTime t) {
     final c = context.colors;
     final label = AppTime.clock(t.start);
+    final clash = widget.clashes.any((x) => x.time.same(t));
     return Semantics(
       label: t.taken
           ? '${packageTimeText(t)}. ${'pko_time_taken'.tr}'
@@ -189,7 +195,7 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
         decoration: BoxDecoration(
           color: t.taken ? c.kit.well : c.inputBg,
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: t.requested && !t.taken ? c.primary : c.kit.line, width: AppBorder.strong),
+          border: Border.all(color: clash ? c.danger : t.requested && !t.taken ? c.primary : c.kit.line, width: AppBorder.strong),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (t.requested && !t.taken) ...[
@@ -232,8 +238,9 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
         : n == 0
             ? 'pko_slots_none'.tr
             : 'pko_slots_count'.tr.replaceAll('{n}', appNumber(n)).replaceAll('{m}', appNumber(m));
+    final marked = [for (final d in packageWeekOrder()) if (widget.clashes.any((x) => x.time.day == d)) d];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      // the week as it is read: Sunday first in Arabic
+      // the week as it is read ([packageWeekOrder])
       for (final (i, day) in packageWeekOrder().indexed) ...[
         if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),
         Wrap(
@@ -254,6 +261,13 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
             ),
           ],
         ),
+        if (marked.contains(day))
+          Padding(
+            key: day == marked.first ? widget.errorKey : null,
+            padding: const EdgeInsets.only(top: AppSpace.xxs),
+            child: Text([for (final x in widget.clashes) if (x.time.day == day) packageClashText(x)].join('\n'),
+                key: ValueKey('package.slots.clash.$day'), style: AppType.meta(context).copyWith(color: c.danger)),
+          ),
       ],
       const SizedBox(height: AppSpace.sm),
       Text(line, key: const ValueKey('package.slots.line'), style: AppType.meta(context).copyWith(color: c.textMedium)),

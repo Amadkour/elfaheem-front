@@ -95,7 +95,7 @@ void main() {
     expect(find.text('bk_seats_full_notify'.tr), findsOneWidget);
     expect(find.textContaining(RegExp(r'باقي \d|\d+ من \d+ مقاعد|\d+ (طلاب|طالب)')), findsNothing);
     expect(find.textContaining('الأحد والثلاثاء'), findsWidgets);
-    expect(find.textContaining('7:30 إلى 8:20 م'), findsWidgets);
+    expect(find.textContaining('7:30 إلى 8:20\u00A0م'), findsWidgets);
   });
 
   testWidgets('the flow over the server: remote, group أ, review, confirm, done', (t) async {

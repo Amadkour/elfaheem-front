@@ -6,7 +6,8 @@
 //   RecurrencePicker          the section (plain values: pumped by the layout harness). [perDayTimes] (a group
 //                             package, fx1229): a weekly rule shows one row per chosen day with ITS time, a new day
 //                             starts with the previous day's time, "Ends" reads «8 أسابيع · 16 حصة · آخر حصة …» and
-//                             a short hint sits under the summary
+//                             a short hint sits under the end line; the start line says the first class's date.
+//                             [dayErrors]: a clash marked on its own day's row
 //   RecurrenceDayTimeRow      one day's row: «السبت · من 5:00 م إلى 7:00 م» (plain values)
 //   RecurrenceReminderField   "Remind me n minutes before" (default 15), for a single meeting too
 library;
@@ -27,7 +28,9 @@ import 'package:flutter_education_app/utils/widget/parent_component.dart';
 /// is a read-only line ("After 8 sessions") instead of a choice, and the summary says "for 8 sessions".
 /// [enabled] false (a package someone joined): every control is drawn disabled and nothing can be changed.
 /// [perDayTimes] (a group package): each weekday of a rule in weeks has its own start, on its own row; the length is
-/// the rule's (the package's session length), so a row asks for the start only. [hint]: one line under the summary.
+/// the rule's (the package's session length), so a row asks for the start only. [hint]: one line under the end.
+/// [dayErrors] (per-day rows): the problem of a wire weekday, said under its row; [errorKey] marks the first of them
+/// (the host scrolls to it).
 class RecurrencePicker extends StatefulWidget {
   const RecurrencePicker({
     super.key,
@@ -41,6 +44,8 @@ class RecurrencePicker extends StatefulWidget {
     this.label,
     this.perDayTimes = false,
     this.hint,
+    this.dayErrors = const {},
+    this.errorKey,
   });
 
   final RecurrenceRule? rule;
@@ -55,6 +60,8 @@ class RecurrencePicker extends StatefulWidget {
   final String? label;
   final bool perDayTimes;
   final String? hint;
+  final Map<int, String> dayErrors;
+  final GlobalKey? errorKey;
 
   @override
   State<RecurrencePicker> createState() => _RecurrencePickerState();
@@ -147,6 +154,7 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
   Widget _section(BuildContext context) {
     final c = context.colors;
     final r = _r == null ? null : _fixed(_r!);
+    final firstError = r == null ? null : recurrenceWeekOrder().where((d) => r.meetingDays.contains(d) && widget.dayErrors.containsKey(d)).firstOrNull;
     return Column(
       key: const ValueKey('recurrence.picker'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -201,7 +209,8 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
               key: const ValueKey('recurrence.start_date'),
               icon: Icons.event_rounded,
               label: 'cal_recur_starts'.tr,
-              value: AppTime.wall(r.startDate, pattern: 'EEE d MMM y'),
+              // a package starts with its first class: the first chosen day on or after the start date
+              value: AppTime.wall((widget.perDayTimes ? r.firstDate() : null) ?? r.startDate, pattern: 'EEE d MMM y'),
               onTap: () async {
                 final d = await _date(r.startDate);
                 if (d == null) return;
@@ -259,6 +268,10 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
               },
             ),
           ],
+          if (widget.hint != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(widget.hint!, key: const ValueKey('recurrence.hint'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+          ],
           if (widget.withDateTime) ...[
             const SizedBox(height: AppSpace.xs),
             AppSwitchTile(
@@ -277,12 +290,14 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
               for (final d in recurrenceWeekOrder())
                 if (r.meetingDays.contains(d))
                   Padding(
+                    key: d == firstError ? widget.errorKey : null,
                     padding: const EdgeInsets.only(bottom: AppSpace.xs),
                     child: RecurrenceDayTimeRow(
                       key: ValueKey('recurrence.day_time.$d'),
                       day: d,
                       start: r.startOn(d) ?? 0,
                       minutes: r.lengthMinutes,
+                      error: widget.dayErrors[d],
                       onTap: !widget.enabled
                           ? null
                           : () async {
@@ -355,10 +370,6 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
             color: c.primary,
             text: describeRule(r, AppConfig.lang, sessions: widget.fixedCount != null),
           ),
-          if (widget.hint != null) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(widget.hint!, key: const ValueKey('recurrence.hint'), style: AppType.meta(context).copyWith(color: c.textMedium)),
-          ],
         ],
       ],
     );
@@ -433,7 +444,7 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
   }
 }
 
-/// The seven weekday chips in the locale's order (Saturday first in Arabic).
+/// The seven weekday chips in the locale's order ([recurrenceWeekOrder]).
 class _WeekdayChips extends StatelessWidget {
   const _WeekdayChips({required this.keyPrefix, required this.selected, required this.onToggle});
   final String keyPrefix;
@@ -471,7 +482,7 @@ String recurrenceEndLine(RecurrenceRule r) {
 /// One weekday of a weekly rule with its own time: «السبت · من 5:00 م إلى 7:00 م». Tapping it asks for the start;
 /// the end follows the length. [onTap] null: read-only.
 class RecurrenceDayTimeRow extends StatelessWidget {
-  const RecurrenceDayTimeRow({super.key, required this.day, required this.start, required this.minutes, this.onTap});
+  const RecurrenceDayTimeRow({super.key, required this.day, required this.start, required this.minutes, this.onTap, this.error});
 
   /// Wire weekday (0 = Monday).
   final int day;
@@ -480,19 +491,25 @@ class RecurrenceDayTimeRow extends StatelessWidget {
   final int start, minutes;
   final VoidCallback? onTap;
 
+  /// Why this time cannot be used (it clashes with another package's), said under the row.
+  final String? error;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = recurrenceDayName(day);
     final range = 'w29d_from_to'.tr.replaceAll('{a}', AppTime.clockMinutes(start)).replaceAll('{b}', AppTime.clockMinutes(start + minutes));
-    return Semantics(
+    final row = Semantics(
       button: onTap != null,
       label: '$name، $range',
       hint: onTap == null ? null : 'w29d_change_time'.tr,
       excludeSemantics: true,
       child: Material(
         color: c.inputBg,
-        borderRadius: BorderRadius.circular(AppRadius.control),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          side: error == null ? BorderSide.none : BorderSide(color: c.danger, width: AppBorder.strong),
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.control),
           onTap: onTap,
@@ -519,6 +536,12 @@ class RecurrenceDayTimeRow extends StatelessWidget {
         ),
       ),
     );
+    if (error == null) return row;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      row,
+      const SizedBox(height: AppSpace.xxs),
+      Text(error!, key: ValueKey('recurrence.day_error.$day'), style: AppType.meta(context).copyWith(color: c.danger)),
+    ]);
   }
 }
 

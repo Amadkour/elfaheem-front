@@ -78,7 +78,7 @@ void main() {
       expect(r.items.first.text, 'The location is too small');
       // the period's clock range follows the platform 12h / 24h choice (AppTime), like every displayed time
       AppTime.configurePlatform(timeFormat: '12h');
-      expect(r.items.first.when, 'P1 (8:00 – 9:30 AM)');
+      expect(r.items.first.when, 'P1 (8:00 – 9:30\u00A0AM)');
       AppTime.configurePlatform(timeFormat: '24h');
       expect(r.items.first.when, 'P1 (08:00 – 09:30)');
       AppTime.configurePlatform(timeFormat: '12h');

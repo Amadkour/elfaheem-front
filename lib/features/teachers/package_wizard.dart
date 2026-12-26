@@ -22,10 +22,10 @@
 // The recurrence slot: [RecurrenceSlotBuilder], by default the shared RecurrencePicker (D-1570). A test can pass
 // [packageRecurrencePlaceholder], which edits nothing.
 //
-// D-2950 .. D-2954 (the offer): after "how it is taught" the form asks one-to-one or group (offer/offer_type_fields),
+// D-2950 .. D-2954 (the offer): after the name and "how it is taught" the form asks one-to-one or group (offer/offer_type_fields),
 // where (offer/offer_place_fields: the centre with its address prefilled from the profile, the student's home for
 // one-to-one, or by agreement), and the times (a group's fixed schedule = the recurrence slot; one-to-one = the
-// teacher's listed times or by agreement, plus the weekly number: offer/offer_times_editor), then the essentials and
+// teacher's listed times or by agreement, plus the weekly number: offer/offer_times_editor), then the price, the seats and
 // «أوافق على كل طالب قبل الدفع». fx1228: the essentials are the name, the sessions and their minutes, the price in the
 // package's currency and the seats; the optional weeks and the currency moved under «خيارات أكثر»; Save with a
 // problem scrolls to the first marked block ([packageFirstErrorBlock]) and opens the folded options when it is
@@ -188,30 +188,34 @@ void applyPackageMode(PackageDraft d, CourseBrief c, String? mode) {
   d.seats = PackageSeatRule.usesSeats(mode) ? (d.seats ?? PackageSeatRule.defaultSeats(mode, d.place, groupType: d.kind)) : null;
 }
 
-/// The currencies the form offers, the riyal first.
-List<String> packageCurrencyChoices() => [
-      for (final c in const ['SAR', 'USD', 'EGP'])
-        if (kPackageCurrencies.contains(c)) c,
-      for (final c in kPackageCurrencies)
-        if (!const ['SAR', 'USD', 'EGP'].contains(c)) c,
+/// The course wizard's currency switch: off = every price is in riyals.
+const String kCourseCurrencyFeatureKey = 'course_form.currency';
+
+/// The currencies the form offers: the riyal, the dollar while the course wizard's currency switch is on, and a saved
+/// package's own ([current]) when it is another one. One choice = the form draws no picker.
+List<String> packageCurrencyChoices([String? current]) => [
+      'SAR',
+      if (!AppConfig.disableList.contains(kCourseCurrencyFeatureKey)) 'USD',
+      if (current != null && current != 'SAR' && current != 'USD' && kPackageCurrencies.contains(current)) current,
+      if (current == 'USD' && AppConfig.disableList.contains(kCourseCurrencyFeatureKey)) 'USD',
     ];
 
-/// The fields of the package form in the order they are drawn, each with its block: course · mode · type · place ·
-/// times · title · numbers · price · seats; anything else is inside «خيارات أكثر» (more).
+/// The fields of the package form in the order they are drawn, each with its block: course · title · mode · type ·
+/// place · numbers · times · price · seats; anything else is inside «خيارات أكثر» (more).
 const List<(String, String)> kPackageErrorOrder = [
   ('course', 'course'),
+  ('title', 'title'),
   ('mode', 'mode'),
   ('group_type', 'type'),
   ('place', 'place'),
   ('location', 'place'),
   ('area', 'place'),
+  ('sessions_count', 'numbers'),
+  ('session_minutes', 'numbers'),
   ('time_mode', 'times'),
   ('weekly_sessions', 'times'),
   ('time_slots', 'times'),
   ('schedule', 'times'),
-  ('title', 'title'),
-  ('sessions_count', 'numbers'),
-  ('session_minutes', 'numbers'),
   ('price', 'price'),
   ('max_students', 'seats'),
   ('approval', 'seats'),
@@ -283,6 +287,9 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   bool _loading = false;
   String? _error;
   Map<String, String> _serverErrs = const {};
+
+  /// The days of the last save that clash with another package of mine (409 `time_taken`).
+  List<PackageClash> _clashes = const [];
   CourseBrief? _course;
   List<CourseBrief> _courses = const [];
 
@@ -416,6 +423,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
       _busy = true;
       _error = null;
       _serverErrs = const {};
+      _clashes = const [];
     });
     try {
       final id = _saved?.id;
@@ -455,7 +463,10 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
       final lockedFields = [if (detail['fields'] case final List l) for (final f in l) if (f is String) f else if (f is Map && f['field'] != null) '${f['field']}'];
       setState(() {
         _busy = false;
+        _clashes = code == 'time_taken' ? PackageClash.listFrom(detail) : const [];
         _serverErrs = switch (code) {
+          // D-3111: I already teach then: said on the clashing day's own row
+          'time_taken' => {_d.kind == 'group' ? 'schedule' : 'time_slots': text},
           'seats_below_booked' || 'seats_required' || 'seats_not_used' => {'max_students': text},
           'mode_not_offered' => {'mode': text},
           'course_required' || 'course_not_found' => {'course': text},
@@ -531,6 +542,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
                   busy: _busy,
                   error: _error,
                   errors: _serverErrs,
+                  clashes: _clashes,
                   recurrenceSlot: widget.recurrenceSlot,
                   areas: TeacherAreas.platform,
                   defaultCenter: _defaultCenter,
@@ -545,8 +557,8 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   }
 }
 
-/// The one package form over a [PackageDraft] it edits in place, in the order of PLAN §2: course, how it is taught,
-/// name, sessions, price, seats, open now; everything else under one folded "More options".
+/// The one package form over a [PackageDraft] it edits in place: course, name, how it is taught (type, place), the
+/// number of lessons and their length, the times, price, seats; everything else under one folded "More options".
 class PackageWizardForm extends StatefulWidget {
   const PackageWizardForm({
     super.key,
@@ -574,7 +586,11 @@ class PackageWizardForm extends StatefulWidget {
     this.canSaveCenter = false,
     this.pickTime,
     this.lockedFields = const [],
+    this.clashes = const [],
   });
+
+  /// The times the server refused because the teacher is busy then (409 `time_taken`), each said on its own day.
+  final List<PackageClash> clashes;
 
   /// The teacher's centre address (GET /me/teacher/center-address): a new package held at the centre starts on it.
   /// Null or empty = none.
@@ -671,7 +687,26 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   late final _goal = TextEditingController(text: _d.goal);
   late final _location = TextEditingController(text: _d.location);
 
-  Map<String, String> get _all => {..._errs, ...widget.errors};
+  /// The clashes still in the form: one whose day or time the teacher changed since is gone.
+  List<PackageClash> get _liveClashes {
+    if (widget.clashes.isEmpty) return const [];
+    final rule = _d.kind == 'group' ? RecurrenceRule.fromJson(_d.schedule) : null;
+    return [
+      for (final x in widget.clashes)
+        if (_d.kind == 'group'
+            ? rule != null && rule.startOn(x.time.day) == x.time.minutes && (rule.meetingDays.isEmpty || rule.meetingDays.contains(x.time.day))
+            : _d.timeSlots.any(x.time.same))
+          x,
+    ];
+  }
+
+  final GlobalKey _clashKey = GlobalKey(debugLabel: 'package.clash');
+
+  Map<String, String> get _all => {
+        ..._errs,
+        for (final MapEntry(:key, :value) in widget.errors.entries)
+          if (widget.clashes.isEmpty || (key != 'schedule' && key != 'time_slots') || _liveClashes.isNotEmpty) key: value,
+      };
 
   @override
   void dispose() {
@@ -711,6 +746,12 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     if (widget.errors.isNotEmpty && !identical(old.errors, widget.errors)) _showFirstError(widget.errors);
   }
 
+  /// The group's schedule while the form is on «انفرادي» (a one-to-one package sends none).
+  Map<String, dynamic>? _groupSchedule;
+
+  /// The teacher moved to «جماعي» here: a saved package gets the weekly proposal too, never «لا يتكرر».
+  bool _typeSwitched = false;
+
   /// The weekly schedule was proposed once: «لا يتكرر» picked after that stays as the teacher left it.
   bool _weeklyProposed = false;
 
@@ -718,7 +759,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   /// «لا يتكرر», which no open group may be saved with (D-3102). Never while the picker is not drawn (its kill switch,
   /// another slot): the teacher must see what he saves.
   void _proposeWeekly() {
-    if (_weeklyProposed || widget.package != null || widget.recurrenceSlot != null || _d.kind != 'group') return;
+    if (_weeklyProposed || (widget.package != null && !_typeSwitched) || widget.recurrenceSlot != null || _d.kind != 'group') return;
     if (AppConfig.disableList.contains(kRecurringFeatureKey)) return;
     _weeklyProposed = true;
     if (_d.schedule != null) return;
@@ -781,6 +822,10 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     if (opening) setState(() => _moreForced = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (block == 'times' && _clashKey.currentContext != null) {
+        Scrollable.ensureVisible(_clashKey.currentContext!, alignment: 0.3, duration: AppMotion.of(context).base, curve: AppMotion.curve);
+        return;
+      }
       if (inside == null || opening) _scrollTo(block);
       if (inside == null) return;
       if (!opening) {
@@ -899,7 +944,15 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     final before = PackageSeatRule.defaultSeats(_d.mode, _d.place, groupType: _d.kind);
     _d.groupType = k;
     if (k == 'group' && _d.place == 'home') _d.place = course.placesFor('in_person').contains('center') ? 'center' : 'agreed';
-    if (k == 'individual') _d.schedule = null;
+    if (k == 'individual') {
+      _groupSchedule = _d.schedule ?? _groupSchedule;
+      _d.schedule = null;
+    } else {
+      // back to the group: its days and times as the teacher left them, else a weekly proposal ([_proposeWeekly])
+      _d.schedule ??= packageScheduleSynced(_groupSchedule, sessionsCount: _d.sessionsCount, sessionMinutes: _d.sessionMinutes);
+      _weeklyProposed = _d.schedule != null;
+      _typeSwitched = true;
+    }
     _d.arrangeWithStudent = _d.place == 'agreed';
     if (_d.seats == null || _d.seats == before) _d.seats = PackageSeatRule.defaultSeats(_d.mode, _d.place, groupType: k);
   }
@@ -939,8 +992,6 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           ]),
         ),
       ],
-      _gap(),
-      _anchor('times', _timesQuestion(context)),
     ]);
   }
 
@@ -992,6 +1043,9 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     if (_d.kind == 'group') {
       final slot = widget.recurrenceSlot ?? _pickerSlot;
       final schedLocked = _isLocked('schedule') && !_scheduleFirstSet;
+      // a clash is said on its day's row; a rule with no such rows (every day, another slot) says them all below
+      final clashes = _liveClashes;
+      final onRows = clashes.isNotEmpty && widget.recurrenceSlot == null && (RecurrenceRule.fromJson(_d.schedule)?.meetingDays.isNotEmpty ?? false);
       return TeaLabeled(
         'pko_times_group'.tr,
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -1010,7 +1064,14 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             Text(t('انضم طلاب لهالباقة: الجدول وتاريخ البداية ما يتغيرون.', 'Students have joined: the schedule and the start date no longer change.'),
                 style: AppType.meta(context).copyWith(color: c.textMedium)),
           ],
-          _err(context, 'schedule'),
+          if (clashes.isNotEmpty && !onRows)
+            Padding(
+              key: _clashKey,
+              padding: const EdgeInsets.only(top: AppSpace.xxs),
+              child: Text(clashes.map(packageClashText).join('\n'), key: const ValueKey('package.error.schedule'), style: AppType.meta(context).copyWith(color: c.danger)),
+            )
+          else if (!onRows)
+            _err(context, 'schedule'),
         ]),
         // an open group needs its weekly times (D-3102); a closed draft may wait
         required: _d.open && !schedLocked,
@@ -1037,7 +1098,10 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           slots: _d.timeSlots,
           weekly: weekly,
           fixed: fixed,
-          error: _all['time_slots'],
+          // the clashing times are said under their own days
+          error: _liveClashes.isEmpty ? _all['time_slots'] : null,
+          clashes: _liveClashes,
+          errorKey: _clashKey,
           pickTime: widget.pickTime,
           confirmRemove: (t) => appConfirm(context, message: 'pko_slot_requested_confirm'.tr.replaceAll('{t}', packageTimeText(t)), danger: true, confirmLabel: 'pko_remove_time'.tr),
           onChanged: (l) => _set(() => _d.timeSlots
@@ -1067,26 +1131,24 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     ]);
   }
 
-  // ── 3..6 · the essentials ──────────────────────────────────────────────────
+  // ── the name, the numbers, the price and the seats ──────────────────────────────────────────────────
 
-  Widget _essentials(BuildContext context) {
-    final seatsUsed = PackageSeatRule.usesSeats(_d.mode);
-    final cur = AppCurrencyX.fromCode(_d.currency);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      _anchor(
+  Widget _titleField(BuildContext context) => _anchor(
         'title',
         AppField(
           key: const ValueKey('package.title'),
           controller: _title,
           label: t('اسم الباقة', 'Package name'),
-          hint: 'tof_title_hint'.tr,
+          hint: appDigits('tof_title_hint'.tr),
           required: true,
           maxLength: 200,
           errorText: _all['title'],
           onChanged: (v) => _set(() => _d.title = v),
         ),
-      ),
-      _gap(),
+      );
+
+  /// The number of lessons and how long each is: before the times, because the end line counts them.
+  Widget _numbers(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       // only the really locked numbers fade (D-2941); the optional weeks are under «خيارات أكثر»
       _anchor('numbers', TeaGrid(min: 150, columns: 2, gap: AppSpace.md, children: [
         _dim(
@@ -1129,7 +1191,12 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         const SizedBox(height: AppSpace.xs),
         Text('tof_locked_numbers'.tr, key: const ValueKey('package.locked.note'), style: AppType.meta(context).copyWith(color: context.colors.textMedium)),
       ],
-      _gap(),
+      ]);
+
+  Widget _essentials(BuildContext context) {
+    final seatsUsed = PackageSeatRule.usesSeats(_d.mode);
+    final cur = AppCurrencyX.fromCode(_d.currency);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       // the price in the package's currency (the course's; another one is under «خيارات أكثر»)
       _anchor(
         'price',
@@ -1272,6 +1339,8 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       // each weekday its own time, the end of the course and the hint (fx1229)
       perDayTimes: true,
       hint: 'w29d_hint'.tr,
+      dayErrors: {for (final x in _liveClashes) x.time.day: packageClashText(x)},
+      errorKey: _clashKey,
       onChanged: (r) {
         if (r != null) _d.startDate = r.startDate;
         onChanged(r?.toJson());
@@ -1339,7 +1408,8 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       TeaPick(
         key: const ValueKey('package.start'),
         label: t('تبدأ', 'Starts'),
-        value: _d.startDate == null ? '' : packageDayLabel(_d.startDate!),
+        // the first class's day (the group's schedule may start after the date picked)
+        value: switch (packageFirstDay(_d.kind == 'group' ? _d.schedule : null, _d.startDate)) { final d? => packageDayLabel(d), _ => '' },
         hint: t('اختر التاريخ (اختياري)', 'Choose the date (optional)'),
         icon: Icons.calendar_today_outlined,
         onTap: _isLocked('start_date') ? null : _pickDate,
@@ -1371,21 +1441,23 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         helper: _all['discount_percent'],
         onChanged: (v) => _set(() => _d.discountPercent = (v ?? 0).toInt()),
       ),
-      const SizedBox(height: AppSpace.sm),
       // the course's currency unless the teacher picks another; locked once the server says so (paid students)
-      _dim(
+      if (packageCurrencyChoices(_d.currency).length > 1) ...[
+        const SizedBox(height: AppSpace.sm),
+        _dim(
         _isLocked('currency'),
         AppDropdown<String>(
           key: const ValueKey('package.currency'),
           decoration: InputDecoration(labelText: t('العملة', 'Currency'), helperText: _isLocked('currency') ? 'pko_r2_currency_locked'.tr : null),
           value: kPackageCurrencies.contains(_d.currency) ? _d.currency : 'SAR',
           items: [
-            for (final cur in packageCurrencyChoices())
+            for (final cur in packageCurrencyChoices(_d.currency))
               DropdownMenuItem(value: cur, child: Text('${AppCurrencyX.fromCode(cur).label} ($cur)', overflow: TextOverflow.ellipsis)),
           ],
           onChanged: _isLocked('currency') ? null : (v) => _set(() => _d.currency = v ?? _d.currency),
         ),
-      ),
+        ),
+      ],
       // D-2937: a one-to-one package has no waiting list (its seats and times say when it is full)
       if (_d.mode != 'recorded' && !_d.isIndividual) ...[
         const SizedBox(height: AppSpace.sm),
@@ -1436,8 +1508,13 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           _anchor('course', _courseQuestion(context)),
           if (widget.course != null) ...[
             _gap(),
+            _titleField(context),
+            _gap(),
             _anchor('mode', _modeQuestion(context)),
             _offerQuestions(context, widget.course!),
+            _gap(),
+            _numbers(context),
+            if (_d.kind != null) ...[_gap(), _anchor('times', _timesQuestion(context))],
             _gap(),
             _essentials(context),
             _gap(),
@@ -1473,7 +1550,8 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         ]),
       ),
     ]);
-    return T2HeroScroll(hero: hero, children: [form]);
+    // a form's width on every window: the labels stay beside their values
+    return T2HeroScroll(hero: hero, width: AppWidth.form, children: [form]);
   }
 }
 
@@ -1906,7 +1984,7 @@ class MyPackageCard extends StatelessWidget {
           const SizedBox(height: AppSpace.xs),
           Align(alignment: AlignmentDirectional.centerStart, child: PackageReviewChip(package: p)),
         ],
-        if (packageScheduleText(p.schedule, p.sessionsCount) case final sched?) ...[
+        if (p.offer.isIndividual && p.offer.timeMode == 'fixed' && p.offer.timeSlots.isNotEmpty ? packageTimesLine(p.offer) : packageScheduleText(p.schedule, p.sessionsCount) case final sched?) ...[
           const SizedBox(height: AppSpace.xxs),
           AppInfoRow(Icons.event_repeat_rounded, sched),
         ],

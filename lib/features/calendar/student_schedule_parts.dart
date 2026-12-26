@@ -725,7 +725,7 @@ StuSchRowValues stuSchRowOf(BuildContext context, CalEvent e, DateTime nowUtc, {
   return (
     time: AppTime.time(e.start),
     length: exam ? 'sc2_closes'.tr : (minutes > 0 ? appDigits('sa_home_minutes'.tr.replaceAll('{n}', '$minutes')) : ''),
-    kind: exam ? 'sa_home_tag_exam'.tr : meeting ? 'sc2_tag_meeting'.tr : 'sc2_tag_class'.tr,
+    kind: exam ? 'sa_home_tag_exam'.tr : meeting && !e.isPackageClass ? 'sc2_tag_meeting'.tr : 'sc2_tag_class'.tr,
     kindTone: exam ? kit.accent(AppAccent.sun) : meeting ? pink : kit.accent(AppAccent.sky),
     bar: meeting ? pink.color : exam ? sun.color : subject.color,
     icon: icon,

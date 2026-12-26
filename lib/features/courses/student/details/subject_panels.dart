@@ -939,7 +939,7 @@ class _SubjectSchedulePanelState extends State<SubjectSchedulePanel> {
 
   String _range(BkCalItem x) {
     final a = AppTime.time(x.start), b = AppTime.time(x.end);
-    final pa = a.split(' '), pb = b.split(' ');
+    final pa = a.split(AppTime.nbsp), pb = b.split(AppTime.nbsp);
     final from = pa.length == 2 && pb.length == 2 && pa[1] == pb[1] ? pa[0] : a;
     return appDigits(bkFillText('bk_time_range', {'from': from, 'to': b}));
   }

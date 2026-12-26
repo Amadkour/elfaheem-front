@@ -27,14 +27,14 @@ void main() {
     AppTime.configurePlatform(timeFormat: '12h');
     final d = DateTime.utc(2026, 1, 5, 14, 0);
     expect(AppTime.clockOf(d), '٤:٠٠');
-    expect(AppTime.friendly(d), '٤ المساء');
-    expect(AppTime.friendly(DateTime.utc(2026, 1, 5, 7, 30)), '٩:٣٠ الصباح');
-    expect(AppTime.time(d), '٤:٠٠ م');
+    expect(AppTime.friendly(d), '٤\u00A0المساء');
+    expect(AppTime.friendly(DateTime.utc(2026, 1, 5, 7, 30)), '٩:٣٠\u00A0الصباح');
+    expect(AppTime.time(d), '٤:٠٠\u00A0م');
     expect(countText(3, ar1: 'a', arFew: '{n} أيام', en1: 'x', en: 'y'), '٣ أيام');
     AppConfig.lang = 'en';
-    expect(AppTime.friendly(d), '4 PM');
+    expect(AppTime.friendly(d), '4\u00A0PM');
     expect(AppTime.clockOf(d), '4:00');
-    expect(AppTime.time(d), '4:00 PM');
+    expect(AppTime.time(d), '4:00\u00A0PM');
     AppConfig.lang = 'ar';
     AppTime.configurePlatform(timeFormat: '24h');
     expect(AppTime.clockOf(d), '١٦:٠٠');
@@ -45,7 +45,7 @@ void main() {
     AppConfig.lang = 'ar';
     AppDigits.configure('latin');
     AppTime.configurePlatform(timeFormat: '12h');
-    expect(AppTime.time(DateTime.utc(2026, 1, 5, 14)), '4:00 م');
+    expect(AppTime.time(DateTime.utc(2026, 1, 5, 14)), '4:00\u00A0م');
     AppTime.nowOverride = () => DateTime.utc(2026, 1, 1, 5);
     expect(AppTime.now(), DateTime.utc(2026, 1, 1, 5));
   });

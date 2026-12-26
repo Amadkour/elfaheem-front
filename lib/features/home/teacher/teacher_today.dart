@@ -51,6 +51,6 @@ List<CalEvent> teacherComingUp(List<CalEvent> upcoming, {int max = 3}) =>
 /// `meeting`.
 String teacherEventKind(CalEvent e) => switch (e.source) {
       'exam' => 'exam',
-      'meeting' => 'meeting',
+      'meeting' when !e.isPackageClass => 'meeting',
       _ => 'session',
     };
