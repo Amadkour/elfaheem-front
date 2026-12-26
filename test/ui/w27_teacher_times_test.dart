@@ -19,7 +19,6 @@ import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart'
 import 'package:flutter_education_app/features/teachers/offer/offer_times_editor.dart';
 import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
-import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kPackagesFeature;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,8 +87,8 @@ void main() {
     });
 
     testWidgets('a legacy course with saved times keeps its card; one without has none', (t) async {
-      AppConfig.disableList = [kPackagesFeature];
-      addTearDown(() => AppConfig.disableList = []);
+      // packages on: with them off the course has no packages flow at all and always keeps the card
+      // (w27_course_times_test.dart)
       t.view.physicalSize = const Size(1000, 2400);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.resetPhysicalSize);

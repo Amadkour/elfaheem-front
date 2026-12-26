@@ -394,7 +394,8 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
     final course = _provider.course;
     switch (key) {
       case 'schedule':
-        _openSchedules();
+        // D-3100: a course sold by package has no course-level times (the server drops the step too)
+        if (!course.sellsByPackage) _openSchedules();
       case 'rules':
         _openRules();
       case 'first_exam':
@@ -680,7 +681,9 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           },
         ),
       if (page?.setup != null)
-        CourseSetupBar(steps: page!.setup!, onStep: _onSetupStep, badge: course.isPublished ? null : _t('مسودة', 'Draft'))
+        CourseSetupBar(
+            steps: [for (final st in page!.setup!) if (st.key != 'schedule' || !course.sellsByPackage) st],
+            onStep: _onSetupStep, badge: course.isPublished ? null : _t('مسودة', 'Draft'))
     ];
 
     final readiness = _loaded && page == null
@@ -698,7 +701,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                 icon: Icons.notes_rounded,
                 onTap: _openEditCourse,
               ),
-              if (live)
+              if (live && !course.sellsByPackage)
                 CourseReadinessItem(
                   label: 'weekly_schedule'.tr,
                   done: course.schedules.isNotEmpty,
@@ -730,7 +733,8 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         onOpenSession: (_) => _setTab(_tabSessions),
         onAllSessions: () => _setTab(_tabSessions),
         onNewSession: _openAddSheet,
-        onEditSchedule: course.type == 'recorded' ? null : _openSchedules,
+        // D-3100: the packages desk holds a package course's times
+        onEditSchedule: course.type == 'recorded' || course.sellsByPackage ? null : _openSchedules,
         onOpenExams: () => _setTab(kDeskExams),
         examItems: _examItems(title),
         onEditRules: p.caps.courseSettings && !p.closed ? () => _openRules() : null,
@@ -968,7 +972,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
           _tabDetails,
           icon: Icons.info_outline_rounded,
           title: 'cd_box_details'.tr,
-          builder: (_) => TeacherCourseDetails(framed: false, showWeeklySchedule: false, course: course, onManageSchedule: _openSchedules, onManageCertificate: _openCertificate),
+          builder: (_) => TeacherCourseDetails(framed: false, showWeeklySchedule: false, course: course, onManageSchedule: course.sellsByPackage ? null : _openSchedules, onManageCertificate: _openCertificate),
         ),
         ParentComponent(
           featureKey: 'course.rules',

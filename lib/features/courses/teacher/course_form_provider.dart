@@ -252,6 +252,12 @@ class CourseFormProvider extends BaseProvider {
   bool autoMeetings = true;
   bool _autoMeetingsStored = false;
 
+  /// D-3100: this course keeps the weekly-times card (and its auto meetings). Decided ONCE when the form opens
+  /// ([initCreate] / [initUpdate]) and never re-read from the live list, so deleting the last saved row mid-edit keeps
+  /// the card and its add button: a course with no packages flow at all (packages switched off, an organization
+  /// course: nothing else can hold its times), or an edit of a course not sold by package that had saved times.
+  bool keepsSchedule = false;
+
   /// Per mode: the teacher chose "a set number" (true) or "no limit". Only remote has the choice: the centre and home
   /// visits always take a set number (D-2470).
   final Map<String, bool> seatLimited = {'online': false, 'in_person': true, 'home': true};
@@ -520,7 +526,9 @@ class CourseFormProvider extends BaseProvider {
             k: priceRowPlaces.contains(k) ? modePrices[k]?.toJson() : null,
         },
       },
-      'auto_meetings': autoMeetings,
+      // the meetings choice is the weekly-times card's: without the card a new course sends off and an edit leaves
+      // the stored value alone (D-3100)
+      if (keepsSchedule) 'auto_meetings': autoMeetings else if (!update) 'auto_meetings': false,
       // seats by request: a new course sends them when they are on, an edit only when the block was touched
       if (!seatRequestsOff() && (update ? _seatsDirty : seatsOn)) ...{
         'join_by_request': seatsOn,
@@ -703,8 +711,11 @@ class CourseFormProvider extends BaseProvider {
 
   /// Call once from initState when opening in CREATE mode.
   /// [programKind] presets the program type (the Quran teacher hub opens the form with `'quran'`).
-  Future<void> initCreate(BuildContext context, {String programKind = 'course'}) async {
+  /// [classicFlow]: the packages flow is not available for this course at all (packages off, an organization), so the
+  /// weekly-times card stays ([keepsSchedule]).
+  Future<void> initCreate(BuildContext context, {String programKind = 'course', bool classicFlow = false}) async {
     _form = const CourseFormState();
+    keepsSchedule = classicFlow;
     selectedSpecialization = null;
     // the wizard no longer asks "live / recorded / both" (D-2470): it gated nothing, so a new course is `both` and the
     // teacher holds live classes and adds recordings as they please; an edit keeps the stored value
@@ -734,7 +745,8 @@ class CourseFormProvider extends BaseProvider {
     _seatsDirty = seatsMissing = false;
     inPersonPlace = 'center';
     seatAutoAccept = false;
-    autoMeetings = true;
+    // the recommended choice where the card is shown; off where it is not (D-3100)
+    autoMeetings = keepsSchedule;
     _autoMeetingsStored = false;
     seatLimited
       ..['online'] = false
@@ -748,7 +760,9 @@ class CourseFormProvider extends BaseProvider {
   }
 
   /// Call once from initState when opening in UPDATE mode.
-  Future<void> initUpdate(BuildContext context, TeacherCourse course) async {
+  /// [classicFlow]: as for [initCreate]. A legacy course (not sold by package) with saved times keeps its card too.
+  Future<void> initUpdate(BuildContext context, TeacherCourse course, {bool classicFlow = false}) async {
+    keepsSchedule = classicFlow || (!course.sellsByPackage && course.schedules.isNotEmpty);
     _form = CourseFormState(
       schedules: List.of(course.schedules),
       certificates: course.certificates.map((e) => e.title).toList(),
