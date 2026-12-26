@@ -90,6 +90,8 @@ class _CourseFormInnerState extends State<_CourseFormInner>
 
   // ── the courses -> packages flow (PLAN §2): a personal course sold by package ─────────────────────────────────────
   bool _pk = false;
+  /// D-3100: the packages flow is not available for this course at all, so the weekly-times card stays.
+  bool _classic = false;
 
   /// The course as saved on the server (the packages flow saves a draft after "how I teach"); null = not yet.
   late TeacherCourse? _saved = widget.course;
@@ -126,6 +128,9 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       final p = context.read<CourseFormProvider>();
       // a new personal course, or one already sold by package: the flow with the packages step
       final pk = !packagesOff() && (_isEdit ? widget.course!.sellsByPackage : roadmapAllowedHere(context));
+      // D-3100: no packages flow at all for this course (packages off, an organization account or course): its weekly
+      // times have nowhere else to live, so the card stays
+      _classic = !pk && (packagesOff() || !roadmapAllowedHere(context) || (_isEdit && widget.course!.org != null));
       if (pk && mounted) {
         CourseWizardStep.packagesFlow = true;
         p.soldByPackage = true;
@@ -134,9 +139,9 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       if (_isEdit) {
         // a personal course of a personal account: next courses are edited in its Path tab (D-120)
         p.nextCoursesInPath = widget.course!.org == null && roadmapAllowedHere(context) && !roadmapOff(kRoadmapPathKey);
-        await p.initUpdate(context, widget.course!);
+        await p.initUpdate(context, widget.course!, classicFlow: _classic);
       } else {
-        await p.initCreate(context, programKind: widget.programKind);
+        await p.initCreate(context, programKind: widget.programKind, classicFlow: _classic);
       }
       // the Quran program is a kind on the first step only when the Quran hub opened the form, or the course is one
       _draft.quranOffered = widget.programKind == 'quran' || p.programKind == 'quran';
@@ -517,7 +522,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
           list.onCourseCreated(r);
           _saved = r;
           d.adopt(r);
-          await fp.initUpdate(context, r);
+          await fp.initUpdate(context, r, classicFlow: _classic);
         }
       } else {
         r = await fp.submitUpdate(

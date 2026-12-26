@@ -700,7 +700,8 @@ class _CourseActions {
                     : 'publish_course'.tr,
             onSelected: () => _togglePublish(context),
           ),
-        if (!courseFeatureOff('teacher_courses.card_details'))
+        // D-3100: a course sold by package keeps its times on each package (the packages desk), not on the course
+        if (!courseFeatureOff('teacher_courses.card_details') && !course.sellsByPackage)
           StudentShelfAction(
             icon: Icons.calendar_month_outlined,
             label: 't1_cs_weekly_slots'.tr,

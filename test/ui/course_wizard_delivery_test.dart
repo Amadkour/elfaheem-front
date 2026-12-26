@@ -60,7 +60,8 @@ void main() {
 
   group('the body', () {
     test('remote only: no place, no place prices; the meetings choice always goes', () {
-      final p = CourseFormProvider();
+      // packages off (setUp): the classic flow keeps the weekly-times card and its meetings choice (D-3100)
+      final p = CourseFormProvider()..keepsSchedule = true;
       final b = p.setupBodyForTest();
       expect(b.containsKey('in_person_place'), isFalse);
       expect(b.containsKey('mode_prices'), isFalse);

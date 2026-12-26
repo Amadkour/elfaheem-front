@@ -38,7 +38,8 @@ class AboutTab extends StatelessWidget {
           : () => openPersonProfile(context, c.teacher!), // the one profile page when public (D-853)
       rating: RatingWidget(type: RateType.course, sourceId: c.id, canEdit: c.isEnrolled),
       myCertificates: provider.myCertificates,
-      schedules: c.schedules,
+      // D-3100: a course sold by package has its times on each package; the course-level ones would be stale
+      schedules: c.sellsByPackage ? const [] : c.schedules,
       certificates: c.certificates,
       tools: c.tools,
       prerequisites: c.prerequisites,

@@ -135,10 +135,10 @@ CourseWizardStep? wizardFirstIssue(CourseFormDraft d, CourseFormProvider p) {
 }
 
 /// D-3100: times belong to the package, never to the course. The weekly-times card (and its auto meetings) is kept
-/// only for a legacy course: one being edited, not sold by package, that already has saved times, so its data is
-/// neither lost nor hidden. A new course never asks for them.
-bool wizardKeepsSchedule(CourseFormDraft d, CourseFormProvider p) =>
-    d.isEdit && !p.soldByPackage && !CourseWizardStep.packagesFlow && (p.form.schedules.isNotEmpty || p.pendingSchedules.isNotEmpty);
+/// only where nothing else can hold the times: a legacy course (edited, not sold by package, with saved times, so its
+/// data is neither lost nor hidden) or a course with no packages flow at all. Latched when the form opens
+/// ([CourseFormProvider.keepsSchedule]): deleting the last row keeps the card. A course sold by package never has it.
+bool wizardKeepsSchedule(CourseFormDraft d, CourseFormProvider p) => p.keepsSchedule && !p.soldByPackage && !CourseWizardStep.packagesFlow;
 
 /// The things the review counts: title, price, audience, privacy (indices 0..3), and the weekly times of a legacy
 /// course ([wizardKeepsSchedule]) last.
