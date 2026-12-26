@@ -144,6 +144,70 @@ void main() {
       expect(find.byType(RecurrenceDayTimeRow), findsNWidgets(2));
     });
 
+    testWidgets('no day yet: seven chips; the first tap gives that day its row, the last one off clears the schedule', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 1600);
+      addTearDown(tester.view.reset);
+      AppConfig.setDisableList(['calendar.recurring']); // the meetings' switch never hides a group's days
+      addTearDown(() => AppConfig.setDisableList([]));
+      RecurrenceRule? got;
+      await tester.pumpWidget(layoutHost(StatefulBuilder(builder: (ctx, set) => picker(got, (r) => set(() => got = r))), scale: 1));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('recurrence.day.$wed')), findsOneWidget);
+      expect(find.byType(RecurrenceDayTimeRow), findsNothing);
+      for (final k in ['recurrence.freq', 'recurrence.any_time', 'recurrence.from']) {
+        expect(find.byKey(ValueKey(k)), findsNothing, reason: k);
+      }
+      await tester.tap(find.byKey(const ValueKey('recurrence.day.$wed')));
+      await tester.pump();
+      expect((got!.freq, got!.startOn(wed), got!.lengthMinutes, got!.count), (RecurrenceFreq.weekly, 17 * 60, 120, 8));
+      expect(got!.weekdays, [wed]);
+      // the row sits between the days and the start date
+      double y(Key k) => tester.getTopLeft(find.byKey(k)).dy;
+      expect(y(const ValueKey('recurrence.day_time.$wed')), greaterThan(y(const ValueKey('recurrence.day.$wed'))));
+      expect(y(const ValueKey('recurrence.day_time.$wed')), lessThan(y(const ValueKey('recurrence.start_date'))));
+      await tester.tap(find.byKey(const ValueKey('recurrence.day.$wed')));
+      await tester.pump();
+      expect(got, isNull);
+    });
+
+    testWidgets('an older every-day rule reads as its days and turns weekly only when something changes', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 1800);
+      addTearDown(tester.view.reset);
+      final daily = RecurrenceRule(
+          freq: RecurrenceFreq.daily, skipWeekdays: const [4], startDate: DateTime(2031, 3, 1), count: 8, startTime: 17 * 60, endTime: 19 * 60);
+      RecurrenceRule? got = daily;
+      var calls = 0;
+      await tester.pumpWidget(layoutHost(StatefulBuilder(
+          builder: (ctx, set) => picker(got, (r) {
+                calls++;
+                set(() => got = r);
+              })), scale: 1));
+      await tester.pump();
+      expect(find.byType(RecurrenceDayTimeRow), findsNWidgets(6));
+      expect((calls, identical(got, daily)), (0, true));
+      await tester.tap(find.byKey(const ValueKey('recurrence.day.$wed')));
+      await tester.pump();
+      expect((got!.freq, got!.weekdays.length, got!.startOn(mon)), (RecurrenceFreq.weekly, 5, 17 * 60));
+      expect(got!.skipWeekdays, isEmpty);
+    });
+
+    testWidgets('an older every-two-days rule keeps its step and its one time', (tester) async {
+      final r = RecurrenceRule(
+          freq: RecurrenceFreq.custom, interval: 2, startDate: DateTime(2031, 3, 1), count: 8, startTime: 17 * 60, endTime: 19 * 60);
+      await tester.pumpWidget(layoutHost(picker(r, (_) {})));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('recurrence.legacy_days')), findsOneWidget);
+      expect(find.byKey(const ValueKey('recurrence.from')), findsOneWidget);
+      expect(find.byType(RecurrenceDayTimeRow), findsNothing);
+      await expectNoLayoutErrors(tester, () => picker(r, (_) {}));
+    });
+
+    testWidgets('no day chosen at every size', (tester) async {
+      await expectNoLayoutErrors(tester, () => picker(null, (_) {}));
+    });
+
     testWidgets('a locked schedule shows the rows but changes nothing', (tester) async {
       var calls = 0;
       await tester.pumpWidget(layoutHost(picker(satMon(), (_) => calls++, enabled: false)));

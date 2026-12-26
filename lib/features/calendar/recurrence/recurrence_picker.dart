@@ -5,7 +5,7 @@
 //
 //   RecurrencePicker          the section (plain values: pumped by the layout harness). [perDayTimes] (a group
 //                             package, fx1229): a weekly rule shows one row per chosen day with ITS time, a new day
-//                             starts with the previous day's time, "Ends" reads «8 أسابيع · 16 حصة · آخر حصة …» and
+//                             starts with the previous day's time (no repeat choice, no shared time, D-3150), "Ends" reads «8 أسابيع · 16 حصة · آخر حصة …» and
 //                             a short hint sits under the end line; the start line says the first class's date.
 //                             [dayErrors]: a clash marked on its own day's row
 //   RecurrenceDayTimeRow      one day's row: «السبت · من 5:00 م إلى 7:00 م» (plain values)
@@ -140,22 +140,19 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
 
   @override
   Widget build(BuildContext context) {
-    final section = _section(context);
-    return ParentComponent(
-      featureKey: kRecurringFeatureKey,
-      child: widget.enabled
-          ? section
-          : Semantics(
-              enabled: false,
-              child: IgnorePointer(child: Opacity(opacity: _lockedOpacity, child: section)),
-            ),
-    );
+    final section = widget.perDayTimes ? _packageSection(context) : _section(context);
+    final child = widget.enabled
+        ? section
+        : Semantics(
+            enabled: false,
+            child: IgnorePointer(child: Opacity(opacity: _lockedOpacity, child: section)),
+          );
+    // a group package cannot open without its days, so the meetings' kill switch never hides them there
+    return widget.perDayTimes ? child : ParentComponent(featureKey: kRecurringFeatureKey, child: child);
   }
 
   Widget _section(BuildContext context) {
-    final c = context.colors;
     final r = _r == null ? null : _fixed(_r!);
-    final firstError = r == null ? null : recurrenceWeekOrder().where((d) => r.meetingDays.contains(d) && widget.dayErrors.containsKey(d)).firstOrNull;
     return Column(
       key: const ValueKey('recurrence.picker'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -188,8 +185,7 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
               onToggle: (d) {
                 final next = _toggle(r.weekdays, d);
                 if (next.isEmpty) return; // a weekly rule keeps one day at least
-                final added = widget.perDayTimes && !r.weekdays.contains(d) && !r.allDay;
-                _set(r.copyWith(weekdays: next, dayTimes: added ? {...r.dayTimes, d: _newDayStart(r)} : null));
+                _set(r.copyWith(weekdays: next));
               },
             ),
           ] else ...[
@@ -206,34 +202,11 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
           ],
           if (widget.withDateTime) ...[
             const SizedBox(height: AppSpace.sm),
-            _Box(
-              key: const ValueKey('recurrence.start_date'),
-              icon: Icons.event_rounded,
-              label: 'cal_recur_starts'.tr,
-              // a package starts with its first class: the first chosen day on or after the start date
-              value: AppTime.wall((widget.perDayTimes ? r.firstDate() : null) ?? r.startDate, pattern: 'EEE d MMM y'),
-              onTap: () async {
-                final d = await _date(r.startDate);
-                if (d == null) return;
-                final end = r.endDate;
-                _set(end != null && end.isBefore(d) ? r.copyWith(startDate: d, clearEnd: true) : r.copyWith(startDate: d));
-              },
-            ),
+            _startBox(r),
           ],
           const SizedBox(height: AppSpace.sm),
           if (widget.fixedCount != null)
-            _Box(
-              key: const ValueKey('recurrence.ends.fixed'),
-              icon: Icons.flag_rounded,
-              label: 'cal_recur_ends'.tr,
-              label2: widget.perDayTimes ? 'w29d_end_label'.tr : null,
-              value: widget.perDayTimes
-                  ? recurrenceEndLine(r)
-                  : countText(widget.fixedCount!,
-                      ar1: 'بعد حصة وحدة', ar2: 'بعد حصتين', arFew: 'بعد {n} حصص', arMany: 'بعد {n} حصة',
-                      en1: 'After 1 session', en: 'After {n} sessions'),
-              wrap: widget.perDayTimes,
-            )
+            _fixedEndBox(r)
           else
           AppDropdown<String>(
             key: const ValueKey('recurrence.ends'),
@@ -269,10 +242,6 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
               },
             ),
           ],
-          if (widget.hint != null) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(widget.hint!, key: const ValueKey('recurrence.hint'), style: AppType.meta(context).copyWith(color: c.textMedium)),
-          ],
           if (widget.withDateTime) ...[
             const SizedBox(height: AppSpace.xs),
             AppSwitchTile(
@@ -285,96 +254,205 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                   startTime: r.startTime ?? widget.start.hour * 60 + widget.start.minute,
                   endTime: r.endTime ?? (widget.start.hour * 60 + widget.start.minute + 60) % 1440)),
             ),
-            if (!r.allDay && widget.perDayTimes && r.unit == RecurrenceUnit.weeks) ...[
-              const SizedBox(height: AppSpace.xs),
-              AppFieldLabel('w29d_times_label'.tr),
-              for (final d in recurrenceWeekOrder())
-                if (r.meetingDays.contains(d))
-                  Padding(
-                    key: d == firstError ? widget.errorKey : null,
-                    padding: const EdgeInsets.only(bottom: AppSpace.xs),
-                    child: RecurrenceDayTimeRow(
-                      key: ValueKey('recurrence.day_time.$d'),
-                      day: d,
-                      start: r.startOn(d) ?? 0,
-                      minutes: r.lengthMinutes,
-                      error: widget.dayErrors[d],
-                      onTap: !widget.enabled
-                          ? null
-                          : () async {
-                              final m = await _time(r.startOn(d) ?? 0, help: recurrenceDayName(d));
-                              if (m == null) return;
-                              _lastStart = m;
-                              _set(r.copyWith(dayTimes: {...r.dayTimes, d: m}));
-                            },
-                    ),
-                  ),
-            ] else if (!r.allDay)
-              Row(children: [
-                Expanded(
-                  child: _Box(
-                    key: const ValueKey('recurrence.from'),
-                    icon: Icons.schedule_rounded,
-                    label: 'cal_recur_from'.tr,
-                    value: AppTime.clockMinutes(r.startTime ?? 0),
-                    onTap: () async {
-                      final m = await _time(r.startTime ?? 0);
-                      if (m == null) return;
-                      final len = ((r.endTime ?? m + 60) - (r.startTime ?? m)).clamp(15, 1440);
-                      _set(r.copyWith(startTime: m, endTime: (m + len) % 1440));
-                    },
-                  ),
-                ),
-                const SizedBox(width: AppSpace.xs),
-                Expanded(
-                  child: _Box(
-                    key: const ValueKey('recurrence.to'),
-                    icon: Icons.schedule_rounded,
-                    label: 'cal_recur_to'.tr,
-                    value: AppTime.clockMinutes(r.endTime ?? 0),
-                    onTap: () async {
-                      final m = await _time(r.endTime ?? 0);
-                      if (m != null) _set(r.copyWith(endTime: m));
-                    },
-                  ),
-                ),
-              ]),
+            if (!r.allDay)
+              _fromTo(r),
           ],
           const SizedBox(height: AppSpace.sm),
-          AppFieldLabel('cal_recur_skip_dates'.tr),
-          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-            for (final d in r.skipDates)
-              InputChip(
-                key: ValueKey('recurrence.skip_date.${recurrenceDateWire(d)}'),
-                label: Text(AppTime.wall(d, pattern: 'EEE d MMM'), style: appText(12, c: c.textDark)),
-                deleteButtonTooltipMessage: 'cal_recur_remove_date'.tr,
-                onDeleted: () => _set(r.copyWith(skipDates: [
-                  for (final x in r.skipDates)
-                    if (recurrenceDateWire(x) != recurrenceDateWire(d)) x,
-                ])),
-              ),
-            ActionChip(
-              key: const ValueKey('recurrence.add_skip_date'),
-              avatar: Icon(Icons.add_rounded, size: AppIconSize.sm, color: c.primary),
-              label: Text('cal_recur_add_date'.tr, style: appText(12, w: FontWeight.w700, c: c.primary)),
-              onPressed: () async {
-                final d = await _date(r.startDate.add(const Duration(days: 7)), first: r.startDate);
-                if (d == null || r.skipDates.any((x) => recurrenceDateWire(x) == recurrenceDateWire(d))) return;
-                _set(r.copyWith(skipDates: [...r.skipDates, d]..sort()));
-              },
-            ),
-          ]),
-          const SizedBox(height: AppSpace.sm),
-          AppBanner(
-            key: const ValueKey('recurrence.summary'),
-            icon: Icons.repeat_rounded,
-            color: c.primary,
-            text: describeRule(r, AppConfig.lang, sessions: widget.fixedCount != null),
-          ),
+          ..._skipDatesAndSummary(context, r),
         ],
       ],
     );
   }
+
+  Widget _startBox(RecurrenceRule r) => _Box(
+      key: const ValueKey('recurrence.start_date'),
+      icon: Icons.event_rounded,
+      label: 'cal_recur_starts'.tr,
+      // a package starts with its first class: the first chosen day on or after the start date
+      value: AppTime.wall((widget.perDayTimes ? r.firstDate() : null) ?? r.startDate, pattern: 'EEE d MMM y'),
+      onTap: () async {
+        final d = await _date(r.startDate);
+        if (d == null) return;
+        final end = r.endDate;
+        _set(end != null && end.isBefore(d) ? r.copyWith(startDate: d, clearEnd: true) : r.copyWith(startDate: d));
+      },
+    );
+
+  Widget _fixedEndBox(RecurrenceRule r) => _Box(
+      key: const ValueKey('recurrence.ends.fixed'),
+      icon: Icons.flag_rounded,
+      label: 'cal_recur_ends'.tr,
+      label2: widget.perDayTimes ? 'w29d_end_label'.tr : null,
+      value: widget.perDayTimes
+          ? recurrenceEndLine(r)
+          : countText(widget.fixedCount!,
+              ar1: 'بعد حصة وحدة', ar2: 'بعد حصتين', arFew: 'بعد {n} حصص', arMany: 'بعد {n} حصة',
+              en1: 'After 1 session', en: 'After {n} sessions'),
+      wrap: widget.perDayTimes,
+    );
+
+  List<Widget> _skipDatesAndSummary(BuildContext context, RecurrenceRule r) {
+    final c = context.colors;
+    return [
+      AppFieldLabel('cal_recur_skip_dates'.tr),
+      Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+        for (final d in r.skipDates)
+          InputChip(
+            key: ValueKey('recurrence.skip_date.${recurrenceDateWire(d)}'),
+            label: Text(AppTime.wall(d, pattern: 'EEE d MMM'), style: appText(12, c: c.textDark)),
+            deleteButtonTooltipMessage: 'cal_recur_remove_date'.tr,
+            onDeleted: () => _set(r.copyWith(skipDates: [
+              for (final x in r.skipDates)
+                if (recurrenceDateWire(x) != recurrenceDateWire(d)) x,
+            ])),
+          ),
+        ActionChip(
+          key: const ValueKey('recurrence.add_skip_date'),
+          avatar: Icon(Icons.add_rounded, size: AppIconSize.sm, color: c.primary),
+          label: Text('cal_recur_add_date'.tr, style: appText(12, w: FontWeight.w700, c: c.primary)),
+          onPressed: () async {
+            final d = await _date(r.startDate.add(const Duration(days: 7)), first: r.startDate);
+            if (d == null || r.skipDates.any((x) => recurrenceDateWire(x) == recurrenceDateWire(d))) return;
+            _set(r.copyWith(skipDates: [...r.skipDates, d]..sort()));
+          },
+        ),
+      ]),
+      const SizedBox(height: AppSpace.sm),
+      AppBanner(
+        key: const ValueKey('recurrence.summary'),
+        icon: Icons.repeat_rounded,
+        color: c.primary,
+        text: describeRule(r, AppConfig.lang, sessions: widget.fixedCount != null),
+      ),
+    ];
+  }
+
+  /// A package's rule as it is drawn: days of the week, each with its time. An older «every day» rule reads as the
+  /// weekdays it meets on, and an any-time one gets the default clock; the stored rule changes only when the teacher
+  /// changes something here.
+  RecurrenceRule? get _packageRule {
+    var r = _r == null ? null : _fixed(_r!);
+    if (r == null) return null;
+    if (r.unit == RecurrenceUnit.days && r.interval <= 1) {
+      r = r.copyWith(freq: RecurrenceFreq.weekly, weekdays: [for (var d = 0; d < 7; d++) if (!r.skipWeekdays.contains(d)) d], skipWeekdays: const []);
+    }
+    if (r.allDay || r.startTime == null) {
+      final end = widget.end ?? widget.start.add(const Duration(hours: 1));
+      r = r.copyWith(allDay: false, startTime: widget.start.hour * 60 + widget.start.minute, endTime: end.hour * 60 + end.minute);
+    }
+    return r;
+  }
+
+  void _toggleDay(int d) {
+    final r = _packageRule;
+    if (r == null) {
+      final base = _last ?? RecurrenceRule.from(widget.start, end: widget.end);
+      final at = _lastStart ?? base.startTime ?? widget.start.hour * 60 + widget.start.minute;
+      return _set(base.copyWith(freq: RecurrenceFreq.weekly, interval: 1, weekdays: [d], skipWeekdays: const [], dayTimes: {d: at}));
+    }
+    final next = _toggle(r.meetingDays, d);
+    if (next.isEmpty) return _set(null); // no day left: the form asks for one before the package opens
+    final added = !r.meetingDays.contains(d);
+    _set(r.copyWith(weekdays: next, dayTimes: added ? {...r.dayTimes, d: _newDayStart(r)} : null));
+  }
+
+  /// A group package: the days, each chosen day's own time right under them, then the first class and the end. No
+  /// repeat choice and no shared time (D-3150); only an older «every n days» rule keeps its step and its one time.
+  Widget _packageSection(BuildContext context) {
+    final c = context.colors;
+    final r = _packageRule;
+    final everyDays = r != null && r.unit == RecurrenceUnit.days;
+    final firstError = r == null ? null : recurrenceWeekOrder().where((d) => r.meetingDays.contains(d) && widget.dayErrors.containsKey(d)).firstOrNull;
+    return Column(
+      key: const ValueKey('recurrence.picker'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (everyDays) ...[
+          Text('w31_legacy_days'.tr, key: const ValueKey('recurrence.legacy_days'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+          const SizedBox(height: AppSpace.xs),
+          _intervalRow(context, r),
+          const SizedBox(height: AppSpace.xs),
+          _fromTo(r),
+        ] else ...[
+          AppFieldLabel('w31_days_label'.tr),
+          Text('w31_days_hint'.tr, key: const ValueKey('recurrence.days_hint'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+          const SizedBox(height: AppSpace.xs),
+          if (r != null && r.interval > 1) ...[_intervalRow(context, r), const SizedBox(height: AppSpace.xs)],
+          _WeekdayChips(keyPrefix: 'recurrence.day', selected: r?.meetingDays ?? const [], onToggle: _toggleDay),
+          if (r != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            for (final d in recurrenceWeekOrder())
+              if (r.meetingDays.contains(d))
+                Padding(
+                  key: d == firstError ? widget.errorKey : null,
+                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                  child: RecurrenceDayTimeRow(
+                    key: ValueKey('recurrence.day_time.$d'),
+                    day: d,
+                    start: r.startOn(d) ?? 0,
+                    minutes: r.lengthMinutes,
+                    error: widget.dayErrors[d],
+                    onTap: !widget.enabled
+                        ? null
+                        : () async {
+                            final m = await _time(r.startOn(d) ?? 0, help: recurrenceDayName(d));
+                            if (m == null || !mounted) return;
+                            _lastStart = m;
+                            _set(r.copyWith(dayTimes: {...r.dayTimes, d: m}));
+                          },
+                  ),
+                ),
+          ],
+        ],
+        if (r != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          _startBox(r),
+          if (widget.fixedCount != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            _fixedEndBox(r),
+          ],
+          if (widget.hint != null && !everyDays) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(widget.hint!, key: const ValueKey('recurrence.hint'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          ..._skipDatesAndSummary(context, r),
+        ],
+      ],
+    );
+  }
+
+  /// One from–to for every date of the rule.
+  Widget _fromTo(RecurrenceRule r) => Row(children: [
+    Expanded(
+      child: _Box(
+        key: const ValueKey('recurrence.from'),
+        icon: Icons.schedule_rounded,
+        label: 'cal_recur_from'.tr,
+        value: AppTime.clockMinutes(r.startTime ?? 0),
+        onTap: () async {
+          final m = await _time(r.startTime ?? 0);
+          if (m == null) return;
+          final len = ((r.endTime ?? m + 60) - (r.startTime ?? m)).clamp(15, 1440);
+          _set(r.copyWith(startTime: m, endTime: (m + len) % 1440));
+        },
+      ),
+    ),
+    const SizedBox(width: AppSpace.xs),
+    Expanded(
+      child: _Box(
+        key: const ValueKey('recurrence.to'),
+        icon: Icons.schedule_rounded,
+        label: 'cal_recur_to'.tr,
+        value: AppTime.clockMinutes(r.endTime ?? 0),
+        onTap: () async {
+          final m = await _time(r.endTime ?? 0);
+          if (m != null) _set(r.copyWith(endTime: m));
+        },
+      ),
+    ),
+  ]);
 
   /// "After [–] n [+] times" (1..365).
   Widget _countRow(BuildContext context, RecurrenceRule r) {

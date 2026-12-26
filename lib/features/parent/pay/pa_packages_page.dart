@@ -550,7 +550,9 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
   late final PaPackagesApi _api = widget.api ?? PaPackagesApi();
   late final List<_Step> _steps = [
     if (paChildPicksTimes(widget.package)) _Step.times,
-    if (widget.package.asksDetails) _Step.details,
+    // the parent's own name and phone are known: shown at the confirm step with an edit link, not asked again. The
+    // child's home always asks for the address.
+    if (widget.package.asksDetails && (_home || !_contact.valid(home: false))) _Step.details,
     _Step.confirm,
   ];
   int _at = 0;
@@ -623,6 +625,11 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
       }
     }
   }
+
+  void _editContact() => setState(() {
+        if (!_steps.contains(_Step.details)) _steps.insert(_steps.indexOf(_Step.confirm), _Step.details);
+        _at = _steps.indexOf(_Step.details);
+      });
 
   void _back() {
     if (_at == 0) {
@@ -706,6 +713,11 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
         _SumRow(
           label: 'pkp_sum_contact'.tr,
           value: [_contact.name.text.trim(), phoneText(_contact.phone.text), if (_home) _contact.address.text.trim()].where((x) => x.isNotEmpty).join(' · '),
+        ),
+      if (p.asksDetails)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: PaTextLink(key: const ValueKey('pkp.book.edit_contact'), label: 'w31_edit_contact'.tr, onTap: _editContact),
         ),
       _SumRow(label: 'pkp_sum_price'.tr, value: paPackagePrice(p.finalPrice, p.currency), strong: true),
       PaNote(text: p.asksApproval ? 'pkp_note_request'.tr : (p.isFree ? 'pkp_note_free'.tr : 'pkp_note_pay'.tr)),

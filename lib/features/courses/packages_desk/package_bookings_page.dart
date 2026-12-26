@@ -272,7 +272,10 @@ class _PackageBookingsPageState extends State<PackageBookingsPage> {
         width: AppWidth.reading,
         child: RefreshIndicator(
           onRefresh: () => _c.load(quiet: true),
-          child: ListView(padding: const EdgeInsets.all(AppSpace.md), children: [PackageBookingsList(controller: _c)]),
+          // the shell's bottom bar floats over the page: the last card's buttons scroll clear of it
+          child: ListView(
+              padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.md + MediaQuery.paddingOf(context).bottom),
+              children: [PackageBookingsList(controller: _c)]),
         ),
       ),
     );

@@ -18,14 +18,15 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName, recurrenceTimeWire;
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName, recurrenceTimeParse, recurrenceTimeWire;
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart';
 import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart' show kPackageLockedOpacity;
 
-/// Picks a start time on [day] ("HH:MM"), null = cancelled. The default: the platform time picker, rounded to 5 min.
-typedef PackageTimePicker = Future<String?> Function(BuildContext context, int day);
+/// Picks a start time on [day] ("HH:MM"), null = cancelled. The default: the platform time picker, rounded to 5 min,
+/// opened on [initial] (the previous day's time), else 5 PM.
+typedef PackageTimePicker = Future<String?> Function(BuildContext context, int day, {String? initial});
 
 /// "HH:MM" of [h]:[m], the minutes rounded to the nearest 5.
 String packageRoundedClock(int h, int m) {
@@ -34,10 +35,11 @@ String packageRoundedClock(int h, int m) {
   return recurrenceTimeWire(total);
 }
 
-Future<String?> pickPackageTime(BuildContext context, int day) async {
+Future<String?> pickPackageTime(BuildContext context, int day, {String? initial}) async {
+  final at = recurrenceTimeParse(initial) ?? 17 * 60;
   final t = await showAppTimePicker(
     context: context,
-    initialTime: const TimeOfDay(hour: 17, minute: 0),
+    initialTime: TimeOfDay(hour: at ~/ 60, minute: at % 60),
     helpText: recurrenceDayName(day),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: AppTime.use24h),
@@ -150,6 +152,9 @@ class PackageSlotsEditor extends StatefulWidget {
 class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
   bool _picking = false;
 
+  /// The last time added here: the next day's picker opens on it.
+  String? _lastAdded;
+
   Future<void> _add(int day) async {
     if (_picking) return;
     if (widget.slots.length >= (widget.fixed ? kPackageMaxWeekly : kPackageMaxSlots)) {
@@ -158,8 +163,9 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
     }
     setState(() => _picking = true);
     try {
-      final start = await (widget.pickTime ?? pickPackageTime)(context, day);
+      final start = await (widget.pickTime ?? pickPackageTime)(context, day, initial: _lastAdded ?? widget.slots.lastOrNull?.start);
       if (start == null || !mounted) return;
+      _lastAdded = start;
       final t = PackageTime(day: day, start: start);
       if (widget.slots.any(t.same)) {
         showAppNotice('pko_time_exists'.tr);

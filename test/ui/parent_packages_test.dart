@@ -518,6 +518,30 @@ void main() {
       expect(find.byKey(const ValueKey('pkp.contact.landmark')), findsNothing);
     });
 
+    testWidgets('D-3150: a known name and phone go straight to confirm, with an edit link; a home class still asks', (tester) async {
+      AppConfig.lang = 'ar';
+      wide(tester);
+      const who = {'name': 'أم ريم', 'phone': '0551234567', 'address': 'حي النرجس، شارع ١٢'};
+      final centre = PaOfferPackage.fromJson(_offer(timeMode: 'fixed', place: 'center', status: 'declined', contact: who));
+      await tester.pumpWidget(layoutHost(PaPackageBookPage(package: centre, childId: 7, childName: 'ريم'), scaffold: false, scale: 1));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pkp.contact.name')), findsNothing);
+      expect(find.textContaining('أم ريم'), findsOneWidget);
+      expect(find.textContaining('شارع ١٢'), findsNothing, reason: 'no address outside the home');
+      await tester.tap(find.byKey(const ValueKey('pkp.book.edit_contact')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pkp.contact.name')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pkp.contact.address')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('pkp.book.next')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pkp.book.edit_contact')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      final home = PaOfferPackage.fromJson(_offer(timeMode: 'fixed', status: 'declined', contact: who));
+      await tester.pumpWidget(layoutHost(PaPackageBookPage(package: home, childId: 7, childName: 'ريم'), scaffold: false, scale: 1));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pkp.contact.address')), findsOneWidget);
+    });
+
     test('1: a package payment row parses', () {
       final p = PaPayment.tryParsePackage({
         'id': 4, 'package_id': 102, 'enrollment_id': 2, 'package_title': 'البيت', 'amount': 540.0, 'currency': 'SAR',

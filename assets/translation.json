@@ -70834,16 +70834,16 @@
     "ar": "الطالب يختار من أوقاتي المتاحة"
   },
   "w27t_tm_slots_sub": {
-    "en": "You list your free times each week; he picks the ones that suit him",
-    "ar": "تضيف أوقاتك الفاضية كل أسبوع، وهو يختار اللي تناسبه"
+    "en": "You list your free times; the student only picks from them",
+    "ar": "تضيف أوقاتك الفاضية، والطالب يختار منها بس"
   },
   "w27t_tm_agreed": {
-    "en": "The student suggests his times and I confirm",
-    "ar": "الطالب يقترح أوقاته وأنا أأكّد"
+    "en": "By agreement with the student",
+    "ar": "بالاتفاق مع الطالب"
   },
   "w27t_tm_agreed_sub": {
-    "en": "Every booking waits for your approval",
-    "ar": "كل حجز ينتظر موافقتك"
+    "en": "The student suggests times; each booking waits for your confirmation",
+    "ar": "الطالب يقترح أوقاته، وكل حجز ينتظر تأكيدك"
   },
   "w27t_fixed_line": {
     "en": "The student attends at these times: {weekly}",
@@ -71276,5 +71276,33 @@
   "pa_book_free": {
     "en": "Free",
     "ar": "مجاني"
+  },
+  "w31_days_label": {
+    "en": "Class days",
+    "ar": "أيام الحصص"
+  },
+  "w31_days_hint": {
+    "en": "Pick a day and its time appears below; you can change each day's time.",
+    "ar": "اختر اليوم ويطلع وقته تحته، وتقدر تغيّر وقت كل يوم."
+  },
+  "w31_group_other_times": {
+    "en": "Other times for other students? Make another package.",
+    "ar": "تبي مواعيد ثانية لطلاب ثانيين؟ سوّ باقة ثانية."
+  },
+  "w31_dup_times": {
+    "en": "Copy with other times",
+    "ar": "نسخة بمواعيد ثانية"
+  },
+  "w31_dup_done": {
+    "en": "A closed copy was made: change its times, then open it.",
+    "ar": "سوّينا نسخة مقفلة: غيّر مواعيدها وافتحها."
+  },
+  "w31_legacy_days": {
+    "en": "This package has an older schedule (every few days) with one time.",
+    "ar": "هالباقة جدولها قديم (كل كم يوم) ولها وقت واحد."
+  },
+  "w31_edit_contact": {
+    "en": "Edit name and phone",
+    "ar": "تعديل الاسم والجوال"
   }
 }

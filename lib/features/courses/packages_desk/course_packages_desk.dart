@@ -165,6 +165,23 @@ class _CoursePackagesDeskState extends State<CoursePackagesDesk> {
     }
   }
 
+  /// «نسخة بمواعيد ثانية»: a closed copy, opened in the form at once so its times are changed first.
+  Future<void> _duplicate(PkdPackage p) async {
+    if (_busy.contains(p.id)) return;
+    setState(() => _busy.add(p.id));
+    try {
+      final copy = await _teachers.duplicatePackage(p.id);
+      if (!mounted) return;
+      setState(() => _busy.remove(p.id));
+      showAppNotice('w31_dup_done'.tr);
+      await openPackageForm(context, api: _teachers, package: copy);
+    } catch (e) {
+      if (mounted) setState(() => _busy.remove(p.id));
+      showAppNotice(teachersErrorText(e), error: true);
+    }
+    if (mounted) unawaited(_c.load());
+  }
+
   Future<void> _new() async {
     // the form fixes the course from its brief (modes, places, currency): one call finds it among my courses
     CourseWithPackages? mine;
@@ -229,6 +246,7 @@ class _CoursePackagesDeskState extends State<CoursePackagesDesk> {
               onTile: (status) => _bookings(status: status),
               onPackage: (p) => _bookings(packageId: p.id, title: p.title),
               onEdit: _edit,
+              onDuplicate: _duplicate,
               onOpen: _open,
               onNew: _new,
               onOpenCourse: _openCourse,
@@ -250,6 +268,7 @@ class PackagesDeskView extends StatelessWidget {
     this.onTile,
     this.onPackage,
     this.onEdit,
+    this.onDuplicate,
     this.onOpen,
     this.onNew,
     this.onOpenCourse,
@@ -261,7 +280,7 @@ class PackagesDeskView extends StatelessWidget {
 
   /// A number of the strip: the bookings page on its filter.
   final ValueChanged<String>? onTile;
-  final ValueChanged<PkdPackage>? onPackage, onEdit;
+  final ValueChanged<PkdPackage>? onPackage, onEdit, onDuplicate;
   final void Function(PkdPackage, bool)? onOpen;
   final VoidCallback? onNew, onOpenCourse;
 
@@ -334,6 +353,7 @@ class PackagesDeskView extends StatelessWidget {
           courseUnpublished: desk.courseUnpublished,
           onTap: onPackage == null ? null : () => onPackage!(p),
           onEdit: onEdit == null ? null : () => onEdit!(p),
+          onDuplicate: onDuplicate == null ? null : () => onDuplicate!(p),
           onOpen: onOpen == null ? null : (v) => onOpen!(p, v),
         ),
         const SizedBox(height: AppSpace.sm),
@@ -415,14 +435,14 @@ class PkdStatStrip extends StatelessWidget {
 /// One package of the desk (plain values).
 class PkdPackageCard extends StatelessWidget {
   const PkdPackageCard(
-      {super.key, required this.package, this.busy = false, this.courseClosed = false, this.courseUnpublished = false, this.onTap, this.onEdit, this.onOpen});
+      {super.key, required this.package, this.busy = false, this.courseClosed = false, this.courseUnpublished = false, this.onTap, this.onEdit, this.onDuplicate, this.onOpen});
 
   final PkdPackage package;
   final bool busy, courseClosed;
 
   /// The course is not published yet: an open package is not bookable, so its badge is not the green «مفتوحة».
   final bool courseUnpublished;
-  final VoidCallback? onTap, onEdit;
+  final VoidCallback? onTap, onEdit, onDuplicate;
   final ValueChanged<bool>? onOpen;
 
   @override
@@ -456,6 +476,10 @@ class PkdPackageCard extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: AppSpace.xs),
+              if (onDuplicate != null && p.mode != 'recorded') ...[
+                AppIconButton(key: ValueKey('pkd.duplicate.${p.id}'), icon: Icons.copy_rounded, tooltip: 'w31_dup_times'.tr, onPressed: busy ? null : onDuplicate),
+                const SizedBox(width: AppSpace.xs),
+              ],
               AppIconButton(key: ValueKey('pkd.edit.${p.id}'), icon: Icons.edit_outlined, tooltip: 'pkd_edit'.tr, busy: busy, onPressed: busy ? null : onEdit),
             ]),
             if (state == 'rejected' && p.reviewReason != null) ...[

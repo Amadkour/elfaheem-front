@@ -35,6 +35,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -50,7 +51,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/map_picker/app_map_picker.dart' show showAppMapPicker;
 import 'package:flutter_education_app/design/app_depth.dart' show AppExpandCard;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart' show RecurrencePicker;
-import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule, kRecurringFeatureKey;
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredCourseForm;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
@@ -296,6 +297,17 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   /// The package as the server last answered (a failed cover after a save edits this one, not a new copy).
   late TeacherPackage? _saved = widget.initial;
 
+  /// The draft before the teacher's first touch (what the form filled by itself is not a change of theirs).
+  String? _untouched;
+  String _snapshot() => jsonEncode([_d.toLinkedJson(), _d.coverBytes?.length]);
+
+  Future<void> _leave(bool didPop, Object? _) async {
+    if (didPop || _busy) return;
+    final clean = _untouched == null || _untouched == _snapshot();
+    if (!clean && !await appConfirmDiscard(context)) return;
+    if (mounted) Navigator.of(context).pop();
+  }
+
   bool get _editing => widget.initial != null;
   int get _booked => widget.initial?.seatsTaken ?? 0;
 
@@ -499,7 +511,10 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   Widget build(BuildContext context) {
     final noCourses = !_loading && _course == null && _courses.isEmpty && !_editing && _error == null;
     final oldPackage = _editing && widget.initial!.courseId == null;
-    return T2Scope(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: _leave,
+      child: T2Scope(
       child: BasePage(
         appBar: AppHeader(title: _editing ? t('تعديل الباقة', 'Edit the package') : t('باقة جديدة', 'New package')),
         child: SafeArea(
@@ -524,7 +539,9 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
                     onAction: _newCourse,
                   ),
                 )
-              : PackageWizardForm(
+              : Listener(
+                  onPointerDown: (_) => _untouched ??= _snapshot(),
+                  child: PackageWizardForm(
                   draft: _d,
                   package: _saved,
                   course: _course,
@@ -550,8 +567,9 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
                   canSaveCenter: _canSaveCenter,
                   lockedFields: _saved?.offer.lockedFields ?? const [],
                   onSave: _save,
-                ),
+                )),
         ),
+      ),
       ),
     );
   }
@@ -756,11 +774,10 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   bool _weeklyProposed = false;
 
   /// A new group starts on a weekly schedule (its start date's weekday at 5 PM, [_pickerSlot]'s defaults) instead of
-  /// «لا يتكرر», which no open group may be saved with (D-3102). Never while the picker is not drawn (its kill switch,
-  /// another slot): the teacher must see what he saves.
+  /// «لا يتكرر», which no open group may be saved with (D-3102). Never while another slot draws the times: the teacher
+  /// must see what he saves.
   void _proposeWeekly() {
     if (_weeklyProposed || (widget.package != null && !_typeSwitched) || widget.recurrenceSlot != null || _d.kind != 'group') return;
-    if (AppConfig.disableList.contains(kRecurringFeatureKey)) return;
     _weeklyProposed = true;
     if (_d.schedule != null) return;
     final now = widget.today ?? DateTime.now();
@@ -1055,6 +1072,10 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             opacity: schedLocked ? kPackageLockedOpacity : 1,
             child: IgnorePointer(ignoring: schedLocked, child: slot(context, _d.schedule, (r) => _set(() => _d.schedule = r))),
           ),
+          if (!schedLocked) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text('w31_group_other_times'.tr, key: const ValueKey('package.times.group_other'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+          ],
           if (_isLocked('schedule') && _scheduleFirstSet) ...[
             const SizedBox(height: AppSpace.xs),
             Text('w27t_first_set_note'.tr, key: const ValueKey('package.times.first_set'), style: AppType.meta(context).copyWith(color: c.textMedium)),

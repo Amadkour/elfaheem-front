@@ -7056,3 +7056,14 @@ sold by package or taught in person, then live / recorded. D-3304: sign-up asks 
 screen; it stays optional unless the policy verifies by phone, and the e-mail stays because the server's `gmail` is
 required and gets the code. One way to verify is not asked. D-3305: every way out of the course wizard that leaves a
 server draft says «حفظنا مسودتك» and drops a "Published" filter that would hide it.
+
+**D-3150 (2026-12-27) — who gives a package's times, and who is asked for an address.** The owner's rules. A group
+binds its students to the teacher's times: the form is the days, each chosen day's own time right under them (a new day
+takes the last time set), with no repeat choice, no «any time» and no shared time; an older every-day rule reads as its
+days and turns weekly only when the teacher changes something, an older «every n days» rule keeps its step. Other times
+= another package («نسخة بمواعيد ثانية» on the desk, a closed copy opened in the form at once). A student or a parent
+types times only in «بالاتفاق مع الطالب»; tapping one of the teacher's listed slots stays, it is not typing. The address
+is required at the student's home and asked nowhere else (a course seat request outside the home asks name and phone
+only); a group at a home stays refused. A parent whose name and phone are known goes straight to confirm, with an edit
+link. The `calendar.recurring` switch hides meetings' repeats, never a group's days. Pinned by the back's
+`tests/hubs/e2e_package_rules_w31.py`.

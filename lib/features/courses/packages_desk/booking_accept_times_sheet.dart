@@ -110,7 +110,7 @@ class _BookingAcceptTimesSheetState extends State<BookingAcceptTimesSheet> {
       });
 
   Future<void> _pickTime(int i) async {
-    final start = await (widget.pickTime ?? pickPackageTime)(context, _times[i].day);
+    final start = await (widget.pickTime ?? pickPackageTime)(context, _times[i].day, initial: _times[i].start);
     if (start == null || !mounted) return;
     _set(i, PkdTime(_times[i].day, start));
   }

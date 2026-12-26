@@ -156,6 +156,8 @@ class _SeatContactSheetState extends State<_SeatContactSheet> {
           }),
           showErrors: _tried,
           addressRequired: widget.addressRequired,
+          // only a class at the student's home asks where
+          addressFields: widget.addressRequired,
         ),
         const SizedBox(height: AppSpace.sm),
       ],

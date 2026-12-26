@@ -36,7 +36,7 @@
 
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:async';
-import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/features/rag/app_assistant.dart';
 import 'package:flutter_education_app/design/app_header.dart';
 import 'dart:js_interop';
 import 'dart:ui_web' as ui;
@@ -75,6 +75,7 @@ class IFrameCheckoutPageState extends State<IFrameCheckoutPage> {
   @override
   void initState() {
     super.initState();
+    AppAssistant.hide(); // it cannot see the card form inside the frame, so it would sit on its fields
 
     // Unique key per page instance so the platform view registry doesn't
     // collide if the user navigates back and retries (any provider).
@@ -139,6 +140,7 @@ class IFrameCheckoutPageState extends State<IFrameCheckoutPage> {
     // racing to pop an already-popped/disposed route.
     _messageSub?.cancel();
     _loadSub?.cancel();
+    AppAssistant.release();
     super.dispose();
   }
 
@@ -148,7 +150,7 @@ class IFrameCheckoutPageState extends State<IFrameCheckoutPage> {
       appBar: AppHeader(
         title: 'complete_payment_title'.tr,
         leading: IconButton(
-          icon: Icon(Icons.close_rounded, color: context.colors.onHero),
+          icon: const Icon(Icons.close_rounded),
           tooltip: 'cancel'.tr,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => Navigator.of(context).pop('cancelled'),

@@ -21,6 +21,7 @@ class HomeBooking {
     this.courseEn = '',
     this.teacher = '',
     this.step = HomeBookingStep.waitTeacher,
+    this.held = false,
     this.amount = 0,
     this.currency = '',
     this.deadline,
@@ -30,6 +31,9 @@ class HomeBooking {
   final int? studentId;
   final String title, courseAr, courseEn, teacher, currency;
   final HomeBookingStep step;
+
+  /// The seat is held for the payment (an automatic approval too): never said as «the teacher accepted».
+  final bool held;
   final double amount;
 
   /// The payment's end (UTC); null when none.
@@ -70,6 +74,7 @@ class HomeBooking {
         'wait_seat' => HomeBookingStep.waitSeat,
         _ => HomeBookingStep.waitTeacher,
       },
+      held: '${v['status']}' == 'pending_payment',
       amount: v['amount'] is num ? (v['amount'] as num).toDouble() : double.tryParse('${v['amount'] ?? ''}') ?? 0,
       currency: '${v['currency'] ?? ''}',
       deadline: due.isEmpty ? null : DateTime.tryParse(zoned ? due : '${due}Z')?.toUtc(),

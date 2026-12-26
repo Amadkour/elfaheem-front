@@ -13,6 +13,7 @@ import 'package:moyasar/moyasar.dart';
 
 import 'package:flutter_education_app/config/app_config.dart' as helpers;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
+import 'package:flutter_education_app/features/rag/app_assistant.dart';
 import 'package:flutter_education_app/utils/widget/app_loading_indicator.dart';
 
 // webview_flutter is imported only on mobile; the stub keeps Flutter Web compiling.
@@ -45,6 +46,7 @@ class _MobileCheckoutPageState extends State<MobileCheckoutPage> {
   @override
   void initState() {
     super.initState();
+    AppAssistant.hide(); // it would sit on the card form
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted) // the gateways' card forms and 3-D Secure need it
       ..setNavigationDelegate(NavigationDelegate(
@@ -79,6 +81,12 @@ class _MobileCheckoutPageState extends State<MobileCheckoutPage> {
     }
   }
 
+  @override
+  void dispose() {
+    AppAssistant.release();
+    super.dispose();
+  }
+
   void _finish(String status) {
     if (_resolved || !mounted) return;
     _resolved = true;
@@ -91,7 +99,7 @@ class _MobileCheckoutPageState extends State<MobileCheckoutPage> {
       appBar: AppHeader(
         title: 'complete_payment_title'.tr,
         leading: IconButton(
-          icon: Icon(Icons.close_rounded, color: context.colors.onHero),
+          icon: const Icon(Icons.close_rounded),
           tooltip: 'cancel'.tr,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => _finish('cancelled'),

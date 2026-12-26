@@ -161,7 +161,7 @@ class StudentHeroNeeds extends StatelessWidget {
   Widget _bookingRow(BuildContext context, HomeBooking b) {
     final c = context.colors;
     final state = switch (b.step) {
-      HomeBookingStep.pay || HomeBookingStep.confirm => 'mbk_accepted_short'.tr,
+      HomeBookingStep.pay || HomeBookingStep.confirm => (b.held ? 'mbk_held' : 'mbk_accepted_short').tr,
       HomeBookingStep.blocked => 'hbk_blocked'.tr,
       HomeBookingStep.waitTeacher => 'mbk_wait_teacher'.tr,
       HomeBookingStep.waitSeat => 'pkp_st_waitlisted'.tr,

@@ -482,7 +482,7 @@ void main() {
       locked: true,
       booked: 1,
       recurrenceSlot: packageRecurrencePlaceholder,
-      pickTime: (_, day) async => '21:15',
+      pickTime: (_, day, {initial}) async => '21:15',
       onSave: () {},
     )));
     await tester.pump();

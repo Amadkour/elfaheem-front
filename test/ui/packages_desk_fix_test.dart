@@ -162,9 +162,10 @@ void main() {
 
     testWidgets('the card: the admins pause, its switch off, the waiting list count', (tester) async {
       final paused = PkdPackage.fromJson(_pkg(1, extra: {'paused_by_admin': true, 'is_open': false}));
-      await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: PkdPackageCard(package: paused, onOpen: (_) {}, onEdit: () {})),
+      await expectNoLayoutErrors(tester, () => SingleChildScrollView(child: PkdPackageCard(package: paused, onOpen: (_) {}, onEdit: () {}, onDuplicate: () {})),
           act: (tester) async {
         expect(find.text('pkd_state_paused_admin'.tr), findsOneWidget);
+        expect(find.byKey(const ValueKey('pkd.duplicate.1')), findsOneWidget);
         expect(find.byKey(const ValueKey('pkd.package.1.waitlisted')), findsOneWidget);
         expect(find.text('pkd_paused_admin_note'.tr), findsOneWidget);
         final sw = tester.widget<AppSwitch>(find.byKey(const ValueKey('pkd.open.1')));
@@ -343,7 +344,7 @@ void main() {
               (_) => BookingAcceptTimesSheet(
                 times: const [PkdTime(6, '16:00'), PkdTime(2, '19:30')],
                 timeMode: 'agreed',
-                pickTime: (_, _) async => '16:00',
+                pickTime: (_, _, {initial}) async => '16:00',
                 onSubmit: (t) async {
                   calls++;
                   sent = t;
