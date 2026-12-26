@@ -441,10 +441,10 @@ class _RankedActionsState extends State<RankedActions> {
 
 /// A solver rule in a few words (short form for chips and "blocked by" lines).
 String ruleShort(String rule) => switch (rule) {
-      'teacher_busy' => t('المدرس مشغول', 'instructor busy'),
-      'teacher_unavailable' => t('المدرس غير متاح', 'instructor unavailable'),
-      'teacher_day_limit' => t('الحد اليومي للمدرس', 'instructor daily limit'),
-      'teacher_week_limit' => t('الحد الأسبوعي للمدرس', 'instructor weekly cap'),
+      'teacher_busy' => t('المعلم مشغول', 'instructor busy'),
+      'teacher_unavailable' => t('المعلم غير متاح', 'instructor unavailable'),
+      'teacher_day_limit' => t('الحد اليومي للمعلم', 'instructor daily limit'),
+      'teacher_week_limit' => t('الحد الأسبوعي للمعلم', 'instructor weekly cap'),
       'students_clash' => t('طلاب في حصة أخرى', 'students in another session'),
       'students_unavailable' => t('الطلاب غير متاحين', 'students unavailable'),
       'students_busy_elsewhere' => t('الطلاب في جدول آخر', 'students in another timetable'),
@@ -695,9 +695,9 @@ class WhyHere {
   /// The sentences shown to the admin, most useful first.
   List<String> get facts {
     final out = <String>[];
-    if (here['teacher_prefers'] == true) out.add(t('وقت يفضّله المدرس', 'A time the instructor prefers'));
-    if (here['teacher_avoids'] == true) out.add(t('وقت يتجنّبه المدرس — لم يتوفر أفضل', 'A time the instructor avoids — nothing better was free'));
-    if (here['teacher_unavailable'] == true) out.add(t('المدرس غير متاح هنا (قاعدة كُسرت أو تجاوز)', 'The instructor is unavailable here (a broken rule or an override)'));
+    if (here['teacher_prefers'] == true) out.add(t('وقت يفضّله المعلم', 'A time the instructor prefers'));
+    if (here['teacher_avoids'] == true) out.add(t('وقت يتجنّبه المعلم — لم يتوفر أفضل', 'A time the instructor avoids — nothing better was free'));
+    if (here['teacher_unavailable'] == true) out.add(t('المعلم غير متاح هنا (قاعدة كُسرت أو تجاوز)', 'The instructor is unavailable here (a broken rule or an override)'));
     if (here['org_avoids'] == true) out.add(t('وقت تتجنّبه المؤسسة', 'A time the organization avoids'));
     if (here['room_capacity'] != null) {
       out.add(here['room_is_smallest_fit'] == true

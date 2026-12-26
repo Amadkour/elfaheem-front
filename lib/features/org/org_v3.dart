@@ -208,7 +208,7 @@ Map<String, String> _codeTexts() => {
       'program_not_found': t('القسم العلمي غير موجود', 'Academic department not found'),
       'dept_not_found': t('الإدارة غير موجودة', 'Department not found'),
       'not_staff_member': t('لازم يكون عضواً نشطاً من الهيئة', 'Must be a live staff member'),
-      'bad_manager': t('المدير لازم يكون مدرساً أو إدارياً نشطاً في المؤسسة', 'The manager must be a live teacher or admin of the organization'),
+      'bad_manager': t('المدير لازم يكون معلماً أو إدارياً نشطاً في المؤسسة', 'The manager must be a live teacher or admin of the organization'),
       'bad_manager_role': t('دور المدير غير مسموح', 'This role can\'t be a manager'),
       'user_not_found': t('المستخدم غير موجود', 'User not found'),
       'preset_exists': t('هذه الإدارة الجاهزة موجودة بالفعل', 'This ready-made department already exists'),
@@ -259,9 +259,9 @@ Map<String, String> _codeTexts() => {
       'field_email': t('أدخل بريداً صحيحاً', 'Enter a valid e-mail'),
       // courses
       'code_taken': t('هذا الكود مستخدم بالفعل في المؤسسة', 'This code is already used in the organization'),
-      'no_teacher': t('عيّن مدرساً قبل النشر', 'Assign a teacher before publishing'),
-      'not_org_teacher': t('المدرس ليس عضواً في المؤسسة', 'The teacher is not a member of the organization'),
-      'teacher_not_eligible': t('المدرس غير مؤهل لهذا المقرر', 'This teacher is not eligible for the course'),
+      'no_teacher': t('عيّن معلماً قبل النشر', 'Assign a teacher before publishing'),
+      'not_org_teacher': t('المعلم ليس عضواً في المؤسسة', 'The teacher is not a member of the organization'),
+      'teacher_not_eligible': t('المعلم غير مؤهل لهذا المقرر', 'This teacher is not eligible for the course'),
       'term_not_found': t('الفصل الدراسي غير موجود', 'Term not found'),
       'bad_prereq': t('متطلب سابق غير صحيح', 'Invalid prerequisite'),
       // facilities / staff
@@ -277,7 +277,7 @@ Map<String, String> _codeTexts() => {
       'contradictory': t('الخلية نفسها لا يمكن أن تكون مفضلة وغير متاحة معاً', 'A cell can\'t be both preferred and unavailable'),
       'bad_courses': t('مقرر غير صحيح', 'Invalid course'),
       'bad_invigilators': t('المراقب لازم يكون من هيئة المؤسسة', 'Invigilators must be staff of this organization'),
-      'lab_needs_assistant': t('السكشن يحتاج معيداً (أو اسمح للمدرس بتدريسه من الإعدادات)', 'The lab needs an assistant (or allow teachers to teach labs in settings)'),
+      'lab_needs_assistant': t('السكشن يحتاج معيداً (أو اسمح للمعلم بتدريسه من الإعدادات)', 'The lab needs an assistant (or allow teachers to teach labs in settings)'),
       // schedules
       'bad_dates': t('تاريخ البداية لازم يسبق النهاية', 'The start date must be before the end'),
       'term_exists': t('هذا الفصل موجود بالفعل لهذا العام', 'This term already exists for the year'),
@@ -326,7 +326,7 @@ Map<String, String> _codeTexts() => {
       'course_not_in_schedule': t('المقرر ليس ضمن هذا الجدول', 'This course is not part of the timetable'),
       'bad_plan': t('الأعداد لازم تكون 1 أو أكثر', 'Numbers must be 1 or more'),
       'too_many_groups': t('عدد المجموعات كبير مرة (40 كحد أقصى)', 'Too many groups (40 at most)'),
-      'bad_group_staff': t('تعيين المدرسين للمجموعات غير صحيح — راجع أرقام المجموعات', 'The group staff do not match the groups — check the group numbers'),
+      'bad_group_staff': t('تعيين المعلمين للمجموعات غير صحيح — راجع أرقام المجموعات', 'The group staff do not match the groups — check the group numbers'),
       'bad_group': t('رقم المجموعة غير موجود لهذا المقرر', 'That group does not exist for this course'),
       'generation_failed': t('فشل التوليد — لم يتغير شي في الجدول', 'Generation failed — nothing in the timetable changed'),
       'not_running': t('التوليد انتهى بالفعل', 'The generation already finished'),
@@ -619,7 +619,7 @@ String joinPathsText(Map<String, dynamic> p) {
 
 Map<String, String> joinRoleLabels() => {
       'student': t('الطلاب', 'Students'),
-      'teacher': t('المدرسون', 'Teachers'),
+      'teacher': t('المعلمون', 'Teachers'),
       'teacher_assistant': t('المعيدون', 'Teaching assistants'),
       'admin_assistant': t('الإداريون', 'Admin staff'),
     };
@@ -680,9 +680,9 @@ String resultStatusHelp(String s) => switch (s) {
 /// Why a session could not be placed (solver reasons / invalid-load types).
 String scheduleReasonText(String? r) =>
     {
-      'teacher_unavailable': t('المدرس غير متاح', 'teacher unavailable'),
-      'teacher_busy': t('المدرس مشغول', 'teacher busy'),
-      'teacher_day_limit': t('حد الحمل اليومي للمدرس', 'teacher daily limit'),
+      'teacher_unavailable': t('المعلم غير متاح', 'teacher unavailable'),
+      'teacher_busy': t('المعلم مشغول', 'teacher busy'),
+      'teacher_day_limit': t('حد الحمل اليومي للمعلم', 'teacher daily limit'),
       'students_clash': t('تعارض طلاب مع مقرر آخر', 'students clash with another course'),
       'students_busy_elsewhere': t('الطلاب لديهم حصص في جدول آخر', 'students busy in another timetable'),
       'students_unavailable': t('الطلاب غير متاحين', 'students unavailable'),
@@ -691,9 +691,9 @@ String scheduleReasonText(String? r) =>
       'rooms_busy': t('القاعات مشغولة', 'rooms are busy'),
       'no_consecutive_periods': t('ما فيه فترات متتالية كافية', 'not enough consecutive periods'),
       'no_free_cell': t('ما فيه خلية فارغة', 'no free cell'),
-      'no_teacher': t('المقرر بدون مدرس', 'the course has no teacher'),
-      'teacher_not_eligible': t('المدرس المعيّن غير مؤهل', 'the assigned teacher is not eligible'),
-      'no_lab_instructor': t('السكشن بدون معيد أو مدرس مسموح له', 'the lab has no allowed instructor'),
+      'no_teacher': t('المقرر بدون معلم', 'the course has no teacher'),
+      'teacher_not_eligible': t('المعلم المعيّن غير مؤهل', 'the assigned teacher is not eligible'),
+      'no_lab_instructor': t('السكشن بدون معيد أو معلم مسموح له', 'the lab has no allowed instructor'),
       'no_slot': t('ما فيه موعد مناسب', 'no suitable time'),
       'no_assistant_slot': t('لم يتوفر وقت لمعيد', 'no time found for an assistant'),
       'soft_preferences': t('تفضيلات', 'preferences'),
@@ -703,7 +703,7 @@ String scheduleReasonText(String? r) =>
 /// validate() conflict types — hard errors first, then warnings.
 String conflictTypeText(String? type) =>
     {
-      'teacher_double_booked': t('مدرس لديه حصتان متداخلتان', 'Teacher has overlapping sessions'),
+      'teacher_double_booked': t('معلم لديه حصتان متداخلتان', 'Teacher has overlapping sessions'),
       'assistant_double_booked': t('معيد لديه حصتان متداخلتان', 'Teaching assistant has overlapping sessions'),
       'admin_assistant_double_booked': t('مساعد إداري لديه حصتان متداخلتان', 'Admin assistant has overlapping sessions'),
       'room_double_booked': t('مكان حصري محجوز لحصتين متداخلتين', 'Exclusive room booked twice at overlapping times'),
@@ -716,13 +716,13 @@ String conflictTypeText(String? type) =>
       'room_unavailable': t('المكان غير متاح في هذا الوقت', 'Room unavailable at this time'),
       'room_too_small': t('المكان أصغر من عدد الطلاب', 'Room too small'),
       'room_missing_capabilities': t('المكان ينقصه إمكانات مطلوبة', 'Room lacks required capabilities'),
-      'teacher_unavailable': t('المدرس غير متاح (قيد إلزامي)', 'Teacher unavailable (hard rule)'),
+      'teacher_unavailable': t('المعلم غير متاح (قيد إلزامي)', 'Teacher unavailable (hard rule)'),
       'staff_unavailable': t('عضو الهيئة غير متاح (قيد إلزامي)', 'Staff member unavailable (hard rule)'),
       'students_unavailable': t('الطلاب غير متاحين في هذا الوقت', 'Students unavailable at this time'),
       'room_kind_mismatch': t('نوع المكان غير المطلوب', 'Room type differs from the requested one'),
-      'teacher_unavailable_overridden': t('المدرس غير متاح — مسموح باستثناء معتمد', 'Teacher unavailable — allowed by an approved override'),
+      'teacher_unavailable_overridden': t('المعلم غير متاح — مسموح باستثناء معتمد', 'Teacher unavailable — allowed by an approved override'),
       'staff_unavailable_overridden': t('عضو الهيئة غير متاح — مسموح باستثناء معتمد', 'Staff unavailable — allowed by an approved override'),
-      'teacher_overloaded': t('حمل المدرس اليومي أكبر من الحد', 'Teacher daily load above the limit'),
+      'teacher_overloaded': t('حمل المعلم اليومي أكبر من الحد', 'Teacher daily load above the limit'),
     }[type] ??
     (type ?? '');
 

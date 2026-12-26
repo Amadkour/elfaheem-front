@@ -295,7 +295,7 @@ class RecItem {
     if (s.isNotEmpty) return s;
     return switch (reason) {
       'similar_students' => t('طلاب مثلك درسوه', 'Students like you took this'),
-      'same_teacher' => t('من نفس المدرّس', 'From the same instructor'),
+      'same_teacher' => t('من نفس المعلم', 'From the same instructor'),
       'because_completed' || 'because_taking' || 'similar_topics' => t('قريب مما تدرسه', 'Close to what you study'),
       'matches_interest' || 'popular_in_field' => t('رائج في مجالك', 'Popular in your field'),
       'explore_field' => t('رائج في مجال جديد عليك', 'Popular in a field new to you'),
@@ -429,7 +429,7 @@ const recWeightKeys = ['similar_students', 'content', 'same_teacher', 'popularit
 String recWeightLabel(String key) => switch (key) {
   'similar_students' => t('طلاب مشابهون', 'Similar students'),
   'content' => t('المجال والمواضيع والمستوى', 'Field, topics and level'),
-  'same_teacher' => t('نفس المدرّس', 'Same instructor'),
+  'same_teacher' => t('نفس المعلم', 'Same instructor'),
   _ => t('الرواج', 'Popularity'),
 };
 
@@ -439,7 +439,7 @@ String recReasonLabel(String reason) => switch (reason) {
   'matches_interest' => t('ضمن اهتماماتك', 'Matches your interest'),
   'similar_topics' => t('مواضيع قريبة', 'Close topics'),
   'similar_students' => t('طلاب مثلك', 'Students like you'),
-  'same_teacher' => t('نفس المدرّس', 'Same instructor'),
+  'same_teacher' => t('نفس المعلم', 'Same instructor'),
   'popular_in_field' => t('رائج في المجال', 'Popular in the field'),
   'explore_field' => t('مجال جديد عليك', 'A field new to you'),
   _ => t('رائج على المنصة', 'Popular on the platform'),

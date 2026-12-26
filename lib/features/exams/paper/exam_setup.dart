@@ -842,7 +842,7 @@ String setupCodeText(String? code, [Map<String, dynamic> detail = const {}]) => 
       'form_key_too_large' => t('مفتاح النموذج أكبر من المسموح', 'That answer key is too large'),
       'form_in_use' => t('نماذج لها أوراق مقروءة لا تُحذف: ${(detail['codes'] as List?)?.join('، ') ?? ''}', 'Models with read sheets cannot be removed: ${(detail['codes'] as List?)?.join(', ') ?? ''}'),
       'exam_closed' => t('الاختبار مغلق — لا يمكن تغيير إعداداته', 'The exam is closed — its setup cannot change'),
-      'forbidden' => t('ليس لديك صلاحية إدارة هذا الاختبار', 'You cannot manage this exam'),
+      'forbidden' => t('ما عندك صلاحية إدارة هذا الاختبار', 'You cannot manage this exam'),
       'teachers_only' => t('مكتبة أوراق التظليل للمعلمين والإدارة', 'The bubble-sheet library is for teachers and staff'),
       _ => '',
     };

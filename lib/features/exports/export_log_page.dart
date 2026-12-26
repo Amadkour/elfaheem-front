@@ -159,7 +159,7 @@ class _ExportLogPageState extends State<ExportLogPage> {
       (ctx) => StatefulBuilder(
         builder: (ctx, set) => AppSheetContent(
           icon: Icons.filter_alt_outlined,
-          title: tx('a2f_filters', 'Filters', 'فلاتر'),
+          title: tx('a2f_filters', 'Filters', 'تصفية'),
           children: [
             ExportLogFilters(
               user: _user,
@@ -225,10 +225,10 @@ class _ExportLogPageState extends State<ExportLogPage> {
           },
         ),
       // the rest of the page's tools: the dates and the format, and the log itself as a file
-      if (filtered) AppChoiceChip(label: tx('a2f_filters', 'Filters', 'فلاتر'), icon: Icons.filter_alt_outlined, selected: true, onTap: _filters),
+      if (filtered) AppChoiceChip(label: tx('a2f_filters', 'Filters', 'تصفية'), icon: Icons.filter_alt_outlined, selected: true, onTap: _filters),
     ]);
     final menu = AdmTableMenu(items: [
-        AdmMenuItem(icon: Icons.filter_alt_outlined, label: tx('a2f_filters', 'Filters', 'فلاتر'), onTap: _filters),
+        AdmMenuItem(icon: Icons.filter_alt_outlined, label: tx('a2f_filters', 'Filters', 'تصفية'), onTap: _filters),
         if (_items.isNotEmpty) AdmMenuItem(icon: Icons.file_download_outlined, label: tx('exs_export', 'Export', 'تصدير'), onTap: _export),
       ]);
     final search = AppSearchField(

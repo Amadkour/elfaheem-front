@@ -15,6 +15,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter/services.dart';
@@ -326,12 +327,16 @@ class RequestInfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.copyable = false,
+    this.phone = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
   final bool copyable;
+
+  /// Drawn with [phoneText]; the copy keeps the raw number.
+  final bool phone;
 
   /// The icon well's side.
   static const double _well = AppIconSize.xl;
@@ -356,7 +361,7 @@ class RequestInfoRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label, style: AppType.meta(context)),
-              Text(value, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
+              Text(phone ? phoneText(value) : value, style: AppType.row(context).copyWith(fontWeight: FontWeight.w600, color: c.textDark)),
             ],
           ),
         ),

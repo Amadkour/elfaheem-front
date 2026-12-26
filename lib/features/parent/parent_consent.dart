@@ -142,13 +142,16 @@ Future<bool> showParentConsentDialog(BuildContext context, {String? childName, S
 /// A child card's "consent needed" notice (Pa2Kids `.pa-consent`): a dashed box in the grape tone, the shield and one
 /// sentence, the action under it at the start.
 class ConsentNeededNotice extends StatelessWidget {
-  const ConsentNeededNotice({super.key, required this.onGive, this.busy = false, this.childName});
+  const ConsentNeededNotice({super.key, required this.onGive, this.busy = false, this.childName, this.gender});
 
   final VoidCallback onGive;
   final bool busy;
 
   /// The child's first name for the sentence; null = the generic sentence.
   final String? childName;
+
+  /// `m` / `f` as /parent/children sends it; anything else = the sentence worded for both.
+  final String? gender;
 
   @override
   Widget build(BuildContext context) {
@@ -165,7 +168,7 @@ class ConsentNeededNotice extends StatelessWidget {
             AppSpace.gapXs,
             Expanded(
               child: Text(
-                first.isEmpty ? 'pa2_consent_notice_generic'.tr : paFmt('pa2_consent_notice', {'name': first}),
+                first.isEmpty ? 'pa2_consent_notice_generic'.tr : paFmtKid('pa2_consent_notice', gender, {'name': first}),
                 style: AppType.label(context).copyWith(color: tone.ink, fontWeight: FontWeight.w600),
               ),
             ),

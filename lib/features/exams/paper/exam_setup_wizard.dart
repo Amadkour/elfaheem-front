@@ -561,7 +561,7 @@ class _ExamSetupWizardState extends State<_ExamSetupWizardPage> {
 
   String _primaryLabel() {
     if (_step == SetupStep.delivery && _onlineSaved) return t('تم', 'Done');
-    return _step == _steps.last ? t('إنهاء الإعداد', 'Finish setup') : t('متابعة', 'Continue');
+    return _step == _steps.last ? t('إنهاء الإعداد', 'Finish setup') : t('كمّل', 'Continue');
   }
 
   VoidCallback? _primaryAction() => switch (_step) {

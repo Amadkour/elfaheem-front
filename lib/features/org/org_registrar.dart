@@ -151,7 +151,7 @@ String registrarCodeText(String code) => switch (code) {
       'bad_registrar_rules' => t('قيمة غير صحيحة في اللائحة (راجع سلم التقديرات والحدود)', 'Invalid rule value (check the grade scale and limits)'),
       'staff_consent_pending' => t('بانتظار موافقة أعضاء هيئة التدريس', 'Waiting for staff consent'),
       'not_advisor' => t('لست المرشد الأكاديمي لهذا الطالب', "You are not this student's advisor"),
-      'not_instructor' => t('لست مدرس هذا المقرر', 'You do not teach this course'),
+      'not_instructor' => t('لست معلم هذا المقرر', 'You do not teach this course'),
       'students_only' => t('التسجيل للطلاب فقط', 'Registration is for students'),
       _ => code,
     };

@@ -513,7 +513,7 @@ class AdminPointsUsersView extends StatelessWidget {
                   ? null
                   : IconButton(tooltip: t('أعد المحاولة', 'Try again'), onPressed: onRetry, icon: const Icon(Icons.refresh_rounded)))
         else if (list!.isEmpty)
-          AppEmpty(icon: Icons.person_search_rounded, title: t('لا نتائج', 'No results'))
+          AppEmpty(icon: Icons.person_search_rounded, title: t('ما لقينا شي', 'No results'))
         else ...[
           for (final r in list)
             Padding(

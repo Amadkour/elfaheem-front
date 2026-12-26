@@ -142,7 +142,7 @@ abstract final class CompanionPhoneWords {
   static String get codeLabel => t('الرمز المكوّن من 6 أرقام', 'The 6-digit code');
   static String get codeHint => t('مثال: 604213', 'For example: 604213');
   static String get codeWrong => t('اكتب 6 أرقام', 'Type 6 digits');
-  static String get codeNext => t('متابعة', 'Continue');
+  static String get codeNext => t('كمّل', 'Continue');
   static String get noSignIn => t('لا تحتاج إلى تسجيل الدخول على هذا الهاتف.', 'You do not need to sign in on this phone.');
   static String get claiming => t('جارٍ فتح الربط…', 'Opening the link…');
   static String get resuming => t('جارٍ استئناف الربط…', 'Resuming the link…');

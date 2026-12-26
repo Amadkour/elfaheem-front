@@ -1206,7 +1206,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
             message: t('سيُحذف الأصل من القائمة ومن السحابة بعد نجاح التصدير. متابعة؟',
                 'The original will be deleted from the list and the drive once the export is done. Continue?'),
             danger: true,
-            confirmLabel: t('متابعة', 'Continue'))) {
+            confirmLabel: t('كمّل', 'Continue'))) {
       return;
     }
     if (!mounted) return;
@@ -1253,7 +1253,7 @@ class _RecordStudioPageState extends State<RecordStudioPage> with SingleTickerPr
         !await appConfirm(context,
             message: t('ستُحذف الأصول من القائمة ومن السحابة بعد نجاح الدمج. متابعة؟', 'The originals will be deleted from the list and the drive once merged. Continue?'),
             danger: true,
-            confirmLabel: t('متابعة', 'Continue'))) {
+            confirmLabel: t('كمّل', 'Continue'))) {
       return;
     }
     if (!mounted) return;

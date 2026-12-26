@@ -455,7 +455,7 @@ class _AdminsViewState extends State<_AdminsView> {
       if (developers) chip('developer', t('مطوّر', 'Developer')),
       if (customRoles || p.group == 'custom') chip('custom', 'a2f_custom_roles'.tr),
       AdmFiltersChip(
-        label: t('فلاتر', 'Filters'),
+        label: t('تصفية', 'Filters'),
         count: activeFilterCount(p, _adminSpecs, const {'admin_role'}),
         onTap: () => showAdminFilterSheet(context, host: p, specs: _adminSpecs, sort: _adminSort),
       ),

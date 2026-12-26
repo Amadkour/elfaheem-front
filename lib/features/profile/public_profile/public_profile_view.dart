@@ -475,7 +475,7 @@ class _CourseRanking extends StatelessWidget {
         const SizedBox(height: AppSpace.xxs),
         Text(
           countText(x.students,
-              ar1: 'طالب واحد', ar2: 'طالبان', arFew: '${x.students} طلاب', arMany: '${appCompactNumber(x.students)} طالباً',
+              ar1: 'طالب واحد', ar2: 'طالبين', arFew: '${x.students} طلاب', arMany: '${appCompactNumber(x.students)} طالباً',
               en1: '1 student', en: '${appCompactNumber(x.students)} students'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

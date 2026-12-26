@@ -60,7 +60,7 @@ class _AdminFlagsSettingsPageState extends State<AdminFlagsSettingsPage> {
   Future<void> _load() async {
     if (_saved.isNotEmpty && _dirty) {
       final ok = await appConfirm(context,
-          message: t('لديك تعديلات لم تُحفظ. التحديث سيتجاهلها. متابعة؟', 'You have unsaved changes. Refreshing discards them. Continue?'));
+          message: t('عندك تعديلات لم تُحفظ. التحديث سيتجاهلها. متابعة؟', 'You have unsaved changes. Refreshing discards them. Continue?'));
       if (!ok || !mounted) return;
     }
     setState(() {

@@ -661,7 +661,7 @@ class _TimetableWizardState extends State<TimetableWizard> {
               onChanged: (v) => setState(() => d.settings['spread_days'] = v)),
           _TextIn(
             value: maxPer == null ? '' : '$maxPer',
-            label: t('أقصى فترات للمدرس يومياً (اختياري)', 'Max periods per teacher per day (optional)'),
+            label: t('أقصى فترات للمعلم يومياً (اختياري)', 'Max periods per teacher per day (optional)'),
             number: true,
             enabled: !_locked,
             onChanged: (v) => setState(() => int.tryParse(v) == null ? d.settings.remove('max_periods_per_day_teacher') : d.settings['max_periods_per_day_teacher'] = int.parse(v)),
@@ -751,10 +751,10 @@ class _TimetableWizardState extends State<TimetableWizard> {
     }
 
     return Section(
-      title: t('المدرسون والمعيدون', 'Teachers & assistants'),
+      title: t('المعلمون والمعيدون', 'Teachers & assistants'),
       icon: Icons.groups_rounded,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _hint(context, t('المرشحون يرتبهم الخادم حسب الأهلية والتفضيل والحمل. يُقترح معيد للسكشن، ويُسمح للمدرس حسب الإعدادات.',
+        _hint(context, t('المرشحون يرتبهم الخادم حسب الأهلية والتفضيل والحمل. يُقترح معيد للسكشن، ويُسمح للمعلم حسب الإعدادات.',
             'Candidates are ranked by the server by eligibility, preference and load. Labs suggest an assistant; teachers are allowed by the settings.')),
         for (final l in _selected(p, d))
           Container(
@@ -806,13 +806,13 @@ class _TimetableWizardState extends State<TimetableWizard> {
         _hint(context,
             t('"أوقات التواجد" و"غير متاح" قيود إلزامية. "مفضّل" و"يتجنبه" مرنة وقد تُخفَّف بعد احترام كل القيود الإلزامية.',
                 '"Available periods" and "unavailable" are hard rules. "Preferred" and "avoid" are soft and may be relaxed once every hard rule holds.')),
-        if (staff.isEmpty) Text(t('عيّن مدرسين ومعيدين للمقررات أولاً (خطوة الهيئة).', 'Assign teachers and assistants first (Staff step).'), style: AppType.row(context).copyWith(color: c.warning)),
+        if (staff.isEmpty) Text(t('عيّن معلمين ومعيدين للمقررات أولاً (خطوة الهيئة).', 'Assign teachers and assistants first (Staff step).'), style: AppType.row(context).copyWith(color: c.warning)),
         for (final m in staff)
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: AdminAvatar(name: '${asMap(m['user'])['name']}', url: asMap(m['user'])['image_url'] as String?, size: 36),
             title: Text('${asMap(m['user'])['name']}', style: AppType.bodyStrong(context)),
-            subtitle: Text(m['role'] == 'teacher' ? t('مدرس', 'Teacher') : t('معيد', 'Teaching assistant'), style: AppType.meta(context).copyWith(color: c.textMedium)),
+            subtitle: Text(m['role'] == 'teacher' ? t('معلم', 'Teacher') : t('معيد', 'Teaching assistant'), style: AppType.meta(context).copyWith(color: c.textMedium)),
             trailing: Wrap(children: [
               IconButton(
                 tooltip: t('أوقات التواجد', 'Available periods'),

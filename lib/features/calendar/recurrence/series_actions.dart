@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -226,7 +227,7 @@ class _SeriesOccurrenceSheetState extends State<SeriesOccurrenceSheet> {
   Future<void> _move() async {
     final e = widget.event;
     final s = e.wallStart;
-    final tod = await showTimePicker(context: context, initialTime: TimeOfDay(hour: s.hour, minute: s.minute));
+    final tod = await showAppTimePicker(context: context, initialTime: TimeOfDay(hour: s.hour, minute: s.minute));
     if (tod == null || !mounted) return;
     final ns = AppTime.fromZone(DateTime(s.year, s.month, s.day, tod.hour, tod.minute)).toUtc();
     setState(() => _busy = true);

@@ -10,6 +10,7 @@ library;
 
 import '../org_page_kit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -108,7 +109,7 @@ class _GovCouncilSettingsFormState extends State<GovCouncilSettingsForm> {
 
   Future<void> _pickTime() async {
     final p = _s.sessionTime.split(':');
-    final tm = await showTimePicker(
+    final tm = await showAppTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: int.tryParse(p[0]) ?? 10, minute: p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0),
     );

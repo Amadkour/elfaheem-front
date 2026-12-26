@@ -1332,7 +1332,7 @@ String omrErrorText(EngineResult r) {
     'suggestion_pending' => t('الاقتراح يُحسب الآن — أعد المحاولة بعد لحظة', 'The suggestion is being recomputed. Try again in a moment.'),
     'question_not_in_exam' => t('السؤال لم يعد في الاختبار', 'The question is no longer in the exam.'),
     'action_invalid' => t('هذا الإجراء غير متاح لهذا العنصر', 'That action is not available for this item.'),
-    'forbidden' || 'org_forbidden' => t('ليست لديك صلاحية على هذا الاختبار', 'You do not have access to this exam.'),
+    'forbidden' || 'org_forbidden' => t('ما عندك صلاحية على هذا الاختبار', 'You do not have access to this exam.'),
     _ => '',
   };
   if (mapped.isNotEmpty) return mapped;

@@ -1161,7 +1161,7 @@ List<Widget> calTagsOf(BuildContext context, CalEvent e, {required bool live, re
     if (e.recurring) CalTag('cal_recur_tag'.tr, c.textMedium, icon: Icons.repeat_rounded),
     if (live) CalTag(t('مباشر الآن', 'Live now'), c.live, icon: Icons.sensors_rounded, solid: true),
     if (!e.cancelled && ch != null && ch.online) CalTag(t('أونلاين هذه المرة', 'Online this time'), c.primary, icon: Icons.videocam_rounded),
-    if (!e.cancelled && ch != null && ch.substitute) CalTag(t('مدرس بديل', 'Substitute'), c.warning, icon: Icons.person_pin_rounded),
+    if (!e.cancelled && ch != null && ch.substitute) CalTag(t('معلم بديل', 'Substitute'), c.warning, icon: Icons.person_pin_rounded),
     if (!e.cancelled && ch != null && ch.mode == 'offline') CalTag(t('حضورياً هذه المرة', 'In person this time'), c.success, icon: Icons.meeting_room_rounded),
     if (e.source == 'timetable' && e.kind == 'lab') CalTag(t('معمل', 'Lab'), calEventColor(c, e)),
     if (e.source == 'exam' && e.kind == 'midterm') CalTag(t('منتصف الفصل', 'Midterm'), c.danger),
@@ -1495,7 +1495,7 @@ class CalEventSheet extends StatelessWidget {
                     : ch.online
                         ? t('تُعقد هذه الحصة أونلاين', 'This date is held online')
                         : ch.substitute
-                            ? t('يدرّس هذه الحصة مدرس بديل', 'A substitute teaches this date')
+                            ? t('يدرّس هذه الحصة معلم بديل', 'A substitute teaches this date')
                             : t('تعود الحصة حضورياً', 'Back in person on this date'),
                 style: AppType.bodyStrong(context),
               ),

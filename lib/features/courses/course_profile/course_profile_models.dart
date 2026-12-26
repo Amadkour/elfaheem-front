@@ -317,7 +317,7 @@ class CpAttendance {
       'bad_code' => ('الكود غير صحيح', 'Wrong code'),
       'not_member' => ('هذا الأرشيف لأعضاء المؤسسة فقط', 'This archive is for members of the organization'),
       'ta_section_only' => ('المعيد ينشر لجمهور السكاشن والمعامل فقط', 'Assistants post to sections & labs only'),
-      'course_forbidden' => ('ليست لديك صلاحية لهذا الإجراء', 'You do not have permission for this'),
+      'course_forbidden' => ('ما عندك صلاحية لهذا الإجراء', 'You do not have permission for this'),
       'version_not_found' => ('هذه النسخة من المقرر غير موجودة', 'This version of the course was not found'),
       'session_not_found' => ('الحصة غير موجودة', 'Session not found'),
       'session_not_started' => ('لم يبدأ موعد الحصة بعد', 'The session has not started yet'),

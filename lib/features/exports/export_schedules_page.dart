@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -1063,7 +1064,7 @@ class _ExportScheduleFormBodyState extends State<ExportScheduleFormBody> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: TimeOfDay(hour: d.hour, minute: d.minute));
+    final picked = await showAppTimePicker(context: context, initialTime: TimeOfDay(hour: d.hour, minute: d.minute));
     if (picked == null || !mounted) return;
     _changed(() {
       d.hour = picked.hour;

@@ -193,7 +193,7 @@ String voidErrorText(String? code, String fallback) => switch (code) {
       'question_not_in_exam' || 'placement_not_found' => t('السؤال ليس في هذا الاختبار', 'The question is not in this exam'),
       'already_voided' => t('السؤال ملغى بالفعل', 'The question is already cancelled'),
       'not_voided' => t('السؤال غير ملغى', 'The question is not cancelled'),
-      'forbidden' => t('ليس لديك صلاحية على هذا', 'You do not have permission for this'),
+      'forbidden' => t('ما عندك صلاحية على هذا', 'You do not have permission for this'),
       _ => fallback,
     };
 

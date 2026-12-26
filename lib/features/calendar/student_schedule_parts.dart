@@ -42,10 +42,10 @@ String stuSchCount(int n) => countText(n,
 String stuSchHeroTitle(int today) => today <= 0
     ? 'p5s_hero_free'.tr
     : countText(today,
-        ar1: 'لديك اليوم موعد واحد',
-        ar2: 'لديك اليوم موعدان',
-        arFew: 'لديك اليوم {n} مواعيد',
-        arMany: 'لديك اليوم {n} موعدًا',
+        ar1: 'عندك اليوم موعد واحد',
+        ar2: 'عندك اليوم موعدين',
+        arFew: 'عندك اليوم {n} مواعيد',
+        arMany: 'عندك اليوم {n} موعد',
         en1: '1 appointment today',
         en: '{n} appointments today');
 

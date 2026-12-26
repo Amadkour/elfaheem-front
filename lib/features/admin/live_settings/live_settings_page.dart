@@ -66,7 +66,7 @@ class _LiveSettingsPageState extends State<LiveSettingsPage> {
   Future<void> _load() async {
     if (_info != null && _pending > 0) {
       final ok = await appConfirm(context,
-          message: t('لديك تغييرات لم تُحفظ. التحديث سيتجاهلها. متابعة؟', 'You have unsaved changes. Refreshing discards them. Continue?'));
+          message: t('عندك تغييرات لم تُحفظ. التحديث سيتجاهلها. متابعة؟', 'You have unsaved changes. Refreshing discards them. Continue?'));
       if (!ok || !mounted) return;
     }
     setState(() => _error = null);

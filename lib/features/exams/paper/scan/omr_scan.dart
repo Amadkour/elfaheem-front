@@ -1136,7 +1136,7 @@ String omrCodeText(String? code, [Map<String, dynamic> detail = const {}]) => sw
       'batch_not_found' => t('جلسة التصوير غير موجودة — ابدأ جلسة جديدة', 'This capture session was not found — start a new one'),
       'frame_too_large' => t('الإطار أكبر من المسموح', 'The frame is too large'),
       'expected_invalid' => t('عدد الأوراق المتوقع بين 1 و ${OmrLimits.maxExpected}', 'The expected number of papers is 1 to ${OmrLimits.maxExpected}'),
-      'forbidden' => t('ليس لديك صلاحية إدارة هذا الاختبار', 'You cannot manage this exam'),
+      'forbidden' => t('ما عندك صلاحية إدارة هذا الاختبار', 'You cannot manage this exam'),
       'no_files' => t('أرفق صورة أو ملف PDF', 'Attach an image or a PDF'),
       'page_not_rejected' => t('يمكن استبدال الصفحات المرفوضة فقط', 'Only a rejected page can be replaced'),
       'page_reviewed' => t('راجعت هذه الورقة من قبل — لن تُستبدل', 'You already reviewed this paper — it is not replaced'),

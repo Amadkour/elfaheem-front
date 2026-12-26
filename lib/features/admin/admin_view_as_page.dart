@@ -411,7 +411,7 @@ class ViewAsPreviewCard extends StatelessWidget {
                         Text(first.isEmpty ? t('صباح الخير', 'Good morning') : t('صباح الخير يا $first', 'Good morning, $first'),
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: k.warmOnDark)),
                         const SizedBox(height: AppSpace.xxs),
-                        Text(t('لديك حصتان اليوم', 'You have two lessons today'),
+                        Text(t('عندك حصتين اليوم', 'You have two lessons today'),
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700)),
                       ]),
                     ),

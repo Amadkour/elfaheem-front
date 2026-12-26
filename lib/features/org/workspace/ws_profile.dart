@@ -151,10 +151,10 @@ class _WsProfileTabState extends State<WsProfileTab> {
             key: const ValueKey('ws.profile.reset'),
             icon: Icons.restart_alt_rounded,
             label: t('إعادة ضبط العرض', 'Reset display preferences'),
-            subtitle: t('طريقة العرض والوحدة الرئيسية والمثبّتات والفلاتر المحفوظة', 'Display style, main unit, pins and saved filters'),
+            subtitle: t('طريقة العرض والوحدة الرئيسية والمثبّتات والتصفيات المحفوظة', 'Display style, main unit, pins and saved filters'),
             onTap: () async {
               final ok = await appConfirm(cx,
-                  message: t('ستعود طريقة العرض والوحدات الرئيسية والمثبّتات والفلاتر المحفوظة إلى الوضع الافتراضي على هذا الجهاز.',
+                  message: t('ستعود طريقة العرض والوحدات الرئيسية والمثبّتات والتصفيات المحفوظة إلى الوضع الافتراضي على هذا الجهاز.',
                       'Display styles, main units, pins and saved filters go back to their defaults on this device.'),
                   confirmLabel: t('إعادة الضبط', 'Reset'));
               if (!ok) return;

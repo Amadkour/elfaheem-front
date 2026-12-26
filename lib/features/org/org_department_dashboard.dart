@@ -1033,7 +1033,7 @@ class _TeamTab extends StatelessWidget {
       _Title(isDept ? t('فريق الإدارة', 'Department team') : t('هيئة التدريس بالقسم', 'Department faculty'),
           subtitle: isDept
               ? t('صلاحياتهم تنطبق على هذه الإدارة فقط', 'Their rights apply to this department only')
-              : t('المدرسون والمعيدون المنتسبون للقسم', 'Teachers and assistants affiliated with it'),
+              : t('المعلمون والمعيدون المنتسبون للقسم', 'Teachers and assistants affiliated with it'),
           trailing: onManage == null
               ? null
               : TextButton.icon(onPressed: onManage, icon: const Icon(Icons.manage_accounts_rounded, size: AppIconSize.md), label: Text(t('إدارة الفريق', 'Manage team')))),
@@ -1043,7 +1043,7 @@ class _TeamTab extends StatelessWidget {
           title: isDept ? t('الفريق فارغ', 'No team yet') : t('لا أعضاء هيئة بعد', 'No faculty yet'),
           message: isDept
               ? t('أضف رئيس الإدارة والموظفين — تُمنح صلاحياتهم لهذه الإدارة فقط.', 'Add the head and staff — their rights apply here only.')
-              : t('حدّد القسم العلمي للمدرسين من صفحة الأعضاء.', 'Set teachers\' academic department from the People page.'),
+              : t('حدّد القسم العلمي للمعلمين من صفحة الأعضاء.', 'Set teachers\' academic department from the People page.'),
           actionLabel: onManage == null ? null : t('إضافة للفريق', 'Add staff'),
           onAction: onManage,
         )

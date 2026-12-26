@@ -760,7 +760,7 @@ Future<_Pick<T>?> _showPickSheet<T>(
           if (shown.isEmpty)
             Padding(
               padding: const EdgeInsets.all(AppSpace.lg),
-              child: Text(admin.t('لا نتائج', 'No results'),
+              child: Text(admin.t('ما لقينا شي', 'No results'),
                   textAlign: TextAlign.center, style: AppType.body(ctx).copyWith(color: c.textMedium)),
             ),
         ];

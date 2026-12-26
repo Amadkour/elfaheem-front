@@ -30,7 +30,7 @@ String relaxTierLabel(String tier) => switch (tier) {
       'rooms' => t('أماكن أو ترتيب تدريس بديل', 'Alternative rooms / arrangements'),
       'assistant_prefs' => t('تفضيلات المعيدين', 'Assistant preferences'),
       'other_soft' => t('قيود مرنة أخرى', 'Other soft constraints'),
-      'teacher_prefs' => t('تفضيلات المدرسين', 'Teacher preferences'),
+      'teacher_prefs' => t('تفضيلات المعلمين', 'Teacher preferences'),
       _ => tier,
     };
 
@@ -288,7 +288,7 @@ String versionFingerprint(List<Map<String, dynamic>> slots) =>
 const memberKinds = ['teacher', 'assistant', 'group', 'room'];
 
 String memberKindLabel(String k) => switch (k) {
-      'teacher' => t('مدرس', 'Teacher'),
+      'teacher' => t('معلم', 'Teacher'),
       'assistant' => t('معيد', 'Teaching assistant'),
       'group' => t('مجموعة طلاب', 'Student group'),
       'room' => t('مكان', 'Room / lab'),

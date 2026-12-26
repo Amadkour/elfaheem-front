@@ -333,7 +333,7 @@ const recordsCodes = <String, (String, String)>{
   'record_not_found': ('هذا التسجيل غير موجود', 'This recording is not there any more'),
   'record_not_ready': ('التسجيل ليس جاهزاً بعد', 'The recording is not ready yet'),
   'record_busy': ('انتظر حتى ينتهي العمل على هذا التسجيل', 'Wait until the work on this recording is finished'),
-  'records_busy': ('لديك تعديلات جارية — انتظر حتى ينتهي بعضها', 'You have edits running — wait for some to finish'),
+  'records_busy': ('عندك تعديلات جارية — انتظر حتى ينتهي بعضها', 'You have edits running — wait for some to finish'),
   'record_source_missing': ('التسجيل الأصلي لم يعد موجوداً', 'The original recording is gone'),
   'bad_range': ('الفترة المختارة غير صالحة', 'The chosen period is not valid'),
   'bad_speed': ('سرعة غير مدعومة', 'That speed is not supported'),

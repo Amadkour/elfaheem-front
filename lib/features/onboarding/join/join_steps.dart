@@ -581,7 +581,7 @@ class JoinFlowView extends StatelessWidget {
                 ),
       JoinStep.delivery => (
           d.isTeacher ? _t('كيف تدرّس؟', 'How do you teach?') : _t('كيف تبي تدرس؟', 'How do you want to learn?'),
-          _t('تقدر تغيّرها بعدين من الفلاتر.', 'You can change this later in the filters.'),
+          _t('تقدر تغيّرها بعدين من التصفية.', 'You can change this later in the filters.'),
         ),
       JoinStep.contact => (
           _t('وش نناديك؟', 'What should we call you?'),

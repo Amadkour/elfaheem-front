@@ -629,7 +629,7 @@ class _GovItemsPageState extends State<GovItemsPage> {
     if (_items.isEmpty) {
       return AppEmpty(
         icon: Icons.inbox_rounded,
-        title: _filter.activeCount > 0 || _filter.q.isNotEmpty ? t('لا نتائج لهذا الفلتر', 'Nothing matches this filter') : t('لا معاملات بعد', 'No items yet'),
+        title: _filter.activeCount > 0 || _filter.q.isNotEmpty ? t('لا نتائج لهذه التصفية', 'Nothing matches this filter') : t('لا معاملات بعد', 'No items yet'),
         message: _filter.quick == 'to_me' ? t('لا شيء بانتظار قرارك الآن 🌿', 'Nothing is waiting for you right now 🌿') : null,
       );
     }

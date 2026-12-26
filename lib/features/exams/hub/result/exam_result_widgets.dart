@@ -365,7 +365,7 @@ class ResultNothingYet extends StatelessWidget {
         ),
         if (onImport != null)
           Center(
-            child: AppButton.ghost(key: const ValueKey('result.import'), label: t('لديك الدرجات في Excel؟ استوردها', 'Marks in Excel? Import them'), icon: Icons.upload_file_rounded, onPressed: onImport),
+            child: AppButton.ghost(key: const ValueKey('result.import'), label: t('عندك الدرجات في Excel؟ استوردها', 'Marks in Excel? Import them'), icon: Icons.upload_file_rounded, onPressed: onImport),
           ),
       ]),
     );
@@ -452,7 +452,7 @@ class _ResultStudentsCardState extends State<ResultStudentsCard> {
                 ],
           empty: Padding(
             padding: const EdgeInsets.all(AppSpace.lg),
-            child: Text(t('لا نتائج مطابقة', 'Nothing matches'), textAlign: TextAlign.center, style: AppType.body(context)),
+            child: Text(t('ما لقينا شي مطابق', 'Nothing matches'), textAlign: TextAlign.center, style: AppType.body(context)),
           ),
           mobileCard: (context, e) => _StudentCard(entry: e, info: infoSummary(widget.infoColumns, e.info)),
           columns: [

@@ -311,7 +311,7 @@ class _OrgIdSheetState extends State<_OrgIdSheet> {
         AppField(controller: _c, label: t('رقم المؤسسة', 'Organization id'), keyboard: TextInputType.number, ltr: true, onSubmitted: (_) => _go()),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: Text(_problem!, style: appText(12.5, c: context.colors.danger))),
         const SizedBox(height: AppSpace.sm),
-        AppPrimaryButton(label: t('متابعة', 'Continue'), icon: Icons.arrow_forward_rounded, onPressed: _go),
+        AppPrimaryButton(label: t('كمّل', 'Continue'), icon: Icons.arrow_forward_rounded, onPressed: _go),
       ]);
 }
 

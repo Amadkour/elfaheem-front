@@ -390,7 +390,7 @@ Future<void> _certificateToAll(BuildContext context, EnrolledStudentsProvider pr
   final cert = await _pickCertificate(context, course.certificates);
   if (cert == null || !context.mounted) return;
   final students = countText(provider.summary.enrolled,
-      ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
+      ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students');
   final ok = await appConfirm(context, message: '${'send_to_all_confirm'.tr}\n\n${cert.title}${t('، ', ', ')}$students', confirmLabel: 'send_btn'.tr);
   if (!ok || !context.mounted) return;
   final sent = await provider.sendCertificateToAll(cert.id);
@@ -497,7 +497,7 @@ class CourseStudentsSummaryGrid extends StatelessWidget {
         value: appNumber(s.enrolled),
         label: t('المسجّلون', 'Enrolled'),
         footer: countText(s.completed,
-            ar0: 'لم يُتمّها أحد بعد', ar1: 'أتمّها طالب واحد', ar2: 'أتمّها طالبان', arFew: 'أتمّها {n} طلاب', arMany: 'أتمّها {n} طالبًا',
+            ar0: 'لم يُتمّها أحد بعد', ar1: 'أتمّها طالب واحد', ar2: 'أتمّها طالبين', arFew: 'أتمّها {n} طلاب', arMany: 'أتمّها {n} طالب',
             en0: 'None completed yet', en1: '1 completed', en: '{n} completed'),
       ),
       _Figure(
@@ -612,7 +612,7 @@ class CourseStudentsNudgeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final title = countText(students,
-        ar1: 'طالب واحد متأخر عن المسار', ar2: 'طالبان متأخران عن المسار', arFew: '{n} طلاب متأخرون عن المسار', arMany: '{n} طالبًا متأخرون عن المسار',
+        ar1: 'طالب واحد متأخر عن المسار', ar2: 'طالبين متأخرين عن المسار', arFew: '{n} طلاب متأخرون عن المسار', arMany: '{n} طالب متأخرين عن المسار',
         en1: '1 student needs a nudge', en: '{n} students need a nudge');
     final sub = withParent == 0
         ? t('تذكير ودود يعيدهم إلى المسار.', 'A friendly reminder gets them back on track.')
@@ -795,7 +795,7 @@ class CourseStudentsSelectionBar extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Flexible(
                 child: Text(
-                  countText(count, ar1: 'طالب واحد محدد', ar2: 'طالبان محددان', arFew: '{n} طلاب محددون', arMany: '{n} طالبًا محددًا',
+                  countText(count, ar1: 'طالب واحد محدد', ar2: 'طالبين محددين', arFew: '{n} طلاب محددون', arMany: '{n} طالب محدد',
                       en1: '1 selected', en: '{n} selected'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

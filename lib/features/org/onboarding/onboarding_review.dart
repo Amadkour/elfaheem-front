@@ -10,6 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -109,7 +110,7 @@ class OnbReviewView extends StatelessWidget {
                   AppSpace.gapXs,
                   Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xxs, children: [
                     if (c.email.isNotEmpty) Text(c.email, textDirection: TextDirection.ltr, style: AppType.meta(context)),
-                    if (c.phone.isNotEmpty) Text(c.phone, textDirection: TextDirection.ltr, style: AppType.meta(context)),
+                    if (c.phone.isNotEmpty) Text(phoneText(c.phone), style: AppType.meta(context)),
                   ]),
                 ],
                 if (c.dueAt != null) ...[

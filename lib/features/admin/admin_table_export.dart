@@ -422,7 +422,7 @@ AppTableExport orgCoursesExport(List<Map<String, dynamic>> rows, {String? orgNam
       columns: [
         AppExportColumn('code', t('الكود', 'Code'), width: 12),
         AppExportColumn('name', t('الدورة', 'Course'), locked: true, total: AppTotal.count),
-        AppExportColumn('teacher', t('المدرس', 'Teacher')),
+        AppExportColumn('teacher', t('المعلم', 'Teacher')),
         AppExportColumn('scope', t('النطاق', 'Scope')),
         AppExportColumn('students', t('الطلاب', 'Students'), type: AppColType.integer, total: AppTotal.sum),
         AppExportColumn('fees', t('الرسوم', 'Fees'), type: AppColType.money, total: AppTotal.sum),

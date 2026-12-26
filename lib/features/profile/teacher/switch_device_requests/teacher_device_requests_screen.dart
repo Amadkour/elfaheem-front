@@ -281,6 +281,7 @@ class _CardState extends State<_Card> {
                 icon: Icons.phone_outlined,
                 label: 'student_phone_label'.tr,
                 value: item.studentPhone!,
+                phone: true,
                 copyable: true,
               ),
             ],

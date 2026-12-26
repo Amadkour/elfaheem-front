@@ -22,6 +22,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -193,7 +194,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
         ('ad6_subject'.tr, '${u['subject'] ?? ''}'),
         ('ad6_fee'.tr, fee),
         ('ad6_email'.tr, '${u['gmail'] ?? ''}'),
-        ('ad6_phone'.tr, '${u['phone'] ?? ''}'),
+        ('ad6_phone'.tr, phoneText('${u['phone'] ?? ''}')),
       ],
       approveLabel: 'ad6_approve_account'.tr,
       approve: () => api.post('/api/v1/admin/users/$id/approve', body: const {}),
@@ -417,7 +418,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
           facts: [
             ('ad6_new_device'.tr, d.newDeviceName ?? ''),
             ('a2k_tr_course'.tr, d.courseName ?? ''),
-            ('ad6_phone'.tr, d.studentPhone ?? ''),
+            ('ad6_phone'.tr, phoneText(d.studentPhone ?? '')),
           ],
           approveLabel: 'ad6_approve_replace'.tr,
           approve: () async {

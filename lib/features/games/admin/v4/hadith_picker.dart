@@ -179,7 +179,7 @@ class HadithPickerView extends StatelessWidget {
         if (loading)
           const AppListSkeleton(items: 2)
         else if (items.isEmpty)
-          AppEmpty(icon: Icons.menu_book_rounded, title: t('لا نتائج', 'Nothing found'), message: t('جرّب رقماً أو كلمة أخرى.', 'Try another number or word.'))
+          AppEmpty(icon: Icons.menu_book_rounded, title: t('ما لقينا شي', 'Nothing found'), message: t('جرّب رقماً أو كلمة أخرى.', 'Try another number or word.'))
         else ...[
           Text(t('$total نتيجة', '$total found'), style: AppType.meta(context)),
           AppSpace.gapXs,

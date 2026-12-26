@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -461,7 +462,7 @@ class _OrgReviewPanelState extends State<OrgReviewPanel> {
       AppSpace.gapXs,
       KeyValue(t('رقم الترخيص', 'Licence no.'), '${d['license_no'] ?? ''}'),
       KeyValue(t('البريد', 'E-mail'), '${d['contact_email'] ?? ''}'),
-      KeyValue(t('الهاتف', 'Phone'), '${d['contact_phone'] ?? ''}'),
+      KeyValue(t('الهاتف', 'Phone'), phoneText('${d['contact_phone'] ?? ''}')),
       KeyValue(t('الموقع', 'Website'), '${d['website'] ?? ''}'),
       KeyValue(t('العنوان', 'Address'), '${d['address'] ?? ''}'),
       KeyValue(t('مقدم الطلب', 'Applicant'), '${asMap(d['creator'])['name'] ?? ''} ${asMap(d['creator'])['email'] ?? ''}'),

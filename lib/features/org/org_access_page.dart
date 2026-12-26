@@ -319,7 +319,7 @@ class _PeopleTab extends StatelessWidget {
         return Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxs),
-            child: SearchBox(hint: t('ابحث عن موظف أو مدرس', 'Search staff or teachers'), onChanged: p.setSearch),
+            child: SearchBox(hint: t('ابحث عن موظف أو معلم', 'Search staff or teachers'), onChanged: p.setSearch),
           ),
           Expanded(
             child: PagedList<OrgPaged>(

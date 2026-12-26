@@ -584,7 +584,7 @@ class _VersionTile extends StatelessWidget {
         ? AppButton.primary(key: ValueKey('omr.version.$key.${row.id}'), label: label, onPressed: () => onAction(a, row))
         : AppButton.link(key: ValueKey('omr.version.$key.${row.id}'), label: label, onPressed: () => onAction(a, row));
     final actions = <Widget>[
-      if (row.editable && !row.isBuiltin) btn('open', t('متابعة', 'Continue'), FamilyAction.open, primary: true),
+      if (row.editable && !row.isBuiltin) btn('open', t('كمّل', 'Continue'), FamilyAction.open, primary: true),
       if (row.pending && isSuperAdmin) ...[
         btn('review', t('مراجعة', 'Review'), FamilyAction.review),
         btn('reject', t('رفض', 'Reject'), FamilyAction.reject, color: c.danger),

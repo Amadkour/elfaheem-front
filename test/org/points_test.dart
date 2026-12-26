@@ -6,6 +6,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/calendar/calendar_models.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart';
+import 'package:flutter_education_app/design/app_bidi.dart' show phoneText;
 import 'package:flutter_test/flutter_test.dart';
 
 ApiException coded(int status, String code, [Map<String, dynamic> extra = const {}]) => ApiException(
@@ -160,7 +161,7 @@ void main() {
         ]
       }).single;
       expect(t.user!.name, 'Sara');
-      expect(t.user!.contact, '0100');
+      expect(t.user!.contact, phoneText('0100'));
       expect(t.isPending, isTrue);
     });
 

@@ -61,7 +61,7 @@ class EngineExamCard extends StatelessWidget {
     var tone = ScFootTone.muted;
     if (open) {
       action = t('متابعة المحاولة', 'Resume attempt');
-      foot = pause != null ? examPausedLine(pause) : t('لديك محاولة مفتوحة', 'You have an open attempt');
+      foot = pause != null ? examPausedLine(pause) : t('عندك محاولة مفتوحة', 'You have an open attempt');
       tone = pause != null ? ScFootTone.warn : ScFootTone.live;
     } else if (canStart) {
       action = used == 0 ? t('ابدأ الاختبار', 'Start exam') : t('محاولة جديدة', 'New attempt');

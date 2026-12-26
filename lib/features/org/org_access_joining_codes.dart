@@ -299,7 +299,7 @@ class _OrgCodesTabState extends State<_OrgCodesTab> with AutomaticKeepAliveClien
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(t('الكود العام للمؤسسة', 'General organization code'), style: AppType.bodyStrong(context)),
                       SelectableText('$legacy', textDirection: TextDirection.ltr, style: AppType.section(context).copyWith(color: c.primary)),
-                      Text(t('ينضم به الطلاب والمدرسون بلا حدود — للتحكم الكامل استخدم الأكواد أدناه.', 'Students and teachers join with it without limits — use the codes below for full control.'),
+                      Text(t('ينضم به الطلاب والمعلمون بلا حدود — للتحكم الكامل استخدم الأكواد أدناه.', 'Students and teachers join with it without limits — use the codes below for full control.'),
                           style: AppType.meta(context).copyWith(color: c.textLight)),
                     ]),
                   ),

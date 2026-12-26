@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -123,7 +124,7 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
       );
 
   Future<int?> _time(int minutes, {String? help}) async {
-    final tod = await showTimePicker(context: context, helpText: help, initialTime: TimeOfDay(hour: minutes ~/ 60 % 24, minute: minutes % 60));
+    final tod = await showAppTimePicker(context: context, helpText: help, initialTime: TimeOfDay(hour: minutes ~/ 60 % 24, minute: minutes % 60));
     return tod == null ? null : tod.hour * 60 + tod.minute;
   }
 
@@ -417,10 +418,10 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
           items: [
             DropdownMenuItem(
                 value: RecurrenceUnit.days,
-                child: Text(countText(n, ar1: 'يوم', ar2: 'يومين', arFew: 'أيام', arMany: 'يومًا', en1: 'day', en: 'days'))),
+                child: Text(countText(n, ar1: 'يوم', ar2: 'يومين', arFew: 'أيام', arMany: 'يوم', en1: 'day', en: 'days'))),
             DropdownMenuItem(
                 value: RecurrenceUnit.weeks,
-                child: Text(countText(n, ar1: 'أسبوع', ar2: 'أسبوعين', arFew: 'أسابيع', arMany: 'أسبوعًا', en1: 'week', en: 'weeks'))),
+                child: Text(countText(n, ar1: 'أسبوع', ar2: 'أسبوعين', arFew: 'أسابيع', arMany: 'أسبوع', en1: 'week', en: 'weeks'))),
           ],
           onChanged: (u) {
             if (u == null || u == r.unit) return;
@@ -457,12 +458,12 @@ class _WeekdayChips extends StatelessWidget {
 String recurrenceEndLine(RecurrenceRule r) {
   final n = r.count ?? 0;
   final first = r.firstDate(), last = r.lastDate();
-  final classes = countText(n, ar1: 'حصة واحدة', ar2: 'حصتين', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 class', en: '{n} classes');
+  final classes = countText(n, ar1: 'حصة وحدة', ar2: 'حصتين', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 class', en: '{n} classes');
   if (first == null || last == null) return classes;
   int days(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day, 12).difference(DateTime.utc(a.year, a.month, a.day, 12)).inDays;
   final weeks = days(first, last) ~/ 7 + 1;
   return [
-    countText(weeks, ar1: 'أسبوع واحد', ar2: 'أسبوعين', arFew: '{n} أسابيع', arMany: '{n} أسبوعًا', en1: '1 week', en: '{n} weeks'),
+    countText(weeks, ar1: 'أسبوع واحد', ar2: 'أسبوعين', arFew: '{n} أسابيع', arMany: '{n} أسبوع', en1: '1 week', en: '{n} weeks'),
     if (n > 0) classes,
     'w29d_last_class'.tr.replaceAll('{d}', AppTime.wall(last, pattern: 'EEE d MMM')),
   ].join(' · ');

@@ -63,15 +63,15 @@ String mdAgo(DateTime? utc, {DateTime? now}) {
   if (d.isNegative || d.inMinutes < 1) return 'md_just_now'.tr;
   if (d.inMinutes < 60) {
     return countText(d.inMinutes,
-        ar1: 'منذ دقيقة', ar2: 'منذ دقيقتين', arFew: 'منذ {n} دقائق', arMany: 'منذ {n} دقيقة', en1: '1 min ago', en: '{n} min ago');
+        ar1: 'قبل دقيقة', ar2: 'قبل دقيقتين', arFew: 'قبل {n} دقائق', arMany: 'قبل {n} دقيقة', en1: '1 min ago', en: '{n} min ago');
   }
   if (d.inHours < 24) {
     return countText(d.inHours,
-        ar1: 'منذ ساعة', ar2: 'منذ ساعتين', arFew: 'منذ {n} ساعات', arMany: 'منذ {n} ساعة', en1: '1 h ago', en: '{n} h ago');
+        ar1: 'قبل ساعة', ar2: 'قبل ساعتين', arFew: 'قبل {n} ساعات', arMany: 'قبل {n} ساعة', en1: '1 h ago', en: '{n} h ago');
   }
   if (d.inDays < 7) {
     return countText(d.inDays,
-        ar1: 'منذ يوم', ar2: 'منذ يومين', arFew: 'منذ {n} أيام', arMany: 'منذ {n} يوماً', en1: '1 day ago', en: '{n} days ago');
+        ar1: 'قبل يوم', ar2: 'قبل يومين', arFew: 'قبل {n} أيام', arMany: 'قبل {n} يوم', en1: '1 day ago', en: '{n} days ago');
   }
   return mdDate(utc);
 }
@@ -171,7 +171,7 @@ String mdBadgeText(EntityBadge b) {
     case 'inactive':
       if (n == null) return 'md_badge_inactive'.tr;
       return countText(n,
-          ar1: 'غير نشط منذ يوم', ar2: 'غير نشط منذ يومين', arFew: 'غير نشط منذ {n} أيام', arMany: 'غير نشط منذ {n} يوماً',
+          ar1: 'غير نشط من يوم', ar2: 'غير نشط من يومين', arFew: 'غير نشط من {n} أيام', arMany: 'غير نشط من {n} يوم',
           en1: 'Inactive for 1 day', en: 'Inactive for {n} days');
     case 'at_risk':
       if (n == null) return 'md_badge_at_risk'.tr;

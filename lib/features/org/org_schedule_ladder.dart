@@ -88,7 +88,7 @@ const ladderText = <String, (String, String, String, String)>{
   'split_groups': (
     'تقسيم المجموعات',
     'Split groups',
-    'تقسيم مجموعة كبيرة إلى مجموعتين أو أكثر بنفس المدرّس',
+    'تقسيم مجموعة كبيرة إلى مجموعتين أو أكثر بنفس المعلم',
     'A large group is split into two or more groups taught by the same staff',
   ),
   'open_times': (

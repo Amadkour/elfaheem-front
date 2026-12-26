@@ -104,7 +104,7 @@ class PrjTeamsView extends StatelessWidget {
         AppStatusBadge(
           label: isGroup
               ? countText(teams.length, ar1: 'فريق واحد', ar2: 'فريقان', arFew: 'فرق', arMany: 'فريقًا', en1: '1 team', en: 'teams')
-              : countText(teams.length, ar1: 'طالب واحد', ar2: 'طالبان', arFew: 'طلاب', arMany: 'طالبًا', en1: '1 student', en: 'students'),
+              : countText(teams.length, ar1: 'طالب واحد', ar2: 'طالبين', arFew: 'طلاب', arMany: 'طالب', en1: '1 student', en: 'students'),
           tone: AppTone.info,
           icon: isGroup ? Icons.groups_2_outlined : Icons.person_outline_rounded,
         ),

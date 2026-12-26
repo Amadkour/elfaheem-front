@@ -312,10 +312,10 @@ String adminHomeHeadline(int waiting, {required bool superAdmin}) {
           en1: 'The platform is running well, and one thing waits for you',
           en: 'The platform is running well, and {n} things wait for you')
       : countText(waiting,
-          ar1: 'لديك طلب واحد ينتظر قرارك',
-          ar2: 'لديك طلبان ينتظران قرارك',
-          arFew: 'لديك {n} طلبات تنتظر قرارك',
-          arMany: 'لديك {n} طلبًا ينتظر قرارك',
+          ar1: 'عندك طلب واحد ينتظر قرارك',
+          ar2: 'عندك طلبين تنتظر قرارك',
+          arFew: 'عندك {n} طلبات تنتظر قرارك',
+          arMany: 'عندك {n} طلب ينتظر قرارك',
           en1: 'One request waits for your decision',
           en: '{n} requests wait for your decision');
 }

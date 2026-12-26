@@ -404,7 +404,7 @@ class _PrjTeamReviewState extends State<PrjTeamReview> {
 }
 
 String _students(int n) =>
-    countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
+    countText(n, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students');
 
 /// The review's head: the team, its members, the shown submission (another one from the history) and its state.
 class PrjReviewHeader extends StatelessWidget {

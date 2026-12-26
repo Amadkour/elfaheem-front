@@ -90,9 +90,9 @@ class TimetableJourney {
           t('سعة كل مكان ونوعه يحددان أين تُعقد كل حصة.', 'Each room\'s size and kind decide where every session can go.'),
           t('أضف مكاناً', 'Add a room')),
       NextAction.assignTeachers => (
-          t('$noTeacher مقرر بلا مدرس', '$noTeacher course(s) have no teacher'),
-          t('المقرر بلا مدرس لا يُجدول أبداً. عيّن المدرسين من "المقررات والهيئة".', 'A course without a teacher is never scheduled. Assign teachers in "Courses & staff".'),
-          t('عيّن المدرسين', 'Assign teachers')),
+          t('$noTeacher مقرر بلا معلم', '$noTeacher course(s) have no teacher'),
+          t('المقرر بلا معلم لا يُجدول أبداً. عيّن المعلمين من "المقررات والهيئة".', 'A course without a teacher is never scheduled. Assign teachers in "Courses & staff".'),
+          t('عيّن المعلمين', 'Assign teachers')),
       NextAction.generate => (
           t('كل شيء جاهز للتوليد', 'Everything is ready to generate'),
           t('سيضع النظام كل الحصص دون أي حجز مزدوج، ويحترم الأوقات المتاحة قدر الإمكان.', 'The system places every session with no double booking and respects availability wherever it can.'),
@@ -109,11 +109,11 @@ class TimetableJourney {
           t('اعرض التعارضات', 'Show the clashes')),
       NextAction.publish => (
           t('الجدول جاهز للنشر', 'The timetable is ready to publish'),
-          t('كل الحصص في أماكنها ولا تعارضات. بعد النشر يراه المدرسون والطلاب.', 'Every session is placed with no clashes. Once published, teachers and students see it.'),
+          t('كل الحصص في أماكنها ولا تعارضات. بعد النشر يراه المعلمون والطلاب.', 'Every session is placed with no clashes. Once published, teachers and students see it.'),
           t('انشر الجدول', 'Publish')),
       NextAction.share => (
           t('الجدول منشور', 'The timetable is published'),
-          t('صدّره (إكسل · وورد · PDF) أو وزّع نسخة لكل مدرس ومجموعة. لتعديله أوقف النشر أولاً.', 'Export it (Excel · Word · PDF) or send each teacher and group their copy. To edit it, unpublish first.'),
+          t('صدّره (إكسل · وورد · PDF) أو وزّع نسخة لكل معلم ومجموعة. لتعديله أوقف النشر أولاً.', 'Export it (Excel · Word · PDF) or send each teacher and group their copy. To edit it, unpublish first.'),
           t('صدّر وشارك', 'Export & share')),
       NextAction.wait => (
           t('جارٍ التوليد…', 'Generating…'),

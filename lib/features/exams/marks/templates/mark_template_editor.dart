@@ -178,7 +178,7 @@ class _MarkTemplateEditorPageState extends State<_MarkTemplateEditorView> {
       return;
     }
     if (model.dirty) {
-      showAppNotice(t('لديك تعديلات غير محفوظة. احفظ ثم جرّب.', 'You have unsaved changes. Save, then test.'), error: true);
+      showAppNotice(t('عندك تعديلات غير محفوظة. احفظ ثم جرّب.', 'You have unsaved changes. Save, then test.'), error: true);
       return;
     }
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -258,7 +258,7 @@ class _MarkTemplateEditorPageState extends State<_MarkTemplateEditorView> {
 
   Future<bool> _confirmLeave() async {
     if (!(_model?.dirty ?? false)) return true;
-    return appConfirm(context, message: t('لديك تعديلات غير محفوظة. هل تريد الخروج وتجاهلها؟', 'You have unsaved changes. Leave and discard them?'), danger: true, confirmLabel: t('خروج', 'Leave'));
+    return appConfirm(context, message: t('عندك تعديلات غير محفوظة. هل تريد الخروج وتجاهلها؟', 'You have unsaved changes. Leave and discard them?'), danger: true, confirmLabel: t('خروج', 'Leave'));
   }
 
   @override

@@ -552,9 +552,9 @@ class _Header extends StatelessWidget {
                       countText(
                         n,
                         ar1: 'طالب ينتظرك',
-                        ar2: 'طالبان ينتظرانك',
+                        ar2: 'طالبين ينتظرونك',
                         arFew: '{n} طلاب ينتظرونك',
-                        arMany: '{n} طالبًا ينتظرونك',
+                        arMany: '{n} طالب ينتظرونك',
                         en1: '1 student is waiting',
                         en: '{n} students are waiting',
                       ).replaceAll('{n}', appDigits('$n')),

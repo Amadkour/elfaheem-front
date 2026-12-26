@@ -46,7 +46,7 @@ class _OrgPeoplePageState extends State<OrgPeoplePage> {
     final s = context.watch<OrgSession>();
     final tabs = <(String, String, String, String)>[
       if (s.can('students')) ('student', t('الطلاب', 'Students'), 'students', 'students'),
-      if (s.can('teachers')) ('teacher', t('المدرسون', 'Teachers'), 'teachers', 'teachers'),
+      if (s.can('teachers')) ('teacher', t('المعلمون', 'Teachers'), 'teachers', 'teachers'),
       if (s.can('staff')) ('teacher_assistant,admin_assistant,org_admin', t('فريق العمل', 'Staff'), 'staff', 'staff'),
     ];
     if (tabs.isEmpty) return OrgEmpty(icon: Icons.lock_rounded, title: t('لا تملك صلاحية عرض الأعضاء', 'You cannot view members'));
@@ -125,7 +125,7 @@ class _MembersView extends StatelessWidget {
     };
     final addLabel = switch (kind) {
       'students' => t('إضافة طالب', 'Add student'),
-      'teachers' => t('إضافة مدرس', 'Add teacher'),
+      'teachers' => t('إضافة معلم', 'Add teacher'),
       _ => t('إضافة عضو', 'Add member'),
     };
     return OrgPageBody(
@@ -210,7 +210,7 @@ class _MembersView extends StatelessWidget {
 
 String _roleLabel(String r) => {
       'student': t('طالب', 'Student'),
-      'teacher': t('مدرس', 'Teacher'),
+      'teacher': t('معلم', 'Teacher'),
       'teacher_assistant': t('معيد', 'Teaching assistant'),
       'admin_assistant': t('مساعد إداري', 'Admin assistant'),
     }[r] ??
@@ -396,7 +396,7 @@ Future<void> _permissions(BuildContext context, OrgMembersProvider p, Map<String
   final modLabel = {
     'courses': t('الدورات', 'Courses'),
     'students': t('الطلاب', 'Students'),
-    'teachers': t('المدرسون', 'Teachers'),
+    'teachers': t('المعلمون', 'Teachers'),
     'staff': t('الهيئة المعاونة', 'Staff'),
     'schedule': t('الجدول الدراسي', 'Timetable'),
     'requests': t('طلبات الانضمام', 'Join requests'),

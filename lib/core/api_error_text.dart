@@ -136,7 +136,7 @@ String? hubErrorText(String? code, [Map<String, dynamic> d = const {}]) => switc
               : _t('البداية يجب أن تكون قبل النهاية', 'The start must come before the end'),
       'quran_bad_ref' => _t('هذه الآية غير موجودة', 'There is no such ayah'),
       'quran_bad_value' => _t('أحد الاختيارات غير مقبول. راجعها ثم حاول مرة أخرى.', 'One of the choices is not accepted. Check them and try again.'),
-      'quran_plan_exists' => _t('لديك خطة حفظ لهذا الجزء من قبل', 'You already have a plan for this part'),
+      'quran_plan_exists' => _t('عندك خطة حفظ لهذا الجزء من قبل', 'You already have a plan for this part'),
       'quran_plan_limit' => _t('بلغت أكبر عدد من الخطط. أرشف خطة لتبدأ أخرى.', 'You have as many plans as allowed. Archive one to start another.'),
       'quran_plan_done' => _t('أتممت هذه الخطة بالفعل', 'This plan is already finished'),
       'quran_plan_not_found' => _t('هذه الخطة لم تعد موجودة. حدّث الصفحة.', 'This plan is no longer there. Reload the page.'),

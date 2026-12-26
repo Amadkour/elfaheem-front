@@ -553,7 +553,7 @@ class InvitationsList extends StatelessWidget {
       empty: AppEmpty(
         icon: Icons.mark_email_unread_outlined,
         title: filtered ? t('لا دعوات بهذه الحالة', 'No invitations match') : t('لا توجد دعوات قائمة', 'No pending invitations'),
-        message: filtered ? null : t('ادعُ طلاباً أو مدرسين بالبريد أو الهاتف.', 'Invite students or teachers by e-mail or phone.'),
+        message: filtered ? null : t('ادعُ طلاباً أو معلمين بالبريد أو الهاتف.', 'Invite students or teachers by e-mail or phone.'),
         actionLabel: !filtered && onInvite != null ? t('دعوة أشخاص', 'Invite people') : null,
         onAction: onInvite,
       ),

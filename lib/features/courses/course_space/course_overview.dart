@@ -774,7 +774,7 @@ class CourseAppointmentsCard extends StatelessWidget {
         child: AppEmpty(
           icon: Icons.event_note_rounded,
           tone: AppBlockTone.sky,
-          title: staff ? _t('لا حصص بعد', 'No classes yet') : _t('لا مواعيد بعد', 'No appointments yet'),
+          title: staff ? _t('ما فيه حصص للحين', 'No classes yet') : _t('ما فيه مواعيد للحين', 'No appointments yet'),
           message: staff
               ? _t('أضف أول حصة ليبدأ طلابك منها.', 'Add the first class for your students to start from.')
               : _t('تظهر هنا محاضراتك وسكشنك عندما يضيفها المحاضر.', 'Your lectures and your section appear here once the teacher adds them.'),
@@ -1697,7 +1697,7 @@ class CourseAttendanceCard extends StatelessWidget {
           Text(
             staff
                 ? ((a?.atRisk ?? 0) > 0
-                    ? countText(a!.atRisk!, ar1: 'طالب واحد قريب من حد الغياب', ar2: 'طالبان قريبان من حد الغياب', arFew: '{n} طلاب قريبون من حد الغياب', arMany: '{n} طالبًا قريبًا من حد الغياب',
+                    ? countText(a!.atRisk!, ar1: 'طالب واحد قريب من حد الغياب', ar2: 'طالبين قريبين من حد الغياب', arFew: '{n} طلاب قريبون من حد الغياب', arMany: '{n} طالب قريب من حد الغياب',
                         en1: '1 student near the absence limit', en: '{n} students near the absence limit')
                     : recent.isEmpty
                         ? _t('متوسط حضور الدورة', "The course's attendance rate")

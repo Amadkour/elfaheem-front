@@ -145,7 +145,7 @@ class _KeyFixSheetState extends State<KeyFixSheet> {
       const SizedBox(height: AppSpace.sm),
       AppPrimaryButton(
         key: const ValueKey('keyfix.continue'),
-        label: t('متابعة', 'Continue'),
+        label: t('كمّل', 'Continue'),
         icon: Icons.arrow_forward_rounded,
         onPressed: keyFixReady(q, _picked) ? () => Navigator.of(context).pop(_picked) : null,
       ),

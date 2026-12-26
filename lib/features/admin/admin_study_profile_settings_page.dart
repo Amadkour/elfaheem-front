@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart';
@@ -194,7 +195,7 @@ class StudyProfileSection extends StatelessWidget {
         if (p.governorate != null)
           KeyValue(studyFieldLabel('governorate'),
               p.governorate == 'other' ? (p.city ?? studyGovernorateLabel('other')) : studyGovernorateLabel(p.governorate!)),
-        if (p.parentPhone != null) KeyValue(studyFieldLabel('parent_phone'), p.parentPhone!),
+        if (p.parentPhone != null) KeyValue(studyFieldLabel('parent_phone'), phoneText(p.parentPhone!)),
       ]),
     );
   }

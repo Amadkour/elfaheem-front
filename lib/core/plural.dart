@@ -60,9 +60,9 @@ String countText(
 String daysText(int n, {String? lang}) => countText(
       n,
       ar1: 'يوم واحد',
-      ar2: 'يومان',
+      ar2: 'يومين',
       arFew: '{n} أيام',
-      arMany: '{n} يومًا',
+      arMany: '{n} يوم',
       en1: '1 day',
       en: '{n} days',
       lang: lang,
@@ -71,8 +71,8 @@ String daysText(int n, {String? lang}) => countText(
 /// "n hours" in the current language.
 String hoursText(int n, {String? lang}) => countText(
       n,
-      ar1: 'ساعة واحدة',
-      ar2: 'ساعتان',
+      ar1: 'ساعة وحدة',
+      ar2: 'ساعتين',
       arFew: '{n} ساعات',
       arMany: '{n} ساعة',
       en1: '1 hour',
@@ -82,5 +82,5 @@ String hoursText(int n, {String? lang}) => countText(
 
 /// "٠ طالب" · "طالب واحد" · "طالبان" · "٣ طلاب" · "١١ طالبًا" — a student count with its noun in the person's digits.
 String orgStudentsCountText(int n) => countText(n,
-    ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا',
+    ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب',
     en1: '1 student', en: '{n} students');

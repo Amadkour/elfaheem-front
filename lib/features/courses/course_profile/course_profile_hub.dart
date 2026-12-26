@@ -606,7 +606,7 @@ class _CoursePageLoaderState extends State<CoursePageLoader> {
 /// The ⋮ entry "Ask the course documents" (RAG), kept from the old profile's header.
 CourseSpaceTopAction courseAskDocsAction(BuildContext context, int courseId, String title) => CourseSpaceTopAction(
   icon: Icons.auto_stories_outlined,
-  tooltip: t('اسأل مستندات المقرر', 'Ask the course documents'),
+  tooltip: t('اسأل عن ملفات الدورة', 'Ask the course documents'),
   featureKey: 'rag.assistant',
   overflow: true,
   onTap: () => Navigator.of(context).push(

@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 
@@ -22,7 +23,7 @@ TimeOfDay? timeOfDayOf(String? hhmm) {
 
 /// The platform time picker in the effective 12h / 24h format → "HH:MM", or null when dismissed.
 Future<String?> pickClock(BuildContext context, String? initial, {String? help}) async {
-  final x = await showTimePicker(
+  final x = await showAppTimePicker(
     context: context,
     helpText: help,
     initialTime: timeOfDayOf(initial) ?? const TimeOfDay(hour: 9, minute: 0),

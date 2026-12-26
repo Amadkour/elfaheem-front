@@ -724,7 +724,7 @@ class CaptureResultCard extends StatelessWidget {
               const SizedBox(height: AppSpace.sm),
               Wrap(alignment: WrapAlignment.end, spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
                 if (onDismiss != null)
-                  AppButton.link(key: const ValueKey('omr.keep'), label: t('متابعة', 'Carry on'), onPressed: onDismiss),
+                  AppButton.link(key: const ValueKey('omr.keep'), label: t('كمّل', 'Carry on'), onPressed: onDismiss),
                 AppButton.tonal(key: const ValueKey('omr.retake.soft'), label: t('إعادة التصوير', 'Retake'), icon: Icons.camera_alt_rounded, onPressed: onRetake),
               ]),
             ],

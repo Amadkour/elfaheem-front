@@ -82,17 +82,17 @@ class StudentRisk {
 String riskText(StudentRisk r) {
   final n = r.days ?? 0;
   String days(int n) => countText(n,
-      ar1: 'يوم واحد', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يومًا', en1: '1 day', en: '{n} days');
+      ar1: 'يوم واحد', ar2: 'يومين', arFew: '{n} أيام', arMany: '{n} يوم', en1: '1 day', en: '{n} days');
   switch (r.code) {
     case 'no_activity':
-      return t('لا نشاط منذ ${days(n)}', 'No activity for ${days(n)}');
+      return t('ما فيه نشاط من ${days(n)}', 'No activity for ${days(n)}');
     case 'never_started':
-      return t('لم يبدأ بعد، وهو مسجّل منذ ${days(n)}', 'Not started · enrolled ${days(n)} ago');
+      return t('ما بدأ للحين، وهو مسجّل من ${days(n)}', 'Not started · enrolled ${days(n)} ago');
     case 'behind_pace':
       final p = (r.progress ?? 0).round(), e = (r.expected ?? 0).round();
       return t('متأخر عن الخطة: ${appPercent(p)} من ${appPercent(e)}', 'Behind the plan: $p% of $e%');
     case 'slow_start':
-      return t('بداية بطيئة، مضى ${days(n)} على التسجيل', 'Slow start · ${days(n)} since enrolling');
+      return t('بداية بطيئة، مرّ ${days(n)} على التسجيل', 'Slow start · ${days(n)} since enrolling');
   }
   return t('يحتاج متابعة', 'Needs attention');
 }
@@ -103,19 +103,19 @@ String agoText(DateTime at, DateTime now) {
   if (d.inMinutes < 1) return t('الآن', 'just now');
   if (d.inMinutes < 60) {
     return countText(d.inMinutes,
-        ar1: 'منذ دقيقة', ar2: 'منذ دقيقتين', arFew: 'منذ {n} دقائق', arMany: 'منذ {n} دقيقة', en1: '1 min ago', en: '{n} min ago');
+        ar1: 'قبل دقيقة', ar2: 'قبل دقيقتين', arFew: 'قبل {n} دقائق', arMany: 'قبل {n} دقيقة', en1: '1 min ago', en: '{n} min ago');
   }
   if (d.inHours < 24) {
     return countText(d.inHours,
-        ar1: 'منذ ساعة', ar2: 'منذ ساعتين', arFew: 'منذ {n} ساعات', arMany: 'منذ {n} ساعة', en1: '1 h ago', en: '{n} h ago');
+        ar1: 'قبل ساعة', ar2: 'قبل ساعتين', arFew: 'قبل {n} ساعات', arMany: 'قبل {n} ساعة', en1: '1 h ago', en: '{n} h ago');
   }
   return countText(d.inDays,
-      ar1: 'منذ يوم', ar2: 'منذ يومين', arFew: 'منذ {n} أيام', arMany: 'منذ {n} يومًا', en1: '1 day ago', en: '{n} days ago');
+      ar1: 'قبل يوم', ar2: 'قبل يومين', arFew: 'قبل {n} أيام', arMany: 'قبل {n} يوم', en1: '1 day ago', en: '{n} days ago');
 }
 
 /// "Active 3 h ago" / "Never active".
 String lastActiveText(DateTime? at, DateTime now) =>
-    at == null ? t('لم ينشط بعد', 'Never active') : t('آخر نشاط ${agoText(at, now)}', 'Active ${agoText(at, now)}');
+    at == null ? t('ما فيه نشاط للحين', 'Never active') : t('آخر نشاط ${agoText(at, now)}', 'Active ${agoText(at, now)}');
 
 /// "Nudged 3 h ago".
 String nudgedText(DateTime at, DateTime now) => t('تم التذكير ${agoText(at, now)}', 'Nudged ${agoText(at, now)}');
@@ -201,7 +201,7 @@ class NudgeResult {
 /// "Reminder sent to 3 students · 2 parents told" (+ "1 was nudged in the last 24 h").
 String nudgeResultText(NudgeResult r) {
   final students = countText(r.sent,
-      ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
+      ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students');
   final parts = <String>[t('تم إرسال التذكير إلى $students', 'Nudge sent to $students')];
   if (r.parents > 0) {
     parts.add(countText(r.parents,
@@ -212,7 +212,7 @@ String nudgeResultText(NudgeResult r) {
   if (recent > 0) {
     parts.add(countText(recent,
         ar1: 'وتم تخطي طالب ذُكِّر خلال ٢٤ ساعة', ar2: 'وتم تخطي طالبين ذُكِّرا خلال ٢٤ ساعة',
-        arFew: 'وتم تخطي {n} طلاب ذُكِّروا خلال ٢٤ ساعة', arMany: 'وتم تخطي {n} طالبًا ذُكِّروا خلال ٢٤ ساعة',
+        arFew: 'وتم تخطي {n} طلاب ذُكِّروا خلال ٢٤ ساعة', arMany: 'وتم تخطي {n} طالب ذُكِّروا خلال ٢٤ ساعة',
         en1: '1 skipped (nudged in the last 24 h)', en: '{n} skipped (nudged in the last 24 h)'));
   }
   return parts.join(AppConfig.lang == 'ar' ? ' ' : ' · ');

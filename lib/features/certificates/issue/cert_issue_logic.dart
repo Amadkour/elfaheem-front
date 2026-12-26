@@ -1135,7 +1135,7 @@ String certIssueErrorText(Object error) {
     'unsupported_file' => _t('ارفع ملف ‎.xlsx أو ‎.csv', 'Upload an .xlsx or .csv file'),
     'bad_file' => _t('هذا الملف ليس ملف Excel صالحًا', 'This file is not a valid Excel (.xlsx) file'),
     'bad_lang' => _t('التصميم لا يدعم هذه اللغة', 'The design does not issue this language'),
-    'teacher_name_required' => _t('اكتب اسم المدرّس: لا يمكن تعبئته تلقائيًا لمستلم ليس له حساب على المنصة', "Enter the instructor's name: it cannot be filled in for a recipient without an account"),
+    'teacher_name_required' => _t('اكتب اسم المعلم: لا يمكن تعبئته تلقائيًا لمستلم ليس له حساب على المنصة', "Enter the instructor's name: it cannot be filled in for a recipient without an account"),
     'no_recipients' => (_intOrNull(d['skipped']) ?? 0) > 0
         ? _t('كل الطلاب النشطين لديهم هذه الشهادة — فعّل «استبدال الشهادات الحالية» لإصدارها من جديد',
             'Every active student already holds this certificate — turn on “Replace existing certificates” to issue it again')

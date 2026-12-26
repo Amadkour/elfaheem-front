@@ -42,7 +42,7 @@ class OccurrenceChange {
           : mode == 'offline'
               ? t('الحصة حضورياً', 'Held in person')
               : substitute
-                  ? t('مدرس بديل', 'Substitute teacher')
+                  ? t('معلم بديل', 'Substitute teacher')
                   : t('تغيير في الحصة', 'Session change');
 
   factory OccurrenceChange.of(Map<String, dynamic> m) => OccurrenceChange(

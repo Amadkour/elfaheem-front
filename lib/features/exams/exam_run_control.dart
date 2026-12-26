@@ -587,12 +587,12 @@ String pausedSinceText(DateTime? at, {DateTime? now}) {
   if (d.inMinutes < 1) return t('من شوي', 'just now');
   if (d.inMinutes < 60) {
     return countText(d.inMinutes,
-        ar1: 'منذ دقيقة', ar2: 'منذ دقيقتين', arFew: 'منذ {n} دقائق', arMany: 'منذ {n} دقيقة', en1: '1 minute ago', en: '{n} minutes ago');
+        ar1: 'من دقيقة', ar2: 'من دقيقتين', arFew: 'من {n} دقائق', arMany: 'من {n} دقيقة', en1: '1 minute ago', en: '{n} minutes ago');
   }
   if (d.inHours < 24) {
-    return countText(d.inHours, ar1: 'منذ ساعة', ar2: 'منذ ساعتين', arFew: 'منذ {n} ساعات', arMany: 'منذ {n} ساعة', en1: '1 hour ago', en: '{n} hours ago');
+    return countText(d.inHours, ar1: 'من ساعة', ar2: 'من ساعتين', arFew: 'من {n} ساعات', arMany: 'من {n} ساعة', en1: '1 hour ago', en: '{n} hours ago');
   }
-  return t('منذ ${AppTime.dateTime(at)}', 'since ${AppTime.dateTime(at)}');
+  return t('من ${AppTime.dateTime(at)}', 'since ${AppTime.dateTime(at)}');
 }
 
 /// «الاختبار متوقف مؤقتًا منذ ١٢ دقيقة · ١٨ طالبًا ينتظرون» + «استئناف الاختبار» + «إنهاء الاختبار».

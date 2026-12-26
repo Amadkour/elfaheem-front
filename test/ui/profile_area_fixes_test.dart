@@ -35,7 +35,7 @@ void main() {
     expect(arabicPluralForm(103), 'few');
     expect(daysText(3, lang: 'ar'), '3 أيام');
     expect(daysText(1, lang: 'ar'), 'يوم واحد');
-    expect(daysText(14, lang: 'ar'), '14 يومًا');
+    expect(daysText(14, lang: 'ar'), '14 يوم');
     expect(daysText(1, lang: 'en'), '1 day');
     expect(daysText(3, lang: 'en'), '3 days');
     expect(approvalCountText('forms', 1, lang: 'ar'), 'طلب واحد ينتظر مراجعتك');

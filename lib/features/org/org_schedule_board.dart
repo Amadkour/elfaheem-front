@@ -375,7 +375,7 @@ class _SessionDialogState extends State<_SessionDialog> {
     final facts = [
       fact(Icons.schedule_rounded, t('الموعد', 'When'), '${dayLabelOf(s['day'])} · $time'),
       fact(Icons.meeting_room_rounded, t('القاعة', 'Room'), room.isEmpty ? '—' : '${room['name']}${cap == null ? '' : ' · ${t('سعة', 'cap.')} $cap'}'),
-      fact(Icons.person_rounded, t('المدرس', 'Instructor'), person(s['teacher_id']) ?? '—'),
+      fact(Icons.person_rounded, t('المعلم', 'Instructor'), person(s['teacher_id']) ?? '—'),
       if (s['assistant_id'] != null) fact(Icons.person_outline_rounded, t('المعيد', 'TA'), person(s['assistant_id'])!),
       fact(
         Icons.event_seat_rounded,

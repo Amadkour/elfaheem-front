@@ -68,7 +68,7 @@ class CourseAttendanceFlagView extends StatelessWidget {
     final c = context.colors;
     final s = summary;
     final status = s.sessions == 0
-        ? _t('لا حصص بعد؛ الحصص الجديدة تأخذ هذا الإعداد', 'No sessions yet; new sessions take this setting')
+        ? _t('ما فيه حصص للحين؛ الحصص الجديدة تاخذ هذا الإعداد', 'No sessions yet; new sessions take this setting')
         : _t('يأخذ الحضور في ${s.on} من ${_sessions(s.sessions)}${s.taken > 0 ? ' · ${_sessions(s.taken)} فيها حضور' : ''}',
             'Takes attendance in ${s.on} of ${_sessions(s.sessions)}${s.taken > 0 ? ' · ${_sessions(s.taken)} with attendance' : ''}');
     return Column(

@@ -441,7 +441,7 @@ class _ClassSectionsCardState extends State<ClassSectionsCard> {
             icon: Icons.person_search_outlined,
             accent: AppAccent.sun,
             text: countText(s.students.where((x) => x.groupNo == null).length,
-                ar1: 'طالب واحد بلا سكشن', ar2: 'طالبان بلا سكشن', arFew: '{n} طلاب بلا سكشن', arMany: '{n} طالبًا بلا سكشن',
+                ar1: 'طالب واحد بلا سكشن', ar2: 'طالبين بلا سكشن', arFew: '{n} طلاب بلا سكشن', arMany: '{n} طالب بلا سكشن',
                 en1: '1 student without a section', en: '{n} students without a section'),
             action: editable
                 ? AppButton.secondary(key: const ValueKey('sections.assign'), size: AppButtonSize.sm, label: _t('توزيعهم', 'Assign them'), onPressed: _manage)
@@ -500,7 +500,7 @@ class _ClassSectionsCardState extends State<ClassSectionsCard> {
             Text(
               [
                 if (g.students != null)
-                  countText(g.students!, ar0: 'لا طلاب بعد', ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en0: 'No students yet', en1: '1 student', en: '{n} students'),
+                  countText(g.students!, ar0: 'ما فيه طلاب للحين', ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en0: 'No students yet', en1: '1 student', en: '{n} students'),
                 if (g.ta != null) g.ta!.name,
               ].join(_t('، ', ', ')),
               maxLines: 2,

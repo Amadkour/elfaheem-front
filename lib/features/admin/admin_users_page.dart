@@ -13,6 +13,7 @@ import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/features/profile/study_profile/study_profile_model.dart' show StudyProfile;
 import 'admin_study_profile_settings_page.dart' show StudyProfileSection;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_number_field.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -614,7 +615,7 @@ class _NameCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uname = usernameFrom(u.j);
-    final line = u.gmail.isNotEmpty ? u.gmail : (uname != null ? '@$uname' : u.phone);
+    final line = u.gmail.isNotEmpty ? u.gmail : (uname != null ? '@$uname' : phoneText(u.phone));
     return AdmPersonCell(name: u.name, line: line, url: u.imageUrl, seed: u.id, lineLtr: true, size: _avatar);
   }
 }

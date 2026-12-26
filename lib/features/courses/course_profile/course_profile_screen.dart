@@ -105,7 +105,7 @@ class _CourseProfileScreenState extends State<CourseProfileScreen> {
           ParentComponent(
             featureKey: 'rag.assistant',
             child: IconButton(
-              tooltip: t('اسأل مستندات المقرر', 'Ask the course documents'),
+              tooltip: t('اسأل عن ملفات الدورة', 'Ask the course documents'),
               icon: const Icon(Icons.auto_stories_outlined),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => RagChatScreen(courseId: widget.courseId, title: p == null ? null : p.name(ar)))),

@@ -830,7 +830,7 @@ class _TeamBodyState extends State<_TeamBody> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               SheetHeader(t('إضافة للفريق', 'Add to the team')),
               if (people.isEmpty)
-                Text(t('أضف المدرسين والإداريين أولاً من صفحة الأعضاء', 'Add teachers and staff first from the People page'),
+                Text(t('أضف المعلمين والإداريين أولاً من صفحة الأعضاء', 'Add teachers and staff first from the People page'),
                     style: AppType.row(ctx).copyWith(color: c.textMedium))
               else
                 Flexible(

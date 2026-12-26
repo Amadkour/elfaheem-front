@@ -18,6 +18,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -319,7 +320,7 @@ class PendingAccountCard extends StatelessWidget {
     final rejected = user['rejected_at'] != null;
     final reason = '${user['rejection_reason'] ?? ''}'.trim();
     final created = orgParseUtc(user['created_at']);
-    final contact = [user['gmail'], user['phone']].where((x) => x != null && '$x'.isNotEmpty).join(' · ');
+    final contact = [user['gmail'], phoneText('${user['phone'] ?? ''}')].where((x) => x != null && '$x'.isNotEmpty).join(' · ');
     final name = '${user['name'] ?? '#${user['id']}'}';
     final currency = '${user['fee_currency'] ?? ''}';
     final paidAmount = user['fee_paid_amount'] as num?;

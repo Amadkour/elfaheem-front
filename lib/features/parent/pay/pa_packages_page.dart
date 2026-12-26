@@ -22,6 +22,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -704,7 +705,7 @@ class _PaPackageBookPageState extends State<PaPackageBookPage> {
       if (p.asksDetails)
         _SumRow(
           label: 'pkp_sum_contact'.tr,
-          value: [_contact.name.text.trim(), _contact.phone.text.trim(), if (_home) _contact.address.text.trim()].where((x) => x.isNotEmpty).join(' · '),
+          value: [_contact.name.text.trim(), phoneText(_contact.phone.text), if (_home) _contact.address.text.trim()].where((x) => x.isNotEmpty).join(' · '),
         ),
       _SumRow(label: 'pkp_sum_price'.tr, value: paPackagePrice(p.finalPrice, p.currency), strong: true),
       PaNote(text: p.asksApproval ? 'pkp_note_request'.tr : (p.isFree ? 'pkp_note_free'.tr : 'pkp_note_pay'.tr)),

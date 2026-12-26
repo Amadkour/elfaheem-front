@@ -784,7 +784,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
           summary,
           const SizedBox(height: AppSpace.xs),
           if (rows.isEmpty)
-            AppEmpty(icon: Icons.event_note_rounded, title: t('لا حصص سابقة بعد', 'No past sessions yet'))
+            AppEmpty(icon: Icons.event_note_rounded, title: t('ما فيه حصص سابقة للحين', 'No past sessions yet'))
           else
             ...rows,
         ]),
@@ -879,7 +879,7 @@ class _CpAttendanceTabState extends State<CpAttendanceTab> {
       }
     } else {
       if (sessions.isEmpty) {
-        body.add(AppEmpty(icon: Icons.event_note_rounded, title: t('لا حصص سابقة بعد', 'No past sessions yet')));
+        body.add(AppEmpty(icon: Icons.event_note_rounded, title: t('ما فيه حصص سابقة للحين', 'No past sessions yet')));
       }
       for (final s in sessions.reversed) {
         final held = s['held'] == true;
@@ -1637,8 +1637,8 @@ class _CpArchiveTabState extends State<CpArchiveTab> {
           icon: Icons.lock_open_rounded,
           color: c.success,
           text: until == null
-              ? t('لديك وصول للقراءة فقط', 'You have read-only access')
-              : t('لديك وصول للقراءة فقط حتى ${AppTime.date(until)}', 'Read-only access until ${AppTime.date(until)}'));
+              ? t('عندك وصول للقراءة فقط', 'You have read-only access')
+              : t('عندك وصول للقراءة فقط حتى ${AppTime.date(until)}', 'Read-only access until ${AppTime.date(until)}'));
     }
     if (state == 'pending') {
       return AppBanner(icon: Icons.hourglass_top_rounded, color: c.warning, text: t('طلبك قيد المراجعة', 'Your request is under review'));

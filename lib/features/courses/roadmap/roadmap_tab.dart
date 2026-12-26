@@ -254,7 +254,7 @@ class RoadmapTabContent extends StatelessWidget {
               action: onEdit == null ? null : TextButton(onPressed: onEdit, child: Text(t('إضافة', 'Add'))),
             )
           else
-            Text(t('لم يحدد المدرّس الخطوة التالية بعد.', 'The instructor has not set the next step yet.'),
+            Text(t('لم يحدد المعلم الخطوة التالية بعد.', 'The instructor has not set the next step yet.'),
                 textAlign: TextAlign.center, style: AppType.body(context)),
         ],
         if (staff && onEdit != null && !empty && (r.course.level == null || r.course.tags.isEmpty)) ...[

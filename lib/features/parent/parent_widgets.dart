@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
@@ -36,6 +37,45 @@ String plMinutes(dynamic m) {
   final v = (m is num) ? m.toInt() : int.tryParse('$m') ?? 0;
   if (v < 60) return '$v ${'pl_min'.tr}';
   return '${v ~/ 60}${'pl_h'.tr} ${v % 60}${'pl_min'.tr}';
+}
+
+/// "3 classes" with the Arabic noun form.
+String plSessionsText(num n) =>
+    countText(n.round(), ar1: 'حصة وحدة', ar2: 'حصتين', arFew: '{n} حصص', arMany: '{n} حصة', en1: '1 class', en: '{n} classes');
+
+String _plMinutes(num n) =>
+    countText(n.round(), ar1: 'دقيقة وحدة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
+
+String _plTimes(num n) => countText(n.round(), ar1: 'مرة وحدة', ar2: 'مرتين', arFew: '{n} مرات', arMany: '{n} مرة', en1: 'once', en: '{n} times');
+
+/// The words of `pl_att_late`: the plain numbers (English) and the counts with their nouns (Arabic).
+Map<String, dynamic> plAttLate(num times, num minutes) => {'n': times, 'm': minutes, 'times': _plTimes(times), 'minutes': _plMinutes(minutes)};
+
+/// The server's numbers of an alert / a report finding, plus each one with its noun in the right form for the sentence:
+/// `{days_n}` `{hours_n}` `{minutes_n}` `{missed_n}` (classes) `{delta_n}` (points) and `count` as `{sessions_n}` `{times_n}`
+/// `{exams_n}` `{homework_n}` `{questions_n}`.
+Map<String, dynamic> plCounted(Map<String, dynamic> p) {
+  final out = Map<String, dynamic>.from(p);
+  void add(String from, String to, String Function(num) text) {
+    final v = p[from];
+    if (v is num) out[to] = text(v);
+  }
+
+  add('days', 'days_n', (n) => daysText(n.round()));
+  add('hours', 'hours_n', (n) => hoursText(n.round()));
+  add('minutes', 'minutes_n', _plMinutes);
+  add('missed', 'missed_n', plSessionsText);
+  add('delta', 'delta_n',
+      (n) => countText(n.round(), ar1: 'نقطة وحدة', ar2: 'نقطتين', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points'));
+  add('count', 'sessions_n', plSessionsText);
+  add('count', 'times_n', _plTimes);
+  add('count', 'exams_n',
+      (n) => countText(n.round(), ar1: 'اختبار واحد', ar2: 'اختبارين', arFew: '{n} اختبارات', arMany: '{n} اختبار', en1: '1 exam', en: '{n} exams'));
+  add('count', 'homework_n',
+      (n) => countText(n.round(), ar1: 'واجب واحد', ar2: 'واجبين', arFew: '{n} واجبات', arMany: '{n} واجب', en1: '1 homework', en: '{n} homework'));
+  add('count', 'questions_n',
+      (n) => countText(n.round(), ar1: 'سؤال واحد', ar2: 'سؤالين', arFew: '{n} أسئلة', arMany: '{n} سؤال', en1: '1 question', en: '{n} questions'));
+  return out;
 }
 
 /// Translation with `{name}` placeholders:  plFmt('pl_ins_streak', {'days': 4}).

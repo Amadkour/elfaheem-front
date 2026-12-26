@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -138,7 +139,7 @@ class _AskSheetState extends State<_AskSheet> {
       lastDate: DateTime(now.year + 2, 12, 31),
     );
     if (day == null || !mounted) return;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay(hour: cur?.hour ?? 10, minute: cur?.minute ?? 0));
+    final time = await showAppTimePicker(context: context, initialTime: TimeOfDay(hour: cur?.hour ?? 10, minute: cur?.minute ?? 0));
     if (time == null || !mounted) return;
     _edit(() {
       _d.startsAt = AppTime.fromZone(DateTime(day.year, day.month, day.day, time.hour, time.minute));

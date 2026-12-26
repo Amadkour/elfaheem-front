@@ -32,7 +32,7 @@ import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart'
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_path.dart';
 
 /// "Continue" for a course the student is in, "Start" for one they have not begun.
-String journeyActionLabel(Journey j) => j.next.kind == 'continue' ? t('متابعة', 'Continue') : t('ابدأ', 'Start');
+String journeyActionLabel(Journey j) => j.next.kind == 'continue' ? t('كمّل', 'Continue') : t('ابدأ', 'Start');
 
 /// Where the student is in a course: "In progress · 40 %" / "Not started yet" / "Completed".
 String journeyStepState(RmCourse c) => switch (c.state) {

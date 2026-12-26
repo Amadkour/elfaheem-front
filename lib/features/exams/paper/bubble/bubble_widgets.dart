@@ -330,7 +330,7 @@ class BubbleReviewPanel extends StatelessWidget {
       if (taps.isNotEmpty) ...[
         const SizedBox(height: AppSpace.xs),
         Row(children: [
-          Expanded(child: Text(teaDigits(t('لديك ${taps.length} تعديل لم يُطبَّق بعد', '${taps.length} edits not applied yet')), style: AppType.meta(context).copyWith(color: c.warning))),
+          Expanded(child: Text(teaDigits(t('عندك ${taps.length} تعديل لم يُطبَّق بعد', '${taps.length} edits not applied yet')), style: AppType.meta(context).copyWith(color: c.warning))),
           AppButton.link(label: t('مسح', 'Clear'), onPressed: onRemoveTaps),
         ]),
       ],

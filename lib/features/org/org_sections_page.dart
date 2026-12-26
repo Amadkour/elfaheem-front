@@ -6,6 +6,7 @@ library;
 
 import 'org_page_kit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/utils/widget/primary_button.dart';
 
@@ -57,7 +58,7 @@ class _OrgSectionsPageState extends State<OrgSectionsPage> {
                   final d = await showDatePicker(context: ctx, firstDate: DateTime.now().subtract(const Duration(days: 1)),
                       lastDate: DateTime(2100), initialDate: when ?? DateTime.now());
                   if (d == null || !ctx.mounted) return;
-                  final tm = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(when ?? DateTime.now()));
+                  final tm = await showAppTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(when ?? DateTime.now()));
                   set(() => when = DateTime(d.year, d.month, d.day, tm?.hour ?? 10, tm?.minute ?? 0));
                 }, builder: (busy, run) => ListTile(
                 contentPadding: EdgeInsets.zero,

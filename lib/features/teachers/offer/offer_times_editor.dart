@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
@@ -34,7 +35,7 @@ String packageRoundedClock(int h, int m) {
 }
 
 Future<String?> pickPackageTime(BuildContext context, int day) async {
-  final t = await showTimePicker(
+  final t = await showAppTimePicker(
     context: context,
     initialTime: const TimeOfDay(hour: 17, minute: 0),
     helpText: recurrenceDayName(day),

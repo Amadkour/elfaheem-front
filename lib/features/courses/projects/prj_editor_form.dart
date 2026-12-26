@@ -17,6 +17,7 @@ library;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -67,7 +68,7 @@ Future<DateTime?> pickPrjDateTime(BuildContext context, DateTime? current) async
     lastDate: DateTime(now.year + 3, 12, 31),
   );
   if (day == null || !context.mounted) return null;
-  final time = await showTimePicker(context: context, initialTime: TimeOfDay(hour: wall.hour, minute: wall.minute));
+  final time = await showAppTimePicker(context: context, initialTime: TimeOfDay(hour: wall.hour, minute: wall.minute));
   if (time == null) return null;
   return AppTime.fromZone(DateTime(day.year, day.month, day.day, time.hour, time.minute));
 }

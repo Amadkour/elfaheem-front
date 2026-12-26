@@ -36,7 +36,7 @@ AppTableExport timetableTableExport({
       AppExportColumn('kind', t('النوع', 'Kind'), type: AppColType.status, statusTones: const {'محاضرة': AppStatusTone.info, 'Lecture': AppStatusTone.info, 'عملي': AppStatusTone.good, 'Lab': AppStatusTone.good}),
       AppExportColumn('group', t('المجموعة', 'Group'), type: AppColType.integer, width: 10),
       AppExportColumn('room', t('المكان', 'Room')),
-      AppExportColumn('teacher', t('المدرس', 'Teacher')),
+      AppExportColumn('teacher', t('المعلم', 'Teacher')),
       AppExportColumn('assistant', t('المعيد', 'Assistant')),
     ],
     totalLabel: t('عدد الحصص', 'Sessions'),

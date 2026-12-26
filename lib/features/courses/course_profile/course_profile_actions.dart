@@ -132,7 +132,7 @@ Future<void> showCpManualAttendance(BuildContext context, CourseProfile p,
   if (id == null) {
     final list = cpMarkableSessions(p);
     if (list.isEmpty) {
-      appToast(t('لا حصص بدأت بعد', 'No session has started yet'));
+      appToast(t('ما بدأت أي حصة للحين', 'No session has started yet'));
       return;
     }
     id = await showAppSheet<int>(context, (ctx) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -360,7 +360,7 @@ class CpVersionsCard extends StatelessWidget {
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
                         Text(
                             [
-                              countText(v.students, ar0: 'لا طلاب', ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students'),
+                              countText(v.students, ar0: 'ما فيه طلاب', ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students'),
                               if (v.archived) t('نجح ${appNumber(v.passed)}', '${v.passed} passed'),
                             ].join(t('، ', ', ')),
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textLight)),

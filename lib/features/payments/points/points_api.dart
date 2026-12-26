@@ -15,6 +15,7 @@
 // are naive UTC (parsed as UTC, shown through AppTime). Inline strings use t(ar, en) (no translation.json edits).
 library;
 
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/core/money_text.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -441,7 +442,7 @@ class PointsUser {
   }
 
   /// The second line of a user row: e-mail · phone.
-  String get contact => [?email, ?phone].join(' · ');
+  String get contact => [?email, if (phone != null) phoneText(phone!)].join(' · ');
 }
 
 /// A top-up request (mine, or the admin's list where it carries the user).

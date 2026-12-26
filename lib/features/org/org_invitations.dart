@@ -121,7 +121,7 @@ ContactParse parseContacts(String raw, String channel) {
 
 String inviteRoleLabel(String r) => switch (r) {
       'student' => t('طالب', 'Student'),
-      'teacher' => t('مدرس', 'Teacher'),
+      'teacher' => t('معلم', 'Teacher'),
       'staff' => t('فريق العمل (بلا صلاحيات بعد)', 'Staff (no permissions yet)'),
       _ => r,
     };
@@ -129,8 +129,8 @@ String inviteRoleLabel(String r) => switch (r) {
 /// The role an invitation gives (`member_role` of the C7 contract, else the invitation vocabulary of [inviteRoleLabel]).
 String inviteMemberRoleLabel(String memberRole, String fallbackRole) => switch (memberRole) {
       'student' => t('طالب', 'Student'),
-      'teacher' => t('مدرس', 'Teacher'),
-      'teacher_assistant' => t('مساعد مدرس', 'Teaching assistant'),
+      'teacher' => t('معلم', 'Teacher'),
+      'teacher_assistant' => t('مساعد معلم', 'Teaching assistant'),
       'admin_assistant' => t('مساعد إداري', 'Administrative assistant'),
       'org_admin' => t('مدير مؤسسة', 'Organization admin'),
       'staff' => t('فريق العمل', 'Staff'),
