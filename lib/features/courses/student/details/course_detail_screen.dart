@@ -468,6 +468,7 @@ class _CoursePageState extends State<_CoursePage> {
   @override
   void dispose() {
     _hub.removeListener(_onHub);
+    _packagesReload.dispose();
     super.dispose();
   }
 
@@ -670,6 +671,7 @@ class _CoursePageState extends State<_CoursePage> {
           key: ValueKey('course.packages.$courseId'),
           courseId: courseId,
           showNote: courseBookingNote(c) == null,
+          reload: _packagesReload,
           onLoaded: (l) {
             if (mounted) setState(() => _packages = l);
           },
@@ -921,6 +923,9 @@ class _CoursePageState extends State<_CoursePage> {
   /// open → the packages page. It used to scroll to the list, which already sat under the button, so a tap did nothing.
   bool _choosing = false;
 
+  /// Ticked after «اختر باقة»: the packages list under the button is read again (my request or my seat shows on its card).
+  final ValueNotifier<int> _packagesReload = ValueNotifier<int>(0);
+
   Future<void> _choosePackage(CourseModel c) async {
     if (_choosing) return;
     _choosing = true;
@@ -930,7 +935,9 @@ class _CoursePageState extends State<_CoursePage> {
       _choosing = false;
     }
     // back on the page: the packages and my booking may have changed
-    if (mounted) await context.read<CourseDetailProvider>().refresh();
+    if (!mounted) return;
+    _packagesReload.value++;
+    await context.read<CourseDetailProvider>().refresh();
   }
 
   /// The booking options of this course's subject and grade (null: not bookable here, or not loaded yet).
@@ -1097,7 +1104,8 @@ class _CoursePageState extends State<_CoursePage> {
     }
 
     final notes = <Widget>[
-      status,
+      // a visitor has no transfer to follow: no signed-in call from the guest page, no empty row under the price
+      if (!GuestState.active) status,
       if (entry != null) EntryExamCard(exam: entry, onAction: () => _openEnrollment(context, c)),
       // "Add to my library" (home v2): a student keeps the course / study subject on their bookcase before joining
       if (!GuestState.active)
