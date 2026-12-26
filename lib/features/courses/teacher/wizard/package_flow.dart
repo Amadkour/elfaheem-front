@@ -10,7 +10,9 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/course_form_provider.dart';
+import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart';
+import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart' show wizardSeatsText;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart' show packageOfferChips, packageTimesLine;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
@@ -40,13 +42,12 @@ class PackagesFlow {
 
 /// "2 packages, 1 open" (the review's line for the packages).
 String packagesFlowSummary(List<TeacherPackage> packages) {
-  if (packages.isEmpty) return _t('لا باقات بعد', 'No packages yet');
+  if (packages.isEmpty) return _t('ما فيه باقات للحين', 'No packages yet');
   final open = packages.where((p) => p.isOpenNow).length;
-  final n = packages.length;
-  final total = AppConfig.lang == 'ar'
-      ? (n == 1 ? 'باقة واحدة' : n == 2 ? 'باقتان' : n <= 10 ? '$n باقات' : '$n باقة')
-      : (n == 1 ? '1 package' : '$n packages');
-  final opened = AppConfig.lang == 'ar' ? (open == 0 ? 'لا مفتوحة' : open == 1 ? 'واحدة مفتوحة' : '$open مفتوحة') : '$open open';
+  final total = countText(packages.length,
+      ar1: 'باقة واحدة', ar2: 'باقتان', arFew: '{n} باقات', arMany: '{n} باقة', en1: '1 package', en: '{n} packages');
+  final opened = countText(open,
+      ar0: 'ما فيها باقة مفتوحة', ar1: 'واحدة مفتوحة', ar2: 'ثنتين مفتوحة', arFew: '{n} مفتوحة', arMany: '{n} مفتوحة', en0: 'none open', en1: '1 open', en: '{n} open');
   return '$total · $opened';
 }
 
@@ -102,7 +103,7 @@ class PackageMiniRow extends StatelessWidget {
       // D-2950: one-to-one or group, where, and how the times are set
       ...packageOfferChips(package.offer),
       packagePriceLabel(package.finalPrice, package.currency),
-      if (seats != null) _t('$seats مقعداً', '$seats seats'),
+      if (seats != null) wizardSeatsText(seats),
     ].join(' · ');
     final times = packageTimesLine(package.offer, schedule: package.schedule, sessionsCount: package.sessionsCount);
     return Semantics(
@@ -155,9 +156,9 @@ class WzPackageStep extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       WzNote(
         text: first
-            ? _t('الطالب يحجز دورتك عن طريق باقة: عدد حصص بسعر ومقاعد. أنشئ الأولى الحين وتقدر تضيف غيرها.',
-                'Students book your course through a package: a number of sessions at a price with seats. Create the first now; add more any time.')
-            : _t('هذي باقات دورتك. الدورة ما تُنشر إلا ومعها باقة مفتوحة.', 'These are your course\'s packages. The course needs an open package to be published.'),
+            ? _t('الطالب يحجز دورتك عن طريق باقة: عدد حصص بسعر ومقاعد، ومواعيدها تحددها فيها. أضف الأولى الحين وتقدر تزيد غيرها بعدين.',
+                'Students book your course through a package: a number of sessions at a price with seats, and its times are set in it. Add the first now; add more any time.')
+            : _t('هذي باقات دورتك. الدورة ما تنشر إلا ومعها باقة مفتوحة.', 'These are your course\'s packages. The course needs an open package to be published.'),
       ),
       const SizedBox(height: AppSpace.md),
       if (flow.loading)
@@ -167,16 +168,8 @@ class WzPackageStep extends StatelessWidget {
           PackageMiniRow(key: ValueKey('wizard.package.${p.id}'), package: p, onEdit: flow.onEdit == null ? null : () => flow.onEdit!(p)),
           const SizedBox(height: AppSpace.sm),
         ],
-        if (first)
-          AppButton.primary(
-            key: const ValueKey('wizard.package.add'),
-            label: _t('إنشاء الباقة الأولى', 'Create the first package'),
-            icon: Icons.add_rounded,
-            expand: true,
-            onPressed: flow.onAdd,
-          )
-        else
-          WzAddButton(key: const ValueKey('wizard.package.add'), label: _t('إضافة باقة أخرى', 'Add another package'), onTap: flow.onAdd ?? () {}),
+        // the first package is the page's ONE primary button (the footer's «أضف الباقة الأولى»); more are added here
+        if (!first) WzAddButton(key: const ValueKey('wizard.package.add'), label: _t('أضف باقة ثانية', 'Add another package'), onTap: flow.onAdd ?? () {}),
       ],
     ]);
   }

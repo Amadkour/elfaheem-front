@@ -87,7 +87,13 @@ class WizardStepBody extends StatelessWidget {
     final p = context.watch<CourseFormProvider>();
     final cards = flow != null
         ? switch (step) {
-            CourseWizardStep.basics => [..._basics(context), ..._audience(context)],
+            // what -> for whom -> its name: the stage and grade sit right under the subject they belong to, before the
+            // title, the cover and the specialization
+            CourseWizardStep.basics => () {
+                final what = _basics(context);
+                final at = what.indexWhere((w) => w.key == _basicsKey);
+                return [...what.take(at < 0 ? what.length : at), ..._audience(context), ...what.skip(at < 0 ? what.length : at)];
+              }(),
             CourseWizardStep.audience => _how(context, p),
             CourseWizardStep.pricing => [_card(WzHead(icon: Icons.inventory_2_outlined, title: step.label), [WzPackageStep(flow: flow!)])],
             CourseWizardStep.review => _reviewPackages(context, p),
@@ -127,6 +133,9 @@ class WizardStepBody extends StatelessWidget {
 
   // ── 1 · type and basics ────────────────────────────────────────────────────
 
+  /// The title and description section (the packages flow puts the audience before it).
+  static const _basicsKey = ValueKey('wizard.section.basics');
+
   List<Widget> _basics(BuildContext context) => [
         if (!context.read<CourseFormProvider>().setupLoadFailed) ...[
           ParentComponent(
@@ -152,6 +161,7 @@ class WizardStepBody extends StatelessWidget {
           ],
         ],
         ParentComponent(
+          key: _basicsKey,
           featureKey: 'course_form.basic_info',
           child: _card(WzHead(icon: Icons.notes_rounded, title: 't1_wz_basics'.tr), [CfBasicsFields(draft: draft)]),
         ),
@@ -564,7 +574,8 @@ class WizardStepBody extends StatelessWidget {
           icon: CourseWizardStep.audience.icon,
           label: CourseWizardStep.audience.label,
           text: how,
-          ok: p.deliveryMode == 'online' || p.area1 != null,
+          // nothing is owed here: the course says only how it is taught, each package says where
+          ok: true,
           onEdit: () => actions.goTo(CourseWizardStep.audience),
         ),
         const SizedBox(height: AppSpace.sm),
@@ -585,7 +596,9 @@ class WizardStepBody extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           WzNote(
               key: const ValueKey('wizard.review.nopackage'),
-              text: ar ? 'ما تُنشر الدورة قبل ما تضيف باقة مفتوحة وحدة على الأقل.' : 'The course is not published until it has at least one open package.'),
+              text: f.packages.isEmpty
+                  ? (ar ? 'باقي خطوة وحدة: أضف باقة عشان تقدر تنشر دورتك.' : 'One step left: add a package so you can publish your course.')
+                  : (ar ? 'الدورة ما تنشر إلا ومعها باقة مفتوحة وحدة على الأقل.' : 'The course is not published until it has at least one open package.')),
         ],
       ]),
       if (more.isNotEmpty)

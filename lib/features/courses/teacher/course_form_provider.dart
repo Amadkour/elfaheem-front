@@ -159,7 +159,11 @@ class CourseFormProvider extends BaseProvider {
   // Starts in the market's currency (AppMarket); restored from the course's own currency in UPDATE mode.
   AppCurrency selectedCurrency = AppCurrencyX.market;
 
+  /// The teacher picked the currency by hand: the country's default no longer replaces it.
+  bool _currencyChosen = false;
+
   void onChangeCurrency(AppCurrency currency) {
+    _currencyChosen = true;
     selectedCurrency = currency;
     _listsChanged = true;
     notifyListeners();
@@ -556,7 +560,14 @@ class CourseFormProvider extends BaseProvider {
     var country = setup?.countryCode;
     if (country == null || country.isEmpty) {
       try {
-        country = pickEduCountry(await EduCountries.load(), null)?.code;
+        final picked = pickEduCountry(await EduCountries.load(), null);
+        country = picked?.code;
+        // a NEW course is priced in its country's currency (SAR in Saudi Arabia), and so are its packages; an edit
+        // keeps the course's own, a currency the teacher picked stays
+        final code = picked?.currency ?? '';
+        if (setup == null && !_currencyChosen && AppCurrency.values.any((c) => c.code == code)) {
+          selectedCurrency = AppCurrencyX.fromCode(code);
+        }
       } catch (_) {}
     }
     countryCode = (country == null || country.isEmpty) ? 'EG' : country;
@@ -721,6 +732,7 @@ class CourseFormProvider extends BaseProvider {
     // teacher holds live classes and adds recordings as they please; an edit keeps the stored value
     selectedTeachingType = teachingTypes[2]; // both
     selectedCurrency = AppCurrencyX.market;
+    _currencyChosen = false;
     defaultPlanIndex = 0;
     selectedNextCourses = [];
     selectedRecommendedCourseIds = {};

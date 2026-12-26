@@ -422,7 +422,15 @@ class WzPreviewCard extends StatelessWidget {
     this.price,
     this.oldPrice,
     this.discount,
+    this.tag,
+    this.noPrice,
   });
+
+  /// The cover's tag in words ("In person", "Live and recorded"); null: "Live" / "Recorded" by [live].
+  final String? tag;
+
+  /// What stands in the price's place while there is none (null: "Price in the next step").
+  final String? noPrice;
 
   final String subjectKey, title;
   final bool live, isPrivate;
@@ -462,7 +470,7 @@ class WzPreviewCard extends StatelessWidget {
             child: Align(
               alignment: AlignmentDirectional.topStart,
               child: Wrap(spacing: AppSpace.xxs, runSpacing: AppSpace.xxs, children: [
-                _CoverTag(label: live ? 't1_wz_type_live'.tr : 't1_wz_type_rec'.tr, live: live),
+                _CoverTag(label: tag ?? (live ? 't1_wz_type_live'.tr : 't1_wz_type_rec'.tr), live: live),
                 if (isPrivate) _CoverTag(label: 't1_wz_private_tag'.tr, icon: Icons.lock_outline_rounded),
               ]),
             ),
@@ -481,7 +489,7 @@ class WzPreviewCard extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
           Text(
-            price ?? 't1_wz_price_next'.tr,
+            price ?? noPrice ?? 't1_wz_price_next'.tr,
             style: AppType.section(context).copyWith(color: set.ink),
           ),
           if (price != null && oldPrice != null)
