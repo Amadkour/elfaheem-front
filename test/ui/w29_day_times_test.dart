@@ -63,7 +63,7 @@ void main() {
 
     test('the sentence names each day with its own time', () {
       expect(describeRule(satMon(), 'en', h24: false, sessions: true), 'Every week, Mon 10:00 AM · Sat 5:00 PM, for 8 sessions');
-      expect(describeRule(satMon(), 'ar', h24: false, sessions: true), 'كل أسبوع، الاثنين 10:00 ص · السبت 5:00 م، لـ8 جلسات');
+      expect(describeRule(satMon(), 'ar', h24: false, sessions: true), 'كل أسبوع، الاثنين 10:00 ص · السبت 5:00 م، لـ8 حصص');
       // what the package card, the booking summary and the review page print
       AppConfig.lang = 'ar';
       expect(packageScheduleText(satMon().toJson(), 8), contains('الاثنين 10:00 ص · السبت 5:00 م'));

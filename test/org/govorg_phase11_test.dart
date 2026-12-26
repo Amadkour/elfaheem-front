@@ -289,8 +289,8 @@ void main() {
       AppConfig.lang = 'ar';
       translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>;   // the field labels
       const limited = ApiException(statusCode: 429, message: 'x', code: 'rate_limited');
-      expect(orgErrorText(limited), contains('المحاولة مرة أخرى بعد قليل'));
-      expect(orgErrorText(const ApiException(statusCode: 429, message: 'x')), contains('كثرت المحاولات'));
+      expect(orgErrorText(limited), contains('جرّب مرة ثانية بعد شوي'));
+      expect(orgErrorText(const ApiException(statusCode: 429, message: 'x')), contains('المحاولات كثرت'));
       final bad = ApiException(statusCode: 422, message: 'x', code: 'number_invalid', body: {'detail': {'code': 'number_invalid', 'field': 'capacity'}});
       expect(orgErrorText(bad), contains('«العدد الأقصى»'));
       expect(orgErrorText(const ApiException(statusCode: 422, message: 'x', code: 'number_invalid')), 'أدخل رقماً صحيحاً.');
