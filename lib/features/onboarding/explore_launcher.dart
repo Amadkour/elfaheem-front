@@ -1,9 +1,12 @@
 // "Show courses": guest mode, the guest home, and the course explorer on top of it (Back leads to the home).
 library;
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 
 import 'package:flutter_education_app/features/courses/category/categories_screen.dart';
+import 'package:flutter_education_app/features/courses/course_space/course_packages_section.dart' show openParentCoursePackages;
 import 'package:flutter_education_app/features/courses/course_profile/course_profile_hub.dart' show CoursePageLoader;
 import 'package:flutter_education_app/features/courses/student/details/course_detail_screen.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
@@ -28,13 +31,22 @@ void openExplorer(NavigatorState nav, {int? categoryId, String mode = 'any', Map
 /// One course from the landing website (`/explore?course=`), always as a student sees it: a guest gets guest mode and
 /// the course's student page (booking asks for a sign-in and comes back to this course's checkout, D-1324); a signed-in
 /// student their course page; anyone else (a teacher, an admin) the same student page, never the course's settings.
-void openLandingCourse(NavigatorState nav, int courseId, {required bool signedIn, required bool student, String? home}) {
+///
+/// [packageId] (the landing's «احجز» on one package, D-3104): the subject page with that package's booking on top (a
+/// guest signs in on the way and comes back to the same package, D-2958); a parent gets the course's packages for a
+/// linked child, since a package is always booked on the child's account.
+void openLandingCourse(NavigatorState nav, int courseId,
+    {required bool signedIn, required bool student, String? home, int? packageId, bool parent = false}) {
   if (!signedIn) GuestState.instance.start();
   nav.pushNamedAndRemoveUntil(signedIn ? (home ?? '/dashboard') : '/dashboard', (r) => false);
+  if (signedIn && parent && packageId != null) {
+    unawaited(openParentCoursePackages(nav, courseId));
+    return;
+  }
   nav.push(MaterialPageRoute<void>(
     settings: RouteSettings(name: '/courses/$courseId'),
-    builder: (_) => student
+    builder: (_) => student && packageId == null
         ? CoursePageLoader(courseId: courseId)
-        : CourseDetailScreen(course: CourseModel.fromJson({'id': courseId})),
+        : CourseDetailScreen(course: CourseModel.fromJson({'id': courseId}), openPackage: packageId),
   ));
 }

@@ -18,9 +18,10 @@ String? decideSignedOutStart({
   return onboardingSeen ? '/guest-search' : '/onboarding';
 }
 
-/// The filters of an `/explore?subject=&level=&mode=&lang=` URL; `course=` opens that one course for a student.
+/// The filters of an `/explore?subject=&level=&mode=&lang=` URL; `course=` opens that one course for a student, and
+/// `package=` that course's package booking on top of it (the landing's «احجز», D-3104).
 class ExploreRequest {
-  const ExploreRequest({this.subject, this.level, this.mode = 'any', this.lang, this.course});
+  const ExploreRequest({this.subject, this.level, this.mode = 'any', this.lang, this.course, this.package});
 
   final int? subject;
   final int? level;
@@ -28,6 +29,9 @@ class ExploreRequest {
   /// The landing's course rows (`/explore?course=12`): the course's student page with its booking, never its
   /// teacher's settings (the teacher's own `/courses/12`).
   final int? course;
+
+  /// With [course]: the package whose booking opens on top of the subject page (D-3104).
+  final int? package;
   final String mode; // any | online | center
   final String? lang; // ar | en
 
@@ -44,6 +48,7 @@ class ExploreRequest {
       subject: int.tryParse(q['subject'] ?? ''),
       level: int.tryParse(q['level'] ?? ''),
       course: int.tryParse(q['course'] ?? ''),
+      package: int.tryParse(q['package'] ?? ''),
       mode: (mode == 'online' || mode == 'center') ? mode! : 'any',
       lang: (lang == 'ar' || lang == 'en') ? lang : null,
     );

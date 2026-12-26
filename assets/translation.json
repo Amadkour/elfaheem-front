@@ -36576,5 +36576,8 @@
   "w27b_parent_fixed_line": {"en": "The teacher set the times: {times}", "ar": "المعلم حدّد المواعيد: {times}"},
   "w27b_parent_group_line": {"en": "The group's times are fixed by the teacher", "ar": "مواعيد المجموعة ثابتة، يحددها المعلم"},
   "w27b_desk_package_times": {"en": "The package's times", "ar": "مواعيد الباقة"},
-  "w27b_desk_group_times": {"en": "Attends at the group's fixed times", "ar": "يحضر بمواعيد المجموعة الثابتة"}
+  "w27b_desk_group_times": {"en": "Attends at the group's fixed times", "ar": "يحضر بمواعيد المجموعة الثابتة"},
+  "w27s_choose_title": {"en": "Choose your package", "ar": "اختر باقتك"},
+  "w27s_choose_sub": {"en": "Tap a package to book it.", "ar": "اضغط على الباقة المناسبة لك وابدأ الحجز."},
+  "w27s_package_gone": {"en": "This package isn't available now. Choose another one.", "ar": "الباقة غير متاحة الحين، اختر باقة ثانية"}
 }
