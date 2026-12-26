@@ -133,7 +133,7 @@ class _Line extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
-              child: Text('\u200E$value', textDirection: TextDirection.ltr, maxLines: 1, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+              child: Text(value, textDirection: TextDirection.ltr, maxLines: 1, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
             )
           else
             Text(value, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),

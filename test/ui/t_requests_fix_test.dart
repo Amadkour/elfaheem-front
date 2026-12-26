@@ -146,8 +146,8 @@ void main() {
     expect(phone.textDirection, TextDirection.ltr, reason: 'a phone reads left to right in the roster too');
     final para = tester.renderObject<RenderParagraph>(find.descendant(of: find.textContaining('+966551234567'), matching: find.byType(RichText)));
     expect(para.textDirection, TextDirection.ltr);
-    final plus = para.getBoxesForSelection(const TextSelection(baseOffset: 1, extentOffset: 2)).first;
-    final last = para.getBoxesForSelection(const TextSelection(baseOffset: 13, extentOffset: 14)).first;
+    final plus = para.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 1)).first;
+    final last = para.getBoxesForSelection(const TextSelection(baseOffset: 12, extentOffset: 13)).first;
     expect(plus.left, lessThan(last.left), reason: 'the + is drawn before the digits');
 
     await tester.pumpWidget(const SizedBox());
