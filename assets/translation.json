@@ -31475,7 +31475,7 @@
   },
   "bk_inc_bot": {
     "en": "The smart assistant answers your questions",
-    "ar": "المساعد الذكي يجاوب على أسئلتك"
+    "ar": "المساعد الذكي يرد على أسئلتك"
   },
   "bk_inc_notebook": {
     "en": "A notebook and exercises for every lesson",
@@ -31483,11 +31483,11 @@
   },
   "bk_inc_path": {
     "en": "A full path that follows the curriculum",
-    "ar": "مسار كامل ماشي مع المنهج"
+    "ar": "مسار كامل يتماشى مع المنهج"
   },
   "bk_inc_recorded": {
     "en": "Every live class is recorded so you can go back to it any time",
-    "ar": "كل حصة مباشرة تتسجّل وترجع لها أي وقت"
+    "ar": "تُسجَّل كل حصة مباشرة ويمكنك الرجوع إليها في أي وقت"
   },
   "bk_includes": {
     "en": "Includes",
@@ -31539,11 +31539,11 @@
   },
   "bk_path_guest": {
     "en": "What you will take in the subject",
-    "ar": "وش بتاخذ في المادة"
+    "ar": "ماذا ستأخذ في المادة"
   },
   "bk_path_guest_note": {
     "en": "Each step opens the next",
-    "ar": "كل خطوة تفتح اللي بعدها"
+    "ar": "كل خطوة تفتح التي تليها"
   },
   "bk_pay_now": {
     "en": "Pay now",
@@ -31555,7 +31555,7 @@
   },
   "bk_preview": {
     "en": "Watch the subject's intro",
-    "ar": "شوف مقدمة المادة"
+    "ar": "شاهد مقدمة المادة"
   },
   "bk_send": {
     "en": "Send",
@@ -69299,7 +69299,7 @@
   },
   "pkb_details_hint": {
     "en": "The teacher sees these to contact you about the booking.",
-    "ar": "المعلم يشوف بياناتك حتى يتواصل معك بخصوص الحجز."
+    "ar": "المعلم يشوف بياناتك عشان يتواصل معك بخصوص الحجز."
   },
   "pkb_details_home": {
     "en": "The classes are at your home: the teacher needs your address.",
@@ -69479,7 +69479,7 @@
   },
   "pkb_times_proposed": {
     "en": "The times you proposed",
-    "ar": "الأوقات التي اقترحتها"
+    "ar": "الأوقات اللي اقترحتها"
   },
   "pkb_times_slots": {
     "en": "You pick {n} of the available times",
@@ -71060,5 +71060,17 @@
   "tp28_address_change": {
     "en": "Change the address",
     "ar": "غيّر العنوان"
+  },
+  "pkb_address_after_book": {
+    "en": "The exact address appears once you book",
+    "ar": "العنوان يظهر لك بعد الحجز"
+  },
+  "pkb_area_required": {
+    "en": "Pick your area so we can check the package covers it",
+    "ar": "اختر منطقتك عشان نتأكد إن الباقة تغطيها"
+  },
+  "pkb_times_chosen": {
+    "en": "The times you chose",
+    "ar": "الأوقات اللي اخترتها"
   }
 }

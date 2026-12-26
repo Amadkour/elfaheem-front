@@ -134,8 +134,9 @@ class PackageTimesPicker extends StatelessWidget {
             items: [for (final t in kBkProposeTimes) DropdownMenuItem(value: t, child: Text(appDigits(AppTime.clock(t))))],
             onChanged: (t) => t == null || rows[i] == null ? null : set(i, bkTime(rows[i]!.day, t)),
           );
-          // a narrow sheet (a phone, large text): the day above the time
-          if (box.maxWidth < 360) return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [day, AppSpace.gapXs, time]);
+          // a time is ONE row, the day beside the hour, on every phone; only a very narrow sheet (320 with large
+          // text) puts the day above the time
+          if (box.maxWidth < 264) return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [day, AppSpace.gapXs, time]);
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: day), AppSpace.gapSm, Expanded(child: time)]);
         }),
       ],

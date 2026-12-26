@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart' show bkPlaceText;
+import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart' show bkAddressAfterText, bkPlaceText;
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show packagePriceLabel;
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show UserText;
@@ -119,7 +119,13 @@ class PackageBookingStatus extends StatelessWidget {
         if (reason != null)
           row(Icons.chat_bubble_outline_rounded, 'pkb_reason'.tr, UserText(reason, key: const ValueKey('pkb.status.reason'), style: body)),
         if (times.isNotEmpty)
-          row(Icons.schedule_rounded, (status == 'requested' && !fixed ? 'pkb_times_proposed' : 'pkb_times_mine').tr,
+          // a request still open or declined: the times I chose from the teacher's (slots) or proposed (agreed);
+          // once accepted they are simply mine, and a fixed package's were never mine to pick
+          row(Icons.schedule_rounded,
+              ((status == 'requested' || status == 'declined') && !fixed
+                      ? ((p.offer?.picksSlots ?? false) ? 'pkb_times_chosen' : 'pkb_times_proposed')
+                      : 'pkb_times_mine')
+                  .tr,
               Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text([for (final t in times) bkTimeLabel(t)].join('، '), key: const ValueKey('pkb.status.times'), style: body),
                 if (changed) Text('pkb_times_changed'.tr, key: const ValueKey('pkb.status.changed'), style: AppType.meta(context).copyWith(color: c.warning)),
@@ -130,7 +136,7 @@ class PackageBookingStatus extends StatelessWidget {
             'pkb_sum_place'.tr,
             Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(place, key: const ValueKey('pkb.status.place'), style: body),
-              if (hidden) Text('pkb_address_after'.tr, key: const ValueKey('pkb.status.hidden'), style: AppType.meta(context)),
+              if (hidden) Text(bkAddressAfterText(p), key: const ValueKey('pkb.status.hidden'), style: AppType.meta(context)),
             ]),
           ),
         // B1 #6: accepted, but the group filled up meanwhile: no payment now
