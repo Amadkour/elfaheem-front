@@ -50,7 +50,9 @@ Widget _chips() => Column(crossAxisAlignment: CrossAxisAlignment.start, children
 
 List<CourseModel> _courses() {
   final all = (jsonDecode(File('test/fixtures/payloads/guest_home.json').readAsStringSync()) as Map)['other_courses'] as List;
-  final base = Map<String, dynamic>.from(all.first as Map);
+  // the payload is a real one from another market: these rows are a Saudi teacher's, priced in riyals
+  final first = Map<String, dynamic>.from(all.first as Map);
+  final base = <String, dynamic>{...first, 'currency': 'SAR', 'teacher': <String, dynamic>{...first['teacher'] as Map<String, dynamic>, 'name': 'فهد القحطاني', 'country': 'SA'}};
   return [
     CourseModel.fromJson({...base, 'id': 1, 'name_ar': 'رياضيات ثالث متوسط', 'delivery_mode': 'in_person', 'in_person_place': 'center'}),
     CourseModel.fromJson({...base, 'id': 2, 'name_ar': 'الفيزياء للصف الثاني الثانوي', 'delivery_mode': 'both', 'in_person_place': 'both'}),
