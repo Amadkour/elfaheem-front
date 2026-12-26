@@ -299,7 +299,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       final resumed = widget.openCheckout ? PendingIntent.takeResumedPackage(widget.course.id) : null;
       if (resumed != null && mounted && _provider.block == null && !c.isEnrolled) {
         await Navigator.of(context).push(MaterialPageRoute<void>(
-            settings: RouteSettings(name: '/packages/$resumed'), builder: (_) => deferredPackagePage(resumed, autoJoin: true)));
+            settings: RouteSettings(name: '/packages/$resumed'), builder: (_) => deferredPackagePage(resumed, autoJoin: true, fromCourse: true)));
         if (mounted) await _provider.refresh();
         return;
       }

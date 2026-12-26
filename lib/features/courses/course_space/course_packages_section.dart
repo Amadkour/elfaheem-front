@@ -75,7 +75,7 @@ Future<void> openCoursePackage(BuildContext context, TeacherPackage p, {BkCourse
   final b = list?.of(p) ?? BkPackage(p);
   final start = packageRequestState(p) != PackageRequestState.waiting && packageJoinActionable(bkJoinState(b));
   return Navigator.of(context).push(MaterialPageRoute<void>(
-      settings: RouteSettings(name: '/packages/${p.id}'), builder: (_) => deferredPackagePage(p.id, autoJoin: start)));
+      settings: RouteSettings(name: '/packages/${p.id}'), builder: (_) => deferredPackagePage(p.id, autoJoin: start, fromCourse: true)));
 }
 
 /// Opens the package list of [course] on its own page (the enrol button of a course sold by package leads here).

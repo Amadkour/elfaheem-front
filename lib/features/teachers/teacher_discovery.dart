@@ -1044,7 +1044,11 @@ class TeacherProfileView extends StatelessWidget {
 // ── a package's page ─────────────────────────────────
 
 class PackagePage extends StatefulWidget {
-  const PackagePage({super.key, required this.packageId, this.initial, this.api, this.hubApi, this.bkApi, this.fromTeacher = false, this.autoJoin = false});
+  const PackagePage(
+      {super.key, required this.packageId, this.initial, this.api, this.hubApi, this.bkApi, this.fromTeacher = false, this.autoJoin = false, this.fromCourse = false});
+
+  /// Opened from its course's page: «افتح الدورة» goes Back to it instead of opening the course a second time.
+  final bool fromCourse;
 
   final PackagesHubApi? hubApi;
 
@@ -1421,6 +1425,17 @@ class _PackagePageState extends State<PackagePage> {
     }
   }
 
+  /// «افتح الدورة» on a seat that is mine: the package's course (what I paid for), one tap from the payment.
+  void _openCourse() {
+    final id = _p?.courseId;
+    if (id == null) return;
+    if (widget.fromCourse && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
+    unawaited(AppNavigator.openCourse(id));
+  }
+
   void _others() {
     if (widget.fromTeacher) {
       Navigator.of(context).maybePop();
@@ -1468,6 +1483,7 @@ class _PackagePageState extends State<PackagePage> {
                 onAddress: _editAddress,
                 onLeave: _leave,
                 onCancelRequest: _cancelRequest,
+                onOpenCourse: p.courseId != null ? _openCourse : null,
                 onRefresh: () async {
                   if (_holdUntil != null && !_holdUntil!.isAfter(AppTime.now())) _holdUntil = null;
                   await _load();
@@ -1593,7 +1609,11 @@ class PackageView extends StatelessWidget {
       this.contacting = false,
       this.onOthers,
       this.onCancelRequest,
+      this.onOpenCourse,
       this.booking});
+
+  /// «افتح الدورة» on a seat that is mine (a package of a course); null = not offered.
+  final VoidCallback? onOpenCourse;
 
   /// The offer and my booking's times (D-2957): drawn under the state box; null = an older server's package.
   final BkPackage? booking;
@@ -1770,6 +1790,9 @@ class PackageView extends StatelessWidget {
             label: 'pkb_pv_open_schedule'.tr,
             expand: true,
             onPressed: () => Navigator.of(context).pushNamed('/calendar'))
+        : state == PackageJoinState.active && onOpenCourse != null
+        // paid (or joined) and no classes of my own in the schedule yet: the course itself is the next step
+        ? AppButton.hot(key: const ValueKey('package.course'), label: 'pkb_open_course'.tr, expand: true, onPressed: onOpenCourse)
         : paused && approvedReq
         // accepted, and the package is paused meanwhile: the payment waits (D-2956)
         ? AppButton.hot(key: const ValueKey('package.join.paused'), label: 'pkb_pay_now'.tr, expand: true, onPressed: null)
@@ -1829,13 +1852,20 @@ class PackageView extends StatelessWidget {
     final cancelRequest = (waiting || approvedReq) && onCancelRequest != null
         ? AppButton.ghost(key: const ValueKey('package.request.cancel'), label: 'pkr_cancel'.tr, size: AppButtonSize.sm, onPressed: busy ? null : onCancelRequest)
         : null;
-    final leave = cancelRequest ?? (mine
+    // my schedule is the big button of a seat with classes: the course stays one small tap away
+    final courseLink = mySchedule && onOpenCourse != null
+        ? AppButton.ghost(key: const ValueKey('package.course'), label: 'pkb_open_course'.tr, size: AppButtonSize.sm, onPressed: onOpenCourse)
+        : null;
+    final leaveSeat = mine
         ? AppButton.ghost(
             key: const ValueKey('package.leave'),
             label: (state == PackageJoinState.waitlisted ? 'pkb_leave_wait_go' : 'pkb_leave_go').tr,
             size: AppButtonSize.sm,
             onPressed: busy ? null : () => _confirmLeave(context),
           )
+        : null;
+    final leave = cancelRequest ?? (mine
+        ? (courseLink == null ? leaveSeat : Wrap(spacing: AppSpace.xs, children: [courseLink, leaveSeat!]))
         : state == PackageJoinState.full && onOthers != null
             ? AppButton.ghost(key: const ValueKey('package.others'), label: 'u6_others'.tr, size: AppButtonSize.sm, onPressed: onOthers)
             : null);
