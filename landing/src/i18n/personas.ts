@@ -260,7 +260,7 @@ export const arP = {
     teacherSets: 'المواعيد يعلنها المعلم',
     seatsLeft: { one: 'باقي مقعد واحد', two: 'باقي مقعدين', few: 'باقي {n} مقاعد', many: 'باقي {n} مقعد', other: 'باقي {n} مقعد' },
   },
-  stats: { students: 'طالب يتعلّم معنا', teachers: 'معلم معنا', courses: 'دورة متاحة' },
+  stats: { students: 'طالب يتعلّم معنا', teachers: 'معلم معنا', courses: 'دورة متاحة', hours: 'ساعة تدريس', rating: 'متوسط التقييم من ٥' },
   statsLabel: 'أرقامنا',
   bento: {
     path: { t: 'مسار واضح لكل مادة', d: 'تعرف كم درس خلّصت وكم باقي، وكل اختبار قصير يفتح لك الدرس الجاي.', here: 'أنت هنا' },
@@ -449,7 +449,7 @@ export const enP: DictP = {
     teacherSets: 'The teacher announces the times',
     seatsLeft: { one: '1 seat left', two: '2 seats left', few: '{n} seats left', many: '{n} seats left', other: '{n} seats left' },
   },
-  stats: { students: 'students learning with us', teachers: 'teachers with us', courses: 'courses open' },
+  stats: { students: 'students learning with us', teachers: 'teachers with us', courses: 'courses open', hours: 'hours taught', rating: 'average rating out of 5' },
   statsLabel: 'Our numbers',
   bento: {
     path: {
