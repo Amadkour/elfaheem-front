@@ -4,9 +4,13 @@
 //
 //   four numbers   new requests · accepted, not paid (approved + the checkouts that came from an acceptance) · paid ·
 //                  free seats; each opens the bookings page filtered. Under them: the plain auto checkouts («يدفعون
-//                  الحين») and the accepted students who cannot pay now (`approved_blocked`), when there are any
+//                  الحين») and the accepted students who cannot pay now (`approved_blocked`), when there are any.
+//                  «مقاعد فاضية» reads «بلا حد» when a bookable package has no seat limit (never a false 0); the
+//                  students / seats line is said only when it adds to «دفعوا»; a course not published yet says
+//                  that no student sees its packages
 //   one card       per package: name, type / place / times, price, seats bar, «N طلب · M دفعوا», the waiting list,
-//                  state (the admins' pause apart from the teacher's own), the open switch and Edit (the package
+//                  state (the admins' pause apart from the teacher's own; in review = «تنفتح بعد الموافقة», never
+//                  «الحجز مفتوح»), the open switch and Edit (the package
 //                  form); tapping it opens that package's students
 //   one primary    «باقة جديدة» (the same form, this course fixed)
 //   a calm nudge   under a published group with no weekly schedule (D-3102): «حدّد مواعيد المجموعة» opens its form
@@ -276,7 +280,7 @@ class PackagesDeskView extends StatelessWidget {
       );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      PkdStatStrip(totals: t, onTile: onTile),
+      PkdStatStrip(totals: t, onTile: onTile, freeUnlimited: desk.freeSeatsUnlimited),
       if (t.counts.paying > 0 || t.counts.approvedBlocked > 0) ...[
         const SizedBox(height: AppSpace.xs),
         Text(
@@ -288,13 +292,25 @@ class PackagesDeskView extends StatelessWidget {
           style: AppType.meta(context),
         ),
       ],
-      if (t.students > 0) ...[
+      // said only when it adds to the «دفعوا» number: a student on two packages, or seats held by students still paying
+      if (t.students > 0 && (t.students != t.counts.active || t.seatsTaken != t.counts.active)) ...[
         const SizedBox(height: AppSpace.xs),
         Text(
-          'pkd_students_line'.tr.replaceAll('{n}', appNumber(t.students)).replaceAll('{seats}', appNumber(t.seatsTaken)),
+          '${pkdStudentsText(t.students)} · ${pkdSeatsTakenText(t.seatsTaken)}',
           key: const ValueKey('pkd.students_line'),
           style: AppType.meta(context),
         ),
+      ],
+      if (desk.courseUnpublished && !desk.bookingClosed) ...[
+        const SizedBox(height: AppSpace.sm),
+        Row(key: const ValueKey('pkd.course_unpublished'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ExcludeSemantics(child: Icon(Icons.visibility_off_outlined, size: AppIconSize.md, color: c.warning)),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(
+            child: Text((desk.courseState == 'in_review' ? 'w28d_course_in_review' : 'w28d_course_draft').tr,
+                style: AppType.label(context).copyWith(color: c.textDark)),
+          ),
+        ]),
       ],
       if (desk.bookingClosed) ...[
         const SizedBox(height: AppSpace.sm),
@@ -314,6 +330,7 @@ class PackagesDeskView extends StatelessWidget {
           package: p,
           busy: busy.contains(p.id),
           courseClosed: desk.bookingClosed,
+          courseUnpublished: desk.courseUnpublished,
           onTap: onPackage == null ? null : () => onPackage!(p),
           onEdit: onEdit == null ? null : () => onEdit!(p),
           onOpen: onOpen == null ? null : (v) => onOpen!(p, v),
@@ -334,9 +351,12 @@ String pkdUnpaidFilter(PkdCounts k) => k.approved == 0 && k.acceptedPaying > 0 ?
 
 /// The four numbers: a strip of 4 on a wide box, 2 × 2 on a phone.
 class PkdStatStrip extends StatelessWidget {
-  const PkdStatStrip({super.key, required this.totals, this.onTile});
+  const PkdStatStrip({super.key, required this.totals, this.onTile, this.freeUnlimited = false});
 
   final PkdTotals totals;
+
+  /// A bookable package has no seat limit: the last number reads «بلا حد».
+  final bool freeUnlimited;
   final ValueChanged<String>? onTile;
 
   @override
@@ -369,7 +389,7 @@ class PkdStatStrip extends StatelessWidget {
           key: const ValueKey('pkd.stat.free'),
           icon: Icons.event_seat_outlined,
           label: 'pkd_stat_free'.tr,
-          value: appNumber(totals.seatsLeft),
+          value: freeUnlimited ? 'w28d_no_limit'.tr : appNumber(totals.seatsLeft),
           onTap: onTile == null ? null : () => onTile!('open')),
     ];
     return LayoutBuilder(builder: (context, box) {
@@ -393,10 +413,14 @@ class PkdStatStrip extends StatelessWidget {
 
 /// One package of the desk (plain values).
 class PkdPackageCard extends StatelessWidget {
-  const PkdPackageCard({super.key, required this.package, this.busy = false, this.courseClosed = false, this.onTap, this.onEdit, this.onOpen});
+  const PkdPackageCard(
+      {super.key, required this.package, this.busy = false, this.courseClosed = false, this.courseUnpublished = false, this.onTap, this.onEdit, this.onOpen});
 
   final PkdPackage package;
   final bool busy, courseClosed;
+
+  /// The course is not published yet: an open package is not bookable, so its badge is not the green «مفتوحة».
+  final bool courseUnpublished;
   final VoidCallback? onTap, onEdit;
   final ValueChanged<bool>? onOpen;
 
@@ -407,7 +431,8 @@ class PkdPackageCard extends StatelessWidget {
     final chips = [if (p.mode != null) packageModeLabel(p.mode!), ...p.chips];
     final open = p.isOpen && !courseClosed && !p.pausedByAdmin;
     final state = courseClosed ? 'closed' : p.shownState;
-    final stateTone = switch (state) { 'open' => AppTone.success, 'full' => AppTone.warning, 'paused_admin' => AppTone.danger, _ => AppTone.neutral };
+    final inReview = state == 'in_review';
+    final stateTone = switch (state) { 'open' => courseUnpublished ? AppTone.neutral : AppTone.success, 'full' => AppTone.warning, 'paused_admin' => AppTone.danger, _ => AppTone.neutral };
     final counts = '${pkdRequestsText(p.counts.requested)} · ${pkdPaidText(p.counts.active)}';
     final radius = BorderRadius.circular(AppRadius.tile);
     return Material(
@@ -477,7 +502,10 @@ class PkdPackageCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpace.xs),
               Expanded(
-                child: Text(p.pausedByAdmin ? 'pkd_paused_admin_note'.tr : (open ? 'pkd_booking_open'.tr : 'pkd_booking_closed'.tr),
+                child: Text(
+                    p.pausedByAdmin
+                        ? 'pkd_paused_admin_note'.tr
+                        : (open ? (inReview ? 'w28d_in_review_note'.tr : 'pkd_booking_open'.tr) : 'pkd_booking_closed'.tr),
                     key: ValueKey('pkd.package.${p.id}.switch_text'), style: AppType.meta(context)),
               ),
               ExcludeSemantics(child: Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textMedium)),
