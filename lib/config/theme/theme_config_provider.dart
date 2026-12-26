@@ -31,6 +31,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/api_client.dart';
 import '../../core/display/display_settings.dart';
 import '../../core/app_digits.dart';
+import '../../core/app_market.dart';
 import '../../core/app_time.dart';
 import '../app_config.dart';
 import 'app_theme.dart';
@@ -1691,6 +1692,7 @@ class ThemeConfigProvider extends ChangeNotifier with WidgetsBindingObserver imp
     AppConfig.setOrgsEnabled(p['orgs_enabled'] != false);
     AppConfig.govOrgActivation = p['gov_org_activation'] == true;
     AppDigits.configure(p['digits']);
+    AppMarket.configure(p['default_country']); // what a new price starts in
     MapsConfig.instance.configure(p['maps']); // the address map picker (D-2230)
   }
 }

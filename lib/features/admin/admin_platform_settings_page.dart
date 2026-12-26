@@ -17,6 +17,7 @@
 // GET /org-fee/payments?status=&purpose= · POST /org-fee/payments/{id}/approve|reject?purpose=
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -70,7 +71,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
   bool _orgs = true;
   bool _sharing = true;            // cross-organization data sharing (brief §4)
   final _amount = TextEditingController();
-  String _currency = 'EGP';
+  String _currency = AppMarket.currencyCode;
   Set<String> _methods = {};
   String _zone = AppTime.fallbackZone;
   String _fmt = '12h';
@@ -126,7 +127,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
       _sharing = s['sharing_enabled'] != false;
       final a = (fee['amount'] as num?) ?? 0;
       _amount.text = a == 0 ? '' : (a == a.roundToDouble() ? '${a.toInt()}' : a.toStringAsFixed(2));
-      _currency = '${fee['currency'] ?? 'EGP'}';
+      _currency = '${fee['currency'] ?? AppMarket.currencyCode}';
       _methods = {for (final m in (fee['methods'] as List? ?? const [])) '$m'};
       _zone = '${s['timezone'] ?? AppTime.fallbackZone}';
       _fmt = '${s['time_format'] ?? '12h'}';

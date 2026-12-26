@@ -13,6 +13,7 @@
 // pumps them without the network.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -828,7 +829,7 @@ class _RewardRuleFormState extends State<RewardRuleForm> {
   late final _rankTo = TextEditingController(text: '${_r.rankTo ?? _r.rankFrom ?? 1}');
   late final _threshold = TextEditingController(text: _r.threshold == null ? '' : '${_r.threshold}');
   late final _value = TextEditingController(text: _num(_r.value));
-  late final _currency = TextEditingController(text: _r.currency ?? 'EGP');
+  late final _currency = TextEditingController(text: _r.currency ?? AppMarket.currencyCode);
   late final _maxDiscount = TextEditingController(text: _r.maxDiscount == null ? '' : _num(_r.maxDiscount!));
   late final _minOrder = TextEditingController(text: _num(_r.minOrder));
   late final _validDays = TextEditingController(text: '${_r.validDays}');
@@ -1834,7 +1835,7 @@ class _RewardsGiveCouponFormState extends State<RewardsGiveCouponForm> {
   String _kind = 'percent';
   String _applies = 'any';
   final _value = TextEditingController(text: '10');
-  final _currency = TextEditingController(text: 'EGP');
+  final _currency = TextEditingController(text: AppMarket.currencyCode);
   final _max = TextEditingController();
   final _min = TextEditingController();
   final _days = TextEditingController(text: '30');

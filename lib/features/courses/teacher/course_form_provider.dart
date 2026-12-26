@@ -156,8 +156,8 @@ class CourseFormProvider extends BaseProvider {
   }
 
   // ── Currency state ───────────────────────────────────────────────────────
-  // Defaults to EGP; restored from the course's own currency in UPDATE mode.
-  AppCurrency selectedCurrency = AppCurrency.egp;
+  // Starts in the market's currency (AppMarket); restored from the course's own currency in UPDATE mode.
+  AppCurrency selectedCurrency = AppCurrencyX.market;
 
   void onChangeCurrency(AppCurrency currency) {
     selectedCurrency = currency;
@@ -720,7 +720,7 @@ class CourseFormProvider extends BaseProvider {
     // the wizard no longer asks "live / recorded / both" (D-2470): it gated nothing, so a new course is `both` and the
     // teacher holds live classes and adds recordings as they please; an edit keeps the stored value
     selectedTeachingType = teachingTypes[2]; // both
-    selectedCurrency = AppCurrency.egp;
+    selectedCurrency = AppCurrencyX.market;
     defaultPlanIndex = 0;
     selectedNextCourses = [];
     selectedRecommendedCourseIds = {};

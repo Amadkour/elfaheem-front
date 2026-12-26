@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter_education_app/core/course_access.dart';
 import 'package:flutter_education_app/utils/helpers.dart';
 import 'package:flutter_education_app/utils/widget/rating_widget.dart';
@@ -81,10 +82,17 @@ extension AppCurrencyX on AppCurrency {
       ? 'free'.tr
       : '${price.toStringAsFixed(price.truncateToDouble() == price ? 0 : 2)} $symbol';
 
-  static AppCurrency fromCode(String? code) => AppCurrency.values.firstWhere(
-        (c) => c.code == (code ?? 'EGP').toUpperCase(),
+  /// The currency a new price starts in: the platform market's (the server's `default_country`).
+  static AppCurrency get market => AppCurrency.values.firstWhere(
+        (c) => c.code == AppMarket.currencyCode,
     orElse: () => AppCurrency.egp,
   );
+
+  /// A row that came without a currency (or with one the app does not know) reads in the market's.
+  static AppCurrency fromCode(String? code) {
+    final wanted = (code ?? '').trim().toUpperCase();
+    return AppCurrency.values.firstWhere((c) => c.code == wanted, orElse: () => market);
+  }
 }
 
 enum CourseDetailTab { lessons, about, live, exam,analytics }

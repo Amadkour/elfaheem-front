@@ -15,6 +15,7 @@
 /// quote TOTAL (plan price + platform fee + VAT + that method's gateway fee).
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -64,7 +65,7 @@ class EnrollmentProvider extends PaymentFlowProvider {
   /// The ISO code the card / Apple Pay form charges in (QA_PHASE7 W-8): the course's own currency, else the
   /// gateway's (the country's); never the SDK's SAR default under an EGP total.
   String get _chargeCurrency {
-    final c = (_priceCurrency ?? gateway?.currency ?? 'EGP').trim().toUpperCase();
+    final c = (_priceCurrency ?? gateway?.currency ?? AppMarket.currencyCode).trim().toUpperCase();
     return c.isEmpty ? 'EGP' : c;
   }
   String _plan = PlanKeys.yearly;

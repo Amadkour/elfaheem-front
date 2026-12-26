@@ -11,6 +11,7 @@
 // test/ui/admin_points_layout_test.dart pumps them without the network.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -909,7 +910,7 @@ class _PointsSettingsFormState extends State<PointsSettingsForm> {
           _num(_min, t('أقل شحن (نقاط)', 'Minimum top-up (points)')),
         ),
         AppSpace.gapMd,
-        AppField(controller: _currency, label: t('العملة', 'Currency'), hint: 'EGP', ltr: true, onChanged: (_) => setState(() => _error = null)),
+        AppField(controller: _currency, label: t('العملة', 'Currency'), hint: AppMarket.currencyCode, ltr: true, onChanged: (_) => setState(() => _error = null)),
         AppSpace.gapXs,
         FinSwitchRow(
           key: const ValueKey('points_settings.card'),

@@ -13,6 +13,7 @@
 //   showGovResubmitSheet   the requester edits a rejected item and sends it again (a new round of its chain)
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
@@ -126,7 +127,7 @@ class GovForSection extends StatelessWidget {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             pair(field(k.name, 'name', t('الاسم الكامل *', 'Full name *'), Icons.badge_rounded),
                 field(k.relation, 'relation', t('الصلة (اختياري)', 'Relation (optional)'), Icons.link_rounded, hint: t('مثل: ولي أمر', 'e.g. parent'))),
-            pair(field(k.phone, 'phone', t('الهاتف (اختياري)', 'Phone (optional)'), Icons.phone_rounded, ltr: true, keyboard: TextInputType.phone, hint: '+20 100 123 4567'),
+            pair(field(k.phone, 'phone', t('الهاتف (اختياري)', 'Phone (optional)'), Icons.phone_rounded, ltr: true, keyboard: TextInputType.phone, hint: AppMarket.phoneExample),
                 field(k.email, 'email', t('البريد (اختياري)', 'E-mail (optional)'), Icons.alternate_email_rounded, ltr: true, keyboard: TextInputType.emailAddress, hint: 'name@example.com')),
             pair(field(k.nationalId, 'national_id', t('رقم الهوية (اختياري)', 'National id (optional)'), Icons.credit_card_rounded, ltr: true),
                 field(k.studentNumber, 'student_number', t('الرقم الجامعي (اختياري)', 'Student number (optional)'), Icons.numbers_rounded, ltr: true)),

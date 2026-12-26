@@ -30,6 +30,7 @@
 // الحجز», and the review wording and panels stay only for an old package with no course.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -1026,7 +1027,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             decoration: InputDecoration(labelText: t('العملة', 'Currency'), helperText: _isLocked('currency') ? 'pko_r2_currency_locked'.tr : null),
             value: kPackageCurrencies.contains(_d.currency) ? _d.currency : kPackageCurrencies.first,
             items: [for (final cur in kPackageCurrencies) DropdownMenuItem(value: cur, child: Text(cur, overflow: TextOverflow.ellipsis))],
-            onChanged: _isLocked('currency') ? null : (v) => _set(() => _d.currency = v ?? 'EGP'),
+            onChanged: _isLocked('currency') ? null : (v) => _set(() => _d.currency = v ?? AppMarket.currencyCode),
           ),
         ),
       ]),
