@@ -833,7 +833,9 @@ class _PointsSettingsFormState extends State<PointsSettingsForm> {
   late final _free = TextEditingController(text: '${widget.initial.freeMinutes}');
   late final _price = TextEditingController(text: '${widget.initial.pricePoints}');
   late final _days = TextEditingController(text: '${widget.initial.planDays}');
-  late final _point = TextEditingController(text: moneyText(widget.initial.pointPrice, ''));
+  // the bare number: this text is edited and parsed back (_parseDecimal), so no currency and no thousands mark
+  late final _point = TextEditingController(
+      text: appDigits(widget.initial.pointPrice.toStringAsFixed(widget.initial.pointPrice == widget.initial.pointPrice.roundToDouble() ? 0 : 2)));
   late final _currency = TextEditingController(text: widget.initial.currency);
   late final _min = TextEditingController(text: '${widget.initial.topupMin}');
   late final _daily = TextEditingController(text: '${widget.initial.freeMinutesDaily}');

@@ -143,7 +143,7 @@ List<AppHeroStat> paymentStats(Map<String, dynamic> s) {
   if (s.isEmpty) return const [];
   final paid = [
     for (final p in (s['paid'] as List? ?? const []))
-      if (p is Map && p['amount'] is num) enrollMoney((p['amount'] as num).toDouble(), currencySymbolFor('${p['currency']}')),
+      if (p is Map && p['amount'] is num) enrollMoney((p['amount'] as num).toDouble(), currencySymbolFor('${p['currency'] ?? ''}')),
   ];
   return [
     if (paid.isNotEmpty) AppHeroStat(value: paid.take(2).join(' + '), label: 'w3_paid_all'.tr),
