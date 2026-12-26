@@ -23,7 +23,7 @@ import 'package:flutter_education_app/features/courses/packages_desk/booking_acc
 import 'package:flutter_education_app/features/courses/packages_desk/booking_request_card.dart';
 import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_api.dart';
 import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart';
-import 'package:flutter_education_app/features/courses/seats/seat_inbox.dart' show SeatReasonBody;
+import 'package:flutter_education_app/features/courses/seats/seat_inbox.dart' show SeatReasonBody, seatDeclineReasons;
 import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
@@ -333,6 +333,7 @@ class PackageBookingsList extends StatelessWidget {
               title: b.waiting ? 'pkd_decline_title'.tr : 'pkd_withdraw_title'.tr,
               confirmLabel: b.waiting ? 'pkd_decline'.tr : 'pkd_withdraw'.tr,
               studentName: b.studentName,
+              quickReasons: b.waiting ? seatDeclineReasons() : const [],
             ));
     if (reason == null) return; // closed without an answer
     await controller.decide(b, accept: false, reason: reason);

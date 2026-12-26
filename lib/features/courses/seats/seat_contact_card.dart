@@ -58,7 +58,8 @@ class SeatContactCard extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Icon(Icons.home_outlined, size: AppIconSize.md, color: c.primary),
+          // the house is the home visit's; a student's plain details wear a person card
+          Icon(title == null ? Icons.home_outlined : Icons.contact_phone_outlined, size: AppIconSize.md, color: c.primary),
           const SizedBox(width: AppSpace.xs),
           Expanded(child: Text((title ?? 'r2_seat_contact_card_title'.tr), style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
         ]),
@@ -127,9 +128,15 @@ class _Line extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(label, style: AppType.meta(context)),
-          Text(value,
-              textDirection: ltr ? TextDirection.ltr : null,
-              style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+          // a phone number stays whole on one line (it shrinks on a 320 px phone) and reads left to right
+          if (ltr)
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text('\u200E$value', textDirection: TextDirection.ltr, maxLines: 1, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
+            )
+          else
+            Text(value, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
         ]),
       ),
       ...actions,

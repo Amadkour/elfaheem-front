@@ -127,6 +127,7 @@ class SeatInboxSection extends StatelessWidget {
               title: action == 'decline' ? 'seat_decline_title'.tr : 'seat_release_title'.tr,
               confirmLabel: action == 'decline' ? 'seat_decline'.tr : 'seat_release'.tr,
               studentName: r.studentName,
+              quickReasons: action == 'decline' ? seatDeclineReasons() : const [],
             ));
     if (reason == null) return; // closed without an answer
     await controller.answer(r, action, reason: reason);
@@ -344,12 +345,18 @@ class SeatRequestRow extends StatelessWidget {
   }
 }
 
+/// The ready reasons of a decline: one tap fills the field, so a teacher rarely types (fx1228).
+List<String> seatDeclineReasons() => ['tq_reason_times'.tr, 'tq_reason_full'.tr, 'tq_reason_far'.tr, 'tq_reason_subject'.tr];
+
 /// The reason of a decline or a release: optional. Pops the text ('' = no reason), or null on Cancel.
 class SeatReasonBody extends StatefulWidget {
-  const SeatReasonBody({super.key, required this.title, required this.confirmLabel, this.studentName});
+  const SeatReasonBody({super.key, required this.title, required this.confirmLabel, this.studentName, this.quickReasons = const []});
 
   final String title, confirmLabel;
   final String? studentName;
+
+  /// Ready reasons above the field (a decline); a tap writes one, a second tap clears it.
+  final List<String> quickReasons;
 
   @override
   State<SeatReasonBody> createState() => _SeatReasonBodyState();
@@ -384,6 +391,18 @@ class _SeatReasonBodyState extends State<SeatReasonBody> {
         ),
       ]),
       children: [
+        if (widget.quickReasons.isNotEmpty) ...[
+          Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
+            for (final (i, r) in widget.quickReasons.indexed)
+              AppChoiceChip(
+                key: ValueKey('seat_inbox.reason.quick.$i'),
+                label: r,
+                selected: _ctrl.text.trim() == r,
+                onTap: () => setState(() => _ctrl.text = _ctrl.text.trim() == r ? '' : r),
+              ),
+          ]),
+          const SizedBox(height: AppSpace.md),
+        ],
         AppField(
           key: const ValueKey('seat_inbox.reason'),
           controller: _ctrl,

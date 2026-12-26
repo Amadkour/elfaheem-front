@@ -50,7 +50,8 @@ import 'package:flutter_education_app/core/routing/deferred_screens.dart' show d
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/courses/packages_desk/package_bookings_page.dart' show openPackageBookingsLink;
 import 'package:flutter_education_app/features/courses/seats/seat_contact_card.dart' show SeatContactCard;
-import 'package:flutter_education_app/features/courses/seats/seat_inbox.dart' show SeatReasonBody;
+import 'package:flutter_education_app/features/courses/seats/seat_inbox.dart' show SeatReasonBody, seatDeclineReasons;
+import 'package:flutter_education_app/features/profile/student_open.dart' show StudentTap;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatsApi, seatRequestsOff;
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart';
@@ -1907,7 +1908,7 @@ class _PackageRosterListState extends State<PackageRosterList> {
     if (!accept) {
       // the same reason sheet as the course desk: the student and the parent read why
       reason = await showAppSheet<String>(
-          context, (_) => SeatReasonBody(title: 'pkd_decline_title'.tr, confirmLabel: 'pkr_decline'.tr, studentName: r.name));
+          context, (_) => SeatReasonBody(title: 'pkd_decline_title'.tr, confirmLabel: 'pkr_decline'.tr, studentName: r.name, quickReasons: seatDeclineReasons()));
       if (reason == null) return; // closed without an answer
     }
     if (!mounted) return;
@@ -1936,7 +1937,7 @@ class _PackageRosterListState extends State<PackageRosterList> {
           if (s.hasError) return AppErrorState(message: teachersErrorText(s.error!));
           final l = s.data ?? const [];
           if (l.isEmpty) {
-            return AppEmpty(icon: Icons.groups_rounded, title: t('لم ينضم أحد بعد', 'Nobody has joined yet'));
+            return AppEmpty(icon: Icons.groups_rounded, title: 'tq_roster_empty'.tr);
           }
           final c = context.colors;
           return Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1947,11 +1948,29 @@ class _PackageRosterListState extends State<PackageRosterList> {
                 decoration: i == l.length - 1 ? null : BoxDecoration(border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline))),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
                 Row(children: [
-                  AppAvatar(name: r.name.isEmpty ? '?' : r.name, url: r.avatarUrl, size: AppIconSize.xl),
+                  // the avatar and the name open the student's profile and statistics, to read before deciding
+                  StudentTap(
+                      id: r.studentId,
+                      name: r.name,
+                      imageUrl: r.avatarUrl,
+                      child: AppAvatar(name: r.name.isEmpty ? '?' : r.name, url: r.avatarUrl, size: AppIconSize.xl)),
                   AppSpace.gapSm,
                   Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    UserText(block: false, r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                    StudentTap(
+                      id: r.studentId,
+                      name: r.name,
+                      imageUrl: r.avatarUrl,
+                      child: UserText(block: false, r.name.isEmpty ? 'seat_inbox_student'.tr : r.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w600)),
+                    ),
+                    // who booked, and why a request was declined: the same facts as the course's bookings page
+                    if (r.byParent)
+                      Text((r.parentName ?? '').isEmpty ? 'pkd_by_parent_anon'.tr : 'pkd_by_parent'.tr.replaceAll('{name}', r.parentName!),
+                          key: ValueKey('roster.${r.studentId}.parent'), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textDark)),
+                    if (r.status == 'declined' && (r.declineReason ?? '').isNotEmpty)
+                      Text('${'pkd_reason'.tr}: ${r.declineReason}',
+                          key: ValueKey('roster.${r.studentId}.reason'), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textDark)),
                     // a home package: the visit address, or a line saying the student has not entered it yet
                     if (r.place == 'home' && r.contact == null)
                       Text('ip_no_address_yet'.tr, key: ValueKey('roster.${r.studentId}.no_address'), style: AppType.meta(context).copyWith(color: c.textMedium)),

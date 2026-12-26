@@ -158,9 +158,12 @@ class _BookingAcceptTimesSheetState extends State<BookingAcceptTimesSheet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Text(label, style: AppType.label(context).copyWith(color: context.colors.textDark)),
       const SizedBox(height: AppSpace.xxs),
-      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      // a 320 px phone: the two halves share the row and the clock glyph goes, so «٤:٠٠ م» is never cut
+      LayoutBuilder(builder: (context, box) {
+        final narrow = box.maxWidth < AppTouch.min * 7;
+        return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Expanded(
-          flex: 3,
+          flex: narrow ? 1 : 3,
           child: AppDropdown<int>(
             key: ValueKey('pkd.accept_times.day.$i'),
             value: t.day,
@@ -174,17 +177,18 @@ class _BookingAcceptTimesSheetState extends State<BookingAcceptTimesSheet> {
         ),
         const SizedBox(width: AppSpace.xs),
         Expanded(
-          flex: 2,
+          flex: narrow ? 1 : 2,
           child: AppButton.secondary(
             key: ValueKey('pkd.accept_times.time.$i'),
             label: AppTime.clock(t.start),
-            icon: Icons.schedule_rounded,
+            icon: narrow ? null : Icons.schedule_rounded,
             tooltip: 'pkd_accept_time'.tr,
             expand: true,
             onPressed: _busy ? null : () => _pickTime(i),
           ),
         ),
-      ]),
+      ]);
+      }),
     ]);
   }
 
