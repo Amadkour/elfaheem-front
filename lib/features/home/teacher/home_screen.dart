@@ -186,7 +186,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
     void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => deferredCourseForm()));
     // a personal course needs the personal account (UX v3 phase 3): one tap turns it on, then the form opens
     if (!PersonalAccess.enabled) {
-      showAppNotice(t('فعّل حسابك الشخصي لتدرّس دورات خارج مؤسستك', 'Turn on your personal account to teach courses outside your institution'),
+      showAppNotice(t('فعّل حسابك الشخصي عشان تدرّس دورات برا مؤسستك', 'Turn on your personal account to teach courses outside your institution'),
           actionLabel: enablePersonalLabel(), onAction: () => enablePersonalFix(onRetry: () => mounted ? open() : null));
       return;
     }
@@ -672,10 +672,10 @@ TeacherHeroLine teacherHeroLine({
     final after = today.where((s) => s != running && !(s.isOngoing || s.isLive) && s.startMin >= running.startMin).length;
     final title = after > 0
         ? countText(after,
-                ar1: 'حصة {c} جارية الآن، ولديك حصة بعدها',
-                ar2: 'حصة {c} جارية الآن، ولديك حصتان بعدها',
-                arFew: 'حصة {c} جارية الآن، ولديك {n} حصص بعدها',
-                arMany: 'حصة {c} جارية الآن، ولديك {n} حصة بعدها',
+                ar1: 'حصة {c} شغّالة الحين، وعندك حصة بعدها',
+                ar2: 'حصة {c} شغّالة الحين، وعندك حصتين بعدها',
+                arFew: 'حصة {c} شغّالة الحين، وعندك {n} حصص بعدها',
+                arMany: 'حصة {c} شغّالة الحين، وعندك {n} حصة بعدها',
                 en1: '{c} is live now, and you have one session after it',
                 en: '{c} is live now, and you have {n} sessions after it')
             .replaceAll('{n}', appNumber(after))
@@ -699,7 +699,7 @@ TeacherHeroLine teacherHeroLine({
 /// "4 tasks wait for you, 2 of them urgent." (Tea1Home's hero line).
 String teacherTasksLine(int total, int high) {
   final n = countText(total,
-          ar1: 'مهمة واحدة تنتظرك', ar2: 'مهمتان تنتظرانك', arFew: '{n} مهام تنتظرك', arMany: '{n} مهمة تنتظرك', en1: 'One task waits for you', en: '{n} tasks wait for you')
+          ar1: 'مهمة واحدة تنتظرك', ar2: 'مهمتين تنتظرك', arFew: '{n} مهام تنتظرك', arMany: '{n} مهمة تنتظرك', en1: 'One task waits for you', en: '{n} tasks wait for you')
       .replaceAll('{n}', appDigits('$total'));
   if (high <= 0 || total <= 1) return '$n.';
   return '$n${'t1_hm_of_them_urgent'.tr.replaceAll('{n}', appDigits('$high'))}.';
@@ -862,7 +862,7 @@ class TeacherHomeBody extends StatelessWidget {
       'r2_today_label'.tr,
       day.count == 0
           ? 'r2_today_none'.tr
-          : countText(day.count, ar1: 'موعد واحد', ar2: 'موعدان', arFew: '{n} مواعيد', arMany: '{n} موعدًا', en1: 'one appointment', en: '{n} appointments')
+          : countText(day.count, ar1: 'موعد واحد', ar2: 'موعدين', arFew: '{n} مواعيد', arMany: '{n} موعد', en1: 'one appointment', en: '{n} appointments')
               .replaceAll('{n}', appDigits('${day.count}')),
       if (day.first != null) daySpan,
     ].join(AppConfig.lang == 'ar' ? '، ' : ', ');
@@ -967,7 +967,7 @@ class TeacherHomeBody extends StatelessWidget {
       final dayLead = firstTime || day.count == 0
           ? null
           : Text(
-              countText(day.count, ar1: 'موعد', ar2: 'موعدان', arFew: '{n} مواعيد', arMany: '{n} موعدًا', en1: '1 slot', en: '{n} slots').replaceAll('{n}', appDigits('${day.count}')),
+              countText(day.count, ar1: 'موعد', ar2: 'موعدين', arFew: '{n} مواعيد', arMany: '{n} موعد', en1: '1 slot', en: '{n} slots').replaceAll('{n}', appDigits('${day.count}')),
               maxLines: 1,
               style: AppType.meta(context).copyWith(color: c.onHero, fontWeight: FontWeight.w700),
             );
@@ -1237,7 +1237,7 @@ String teacherFigure(num n) => appNumber(n.round());
 
 /// "9 students" in the app's language.
 String teacherStudentsText(int n) =>
-    countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students').replaceAll('{n}', appDigits('$n'));
+    countText(n, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students').replaceAll('{n}', appDigits('$n'));
 
 /// This calendar week as the "Upcoming classes" strip draws it (Tea1Home `.th-week`): Sunday first, classes per day,
 /// the day letters and today's index.

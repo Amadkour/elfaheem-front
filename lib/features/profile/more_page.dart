@@ -3,7 +3,9 @@
 // The "المزيد" body of the teacher and of the student (and every other personal role that lands on the Account page),
 // PK task 2: one wide primary card, then sections drawn openly one after another, no category boxes.
 //
-//   teacher   عملي (tiles) · تعلّم والعب (tiles) · الإعدادات · الحساب والأمان · المساعدة (rows)
+//   teacher   عملي (tiles: what a teacher opens every week) · تعلّم والعب (tiles) · خيارات أكثر (tiles: the rarely
+//             used tools — my ads, the grade camera, device-switch requests while none waits) · الإعدادات ·
+//             الحساب والأمان · المساعدة (rows)
 //   student   دراستي (tiles) · المدفوعات والمكافآت (tiles) · [between: shelf + recommendations] · الإعدادات ·
 //             الحساب والأمان · المساعدة (rows), and Sign out as the last box
 //
@@ -354,14 +356,11 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
       _box('certificates', Icons.workspace_premium_outlined, t('الشهادات', 'Certificates'),
           () => _push(designsOff ? deferredCertificateRequests() : deferredCertificateDesigns()),
           keys: [designsOff ? 'profile.certificate_requests' : 'profile.certificate_designs', acc]),
-      _box('device_requests', Icons.phonelink_lock_rounded, 'device_switch_requests'.tr,
-          () => _push(const TeacherDeviceRequestsScreen()),
-          keys: const ['profile.device_requests', acc], badge: pending),
-      ..._gradeCamBoxes(widget.role).map((b) => _withKeys(b, const [acc])),
+      // a student waiting to switch device is work to do now: the tile sits here while one waits, else under More options
+      if (pending > 0) _deviceRequestsBox(pending),
       ?_recordsBox(extra: const [acc]),
       _box('store', Icons.storefront_rounded, t('متجر الكتب', 'Book store'), () => _push(const StoreManagePage()),
           keys: const [kStoreManageFeatureKey, acc]),
-      _box('my_ads', Icons.campaign_rounded, 'my_ads'.tr, () => _push(const TeacherAdsPage()), keys: const ['profile.my_ads', acc]),
       // the profile hub is where the Quran teacher card lives; with the hub off it is a tile
       if (teacherOnboardingOff())
         _box('quran_teaching', Icons.menu_book_rounded, t('تعليم القرآن', 'My Quran teaching'),
@@ -374,6 +373,21 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
       if (off.contains('teacher_tab_my_schedule'))
         _box('calendar', Icons.event_rounded, 'my_calendar'.tr, () => openMyCalendar(context),
             keys: const [calendarEntryFeatureKey, acc]),
+    ];
+  }
+
+  AppMoreBox _deviceRequestsBox(int pending) => _box('device_requests', Icons.phonelink_lock_rounded, 'device_switch_requests'.tr,
+      () => _push(const TeacherDeviceRequestsScreen()),
+      keys: const ['profile.device_requests', 'profile.account'], badge: pending);
+
+  /// «خيارات أكثر»: the tools a teacher opens rarely (fx1228 t-home), so «عملي» stays short.
+  List<AppMoreBox> _teacherMore() {
+    const acc = 'profile.account';
+    final pending = context.select<TeacherDeviceRequestsProvider, int>((p) => p.pendingCount);
+    return [
+      _box('my_ads', Icons.campaign_rounded, 'my_ads'.tr, () => _push(const TeacherAdsPage()), keys: const ['profile.my_ads', acc]),
+      ..._gradeCamBoxes(widget.role).map((b) => _withKeys(b, const [acc])),
+      if (pending <= 0) _deviceRequestsBox(0),
     ];
   }
 
@@ -496,7 +510,7 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
           featureKey: 'profile.change_password',
           icon: Icons.lock_reset_rounded,
           label: 'sd_h_security'.tr,
-          subtitle: t('كلمة المرور والتحقق بخطوتين والأجهزة', 'Password, two-step verification and devices'),
+          subtitle: t('كلمة المرور والأجهزة', 'Password and devices'),
           keywords: 'password security two step fingerprint devices كلمة المرور أمان بصمة أجهزة',
           onTap: () => _push(const ChangePasswordScreen()),
         ),
@@ -571,6 +585,7 @@ class _MoreSectionsBodyState extends State<MoreSectionsBody> {
     if (teacher) {
       tiles('work', t('عملي', 'My work'), [?profile, ..._teacherWork(off)]);
       tiles('learn', t('تعلّم والعب', 'Learn and play'), _teacherLearn());
+      tiles('tools', 'more_sec_more_options'.tr, _teacherMore());
     } else {
       final study = _studyBoxes(off);
       final at = study.isEmpty ? 0 : 1;

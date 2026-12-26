@@ -2,6 +2,7 @@
 // teacher_todo*.json, written by the backend's tests/org_v2/e2e_teacher_todo.py and tests/exam_engine/
 // e2e_teacher_todo.py with TODO_FIXTURE_DIR), the engine merge with the core's states, the hidden rule, the filters,
 // and every widget at 320x640 / 1400x900, ar + en, textScaler 1.3 (the home card, the full page, its states).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +18,9 @@ import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_wi
 import 'package:flutter_education_app/features/home/teacher/teacher_home_peek.dart' show TeacherHeroPeekBar;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flutter_education_app/features/courses/packages_desk/package_bookings_page.dart' show PackageBookingsPage;
+
+import '../support/fake_api.dart';
 import 'layout_harness.dart';
 
 Map<String, dynamic> fixture(String name) =>
@@ -76,6 +80,36 @@ void main() {
       final back = mergeTodo(withState, [changed]).items.firstWhere((x) => x.key == e.key);
       expect(back.returned, isTrue);
     });
+  });
+
+  // fx1228 t-home: the booking requests on a course's packages are to-do items; the item opens that course's bookings
+  // on the waiting requests (where Accept / Decline are), not the course and not the full list
+  testWidgets('a package booking request opens the course bookings on the waiting ones', (tester) async {
+    final api = FakeApi({}, latency: const Duration(milliseconds: 10), fallback: (_) => const <String, dynamic>{})..install();
+    addTearDown(api.uninstall);
+    final item = TodoItem.fromJson({
+      'key': 'packages:7', 'kind': 'enrollment_requests', 'priority': 'high', 'score': 82, 'count': 2, 'course_id': 7,
+      'title_ar': 'ردّ على طلبين حجز', 'title_en': 'Answer 2 booking requests', 'why_ar': '', 'why_en': '', 'fp': 'x',
+      'action': {'type': 'package_requests', 'course_id': 7, 'module': 'course_packages'},
+    })!;
+    expect(todoActionLabel(item), isNotEmpty);
+    late BuildContext cx;
+    await tester.pumpWidget(layoutHost(Builder(builder: (c) {
+      cx = c;
+      return const SizedBox.shrink();
+    }), scale: 1));
+    var opened = false;
+    unawaited(openTodoAction(cx, item).then((v) => opened = v));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    final page = tester.widget<PackageBookingsPage>(find.byType(PackageBookingsPage));
+    expect((page.courseId, page.status), (7, 'requested'));
+    Navigator.of(tester.element(find.byType(PackageBookingsPage))).pop();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    expect(opened, isTrue);
   });
 
   test('hidden rule: done / dismiss by fingerprint, snooze by date', () {

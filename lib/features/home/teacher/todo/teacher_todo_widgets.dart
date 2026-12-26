@@ -307,7 +307,7 @@ String? todoAgeLabel(DateTime? at, {DateTime? now}) {
   final days = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
   if (days <= 0) return 't1_hm_age_today'.tr;
   if (days == 1) return 't1_hm_age_yesterday'.tr;
-  return countText(days, ar1: 'من يوم', ar2: 'من يومين', arFew: 'من {n} أيام', arMany: 'من {n} يومًا', en1: 'For 1 day', en: 'For {n} days')
+  return countText(days, ar1: 'من يوم', ar2: 'من يومين', arFew: 'من {n} أيام', arMany: 'من {n} يوم', en1: 'For 1 day', en: 'For {n} days')
       .replaceFirst('{n}', '$days');
 }
 
@@ -456,7 +456,7 @@ class _Students extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xxs / 2, bottom: AppSpace.xxs),
             child: Text(
-              countText(more, ar1: 'وطالب آخر', ar2: 'وطالبان آخران', arFew: 'و{n} طلاب آخرين', arMany: 'و{n} طالبًا آخر', en1: 'and 1 more', en: 'and {n} more'),
+              countText(more, ar1: 'وطالب ثاني', ar2: 'وطالبين ثانيين', arFew: 'و{n} طلاب ثانيين', arMany: 'و{n} طالب ثاني', en1: 'and 1 more', en: 'and {n} more'),
               style: AppType.meta(context),
             ),
           ),
@@ -775,7 +775,7 @@ class TodoStudentChips extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
           child: Text(
-            countText(more, ar1: 'وطالب آخر', ar2: 'وطالبان آخران', arFew: 'و{n} طلاب آخرين', arMany: 'و{n} طالبًا آخر', en1: 'and 1 more', en: 'and {n} more'),
+            countText(more, ar1: 'وطالب ثاني', ar2: 'وطالبين ثانيين', arFew: 'و{n} طلاب ثانيين', arMany: 'و{n} طالب ثاني', en1: 'and 1 more', en: 'and {n} more'),
             style: AppType.meta(context),
           ),
         ),
