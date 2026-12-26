@@ -5,7 +5,6 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
@@ -88,26 +87,54 @@ String pkdStateLabel(String s) => switch (s) {
     };
 
 /// The card's queue line: «٣ في قائمة الانتظار».
-String pkdWaitlistedText(int n) => 'pkd_card_waitlisted'.tr.replaceAll('{n}', appNumber(n));
+String pkdWaitlistedText(int n) => countText(n,
+    ar1: 'طالب واحد في قائمة الانتظار', arFew: '{n} في قائمة الانتظار', en1: '1 on the waiting list', en: '{n} on the waiting list');
+
+/// «طالب واحد يدفع الحين»: at the checkout without an acceptance (the strip's line and the card's).
+String pkdPayingText(int n) => countText(n,
+    ar1: 'طالب واحد يدفع الحين', ar2: 'طالبين يدفعون الحين', arFew: '{n} طلاب يدفعون الحين', arMany: '{n} طالب يدفعون الحين',
+    en1: '1 paying now', en: '{n} paying now');
+
+/// «مقبول واحد ما دفع للحين»: accepted by the teacher, not paid yet (the card's line).
+String pkdAcceptedUnpaidText(int n) => countText(n,
+    ar1: 'مقبول واحد ما دفع للحين', ar2: 'مقبولين ما دفعوا للحين', arFew: '{n} مقبولين ما دفعوا للحين', arMany: '{n} مقبول ما دفعوا للحين',
+    en1: '1 accepted, not paid yet', en: '{n} accepted, not paid yet');
+
+/// «مقبول واحد ما يقدر يدفع الحين: الباقة مكتملة»: an acceptance with no seat left to pay for (`approved_blocked`,
+/// the server counts only the ones the package's fullness stops).
+String pkdBlockedText(int n) => countText(n,
+    ar1: 'مقبول واحد ما يقدر يدفع الحين: الباقة مكتملة',
+    ar2: 'مقبولين ما يقدرون يدفعون الحين: الباقة مكتملة',
+    arFew: '{n} مقبولين ما يقدرون يدفعون الحين: الباقة مكتملة',
+    arMany: '{n} مقبول ما يقدرون يدفعون الحين: الباقة مكتملة',
+    en1: '1 accepted cannot pay now: the package is full',
+    en: '{n} accepted cannot pay now: the package is full');
 
 String pkdRequestsText(int n) => countText(n,
-    ar0: 'لا طلبات', en0: 'No requests',
-    ar1: 'طلب واحد', ar2: 'طلبان', arFew: '{n} طلبات', arMany: '{n} طلبًا', en1: '1 request', en: '{n} requests');
+    ar0: 'ما فيه طلبات', en0: 'No requests',
+    ar1: 'طلب واحد', ar2: 'طلبين', arFew: '{n} طلبات', arMany: '{n} طلب', en1: '1 request', en: '{n} requests');
 
 String pkdPaidText(int n) => countText(n,
     ar0: 'ما دفع أحد', en0: 'nobody paid',
-    ar1: 'دفع طالب واحد', ar2: 'دفع طالبان', arFew: 'دفعوا {n} طلاب', arMany: 'دفعوا {n} طالبًا', en1: '1 paid', en: '{n} paid');
+    ar1: 'دفع طالب واحد', ar2: 'دفعوا طالبين', arFew: 'دفعوا {n} طلاب', arMany: 'دفعوا {n} طالب', en1: '1 paid', en: '{n} paid');
+
+/// «٤ طلاب» / «٥ مقاعد محجوزة»: the line under the desk's numbers.
+String pkdStudentsText(int n) => countText(n,
+    ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students');
+
+String pkdSeatsTakenText(int n) => countText(n,
+    ar1: 'مقعد واحد محجوز', ar2: 'مقعدين محجوزة', arFew: '{n} مقاعد محجوزة', arMany: '{n} مقعد محجوز', en1: '1 seat taken', en: '{n} seats taken');
 
 String pkdNewRequestsText(int n) => countText(n,
-    ar1: 'طلب جديد', ar2: 'طلبان جديدان', arFew: '{n} طلبات جديدة', arMany: '{n} طلبًا جديدًا', en1: '1 new request', en: '{n} new requests');
+    ar1: 'طلب جديد', ar2: 'طلبين جديدة', arFew: '{n} طلبات جديدة', arMany: '{n} طلب جديد', en1: '1 new request', en: '{n} new requests');
 
 String pkdWeeklyText(int n) => countText(n,
-    ar1: 'حصة في الأسبوع', ar2: 'حصتان في الأسبوع', arFew: '{n} حصص في الأسبوع', arMany: '{n} حصة في الأسبوع',
+    ar1: 'حصة في الأسبوع', ar2: 'حصتين في الأسبوع', arFew: '{n} حصص في الأسبوع', arMany: '{n} حصة في الأسبوع',
     en1: '1 class a week', en: '{n} classes a week');
 
 String pkdSlotsFreeText(int n) => countText(n,
     ar0: 'ما فيه مواعيد فاضية', en0: 'No free times',
-    ar1: 'موعد واحد فاضي', ar2: 'موعدان فاضيان', arFew: '{n} مواعيد فاضية', arMany: '{n} موعدًا فاضيًا', en1: '1 free time', en: '{n} free times');
+    ar1: 'موعد واحد فاضي', ar2: 'موعدين فاضية', arFew: '{n} مواعيد فاضية', arMany: '{n} موعد فاضي', en1: '1 free time', en: '{n} free times');
 
 // ── counts ────────────────────────────────────────────────────────────────────
 
@@ -232,6 +259,7 @@ class PkdPackage {
     this.lastRequestAt,
     this.pausedByAdmin = false,
     this.hasSchedule,
+    this.noSeatLimit = false,
   });
 
   factory PkdPackage.fromJson(Map<String, dynamic> j) {
@@ -254,7 +282,8 @@ class PkdPackage {
       seatsTaken: taken,
       seatsLeft: j['seats_left'] == null ? (total - taken).clamp(0, total) : _int(j['seats_left']),
       slotsFree: _intOrNull(j['slots_free']),
-      counts: PkdCounts.fromJson(j['counts']),
+      // the row carries `approved_blocked` beside `counts` (package_desk.desk), an older fixture inside it
+      counts: PkdCounts.fromJson({..._map(j['counts']), if (j['approved_blocked'] != null) 'approved_blocked': j['approved_blocked']}),
       lastRequestAt: parseServerUtc(j['last_request_at']),
       // the admins' pause: the server's flag, its state, or (a paused row) who paused it
       pausedByAdmin: j['paused_by_admin'] == true ||
@@ -262,6 +291,7 @@ class PkdPackage {
           (_str(j['status']) == 'paused' && (j['paused_by'] == 'admin' || j['paused_by'] is num)),
       // D-3102: the row says whether a group has its weekly schedule (`has_schedule`, or the `schedule` itself)
       hasSchedule: j['has_schedule'] is bool ? j['has_schedule'] as bool : (j.containsKey('schedule') ? j['schedule'] is Map : null),
+      noSeatLimit: j.containsKey('seats_total') && j['seats_total'] == null,
     );
   }
 
@@ -281,6 +311,10 @@ class PkdPackage {
   /// A group's weekly schedule is set (D-3102); null = the server did not say.
   final bool? hasSchedule;
 
+  /// The server said the package has no seat limit (`seats_total` null: a recorded package, open overbooking):
+  /// its free seats are not a number.
+  final bool noSeatLimit;
+
   /// A group students can see with no weekly schedule yet (D-3102): the desk nudges «حدّد مواعيد المجموعة».
   bool get needsSchedule => groupType == 'group' && hasSchedule == false && state != 'draft';
 
@@ -293,8 +327,11 @@ class PkdPackage {
   /// What the card's state badge says: the admins' pause first, then the server's state.
   String get shownState => pausedByAdmin ? 'paused_admin' : state;
 
-  /// The chips of the card: type · place · times (empty labels are left out).
-  List<String> get chips => [
+  /// The chips of the card: type · place · times (empty labels are left out). A recorded package has no group and
+  /// no weekly times: its mode chip says it all.
+  List<String> get chips => mode == 'recorded'
+      ? const []
+      : [
         pkdGroupTypeLabel(groupType),
         if (mode == 'in_person') pkdPlaceLabel(place),
         pkdTimeModeLabel(timeMode),
@@ -322,6 +359,7 @@ class PkdPackage {
         lastRequestAt: lastRequestAt,
         pausedByAdmin: pausedByAdmin,
         hasSchedule: hasSchedule,
+        noSeatLimit: noSeatLimit,
       );
 }
 
@@ -415,6 +453,13 @@ class PackagesDesk {
   final List<PkdPackage> packages;
 
   String get courseName => _lang(nameAr, nameEn);
+
+  /// The course is not published yet (`draft` / `in_review`): no student sees its packages, whatever their state.
+  bool get courseUnpublished => courseState == 'draft' || courseState == 'in_review';
+
+  /// A package students can book now has no seat limit: «مقاعد فاضية» is «بلا حد», never the 0 the sum would say.
+  bool get freeSeatsUnlimited =>
+      !bookingClosed && !courseUnpublished && packages.any((p) => p.noSeatLimit && p.state == 'open' && !p.pausedByAdmin);
 
   PackagesDesk withPackage(PkdPackage p) => PackagesDesk(
         courseId: courseId,

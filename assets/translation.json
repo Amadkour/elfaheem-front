@@ -47583,15 +47583,15 @@
   },
   "u6_wz_phone": {
     "en": "Show my phone number",
-    "ar": "أظهر رقم جوالي"
+    "ar": "أظهر رقم هاتفي"
   },
   "u6_wz_phone_open": {
     "en": "Every signed-in student who presses \"Agree with the teacher\" on this package sees it, even before booking. It is not in search or on your profile, and it is the number on your account.",
-    "ar": "يشوفه كل طالب مسجّل في المنصة يضغط «اتفق مع المعلم» في هالباقة، حتى قبل ما يحجز. ما يظهر في البحث ولا في ملفك، ونستخدم الرقم المسجّل في حسابك."
+    "ar": "يراه كل طالب مسجل في المنصة يضغط «اتفق مع المعلم» في هذه الباقة، حتى قبل أن يحجز. لا يظهر في البحث ولا في ملفك، ونستخدم الرقم المسجل في حسابك."
   },
   "u6_wz_phone_seat": {
     "en": "Only a student who holds a seat in this package sees it. It is not in search or on your profile, and it is the number on your account.",
-    "ar": "يشوفه بس الطالب اللي حجز مقعد في هالباقة. ما يظهر في البحث ولا في ملفك، ونستخدم الرقم المسجّل في حسابك."
+    "ar": "يراه فقط الطالب الذي حجز مقعداً في هذه الباقة. لا يظهر في البحث ولا في ملفك، ونستخدم الرقم المسجل في حسابك."
   },
   "u6_wz_phone_on": {
     "en": "Your phone is shown on this package",
@@ -69659,7 +69659,7 @@
   },
   "pkd_filter_paying": {
     "en": "Paying now",
-    "ar": "يدفع الآن"
+    "ar": "يدفع الحين"
   },
   "pkd_filter_active": {
     "en": "Paid",
@@ -69759,7 +69759,7 @@
   },
   "pkd_times_proposed": {
     "en": "Chosen times",
-    "ar": "المواعيد التي اختارها"
+    "ar": "المواعيد اللي اختارها"
   },
   "pkd_reason": {
     "en": "Reason",
@@ -69767,7 +69767,7 @@
   },
   "pkd_hold_until": {
     "en": "Paying now: the seat is held until {time}",
-    "ar": "يدفع الآن: المقعد محجوز له إلى {time}"
+    "ar": "يدفع الحين: المقعد محجوز له لين {time}"
   },
   "pkd_approved_on": {
     "en": "Accepted on {date}, not paid yet",
@@ -70722,7 +70722,7 @@
     "ar": "راسل الطالب"
   },
   "pkd_r2_stat_accepted": {
-    "en": "Accepted, not paid",
+    "en": "Not paid yet",
     "ar": "قبلتهم وما دفعوا"
   },
   "pkd_r2_accepted_unpaid": {
@@ -70980,5 +70980,25 @@
   "tof_full_wait_sub": {
     "en": "Students wait without paying; the first gets the seat when one frees.",
     "ar": "الطلاب يسجلون في الانتظار بدون دفع، وأول واحد ياخذ المقعد إذا فضى."
+  },
+  "w28d_no_limit": {
+    "en": "No limit",
+    "ar": "بلا حد"
+  },
+  "w28d_was_price": {
+    "en": "Before the discount: {price}",
+    "ar": "قبل الخصم: {price}"
+  },
+  "w28d_in_review_note": {
+    "en": "Opens for booking once the admins approve it",
+    "ar": "تنفتح للحجز أول ما توافق عليها الإدارة"
+  },
+  "w28d_course_in_review": {
+    "en": "The course is in review: students see its packages once it is approved.",
+    "ar": "الدورة تحت المراجعة، والطلاب يشوفون باقاتها بعد الموافقة."
+  },
+  "w28d_course_draft": {
+    "en": "The course is not published yet, so students cannot see its packages.",
+    "ar": "الدورة ما انشرت للحين، فالطلاب ما يشوفون باقاتها."
   }
 }
