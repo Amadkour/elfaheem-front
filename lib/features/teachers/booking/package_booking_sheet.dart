@@ -25,7 +25,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart' show EduArea;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/edu_pickers.dart' show EduAreaLoader;
-import 'package:flutter_education_app/features/courses/seats/seat_contact_form.dart' show SeatContactFields, seatAreaLoader;
+import 'package:flutter_education_app/features/courses/seats/seat_contact_form.dart' show SeatContactFields, seatAreaLoader, seatLoadPhoneCountries, seatPhoneOk;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 import 'package:flutter_education_app/features/rewards/coupon_field.dart';
 import 'package:flutter_education_app/features/rewards/rewards_models.dart' show CouponQuote, CouponTarget, couponsOff;
@@ -157,6 +157,13 @@ String bkContactBody(BkPackage? p, {bool seated = false, bool schedule = false})
       (false, false) => (seated ? 'pkb_contact_any_mine' : 'pkb_contact_any').tr,
     };
 
+/// The server's refusals of my details: the sheet answers them on the details step.
+const Set<String> bkContactRefusals = {'contact_required', 'contact_invalid', 'outside_area'};
+
+/// «العنوان يظهر لك بعد قبول المعلم» on a package the teacher approves first, «… بعد الحجز» on a direct one (nobody
+/// accepts there: the address opens with the seat, D-2935). The SAME line on the sheet and the status block.
+String bkAddressAfterText(BkPackage p) => (p.approves ? 'pkb_address_after' : 'pkb_address_after_book').tr;
+
 /// Is a step needed for this package and this booking?
 List<BkStep> bkStepsFor(BkPackage p) {
   final st = p.package.myEnrollment?.status;
@@ -221,12 +228,19 @@ class PackageBookingController extends ChangeNotifier {
   bool get first => index == 0;
   bool get addressRequired => _p.asksAddress;
 
+  /// A home package that names the area it covers: my area is asked up front (the server refuses a booking without
+  /// it, 422 contact_invalid `area_id`, and one outside it, 422 outside_area).
+  bool get areaRequired => addressRequired && _p.package.hub.areaId != null;
+
   List<PackageTime> get picked => [for (final t in times) ?t];
 
   /// What the step still lacks (null = may go on).
   String? get problem => switch (step) {
         BkStep.times => _p.offer == null ? null : bkTimesProblem(_p.offer!, times),
-        BkStep.details => name.text.trim().isEmpty || phone.text.trim().isEmpty || (addressRequired && address.text.trim().isEmpty) ? 'r2_seat_contact_required'.tr : null,
+        BkStep.details => name.text.trim().isEmpty || phone.text.trim().isEmpty || (addressRequired && address.text.trim().isEmpty) || (areaRequired && areaId == null)
+            ? 'r2_seat_contact_required'.tr
+            // a number the server would refuse (422 contact_invalid) is caught here, on the step that asks it
+            : (seatPhoneOk(phone.text) ? null : 'sa_phone_invalid'.tr),
         BkStep.confirm => null,
       };
 
@@ -320,7 +334,18 @@ class PackageBookingController extends ChangeNotifier {
 
   Future<void> _refused(Object e) async {
     error = bkBookingErrorText(e);
-    if (teachersErrorCode(e) != 'time_taken') return;
+    final code = teachersErrorCode(e);
+    // my details were refused (a phone, the area a home package covers): back on the step that asks them, the
+    // reason under it, so nobody hunts for what to fix from the confirm step
+    if (bkContactRefusals.contains(code)) {
+      final at = steps.indexOf(BkStep.details);
+      if (at >= 0) {
+        index = at;
+        tried = true;
+      }
+      return;
+    }
+    if (code != 'time_taken') return;
     // another student took a time meanwhile: read the package again, drop the lost times and go back to the picker
     final lost = bkTakenTimes(e);
     final fresh = reload == null ? null : await reload!();
@@ -352,14 +377,16 @@ Future<PackageEnrollResult?> showPackageBookingSheet(
   String prefillName = '',
   String prefillPhone = '',
   String? country,
-}) =>
-    showAppSheet<PackageEnrollResult>(
+}) {
+  if (package.asksDetails) seatLoadPhoneCountries();
+  return showAppSheet<PackageEnrollResult>(
       context,
       (_) => _PackageBookingSheet(
         controller: PackageBookingController(package,
             enroll: enroll, reload: reload, closesOn: closesOn, prefillName: prefillName, prefillPhone: prefillPhone, loadAreas: seatAreaLoader(country)),
       ),
     );
+}
 
 class _PackageBookingSheet extends StatefulWidget {
   const _PackageBookingSheet({required this.controller});
@@ -417,7 +444,8 @@ class PackageBookingSheetView extends StatelessWidget {
     return AppSheetContent(
       key: ValueKey('pkb.sheet.${k.step.name}'),
       title: title,
-      subtitle: [?progress, p.package.title].join(' · '),
+      // the package first: a middle dot next to an Arabic-Indic digit reads as a zero («١ من ٢ ·» looked like «٠٢»)
+      subtitle: [p.package.title, ?progress].join(' · '),
       icon: switch (k.step) {
         BkStep.times => Icons.schedule_rounded,
         BkStep.details => Icons.person_outline_rounded,
@@ -462,6 +490,7 @@ class PackageBookingSheetView extends StatelessWidget {
                 showErrors: k.tried,
                 addressRequired: k.addressRequired,
                 addressFields: k.addressRequired,
+                areaRequired: k.areaRequired,
               ),
             ]),
           BkStep.confirm => _summary(context, k),
@@ -509,7 +538,7 @@ class PackageBookingSheetView extends StatelessWidget {
         AppSpace.gapSm,
       ],
       if (place != null && p.addressHidden) ...[
-        Text('pkb_address_after'.tr, style: AppType.meta(context)),
+        Text(bkAddressAfterText(p), key: const ValueKey('pkb.address_after'), style: AppType.meta(context)),
         AppSpace.gapXs,
       ],
       AppSpace.gapXs,

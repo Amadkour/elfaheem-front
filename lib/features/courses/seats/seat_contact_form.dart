@@ -16,13 +16,25 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/edu_pickers.dart';
+import 'package:flutter_education_app/features/auth/world_phone_field.dart' show WorldCountries, WorldPhoneField;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 
-/// The areas of [country] (EG when none): the same catalog the course filters use.
+/// The areas of [country] (Saudi Arabia when the account has none): the same catalog the course filters use.
 EduAreaLoader seatAreaLoader(String? country) {
-  final c = (country == null || country.isEmpty) ? 'EG' : country.toUpperCase();
+  final c = (country == null || country.isEmpty) ? 'SA' : country.toUpperCase();
   return (parent) => EduCatalog.instance.areas(c, parentId: parent);
 }
+
+/// A phone the server takes (features/courses/home_contact.py): 7 to 15 digits, only digits, spaces and `+ - ( )`.
+bool seatPhoneOk(String phone) {
+  final p = phone.trim();
+  final digits = p.replaceAll(RegExp(r'\D'), '').length;
+  return digits >= 7 && digits <= 15 && !RegExp(r'[^0-9+ ()\-]').hasMatch(p);
+}
+
+/// The world list of the phone field, asked once when a sheet with the contact fields opens (the fields themselves
+/// are plain values and ask nothing).
+void seatLoadPhoneCountries() => WorldCountries.instance.ensure();
 
 /// See the file header. [prefillName] / [prefillPhone] are the account's own; [initial] wins when editing.
 Future<SeatContact?> showSeatContactForm(
@@ -38,6 +50,7 @@ Future<SeatContact?> showSeatContactForm(
   bool editing = false,
   bool addressRequired = true,
 }) {
+  seatLoadPhoneCountries();
   return showAppSheet<SeatContact>(
     context,
     (_) => _SeatContactSheet(
@@ -98,7 +111,7 @@ class _SeatContactSheetState extends State<_SeatContactSheet> {
   }
 
   bool get _valid =>
-      _name.text.trim().isNotEmpty && _phone.text.trim().isNotEmpty && (!widget.addressRequired || _address.text.trim().isNotEmpty);
+      _name.text.trim().isNotEmpty && seatPhoneOk(_phone.text) && (!widget.addressRequired || _address.text.trim().isNotEmpty);
 
   void _submit() {
     if (!_valid) {
@@ -166,6 +179,7 @@ class SeatContactFields extends StatelessWidget {
     this.showErrors = false,
     this.addressRequired = true,
     this.addressFields = true,
+    this.areaRequired = false,
   });
 
   final TextEditingController name, phone, address, landmark, notes;
@@ -176,6 +190,9 @@ class SeatContactFields extends StatelessWidget {
 
   /// False: the address is optional (a remote or centre seat, D-2910).
   final bool addressRequired;
+
+  /// True: the area must be picked (a home package that names the area it covers: the server checks mine is inside).
+  final bool areaRequired;
   final EduAreaLoader loadAreas;
   final EduArea? area1, area2;
   final void Function(EduArea level1, EduArea? level2) onArea;
@@ -197,10 +214,22 @@ class SeatContactFields extends StatelessWidget {
           errorText: need(name),
           textInputAction: TextInputAction.next),
       const SizedBox(height: AppSpace.md),
-      AppPhoneField(key: const ValueKey('seat_contact.phone'), controller: phone, label: 'r2_seat_contact_phone'.tr, required: true),
+      // the platform's phone field: Saudi Arabia first (+966), a number saved without its code stays readable,
+      // and a wrong length says so once a send was tried
+      Form(
+        autovalidateMode: showErrors ? AutovalidateMode.always : AutovalidateMode.disabled,
+        child: WorldPhoneField(
+            key: const ValueKey('seat_contact.phone'), controller: phone, label: 'r2_seat_contact_phone'.tr, required: true, loadCountries: false),
+      ),
       const SizedBox(height: AppSpace.md),
       if (addressFields) ...[
-        EduAreaPicker(key: const ValueKey('seat_contact.area'), loadAreas: loadAreas, level1: area1, level2: area2, onChanged: onArea),
+        EduAreaPicker(
+            key: const ValueKey('seat_contact.area'), loadAreas: loadAreas, level1: area1, level2: area2, onChanged: onArea, required: areaRequired),
+        if (areaRequired && showErrors && area1 == null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: AppSpace.xxs, start: AppSpace.sm),
+            child: Text('pkb_area_required'.tr, key: const ValueKey('seat_contact.area.error'), style: AppType.meta(context).copyWith(color: c.danger)),
+          ),
         const SizedBox(height: AppSpace.md),
         AppField(
             key: const ValueKey('seat_contact.address'),

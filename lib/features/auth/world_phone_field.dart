@@ -71,9 +71,10 @@ class WorldCountries extends ChangeNotifier {
 
   List<WorldCountry> get countries => _list;
 
-  /// The platform's default country (the picker's first choice).
+  /// The platform's default country (the picker's first choice); Saudi Arabia until the server said which (and
+  /// offline), so the field never opens on another country's code.
   WorldCountry get initial =>
-      _list.firstWhere((c) => c.code == _defaultCode, orElse: () => _list.firstWhere((c) => c.featured, orElse: () => _list.first));
+      _list.firstWhere((c) => c.code == (_defaultCode ?? 'SA'), orElse: () => _list.firstWhere((c) => c.featured, orElse: () => _list.first));
 
   static List<WorldCountry> _fallback() => [
         for (final k in kPhoneCountries)
@@ -118,7 +119,12 @@ class WorldPhoneField extends StatefulWidget {
     this.required = false,
     this.onCountry,
     this.fieldKey,
+    this.loadCountries = true,
   });
+
+  /// False: the field does not ask the server for the world list itself (the sheet that shows it did, or the short
+  /// list is enough); it still follows the list once it is loaded.
+  final bool loadCountries;
 
   /// Receives the E.164 number (or '' when empty).
   final TextEditingController controller;
@@ -142,7 +148,7 @@ class _WorldPhoneFieldState extends State<WorldPhoneField> {
   void initState() {
     super.initState();
     _w.addListener(_onList);
-    _w.ensure();
+    if (widget.loadCountries) _w.ensure();
     _restore();
   }
 
