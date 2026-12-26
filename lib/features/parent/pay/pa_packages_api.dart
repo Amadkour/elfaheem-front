@@ -342,6 +342,7 @@ class PaOfferPackage {
     this.finalPrice = 0,
     this.currency = '',
     this.slots = const [],
+    this.schedule,
     this.approval,
     this.needsApproval = false,
     this.needsContact = false,
@@ -379,6 +380,7 @@ class PaOfferPackage {
       finalPrice: j['final_price'] == null ? price : _d(j['final_price']),
       currency: _s(j['currency']),
       slots: PaTime.listOf(o['time_slots'] ?? j['time_slots']),
+      schedule: j['schedule'] is Map ? Map<String, dynamic>.from(j['schedule'] as Map) : null,
       approval: _sn(o['approval']),
       needsApproval: j['needs_approval'] == true,
       // offer.contact: what a booking asks (home | basic, D-2973): by agreement asks the name and the phone too
@@ -408,6 +410,9 @@ class PaOfferPackage {
 
   /// The teacher's weekly times (slots mode), each with `taken`.
   final List<PaTime> slots;
+
+  /// A group's weekly schedule (the recurrence rule), null when the teacher has not set it yet (D-3102).
+  final Map<String, dynamic>? schedule;
 
   /// auto | approve | null (the server did not say).
   final String? approval;

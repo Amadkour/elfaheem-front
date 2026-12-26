@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/parent/pay/pa_packages_page.dart'
 import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart';
 import 'package:flutter_education_app/features/teachers/booking/package_booking_status.dart';
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packageScheduleText;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'layout_harness.dart';
@@ -189,7 +190,10 @@ void main() {
     final slots = PaOfferPackage.fromJson(_json(3, 'slots'));
     expect(paImposedTimes(fixed), hasLength(2));
     expect(paImposedTimesLine(fixed), contains(paTimesLabel(paImposedTimes(fixed))));
-    expect(paImposedTimesLine(group), 'w27b_parent_group_line'.tr);
+    // the group's schedule reads as its days and time; a group without one, «المواعيد يعلنها المعلم»
+    expect(paImposedTimesLine(group), packageScheduleText(group.schedule, group.shape.sessionsCount));
+    expect(paImposedTimesLine(group), isNot('w27b_parent_group_line'.tr));
+    expect(paImposedTimesLine(PaOfferPackage.fromJson(_json(4, 'group_none'))), 'w27b_times_announced'.tr);
     expect(paImposedTimesLine(slots), isNull);
     await expectNoLayoutErrors(
         t, () => SingleChildScrollView(child: Column(children: [PaImposedTimesNote(package: fixed), PaImposedTimesNote(package: group)])));

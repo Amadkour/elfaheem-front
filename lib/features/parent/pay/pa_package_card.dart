@@ -19,6 +19,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packageScheduleText;
 
 import '../pa_kit.dart';
 import 'pa_packages_api.dart';
@@ -42,8 +43,15 @@ String? paImposedTimesLine(PaOfferPackage p) {
   if (p.shape.mode == 'recorded' || paChildPicksTimes(p)) return null;
   final fixed = paImposedTimes(p);
   if (fixed.isNotEmpty) return paFmt('w27b_parent_fixed_line', {'times': paTimesLabel(fixed)});
-  if (p.shape.groupType == 'group') return 'w27b_parent_group_line'.tr;
+  if (p.shape.groupType == 'group') return paGroupScheduleText(p) ?? 'w27b_parent_group_line'.tr;
   return null;
+}
+
+/// A group's days and time in one sentence (the package's schedule), or «المواعيد يعلنها المعلم قبل البدء» when the
+/// teacher has not set it yet (D-3102); null for a package that is not a group.
+String? paGroupScheduleText(PaOfferPackage p) {
+  if (p.shape.groupType != 'group') return null;
+  return packageScheduleText(p.schedule, p.shape.sessionsCount) ?? 'w27b_times_announced'.tr;
 }
 
 String paPackagePrice(double v, String currency) {

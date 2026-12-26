@@ -1007,7 +1007,8 @@ class PaImposedTimesNote extends StatelessWidget {
             for (final t in fixed) AppStatusBadge(label: t.label, tone: AppTone.brand, dense: true),
           ])
         else
-          Text('w27b_parent_group_line'.tr, style: AppType.body(context).copyWith(color: c.textDark)),
+          Text(paGroupScheduleText(package) ?? 'w27b_parent_group_line'.tr,
+              style: AppType.body(context).copyWith(color: c.textDark)),
         AppSpace.gapXs,
         Text('w27b_teacher_set_times'.tr, style: AppType.meta(context)),
       ]),
