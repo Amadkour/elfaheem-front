@@ -10,7 +10,7 @@ import 'package:flutter_education_app/features/courses/teacher/wizard/package_fl
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart' show openPackageForm;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show TeachersApi, packagesOff;
-import 'package:flutter_education_app/features/teachers/teachers_models.dart' show TeacherPackage;
+import 'package:flutter_education_app/features/teachers/teachers_models.dart' show TeacherPackage, packagePriceLabel;
 import 'package:flutter_education_app/design/app_errors.dart' show appSharedFix, showAppError;
 import 'package:flutter_education_app/design/app_image_cropper.dart' show CropShape, showAppImageCropper;
 import 'package:flutter_education_app/design/app_kit.dart' show AppButton, AppHeader, AppHero, AppStatusBadge, AppTone, appConfirm, showAppSheet;
@@ -546,9 +546,15 @@ class _CourseFormInnerState extends State<_CourseFormInner>
         final ok = await appConfirm(
           context,
           message: n == null
-              ? _t('بعض الباقات المفتوحة تستخدم طريقة تدريس شلتها. نغلق هذي الباقات ونحفظ التعديل؟', 'Some open packages use a way of teaching you removed. Close them and save the change?')
-              : _t('$n باقة مفتوحة تستخدم طريقة تدريس شلتها. نغلق هذي الباقات ونحفظ التعديل؟', '$n open packages use a way of teaching you removed. Close them and save the change?'),
-          confirmLabel: _t('أغلق الباقات واحفظ', 'Close them and save'),
+              ? _t('بعض الباقات المفتوحة تستخدم طريقة تدريس شلتها. نقفلها ونحفظ التعديل؟', 'Some open packages use a way of teaching you removed. Close them and save the change?')
+              : countText(n,
+                  ar1: 'فيه باقة مفتوحة تستخدم طريقة تدريس شلتها. نقفلها ونحفظ التعديل؟',
+                  ar2: 'فيه باقتين مفتوحة تستخدم طريقة تدريس شلتها. نقفلها ونحفظ التعديل؟',
+                  arFew: '{n} باقات مفتوحة تستخدم طريقة تدريس شلتها. نقفلها ونحفظ التعديل؟',
+                  arMany: '{n} باقة مفتوحة تستخدم طريقة تدريس شلتها. نقفلها ونحفظ التعديل؟',
+                  en1: '1 open package uses a way of teaching you removed. Close it and save the change?',
+                  en: '{n} open packages use a way of teaching you removed. Close them and save the change?'),
+          confirmLabel: _t('اقفلها واحفظ', 'Close them and save'),
         );
         if (!ok || !mounted) return null;
         return await _persistPk(closePackages: true);
@@ -583,6 +589,14 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       ),
       packages: _packages,
     );
+  }
+
+  /// The preview's price of a course sold by package: its cheapest package ("from 200 SAR" when there are several).
+  String? _pkPriceText() {
+    if (_packages.isEmpty) return null;
+    final cheapest = _packages.reduce((a, b) => a.finalPrice <= b.finalPrice ? a : b);
+    final label = packagePriceLabel(cheapest.finalPrice, cheapest.currency);
+    return _packages.length == 1 ? label : '${'w28_wz_from'.tr} $label';
   }
 
   Future<void> _addPackage() async {
@@ -644,7 +658,9 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     _leaving = true;
     try {
       final fp = context.read<CourseFormProvider>();
-      final worth = _saved != null ? !_saved!.isPublished : (_draft.hasBasics && fp.subjectId != null);
+      // worth keeping: a draft already on the server, or a first step that is complete (a title, and the stage of a
+      // study subject), so what the teacher wrote is never dropped without a word
+      final worth = _saved != null ? !_saved!.isPublished : wizardStepIssue(CourseWizardStep.basics, _draft, fp) == null;
       TeacherCourse? kept;
       if (worth) kept = await _persistPk(quiet: true);
       if (!mounted) return;
@@ -777,7 +793,11 @@ class _CourseFormInnerState extends State<_CourseFormInner>
 
     final pkBusy = busy || _pkBusy;
     final published = _saved?.isPublished ?? false;
-    final Widget pkPrimary = _step == CourseWizardStep.review
+    // a course with no package cannot be published: the last button adds one instead of failing on "Publish"
+    final needsPackage = _saved != null && !published && _packages.isEmpty && !_pkLoading;
+    final Widget pkPrimary = _step == CourseWizardStep.review && needsPackage
+        ? AppButton.primary(key: const ValueKey('wizard.add_package'), label: _t('أضف باقة', 'Add a package'), icon: Icons.add_rounded, expand: phone, busy: pkBusy, onPressed: pkBusy ? null : _addPackage)
+        : _step == CourseWizardStep.review
         ? AppButton.primary(
             key: const ValueKey('wizard.publish'),
             label: published ? 'btn_save_edits'.tr : (phone ? _t('نشر الدورة', 'Publish') : _t('نشر الدورة الآن', 'Publish the course now')),
@@ -810,11 +830,14 @@ class _CourseFormInnerState extends State<_CourseFormInner>
         bytes: _draft.logoBytes,
         url: _draft.coverUrl,
         teacher: teacher,
-        price: price,
-        oldPrice: oldPrice,
-        discount: discount,
+        price: _pk ? _pkPriceText() : price,
+        oldPrice: _pk ? null : oldPrice,
+        discount: _pk ? null : discount,
+        // sold by package: the price is the packages', and the tag says how the course is taught
+        tag: _pk ? wizardHowTag(provider) : null,
+        noPrice: _pk ? 'w28_wz_price_package'.tr : null,
       ),
-      WzReadyCard(items: wizardReadyItems(_draft, provider)),
+      WzReadyCard(items: wizardReadyItems(_draft, provider, packages: _pk ? _packages.length : null)),
     ];
 
     return T2Scope(

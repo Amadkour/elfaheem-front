@@ -1,5 +1,5 @@
 // lib/core/edu/edu_countries.dart — the countries a person can pick before and after sign-in (D-1311):
-//   GET /edu/countries → [{code, name_ar, name_en, geo_labels, minor_age, phone_code, contact_whatsapp}]
+//   GET /edu/countries → [{code, name_ar, name_en, currency, geo_labels, minor_age, phone_code, contact_whatsapp}]
 // `minor_age` is the age under which a parent's consent is needed, `contact_whatsapp` the number (or link) a
 // `contact_only` stage (university) is sent to. The country of a person is the profile's `country_code`, else the
 // first row of this list (its sort order).
@@ -18,6 +18,7 @@ class EduCountry {
     this.minorAge = 18,
     this.phoneCode = '',
     this.contactWhatsapp = '',
+    this.currency = '',
   });
 
   factory EduCountry.fromJson(Map<String, dynamic> j) {
@@ -29,10 +30,14 @@ class EduCountry {
       minorAge: age is num ? age.toInt() : (int.tryParse(_s(age)) ?? 18),
       phoneCode: _s(j['phone_code']),
       contactWhatsapp: _s(j['contact_whatsapp']).trim(),
+      currency: _s(j['currency']).trim().toUpperCase(),
     );
   }
 
   final String code, nameAr, nameEn, phoneCode, contactWhatsapp;
+
+  /// The country's currency code ('SAR'); empty when the server did not say.
+  final String currency;
   final int minorAge;
   String get name => eduEmptyOr(eduName(nameAr, nameEn), code);
 

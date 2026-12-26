@@ -324,14 +324,27 @@ String wizardSubjectKey(CourseFormDraft d, CourseFormProvider p) =>
 }
 
 /// "Get your course ready": the cover, the description, the weekly times (a legacy course only, D-3100), the first
-/// class, published.
-List<(String, bool)> wizardReadyItems(CourseFormDraft d, CourseFormProvider p) => [
+/// class, published. [packages] (the courses -> packages flow: how many the course has): "Add a package" takes the
+/// first class's place, because a course sold by package is published only with one.
+List<(String, bool)> wizardReadyItems(CourseFormDraft d, CourseFormProvider p, {int? packages}) => [
       ('t1_wz_rd_cover'.tr, d.logoBytes != null || (d.coverUrl ?? '').isNotEmpty),
       ('t1_wz_rd_desc'.tr, d.descAr.text.trim().isNotEmpty || d.descEn.text.trim().isNotEmpty),
       if (wizardKeepsSchedule(d, p)) ('t1_wz_rd_weekly'.tr, p.form.schedules.isNotEmpty || p.pendingSchedules.isNotEmpty),
-      ('t1_wz_rd_first'.tr, (d.course?.sessionsCount ?? 0) > 0),
+      if (packages != null) ('w28_wz_rd_package'.tr, packages > 0) else ('t1_wz_rd_first'.tr, (d.course?.sessionsCount ?? 0) > 0),
       ('t1_wz_rd_publish'.tr, d.isEdit && d.isPublished),
     ];
+
+/// The cover tag of a course sold by package, in words: "In person", "Live", "Recorded", "Live and recorded", and
+/// "Remote and in person" for both.
+String wizardHowTag(CourseFormProvider p) => switch (p.deliveryMode) {
+      'in_person' => 'r2_wz_mode_in_person'.tr,
+      'both' => 'w28_wz_tag_both'.tr,
+      _ => switch (p.teachingType) {
+          'live' => 't1_wz_type_live'.tr,
+          'recorded' => 't1_wz_type_rec'.tr,
+          _ => 'w28_wz_tag_live_rec'.tr,
+        },
+    };
 
 /// "450", "37.5".
 String wizardNum(double v) => _num(v);

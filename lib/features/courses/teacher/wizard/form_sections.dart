@@ -69,36 +69,86 @@ class _Pair extends StatelessWidget {
       });
 }
 
-/// Titles and descriptions (Tea1Wizard basics: the two titles side by side on a wide card, "Write at least one
-/// title." under them, then the two descriptions).
-class CfBasicsFields extends StatelessWidget {
+/// Titles and descriptions. In Arabic the teacher writes ONE title and ONE description; the English pair is optional
+/// and sits behind "Add the title and description in English" (open by itself when the course already has English
+/// text of its own). In English both pairs show, side by side on a wide card.
+class CfBasicsFields extends StatefulWidget {
   const CfBasicsFields({super.key, required this.draft});
 
   final CourseFormDraft draft;
 
   @override
+  State<CfBasicsFields> createState() => _CfBasicsFieldsState();
+}
+
+class _CfBasicsFieldsState extends State<CfBasicsFields> {
+  late bool _english = _hasOwnEnglish;
+
+  /// English text that is not just the Arabic one copied (an edit starts both from the same words).
+  bool get _hasOwnEnglish {
+    final d = widget.draft;
+    bool own(TextEditingController en, TextEditingController ar) => en.text.trim().isNotEmpty && en.text.trim() != ar.text.trim();
+    return own(d.titleEn, d.titleAr) || own(d.descEn, d.descAr);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final draft = widget.draft;
     String? titleRule(String? _) =>
         (draft.titleAr.text.trim().isEmpty && draft.titleEn.text.trim().isEmpty) ? 'cf_title_required'.tr : null;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _Pair(
-        first: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _Label('t1_wz_title_ar'.tr),
-          MyTextField(controller: draft.titleAr, label: 't1_wz_title_ar'.tr, validator: titleRule),
-        ]),
-        second: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _Label('t1_wz_title_en'.tr, optional: true),
-          MyTextField(controller: draft.titleEn, label: 't1_wz_title_en'.tr, validator: titleRule),
-        ]),
-      ),
-      const SizedBox(height: AppSpace.xs),
-      Text('t1_wz_title_hint'.tr, style: AppType.meta(context)),
-      const SizedBox(height: AppSpace.md),
-      _Label('t1_wz_desc_ar'.tr),
-      MyTextField(controller: draft.descAr, label: 't1_wz_desc_ar'.tr, maxLine: 4),
-      const SizedBox(height: AppSpace.md),
+    // one language on screen: the fields are simply "the title" and "the description"
+    final single = AppConfig.lang == 'ar' && !_english;
+    final titleLabel = single ? 'w28_wz_title'.tr : 't1_wz_title_ar'.tr;
+    final descLabel = single ? 'w28_wz_desc'.tr : 't1_wz_desc_ar'.tr;
+    final titleAr = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Label(titleLabel),
+      MyTextField(controller: draft.titleAr, label: titleLabel, validator: titleRule),
+    ]);
+    final titleEn = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Label('t1_wz_title_en'.tr, optional: true),
+      MyTextField(controller: draft.titleEn, label: 't1_wz_title_en'.tr, validator: titleRule),
+    ]);
+    final descAr = [
+      _Label(descLabel, optional: single),
+      MyTextField(controller: draft.descAr, label: single ? 'w28_wz_desc_ph'.tr : descLabel, maxLine: 4),
+    ];
+    final descEn = [
       _Label('t1_wz_desc_en'.tr, optional: true),
       MyTextField(controller: draft.descEn, label: 't1_wz_desc_en_ph'.tr, maxLine: 4),
+    ];
+    if (AppConfig.lang != 'ar') {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _Pair(first: titleAr, second: titleEn),
+        const SizedBox(height: AppSpace.xs),
+        Text('t1_wz_title_hint'.tr, style: AppType.meta(context)),
+        const SizedBox(height: AppSpace.md),
+        ...descAr,
+        const SizedBox(height: AppSpace.md),
+        ...descEn,
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      titleAr,
+      const SizedBox(height: AppSpace.md),
+      ...descAr,
+      const SizedBox(height: AppSpace.xs),
+      if (!_english)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton.ghost(
+            key: const ValueKey('wizard.basics.english'),
+            label: 'w28_wz_add_english'.tr,
+            icon: Icons.add_rounded,
+            size: AppButtonSize.sm,
+            onPressed: () => setState(() => _english = true),
+          ),
+        )
+      else ...[
+        const SizedBox(height: AppSpace.sm),
+        titleEn,
+        const SizedBox(height: AppSpace.md),
+        ...descEn,
+      ],
     ]);
   }
 }
