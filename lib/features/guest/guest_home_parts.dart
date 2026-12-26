@@ -63,7 +63,7 @@ List<GuestBook> guestBooksOf(List<String> names) {
   return [for (var i = 0; i < names.length; i++) (toneKey: keys[i], label: names[i])];
 }
 
-/// "Courses for your grade": the delivery chips (All · Online · In person, only the kinds the list has) over the
+/// "Latest courses" (a guest has no grade: the public catalogue): the delivery chips (All · Online · In person, only the kinds the list has) over the
 /// courses as book rows, three side by side on a wide card; "All courses" at the head.
 class GuestCoursesCard extends StatefulWidget {
   const GuestCoursesCard({super.key, required this.courses, required this.onOpen, this.onAll, this.max = 3});

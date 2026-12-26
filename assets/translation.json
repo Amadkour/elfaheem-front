@@ -19220,8 +19220,8 @@
     "ar": "مباشر"
   },
   "course_list_recorded": {
-    "en": "Recorded lessons",
-    "ar": "دروس مسجّلة"
+    "en": "Recorded",
+    "ar": "مسجّلة"
   },
   "course_list_lessons_1": {
     "en": "1 session",
@@ -29457,7 +29457,7 @@
   "sb_subj_browsing": {"en": "Browsing the subject", "ar": "تصفّح المادة"},
   "sa_home_guest_sub": {"en": "Browse at your own pace and watch the first lesson of any course.", "ar": "تصفّح براحتك، وشوف أول درس من أي دورة."},
   "sa_guest_promo_sub": {"en": "Keep your progress, favourites and timetable.", "ar": "لتحفظ تقدّمك ومفضّلتك وجدولك."},
-  "sa_guest_courses": {"en": "Courses for your grade", "ar": "دورات لصفّك"},
+  "sa_guest_courses": {"en": "Latest courses", "ar": "أحدث الدورات"},
   "sa_guest_all_courses": {"en": "All courses", "ar": "كل الدورات"},
   "sa_guest_chip_all": {"en": "All", "ar": "الكل"},
   "sa_guest_chip_online": {"en": "Online", "ar": "عن بُعد"},

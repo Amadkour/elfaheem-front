@@ -7460,5 +7460,13 @@
   "course_list_more": {
     "ar": "خيارات أكثر",
     "base_ar": "خيارات أخرى"
+  },
+  "sa_guest_courses": {
+    "ar": "أحدث الدورات",
+    "base_ar": "دورات لصفّك"
+  },
+  "course_list_recorded": {
+    "ar": "مسجّلة",
+    "base_ar": "دروس مسجّلة"
   }
 }

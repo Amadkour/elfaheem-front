@@ -969,7 +969,8 @@ class CourseCoverChip extends StatelessWidget {
           'both' => 'sa_guest_delivery_both'.tr,
           _ => 'sa_guest_chip_online'.tr,
         },
-        icon: mode == 'online' || mode == 'both' ? Icons.videocam_outlined : Icons.place_outlined,
+        // both: the two words need the chip's whole width (it ellipsizes beside the corner mark), so no icon
+        icon: mode == 'both' ? null : (mode == 'in_person' ? Icons.place_outlined : Icons.videocam_outlined),
       );
 
   /// Draft / published status chip.
