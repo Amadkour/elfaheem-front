@@ -194,7 +194,7 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
               icon: Icons.flag_rounded,
               label: 'cal_recur_ends'.tr,
               value: countText(widget.fixedCount!,
-                  ar1: 'بعد جلسة واحدة', ar2: 'بعد جلستين', arFew: 'بعد {n} جلسات', arMany: 'بعد {n} جلسة',
+                  ar1: 'بعد حصة وحدة', ar2: 'بعد حصتين', arFew: 'بعد {n} حصص', arMany: 'بعد {n} حصة',
                   en1: 'After 1 session', en: 'After {n} sessions'),
             )
           else

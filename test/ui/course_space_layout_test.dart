@@ -370,7 +370,7 @@ void main() {
     expect(courseStatNoun(1, 'course_hero_students'), 'طالب');
     expect(courseStatNoun(4, 'course_hero_students'), 'طلاب');
     expect(courseStatNoun(32, 'course_hero_students'), 'طالب');
-    expect(courseStatNoun(4, 'course_hero_lessons'), 'جلسات');
+    expect(courseStatNoun(4, 'course_hero_lessons'), 'حصص');
     expect(courseStatNoun(2.5, 'course_hero_hours'), 'ساعة');
     AppConfig.lang = 'en';
     expect(courseStatNoun(1, 'course_hero_students'), 'Student');

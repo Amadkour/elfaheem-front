@@ -180,9 +180,9 @@ void main() {
     expect(courseLessonsLabel(12), '12 sessions');
     AppConfig.lang = 'ar';
     expect(coursePriceLabel(AppCurrency.egp, 450), '450 ج.م');
-    expect(courseLessonsLabel(2), 'جلستان');
-    expect(courseLessonsLabel(5), '5 جلسات');
-    expect(courseLessonsLabel(12), '12 جلسة');
+    expect(courseLessonsLabel(2), 'حصتين');
+    expect(courseLessonsLabel(5), '5 حصص');
+    expect(courseLessonsLabel(12), '12 حصة');
     AppConfig.lang = 'en';
   });
 }
