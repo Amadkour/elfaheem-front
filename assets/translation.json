@@ -8863,7 +8863,7 @@
   },
   "qw_no_sessions": {
     "en": "No sessions in the coming week",
-    "ar": "ما فيه مواعيد خلال الأسبوع الجاي"
+    "ar": "لا توجد مواعيد خلال الأسبوع القادم"
   },
   "teacher_exams_hub": {
     "en": "Exams",
@@ -17283,7 +17283,7 @@
   },
   "home_t_attendance": {
     "en": "Attendance not taken",
-    "ar": "حضور ما تسجّل"
+    "ar": "حضور لم يُسجَّل"
   },
   "home_t_attendance_hint": {
     "en": "Past sessions with no attendance",
@@ -17291,7 +17291,7 @@
   },
   "home_t_grading": {
     "en": "Waiting for grades",
-    "ar": "تنتظر التصحيح"
+    "ar": "بانتظار التصحيح"
   },
   "home_t_grading_hint": {
     "en": "Submissions not graded yet",
@@ -17315,7 +17315,7 @@
   },
   "home_no_sessions_today": {
     "en": "No sessions today",
-    "ar": "ما فيه حصص اليوم"
+    "ar": "لا جلسات اليوم"
   },
   "home_no_sessions_today_hint": {
     "en": "A good day to prepare material or add a session",
@@ -18871,7 +18871,7 @@
   },
   "assistant_entry_sub": {
     "en": "Ask how to do anything in the app",
-    "ar": "اسأله كيف تسوّي أي شي"
+    "ar": "اسأل كيف تنجز أي شيء في التطبيق"
   },
   "assistant_bubble_show": {
     "en": "Floating assistant button",
@@ -19087,15 +19087,15 @@
   },
   "home_sum_sessions_one": {
     "en": "1 session today",
-    "ar": "حصة وحدة اليوم"
+    "ar": "جلسة واحدة اليوم"
   },
   "home_sum_sessions": {
     "en": "{n} sessions today",
-    "ar": "{n} حصص اليوم"
+    "ar": "{n} جلسات اليوم"
   },
   "home_sum_free": {
     "en": "Nothing scheduled today",
-    "ar": "ما فيه شي في جدول اليوم"
+    "ar": "لا شيء في جدول اليوم"
   },
   "home_sum_todo": {
     "en": "{n} to do",
@@ -19119,7 +19119,7 @@
   },
   "home_sum_live": {
     "en": "{n} live now",
-    "ar": "{n} مباشر الحين"
+    "ar": "{n} مباشر الآن"
   },
   "home_sum_next": {
     "en": "next at {t}",
@@ -19127,7 +19127,7 @@
   },
   "home_sum_clear": {
     "en": "all caught up",
-    "ar": "ما فيه شي ينتظرك"
+    "ar": "لا شيء ينتظرك"
   },
   "home_earlier_today": {
     "en": "Earlier today",
@@ -25267,11 +25267,11 @@
   },
   "todo_p_medium": {
     "en": "Soon",
-    "ar": "قريب"
+    "ar": "قريبًا"
   },
   "todo_p_low": {
     "en": "When you can",
-    "ar": "إذا فضيت"
+    "ar": "حين تتفرغ"
   },
   "todo_do_grade": {
     "en": "Grade",
@@ -25315,7 +25315,7 @@
   },
   "todo_do_plan": {
     "en": "Schedule a lesson",
-    "ar": "جدول درس"
+    "ar": "جدول درسًا"
   },
   "todo_do_open": {
     "en": "Open",
@@ -25327,15 +25327,15 @@
   },
   "todo_r_scores": {
     "en": "low or falling scores",
-    "ar": "درجاته منخفضة أو تنزل"
+    "ar": "درجات منخفضة أو تتراجع"
   },
   "todo_r_inactive": {
     "en": "inactive for 2 weeks",
-    "ar": "ما له نشاط من أسبوعين"
+    "ar": "بلا نشاط منذ أسبوعين"
   },
   "todo_returned": {
     "en": "Back: its reason changed",
-    "ar": "رجعت: تغيّر سببها"
+    "ar": "عادت: تغيّر سببها"
   },
   "todo_restore": {
     "en": "Restore",
@@ -25347,11 +25347,11 @@
   },
   "todo_snoozed_until": {
     "en": "Snoozed until {d}",
-    "ar": "مؤجلة إلى {d}"
+    "ar": "مؤجلة حتى {d}"
   },
   "todo_marked_done": {
     "en": "Marked done",
-    "ar": "خلّصتها"
+    "ar": "أنجزتها"
   },
   "todo_dismissed": {
     "en": "Dismissed",
@@ -25367,7 +25367,7 @@
   },
   "todo_snooze_1": {
     "en": "Snooze until tomorrow",
-    "ar": "أجّل لبكرة"
+    "ar": "أجّل إلى الغد"
   },
   "todo_snooze_3": {
     "en": "Snooze 3 days",
@@ -25375,7 +25375,7 @@
   },
   "todo_snooze_7": {
     "en": "Snooze a week",
-    "ar": "أجّل أسبوع"
+    "ar": "أجّل أسبوعًا"
   },
   "todo_dismiss": {
     "en": "Dismiss",
@@ -25383,15 +25383,15 @@
   },
   "todo_toast_done": {
     "en": "Marked done — it comes back only if something new happens",
-    "ar": "تم — ما ترجع إلا إذا صار شي جديد"
+    "ar": "تم — لن تعود إلا إذا جدّ جديد"
   },
   "todo_toast_dismissed": {
     "en": "Dismissed — it comes back only if its reason changes",
-    "ar": "تجاهلناها — ترجع بس إذا تغيّر سببها"
+    "ar": "تم التجاهل — تعود فقط إذا تغيّر سببها"
   },
   "todo_toast_snoozed": {
     "en": "Snoozed",
-    "ar": "تأجّلت"
+    "ar": "تم التأجيل"
   },
   "todo_undo": {
     "en": "Undo",
@@ -25399,7 +25399,7 @@
   },
   "todo_cannot_open": {
     "en": "This app version can't open that yet",
-    "ar": "هالنسخة من التطبيق ما تفتح هالمهمة، حدّث التطبيق"
+    "ar": "لا يفتح هذا الإصدار من التطبيق هذه المهمة بعد"
   },
   "todo_all": {
     "en": "All",
@@ -25427,23 +25427,23 @@
   },
   "todo_all_clear": {
     "en": "You're all caught up",
-    "ar": "ما فيه شي ينتظرك"
+    "ar": "لا شيء ينتظرك"
   },
   "todo_all_clear_hint": {
     "en": "This list fills by itself from your courses, students and schedule when something needs you.",
-    "ar": "هالقائمة تتعبّى لحالها من دوراتك وطلابك وجدولك إذا فيه شي يحتاجك."
+    "ar": "تمتلئ هذه القائمة وحدها من دوراتك وطلابك وجدولك عندما يحتاجك شيء."
   },
   "todo_all_clear_short": {
     "en": "Nothing waits for you",
-    "ar": "ما فيه شي ينتظرك"
+    "ar": "لا شيء ينتظرك"
   },
   "todo_filter_empty": {
     "en": "Nothing here with this filter",
-    "ar": "ما فيه شي بهالتصفية"
+    "ar": "لا شيء بهذه التصفية"
   },
   "todo_off": {
     "en": "The to-do list is switched off",
-    "ar": "قائمة المهام موقّفة حالياً"
+    "ar": "قائمة المهام متوقفة حالياً"
   },
   "todo_hidden_n": {
     "en": "Done, snoozed and dismissed ({n})",
@@ -25451,7 +25451,7 @@
   },
   "todo_how": {
     "en": "Built automatically from grading, attendance, recordings, your students' activity and scores, and your calendar. A done or dismissed item returns only when its reason changes.",
-    "ar": "تنبني تلقائي من التصحيح والحضور والتسجيلات ونشاط طلابك ودرجاتهم وتقويمك. المهمة اللي خلّصتها أو تجاهلتها ترجع بس إذا تغيّر سببها."
+    "ar": "تُبنى تلقائيًا من التصحيح والحضور والتسجيلات ونشاط طلابك ودرجاتهم وتقويمك. المهمة المنجزة أو المتجاهلة تعود فقط إذا تغيّر سببها."
   },
   "pp_status_on_track": {
     "en": "On track",
@@ -26755,11 +26755,11 @@
   },
   "home_caught_up": {
     "en": "You're all caught up",
-    "ar": "ما فيه شي ينتظرك"
+    "ar": "لا شيء ينتظرك"
   },
   "home_caught_up_hint": {
     "en": "New work will show up here.",
-    "ar": "هنا يطلع لك كل شي يحتاجك."
+    "ar": "سيظهر هنا كل ما يحتاجك."
   },
   "home_nothing_waiting": {
     "en": "Nothing waiting",
@@ -33199,7 +33199,7 @@
   },
   "t1_hm_todo_sub": {
     "en": "Built automatically from grading, attendance, recordings and requests. Tap a priority to filter by it.",
-    "ar": "تنبني تلقائي من التصحيح والحضور والتسجيلات والطلبات. اضغط على أي أولوية عشان تصفّي بها."
+    "ar": "تُبنى تلقائيًا من التصحيح والحضور والتسجيلات والطلبات. اضغط أي أولوية للتصفية بها."
   },
   "t1_hm_transfers_sub": {
     "en": "Parents transferred the course fee and uploaded the receipt. Check the amount and the reference; the moment you accept, the course opens for the student.",
@@ -33215,7 +33215,7 @@
   },
   "t1_hm_links_sub": {
     "en": "Every room you can open: live first, then upcoming by day, and the last 7 days.",
-    "ar": "كل غرفة تقدر تفتحها: المباشرة أول، وبعدها الجاية حسب اليوم، وآخر ٧ أيام."
+    "ar": "كل غرفة يمكنك فتحها: المباشرة أولًا، ثم القادمة حسب اليوم، وآخر ٧ أيام."
   },
   "t1_hm_meet_now": {
     "en": "Meet now",
@@ -33227,27 +33227,27 @@
   },
   "t1_hm_h_live_last": {
     "en": "{c} is live now",
-    "ar": "حصة {c} شغّالة الحين"
+    "ar": "حصة {c} جارية الآن"
   },
   "t1_hm_h_first": {
     "en": "Welcome to {app}, let's get your first course ready",
-    "ar": "حيّاك الله في {app}، خلّنا نجهّز أول دورة لك"
+    "ar": "أهلًا بك في {app}، لنجهّز أول دورة لك"
   },
   "t1_hm_h_first_sub": {
     "en": "Three simple steps and you are ready to welcome your students.",
-    "ar": "ثلاث خطوات بسيطة وتصير جاهز تستقبل طلابك."
+    "ar": "ثلاث خطوات بسيطة وتصبح مستعدًا لاستقبال طلابك."
   },
   "t1_hm_h_calm": {
     "en": "A quiet day, no sessions today",
-    "ar": "يومك هادي، ما عندك حصص اليوم"
+    "ar": "يومك هادئ، لا حصص لديك اليوم"
   },
   "t1_hm_h_calm_sub": {
     "en": "Nothing is waiting for you. Your next session is {when}.",
-    "ar": "ما فيه شي ينتظرك. أول حصة جاية {when}."
+    "ar": "لا شيء ينتظرك. أول حصة قادمة {when}."
   },
   "t1_hm_h_calm_sub_none": {
     "en": "Nothing is waiting for you.",
-    "ar": "ما فيه شي ينتظرك."
+    "ar": "لا شيء ينتظرك."
   },
   "t1_hm_earnings_month": {
     "en": "Earnings this month",
@@ -33267,31 +33267,31 @@
   },
   "t1_hm_live_now": {
     "en": "A meeting is live now",
-    "ar": "اجتماع مباشر الحين"
+    "ar": "اجتماع مباشر الآن"
   },
   "t1_hm_live_invited": {
     "en": "A meeting is live now, {name} invited you",
-    "ar": "اجتماع مباشر الحين، دعاك {name}"
+    "ar": "اجتماع مباشر الآن، دعاك {name}"
   },
   "t1_hm_join_now": {
     "en": "Join now",
-    "ar": "انضم الحين"
+    "ar": "انضم الآن"
   },
   "t1_hm_calm_done": {
     "en": "All done, well done",
-    "ar": "خلّصت كل شي، يعطيك العافية"
+    "ar": "أنجزت كل شيء، شكرًا لك"
   },
   "t1_hm_calm_done_sub": {
     "en": "No grading, no missing attendance, no requests waiting. {next}",
-    "ar": "ما فيه تصحيح ولا حضور ناقص ولا طلبات تنتظرك. {next}"
+    "ar": "لا تصحيح ولا حضور ناقص ولا طلبات تنتظرك. {next}"
   },
   "t1_hm_checked_attendance": {
     "en": "Attendance not logged",
-    "ar": "حضور ما تسجّل"
+    "ar": "حضور لم يُسجَّل"
   },
   "t1_hm_checked_grading": {
     "en": "Awaiting grading",
-    "ar": "تنتظر التصحيح"
+    "ar": "بانتظار التصحيح"
   },
   "t1_hm_checked_requests": {
     "en": "Join requests",
@@ -33307,31 +33307,31 @@
   },
   "t1_hm_step1_sub": {
     "en": "A short bio and your documents so we can verify your account",
-    "ar": "نبذة عنك ومستنداتك عشان نوثّق حسابك"
+    "ar": "نبذة ومستنداتك لنوثّق حسابك"
   },
   "t1_hm_step2": {
     "en": "Create a course",
     "ar": "أنشئ دورة"
   },
   "t1_hm_step2_sub": {
-    "en": "A few simple steps, and you can keep it as a draft",
-    "ar": "خطوات بسيطة، وتقدر تحفظها كمسودة"
+    "en": "Title, price and schedule in one place",
+    "ar": "العنوان والسعر والمواعيد في مكان واحد"
   },
   "t1_hm_step3": {
-    "en": "Add a package and publish",
-    "ar": "ضيف باقة وانشر"
+    "en": "Add your first session and publish",
+    "ar": "أضف أول حصة وانشر"
   },
   "t1_hm_step3_sub": {
-    "en": "Set the price and the times, then start receiving students",
-    "ar": "حدّد السعر والمواعيد وابدأ تستقبل طلابك"
+    "en": "and start receiving enrollments",
+    "ar": "وابدأ استقبال الاشتراكات"
   },
   "t1_hm_h_first_plain": {
     "en": "Welcome, let's get your first course ready",
-    "ar": "حيّاك الله، خلّنا نجهّز أول دورة لك"
+    "ar": "أهلًا بك، لنجهّز أول دورة لك"
   },
   "t1_hm_no_classes_today": {
     "en": "No classes today",
-    "ar": "ما عندك حصص اليوم"
+    "ar": "لا حصص لديك اليوم"
   },
   "t1_hm_first_course": {
     "en": "Create your first course",
@@ -33339,7 +33339,7 @@
   },
   "t1_hm_first_course_sub": {
     "en": "Your courses and students show here. Start from a draft and publish it when it's ready; students only see it once you publish.",
-    "ar": "هنا تشوف دوراتك وطلابها. تقدر تبدأ بمسودة وتنشرها إذا جهزت، وما يشوفها الطلاب إلا بعد النشر."
+    "ar": "هنا سترى دوراتك وطلابها. يمكنك أن تبدأ بمسودة وتنشرها حين تجهز، ولن يراها الطلاب حتى تنشرها."
   },
   "t1_hm_open_course": {
     "en": "Open the course",
@@ -33355,7 +33355,7 @@
   },
   "t1_hm_tasks_note": {
     "en": "Built for you from grading, attendance, recordings and requests; a task leaves as soon as you finish it.",
-    "ar": "تنبني تلقائي من التصحيح والحضور والتسجيلات والطلبات، والمهمة تختفي أول ما تخلّصها."
+    "ar": "تُبنى تلقائيًا من التصحيح والحضور والتسجيلات والطلبات، وتختفي المهمة فور إنجازها."
   },
   "t1_hm_today": {
     "en": "Today's classes",
@@ -35387,23 +35387,23 @@
   },
   "ow_mat_title": {
     "en": "Add materials to the class",
-    "ar": "ضيف مواد للحصة"
+    "ar": "أضف مواد للحصة"
   },
   "ow_mat_hero": {
     "en": "Give your students what they need",
-    "ar": "جهّز لطلابك اللي يحتاجونه"
+    "ar": "جهّز لطلابك ما يحتاجونه"
   },
   "ow_mat_hero_sub": {
     "en": "Pick the class, then add files, recordings, links or a note",
-    "ar": "اختر الحصة، وبعدها ضيف ملفات أو تسجيلات أو روابط أو ملاحظة"
+    "ar": "اختر الحصة، ثم أضف ملفات أو تسجيلات أو روابط أو ملاحظة"
   },
   "ow_mat_no_courses": {
     "en": "No courses yet",
-    "ar": "ما عندك دورات للحين"
+    "ar": "لا توجد دورات بعد"
   },
   "ow_mat_no_courses_hint": {
     "en": "Create a course first, then add its classes' materials here",
-    "ar": "أنشئ دورة أول، وبعدها ضيف مواد حصصها هنا"
+    "ar": "أنشئ دورة أولًا، ثم أضف مواد حصصها هنا"
   },
   "ow_mat_pick": {
     "en": "Which class?",
@@ -35419,11 +35419,11 @@
   },
   "ow_mat_no_classes": {
     "en": "This course has no classes yet",
-    "ar": "ما فيه حصص في هالدورة للحين"
+    "ar": "لا توجد حصص في هذه الدورة بعد"
   },
   "ow_mat_add": {
     "en": "Add",
-    "ar": "ضيف"
+    "ar": "أضف"
   },
   "ow_mat_file": {
     "en": "File",
@@ -35443,7 +35443,7 @@
   },
   "ow_mat_uploading": {
     "en": "Uploading",
-    "ar": "نرفع الحين"
+    "ar": "جارٍ الرفع"
   },
   "ow_mat_attached": {
     "en": "In this class",
@@ -35451,31 +35451,31 @@
   },
   "ow_mat_empty": {
     "en": "Nothing attached yet",
-    "ar": "ما فيه مواد للحين"
+    "ar": "لا توجد مواد بعد"
   },
   "ow_mat_empty_hint": {
     "en": "What you add appears here for your students",
-    "ar": "اللي تضيفه يطلع هنا لطلابك"
+    "ar": "ما تضيفه يظهر هنا لطلابك"
   },
   "ow_mat_remove": {
     "en": "Remove",
-    "ar": "شيل"
+    "ar": "إزالة"
   },
   "ow_mat_remove_q": {
     "en": "Remove \"{name}\" from the class?",
-    "ar": "تشيل «{name}» من الحصة؟"
+    "ar": "إزالة «{name}» من الحصة؟"
   },
   "ow_mat_removed": {
     "en": "Removed",
-    "ar": "انشالت"
+    "ar": "تمت الإزالة"
   },
   "ow_mat_failed": {
     "en": "That didn't work, try again",
-    "ar": "ما نجحت العملية، حاول مرة ثانية"
+    "ar": "لم تنجح العملية، حاول مرة أخرى"
   },
   "ow_mat_added": {
     "en": "Added to the class",
-    "ar": "انضافت للحصة"
+    "ar": "أُضيفت إلى الحصة"
   },
   "ow_mat_note_title": {
     "en": "Title",
@@ -42399,7 +42399,7 @@
   },
   "t1_hm_earnings_hint": {
     "en": "Your courses' earnings show here",
-    "ar": "هنا تطلع أرباح دوراتك"
+    "ar": "تظهر هنا أرباح دوراتك"
   },
   "sb_subj_browsing": {
     "en": "Browsing the subject",
@@ -45699,11 +45699,11 @@
   },
   "w3_fav_on": {
     "en": "Added to your favorites",
-    "ar": "أُضيف إلى المفضلة"
+    "ar": "انضاف للمفضلة"
   },
   "w3_fav_off": {
     "en": "Removed from your favorites",
-    "ar": "أُزيل من المفضلة"
+    "ar": "انشال من المفضلة"
   },
   "w3_students_taught": {
     "en": "Students taught",
@@ -45919,11 +45919,11 @@
   },
   "w3_tp_pending_sub": {
     "en": "We are reviewing your documents. You can prepare your course as a draft until you are approved.",
-    "ar": "نراجع مستنداتك الحين، وتقدر تجهّز دورتك كمسودة لين يوصلك القبول."
+    "ar": "نراجع مستنداتك الآن، ويمكنك تجهيز دورتك كمسودة حتى يصلك القبول."
   },
   "w3_tp_rejected_sub": {
     "en": "Your profile was not approved. Open it to see the reason, then send it again.",
-    "ar": "ما انقبل ملفك. افتحه عشان تعرف السبب وأرسله من جديد."
+    "ar": "لم يُقبل ملفك. افتحه لمعرفة السبب ثم أرسله من جديد."
   },
   "w3_tp_open": {
     "en": "Open my teacher profile",
@@ -51067,7 +51067,7 @@
   },
   "seat_tp_place": {
     "en": "Where do you teach in person?",
-    "ar": "أين تدرّس حضوريًا؟"
+    "ar": "وين تدرّس حضوري؟"
   },
   "seat_tp_place_hint": {
     "en": "City and district, for example: Al Narjis, Riyadh",
@@ -51079,11 +51079,11 @@
   },
   "seat_tp_address_hint": {
     "en": "Street, building, floor",
-    "ar": "الشارع والمبنى والطابق"
+    "ar": "الشارع والمبنى والدور"
   },
   "seat_tp_address_help": {
     "en": "Private: shown only to students whose request you accepted.",
-    "ar": "خاص: يظهر فقط للطلاب الذين قبلتَ طلباتهم."
+    "ar": "خاص: ما يشوفه إلا الطلاب اللي قبلت طلباتهم."
   },
   "hub_q_ms_short_repeat": {
     "en": "Repeat",
@@ -68798,8 +68798,8 @@
     "ar": "قبول الطلبات"
   },
   "bkr_policy_entry_sub": {
-    "en": "Your approval, or automatic",
-    "ar": "بموافقتك أو قبول تلقائي"
+    "en": "Approve each booking yourself, or accept it automatically",
+    "ar": "توافق على كل حجز بنفسك أو ينقبل تلقائي"
   },
   "bkr_policy_sub": {
     "en": "For each way you teach, choose whether a student's request waits for your approval or is accepted at once and goes straight to payment.",
@@ -71024,5 +71024,41 @@
   "more_sec_more_options": {
     "en": "More options",
     "ar": "خيارات أكثر"
+  },
+  "tp28_docs_intro_plain": {
+    "en": "Upload a document that shows your qualification. Only the platform's reviewers see it.",
+    "ar": "ارفع مستند يثبت مؤهلك. ما يشوفه إلا إدارة المنصة."
+  },
+  "tp28_docs_own": {
+    "en": "Your certificate or qualification (required)",
+    "ar": "شهادتك أو مؤهلك (مطلوب)"
+  },
+  "tp28_docs_own_hint": {
+    "en": "At least one: a university certificate, a teaching licence or an ijazah. An image or a PDF up to 10 MB.",
+    "ar": "واحد على الأقل: شهادة جامعية أو رخصة مهنية أو إجازة. صورة أو PDF لين 10 ميجابايت."
+  },
+  "tp28_docs_other_hint": {
+    "en": "An extra certificate or ijazah: an image or a PDF up to 10 MB.",
+    "ar": "شهادة أو إجازة إضافية: صورة أو PDF لين 10 ميجابايت."
+  },
+  "tp28_docs_upload_own": {
+    "en": "Upload your certificate",
+    "ar": "ارفع شهادتك"
+  },
+  "tp28_review_place": {
+    "en": "In-person place",
+    "ar": "مكان الحضوري"
+  },
+  "tp28_group_line": {
+    "en": "Up to {n}, at fixed times.",
+    "ar": "لين {n}، بمواعيد ثابتة."
+  },
+  "tp28_address_add": {
+    "en": "Add the address",
+    "ar": "ضيف العنوان"
+  },
+  "tp28_address_change": {
+    "en": "Change the address",
+    "ar": "غيّر العنوان"
   }
 }

@@ -129,8 +129,8 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
         AppCard(
           child: AppEmpty(
             icon: Icons.lock_outline_rounded,
-            title: t('التسجيل كمعلم متوقف الآن', 'Teacher sign-up is switched off right now'),
-            message: t('أوقفته إدارة المنصة مؤقتاً. عد لاحقاً.', 'The platform switched it off for now. Come back later.'),
+            title: t('التسجيل كمعلم متوقف الحين', 'Teacher sign-up is switched off right now'),
+            message: t('وقّفته إدارة المنصة مؤقتاً. جرّب بعدين.', 'The platform switched it off for now. Come back later.'),
             actionLabel: t('رجوع', 'Back'),
             onAction: () => Navigator.of(context).maybePop(),
           ),
@@ -174,8 +174,8 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
       onRefresh: _load,
       hero: TeaHero(
         kicker: t('الملف الشخصي', 'Profile'),
-        title: t('ملفك يظهر في صفحة «المعلمين» للطلاب', 'Your profile shows on the Teachers page for students'),
-        subtitle: t('يجدك الطلاب بالمادة، ويحجزون باقاتك مباشرة.', 'Students find you by subject and book your packages directly.'),
+        title: t('ملفك يطلع للطلاب في صفحة «المعلمين»', 'Your profile shows on the Teachers page for students'),
+        subtitle: t('يلقونك الطلاب بالمادة، ويحجزون باقاتك على طول.', 'Students find you by subject and book your packages directly.'),
         phoneGhosts: true,
         ghosts: [
           if (p != null && p.exists && !p.pending)
@@ -296,7 +296,7 @@ class TeacherHubCard extends StatelessWidget {
           AppSpace.gapSm,
           UserText(p.bio.trim(), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w400, height: 1.7)),
         ],
-        head(t('المواد التي تدرّسها', 'What you teach')),
+        head(t('المواد اللي تدرّسها', 'What you teach')),
         if (p.teaches.isEmpty)
           Text(t('تطلع هنا لحالها من دوراتك المنشورة.', 'They appear here by themselves, from your published courses.'), style: AppType.meta(context))
         else
@@ -326,7 +326,7 @@ class TeacherHubCard extends StatelessWidget {
               error: d.status == 'rejected' ? d.rejectionReason : null,
               trailing: switch (d.status) {
                 'approved' => TeaTag(t('موثّق', 'Verified'), tone: c.kit.ok),
-                'rejected' => TeaTag(t('يحتاج تعديلًا', 'Needs a change'), tone: c.kit.error),
+                'rejected' => TeaTag(t('يحتاج تعديل', 'Needs a change'), tone: c.kit.error),
                 _ => TeaTag(t('قيد المراجعة', 'In review'), tone: c.kit.warn),
               },
             ),
@@ -371,11 +371,11 @@ class _SubjectPill extends StatelessWidget {
 /// Why the packages are not open yet, in the profile's own state (D-1659): a profile under review is not told to
 /// send it again.
 String teacherPackagesLockedText(String status) => switch (status) {
-      'pending' => t('ملفك قيد المراجعة الآن. تُفتح باقاتك فور اعتماده، ونرسل لك إشعاراً.',
+      'pending' => t('ملفك تحت المراجعة الحين. تنفتح باقاتك أول ما يُعتمد، ونرسل لك إشعار.',
           'Your profile is under review now. Your packages open as soon as it is approved, and we will let you know.'),
-      'rejected' => t('عدّل ملفك حسب ملاحظة المراجعة وأرسله من جديد: تُفتح الباقات بعد اعتماده.',
+      'rejected' => t('عدّل ملفك حسب ملاحظة المراجعة وأرسله من جديد: تنفتح الباقات بعد ما يُعتمد.',
           'Change your profile as the review asks and send it again: packages open once it is approved.'),
-      _ => t('تُفتح الباقات بعد اعتماد ملفك من المنصة: أكمل ملفك وأرسله للمراجعة أولاً.',
+      _ => t('تنفتح الباقات بعد ما تعتمد المنصة ملفك: كمّل ملفك وأرسله للمراجعة أول.',
           'Packages open once the platform approves your profile: complete it and send it for review first.'),
     };
 
@@ -398,30 +398,30 @@ class TeacherStatusCard extends StatelessWidget {
     final (String title, String line, String? action, VoidCallback? onTap) = switch (p.status) {
       'none' => (
           t('علّم على المنصة', 'Teach on the platform'),
-          t('أنشئ ملفك: موادك ومؤهلاتك ومستنداتك. تراجعه المنصة ثم تفتح باقاتك للطلاب.',
+          t('سوّ ملفك: موادك ومؤهلاتك ومستنداتك. تراجعه المنصة وبعدها تنفتح باقاتك للطلاب.',
               'Create your profile: your subjects, qualifications and documents. The platform reviews it, then your packages open to students.'),
           t('ابدأ ملفي', 'Start my profile'),
           onStart,
         ),
       'draft' => (
           t('ملفك مسودة', 'Your profile is a draft'),
-          t('أكمل الخطوات وأرسله للمراجعة.', 'Finish the steps and send it for review.'),
-          t('أكمل ملفي', 'Continue my profile'),
+          t('كمّل الخطوات وأرسله للمراجعة.', 'Finish the steps and send it for review.'),
+          t('كمّل ملفي', 'Continue my profile'),
           onStart,
         ),
       'pending' => (
           t('ملفك قيد المراجعة', 'Your profile is under review'),
           p.submittedAt == null
-              ? t('سنرسل لك إشعاراً عند انتهاء المراجعة.', 'We will notify you when the review ends.')
-              : t('أُرسل في ${AppTime.date(p.submittedAt!)}. سنرسل لك إشعاراً عند انتهاء المراجعة.',
+              ? t('نرسل لك إشعار أول ما تخلص المراجعة.', 'We will notify you when the review ends.')
+              : t('أرسلته في ${AppTime.date(p.submittedAt!)}. نرسل لك إشعار أول ما تخلص المراجعة.',
                   'Sent on ${AppTime.date(p.submittedAt!)}. We will notify you when the review ends.'),
           null,
           null,
         ),
       'rejected' => (
-          t('أُعيد ملفك للتعديل', 'Your profile needs changes'),
-          t('عدّل ما طلبته المنصة ثم أعد الإرسال.', 'Change what the platform asked for, then send it again.'),
-          t('عدّل وأعد الإرسال', 'Fix and resubmit'),
+          t('رجع ملفك للتعديل', 'Your profile needs changes'),
+          t('عدّل اللي طلبته المنصة وأرسله من جديد.', 'Change what the platform asked for, then send it again.'),
+          t('عدّل وأرسل من جديد', 'Fix and resubmit'),
           onFix,
         ),
       _ => (
@@ -429,7 +429,7 @@ class TeacherStatusCard extends StatelessWidget {
           p.reviewedAt == null
               ? t('يشوفونك الطلاب في قائمة المعلمين. إذا غيّرت الجنس أو المؤهلات أو أضفت تخصص يرجع للمراجعة.',
                   'Students see you in the teachers list. Changing your gender or qualifications, or adding a specialty, sends it back to review.')
-              : t('اعتمدته الإدارة في ${AppTime.date(p.reviewedAt!)}. إن غيّرت الجنس أو المؤهلات أو أضفت تخصصًا عاد إلى المراجعة.',
+              : t('اعتمدته الإدارة في ${AppTime.date(p.reviewedAt!)}. إذا غيّرت الجنس أو المؤهلات أو أضفت تخصص يرجع للمراجعة.',
                   'Approved on ${AppTime.date(p.reviewedAt!)}. Changing your gender or qualifications, or adding a specialty, sends it back to review.'),
           t('عدّل ملفي', 'Edit my profile'),
           onStart,
@@ -569,7 +569,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
   late final _quals = TextEditingController(text: _d.qualifications);
   late final _place = TextEditingController(text: _d.inpersonPlace);
   late final _address = TextEditingController(text: _d.inpersonAddress);
-  String _docType = 'ijazah';
+  String _docType = 'certificate';
   String? _error;
   bool _busy = false, _changed = false, _photoBusy = false;
   int? _deleting;
@@ -725,7 +725,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
       // an approved profile that changed nothing review-worthy is simply saved
       if (!_saved.approved) _saved = await _api.submit();
       if (!mounted) return;
-      showAppNotice(_saved.approved ? t('حُفظ ملفك', 'Your profile is saved') : t('أُرسل ملفك للمراجعة', 'Your profile was sent for review'));
+      showAppNotice(_saved.approved ? t('انحفظ ملفك', 'Your profile is saved') : t('أرسلنا ملفك للمراجعة', 'Your profile was sent for review'));
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
@@ -867,7 +867,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
               TeacherStep.subjects => _subjectsStep(context),
               TeacherStep.documents => _documentsStep(context),
               TeacherStep.review => TeacherReviewSummary(
-                  draft: (_d..name = _name.text..bio = _bio.text..qualifications = _quals.text),
+                  draft: (_d..name = _name.text..bio = _bio.text..qualifications = _quals.text..inpersonPlace = _place.text),
                   documents: _docs,
                   missing: _missing,
                   specialties: _specs,
@@ -891,7 +891,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(t('صورتك', 'Your photo'), style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
-            Text(t('صورة واضحة للوجه بخلفية فاتحة', 'A clear photo of your face on a light background'), style: AppType.meta(context)),
+            Text(t('صورة واضحة لوجهك وخلفيتها فاتحة', 'A clear photo of your face on a light background'), style: AppType.meta(context)),
             AppSpace.gapXs,
             AppButton.secondary(
               key: const ValueKey('teacher.wizard.photo'),
@@ -995,7 +995,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
         ],
         if (_catalogueFailed) ...[
           const SizedBox(height: AppSpace.xs),
-          Text(t('تعذّر تحميل قائمة التخصصات، فعُرضت الأساسية.', 'The specialty list could not load, so the main ones are shown.'),
+          Text(t('ما قدرنا نحمّل قائمة التخصصات، فعرضنا الأساسية.', 'The specialty list could not load, so the main ones are shown.'),
               style: AppType.meta(context).copyWith(color: context.colors.textMedium)),
         ],
         const SizedBox(height: AppSpace.md),
@@ -1010,7 +1010,7 @@ class _TeacherOnboardingWizardState extends State<TeacherOnboardingWizard> {
         ),
         const SizedBox(height: AppSpace.md),
         TeachersChoiceRow(
-          label: t('أين تدرّس؟', 'Where do you teach?'),
+          label: t('وين تدرّس؟', 'Where do you teach?'),
           keyPrefix: 'teacher.wizard.delivery',
           values: kTeacherDeliveryModes,
           selected: _d.delivery.contains,
@@ -1112,7 +1112,7 @@ class TeacherWizardBody extends StatelessWidget {
     final c = context.colors;
     final title = switch (step) {
       TeacherStep.profile => t('عرّف الطلاب بنفسك', 'Introduce yourself to students'),
-      TeacherStep.subjects => t('ماذا تدرّس، وما مؤهلاتك؟', 'What do you teach, and what are your qualifications?'),
+      TeacherStep.subjects => t('وش تدرّس، ووش مؤهلاتك؟', 'What do you teach, and what are your qualifications?'),
       TeacherStep.documents => t('ارفع المستندات', 'Upload the documents'),
       TeacherStep.review => t('راجع وأرسل', 'Check and send'),
     };
@@ -1133,7 +1133,7 @@ class TeacherWizardBody extends StatelessWidget {
           AppBanner(
             icon: Icons.hourglass_top_rounded,
             color: c.warning,
-            text: t('ملفك قيد المراجعة: تراه هنا ولا يتغير حتى تنتهي.', 'Your profile is under review: you can see it here, and it cannot change until the review ends.'),
+            text: t('ملفك تحت المراجعة: تشوفه هنا وما يتغير لين تخلص.', 'Your profile is under review: you can see it here, and it cannot change until the review ends.'),
           ),
         TeaSplit(
           main: [
@@ -1177,10 +1177,10 @@ class _WhatStudentsSee extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TeaRound.face(context, Icons.visibility_outlined),
         AppSpace.gapSm,
-        Text(t('ماذا يرى الطالب؟', 'What does the student see?'), style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
+        Text(t('وش يشوف الطالب؟', 'What does the student see?'), style: AppType.bodyStrong(context).copyWith(color: c.onHero)),
         const SizedBox(height: AppSpace.xxs),
         Text(
-            t('صورتك واسمك ونبذتك وموادك وتقييمك، وباقاتك المنشورة. المستندات لا يراها إلا الإدارة.',
+            t('صورتك واسمك ونبذتك وموادك وتقييمك، وباقاتك المنشورة. المستندات ما يشوفها إلا الإدارة.',
                 'Your photo, name, introduction, subjects and rating, and your published packages. Only the platform sees the documents.'),
             style: AppType.label(context).copyWith(color: c.onHeroMuted, fontWeight: FontWeight.w400, height: 1.7)),
       ]),
@@ -1284,11 +1284,12 @@ class TeacherReviewSummary extends StatelessWidget {
       row(TeacherStep.subjects, t('تخصصات التوثيق', 'Specialties'), d.subjects.map(teacherSubjectLabel).join(t('، ', ', '))),
       row(TeacherStep.subjects, t('المؤهلات', 'Qualifications'), d.qualifications.trim().split('\n').where((x) => x.trim().isNotEmpty).join(t('، ', ', '))),
       if (where.isNotEmpty) row(TeacherStep.subjects, t('الجلسات', 'Sessions'), where.join(t('، ', ', '))),
+      if (d.delivery.contains('offline') && d.inpersonPlace.trim().isNotEmpty) row(TeacherStep.subjects, 'tp28_review_place'.tr, d.inpersonPlace),
       row(
           TeacherStep.documents,
           t('المستندات', 'Documents'),
           documents.isEmpty
-              ? t('لا مستندات', 'No documents')
+              ? t('ما فيه مستندات', 'No documents')
               : t('${appNumber(documents.length)} مرفوعة: ${documents.map((x) => teacherDocTitle(x, specialties)).join('، ')}',
                   '${documents.length} uploaded: ${documents.map((x) => teacherDocTitle(x, specialties)).join(', ')}'),
           last: true),
@@ -1304,7 +1305,7 @@ class TeacherReviewSummary extends StatelessWidget {
         TeaNote(
             icon: Icons.check_rounded,
             tone: c.kit.ok,
-            text: t('كل شيء جاهز. بعد الإرسال تصلك رسالة حين تعتمده الإدارة.', 'Everything is ready. After you send it, you get a message when the platform approves it.')),
+            text: t('كل شي جاهز. بعد الإرسال توصلك رسالة أول ما تعتمده الإدارة.', 'Everything is ready. After you send it, you get a message when the platform approves it.')),
     ]);
   }
 }
@@ -1335,7 +1336,7 @@ class TeacherMissingDocsBanner extends StatelessWidget {
     return AppBanner(
       icon: Icons.assignment_late_outlined,
       color: c.warning,
-      text: '${t('مستندات مطلوبة لم تُرفع بعد', 'Required documents not uploaded yet')}:\n${missing.map((m) => '• ${m.title}').join('\n')}',
+      text: '${t('مستندات مطلوبة ما انرفعت للحين', 'Required documents not uploaded yet')}:\n${missing.map((m) => '• ${m.title}').join('\n')}',
     );
   }
 }
@@ -1410,20 +1411,15 @@ class TeacherDocumentsStep extends StatelessWidget {
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Text(
-          t('ارفع ما يطلبه كل تخصص اخترته. تراها إدارة المنصة فقط، ويحصل كل تخصص معتمد على شارة «موثّق».',
-              'Upload what each specialty you chose asks for. Only the platform\'s reviewers see them, and each approved specialty gets a "Verified" badge.'),
+          key: const ValueKey('teacher.docs.intro'),
+          chosen.isEmpty
+              ? 'tp28_docs_intro_plain'.tr
+              : t('ارفع اللي يطلبه كل تخصص اخترته. ما يشوفها إلا إدارة المنصة، وكل تخصص معتمد ياخذ شارة «موثّق».',
+                  'Upload what each specialty you chose asks for. Only the platform\'s reviewers see them, and each approved specialty gets a "Verified" badge.'),
           style: AppType.body(context).copyWith(color: c.textMedium)),
       if (missing.isNotEmpty) ...[
         const SizedBox(height: AppSpace.sm),
         TeacherMissingDocsBanner(key: const ValueKey('teacher.docs.missing'), missing: missing),
-      ],
-      if (chosen.isEmpty) ...[
-        const SizedBox(height: AppSpace.md),
-        AppEmpty(
-          icon: Icons.category_outlined,
-          title: t('اختر تخصصاً أولاً', 'Choose a specialty first'),
-          message: t('تظهر هنا المستندات التي يطلبها كل تخصص.', 'The documents each specialty asks for show here.'),
-        ),
       ],
       if (common.isNotEmpty) ...[
         const SizedBox(height: AppSpace.md),
@@ -1438,9 +1434,12 @@ class TeacherDocumentsStep extends StatelessWidget {
             if (!tp.allSpecialties) ...[typeRow(tp, s.key), const SizedBox(height: AppSpace.xs)],
         ],
       const SizedBox(height: AppSpace.md),
-      _SpecialtyHeader(title: t('مستندات أخرى (اختياري)', 'Other documents (optional)'), icon: Icons.attach_file_rounded),
-      Text(t('إجازة أو شهادة إضافية: صورة أو PDF حتى 10 ميجابايت.', 'An extra ijazah or certificate: an image or a PDF up to 10 MB.'),
-          style: AppType.meta(context).copyWith(color: c.textMedium)),
+      // with no specialty this is the one document the review needs (the server refuses a profile with none)
+      _SpecialtyHeader(
+          key: const ValueKey('teacher.docs.other'),
+          title: chosen.isEmpty ? 'tp28_docs_own'.tr : t('مستندات أخرى (اختياري)', 'Other documents (optional)'),
+          icon: chosen.isEmpty ? Icons.workspace_premium_outlined : Icons.attach_file_rounded),
+      Text(chosen.isEmpty ? 'tp28_docs_own_hint'.tr : 'tp28_docs_other_hint'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
       const SizedBox(height: AppSpace.xs),
       if (!locked) ...[
         AppDropdown<String>(
@@ -1453,7 +1452,7 @@ class TeacherDocumentsStep extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         _DropBox(
           key: const ValueKey('teacher.wizard.adddoc'),
-          title: t('ارفع مستندًا إضافيًا', 'Upload an extra document'),
+          title: chosen.isEmpty && free.isEmpty ? 'tp28_docs_upload_own'.tr : t('ارفع مستندًا إضافيًا', 'Upload an extra document'),
           busy: busy,
           onTap: busy || uploading != null ? null : onUploadOther,
         ),
@@ -1527,7 +1526,7 @@ class TeacherDocTypeRow extends StatelessWidget {
     final done = documents.any((d) => d.status != 'rejected');
     final rules = [
       tp.rulesLabel,
-      if (tp.groupKey != null) t('يكفي واحد من هذه المجموعة', 'One of this group is enough'),
+      if (tp.groupKey != null) t('يكفي واحد من هذي المجموعة', 'One of this group is enough'),
     ].join(t('، ', ', '));
     final tag = TeaTag(
       done ? t('مرفوع', 'Uploaded') : (tp.isRequired ? t('مطلوب', 'Required') : t('اختياري', 'Optional')),

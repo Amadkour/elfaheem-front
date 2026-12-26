@@ -129,6 +129,9 @@ void main() {
         await t.pump(const Duration(milliseconds: 200));
         expect(t.takeException(), isNull, reason: lang);
         expect(find.text(c == null ? 'ip_add_address'.tr : '12 Nile St'), findsOneWidget);
+        // the button names its action: add while missing, change afterwards (never the form's title)
+        expect(find.text((c == null ? 'tp28_address_add' : 'tp28_address_change').tr), findsOneWidget);
+        expect(find.text('ip_address_step'.tr), findsNothing);
         await t.tap(find.byKey(const ValueKey('package.address.edit')));
         expect(edits, 1);
       }

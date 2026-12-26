@@ -42,9 +42,11 @@ class PackageAddressBox extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: AppButton.ghost(
+          // the action in the button's own words: add it while it is missing, change it afterwards
+          child: (has ? AppButton.ghost : AppButton.secondary)(
             key: const ValueKey('package.address.edit'),
-            label: 'ip_address_step'.tr,
+            label: (has ? 'tp28_address_change' : 'tp28_address_add').tr,
+            icon: has ? Icons.edit_outlined : Icons.add_location_alt_outlined,
             size: AppButtonSize.sm,
             onPressed: busy ? null : onEdit,
           ),

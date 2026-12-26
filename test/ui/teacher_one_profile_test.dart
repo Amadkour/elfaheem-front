@@ -56,7 +56,10 @@ void main() {
     await t.pumpWidget(layoutHost(TeacherProfileView(teacher: TeacherProfile.fromJson(_card()))));
     await t.pump(const Duration(seconds: 1));
     expect(find.byKey(const ValueKey('teacher.courses')), findsOneWidget);
-    expect(find.text('لا باقات مفتوحة الآن'), findsNothing);
+    expect(find.text('ما فيه باقات مفتوحة الحين'), findsNothing);
+    // a woman teacher's page speaks of her: «تقييمها», never «تقييمه»
+    expect(find.text('تقييمها'), findsOneWidget);
+    expect(find.text('تقييمه'), findsNothing);
     await expectNoLayoutErrors(t, () => TeacherProfileView(teacher: TeacherProfile.fromJson(_card(packages: true)), onPackage: (_) {}, onCourse: (_) {}));
   });
 

@@ -64,7 +64,7 @@ String teacherStatusLabel(String? s) => switch (s) {
       'pending' => _t('قيد المراجعة', 'Under review'),
       'rejected' => _t('مرفوض', 'Rejected'),
       'draft' => _t('مسودة', 'Draft'),
-      _ => _t('لم يبدأ', 'Not started'),
+      _ => _t('ما بدأ', 'Not started'),
     };
 
 String teacherSessionTypeLabel(String s) => switch (s) {
@@ -446,10 +446,10 @@ enum TeacherStep { profile, subjects, documents, review }
 String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents = 0, List<TeacherMissingDoc> missing = const []}) {
   switch (step) {
     case TeacherStep.profile:
-      if (d.name.trim().length < 2) return _t('اكتب اسمك كما يراه الطلاب', 'Write your name as students will see it');
+      if (d.name.trim().length < 2) return _t('اكتب اسمك مثل ما يشوفه الطلاب', 'Write your name as students will see it');
       if (d.name.trim().length > 120) return _t('الاسم أطول من 120 حرفاً', 'The name is longer than 120 characters');
-      if (d.gender == null) return _t('اختر: معلم أم معلمة', 'Choose: male or female teacher');
-      if (d.bio.trim().length < 20) return _t('اكتب نبذة من 20 حرفاً على الأقل', 'Write an introduction of at least 20 characters');
+      if (d.gender == null) return _t('اختر: معلم أو معلمة', 'Choose: male or female teacher');
+      if (d.bio.trim().length < 20) return _t('اكتب نبذة من 20 حرف على الأقل', 'Write an introduction of at least 20 characters');
       if (d.bio.trim().length > 4000) return _t('النبذة أطول من 4000 حرف', 'The introduction is longer than 4000 characters');
       if (d.yearsExperience < 0 || d.yearsExperience > 70) return _t('سنوات الخبرة من 0 إلى 70', 'Years of experience run from 0 to 70');
       return null;
@@ -457,7 +457,7 @@ String? teacherStepError(TeacherStep step, TeacherProfileDraft d, {int documents
       if (d.qualifications.trim().length > 2000) return _t('المؤهلات أطول من 2000 حرف', 'The qualifications are longer than 2000 characters');
       return null;
     case TeacherStep.documents:
-      if (documents < 1) return _t('أرفق مستنداً واحداً على الأقل (إجازة أو شهادة)', 'Attach at least one document (an ijazah or a certificate)');
+      if (documents < 1) return _t('ارفع مستند واحد على الأقل (شهادة أو إجازة)', 'Attach at least one document (an ijazah or a certificate)');
       if (missing.isNotEmpty) {
         return _t('ارفع المستندات المطلوبة أولاً: ${missing.map((m) => m.title).join('، ')}',
             'Upload the required documents first: ${missing.map((m) => m.title).join(', ')}');
@@ -485,8 +485,8 @@ TeacherStep? teacherFirstBadStep(TeacherProfileDraft d, {int documents = 0, List
 /// A document picked on the device: the checks the wizard runs before sending it (null = fine).
 String? teacherDocPickError(String fileName, int bytes) {
   final ext = fileName.contains('.') ? fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase() : '';
-  if (!kTeacherDocExtensions.contains(ext)) return _t('صورة أو ملف PDF فقط', 'Only an image or a PDF');
-  if (bytes <= 0) return _t('الملف فارغ', 'The file is empty');
+  if (!kTeacherDocExtensions.contains(ext)) return _t('صورة أو ملف PDF بس', 'Only an image or a PDF');
+  if (bytes <= 0) return _t('الملف فاضي', 'The file is empty');
   if (bytes > kTeacherDocMaxBytes) return _t('الملف أكبر من 10 ميجابايت', 'The file is larger than 10 MB');
   return null;
 }
@@ -739,7 +739,7 @@ String? teacherDocTypePickError(TeacherDocType t, String fileName, int bytes) {
   if (!t.accept.contains(kind)) {
     return _t('هذا المستند يقبل: ${teacherDocKindsLabel(t.accept)}', 'This document takes: ${teacherDocKindsLabel(t.accept)}');
   }
-  if (bytes <= 0) return _t('الملف فارغ', 'The file is empty');
+  if (bytes <= 0) return _t('الملف فاضي', 'The file is empty');
   if (bytes > t.maxMb * 1024 * 1024) return _t('الملف أكبر من ${t.maxMb} ميجابايت', 'The file is larger than ${t.maxMb} MB');
   return null;
 }
@@ -1220,7 +1220,7 @@ String? packageCoverPickError(String fileName, int bytes) {
   final ext = dot < 0 ? '' : fileName.substring(dot + 1).toLowerCase();
   if (!kPackageCoverExtensions.contains(ext)) return _t('اختر صورة JPG أو PNG أو WEBP', 'Choose a JPG, PNG or WEBP image');
   if (bytes > kPackageCoverMaxBytes) return _t('حجم الصورة أكبر من 5 ميجابايت', 'The image is larger than 5 MB');
-  if (bytes == 0) return _t('الملف فارغ', 'The file is empty');
+  if (bytes == 0) return _t('الملف فاضي', 'The file is empty');
   return null;
 }
 

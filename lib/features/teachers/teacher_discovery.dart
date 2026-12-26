@@ -860,13 +860,13 @@ class TeacherProfileView extends StatelessWidget {
                 ),
             ]),
       stats: [
-        if (p.rating != null && p.reviewsCount > 0) AppHeroStat(value: appDigits(p.rating!.toStringAsFixed(1)), label: t('تقييمه', 'Rating')),
+        if (p.rating != null && p.reviewsCount > 0) AppHeroStat(value: appDigits(p.rating!.toStringAsFixed(1)), label: teacherG(p.gender, 'تقييمه', 'تقييمها', 'Rating')),
         if (p.studentsCount != null)
           AppHeroStat(value: appNumber(p.studentsCount!), label: 'w3_students_taught'.tr)
         else if (p.reviewsCount > 0)
           AppHeroStat(value: appDigits('${p.reviewsCount}'), label: t('تقييم', 'Reviews')),
         if (p.yearsExperience > 0) AppHeroStat(value: appDigits('${p.yearsExperience}'), label: t('سنوات خبرة', 'Years of experience')),
-        if (from != null) AppHeroStat(value: from, label: t('تبدأ الباقات من', 'Packages from')),
+        if (from != null) AppHeroStat(value: from, label: t('الباقات من', 'Packages from')),
       ],
     );
     final packages = AppCard(
@@ -879,8 +879,8 @@ class TeacherProfileView extends StatelessWidget {
           : p.packages.isEmpty
               ? AppEmpty(
                   icon: Icons.event_busy_rounded,
-                  title: t('لا باقات مفتوحة الآن', 'No packages open now'),
-                  message: t('عد لاحقاً: يفتح المعلم باقات جديدة.', 'Come back later: the teacher opens new packages.'),
+                  title: t('ما فيه باقات مفتوحة الحين', 'No packages open now'),
+                  message: t('ارجع بعدين: المعلم يفتح باقات جديدة.', 'Come back later: the teacher opens new packages.'),
                   actionLabel: onRefresh == null ? null : t('حدّث', 'Refresh'),
                   onAction: onRefresh == null ? null : () => onRefresh!(),
                 )
@@ -920,7 +920,7 @@ class TeacherProfileView extends StatelessWidget {
       title: teacherG(p.gender, 'عنه', 'عنها', 'About'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (p.bio.trim().isEmpty)
-          Text(teacherG(p.gender, 'لم يكتب المعلم نبذة بعد.', 'لم تكتب المعلمة نبذة بعد.', 'The teacher has not written an introduction yet.'),
+          Text(teacherG(p.gender, 'المعلم ما كتب نبذة للحين.', 'المعلمة ما كتبت نبذة للحين.', 'The teacher has not written an introduction yet.'),
               style: AppType.body(context).copyWith(color: c.textMedium))
         else
           UserText(p.bio.trim(), style: AppType.body(context).copyWith(color: c.textMedium)),
@@ -967,7 +967,7 @@ class TeacherProfileView extends StatelessWidget {
       final list = SdHeroList(hero: hero, width: AppWidth.wide, children: [
         if (ways.length > 1) ...[
           TeacherStudyChooser(
-            title: t('كيف تريد أن تدرس معه؟', 'How would you like to study?'),
+            title: teacherG(p.gender, 'كيف تبي تدرس معه؟', 'كيف تبي تدرس معها؟', 'How would you like to study?'),
             subject: p.taughtNames.firstOrNull,
             bookLabel: teacherG(p.gender, 'احجز معه', 'احجز معها', 'Book'),
             options: [for (final w in ways) w.$1],
@@ -995,7 +995,7 @@ class TeacherProfileView extends StatelessWidget {
           icon: group ? Icons.groups_outlined : Icons.person_outline_rounded,
           title: group ? t('مع مجموعة طلاب', 'With a group') : teacherG(teacher.gender, 'فردي معه', 'فردي معها', 'One to one'),
           line: group
-              ? t('حتى ${appDigits('${low.maxStudents}')} طلاب، بمواعيد ثابتة.', 'Up to ${low.maxStudents} students, at fixed times.')
+              ? 'tp28_group_line'.tr.replaceFirst('{n}', countText(low.maxStudents, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students'))
               : t('الشرح على مستواك، وتختار مواعيدك.', 'At your own pace, at times you choose.'),
           price: packagePriceLabel(low.finalPrice / low.sessionsCount, low.currency),
           priceNote: low.isFree ? '' : t('للحصة', 'per class'),
