@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/share/external_link.dart' show openExternalLink;
@@ -319,7 +320,7 @@ class PackageContactSheet extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('u6_contact_phone'.tr, style: AppType.meta(context).copyWith(color: c.textMedium)),
-                    Text(phone, textDirection: TextDirection.ltr, style: AppType.section(context).copyWith(color: c.textDark)),
+                    Text(phoneText(phone), style: AppType.section(context).copyWith(color: c.textDark)),
                   ]),
                 ),
                 IconButton(

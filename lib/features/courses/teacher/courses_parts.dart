@@ -97,9 +97,9 @@ class TeacherDeleteCourseSheet extends StatelessWidget {
                 warn
                     ? countText(students,
                         ar1: 'فيها طالب مسجّل واحد.',
-                        ar2: 'فيها طالبان مسجّلان.',
+                        ar2: 'فيها طالبين مسجّلين.',
                         arFew: 'فيها {n} طلاب مسجّلين.',
-                        arMany: 'فيها {n} طالبًا مسجّلًا.',
+                        arMany: 'فيها {n} طالب مسجّل.',
                         en1: '1 student is enrolled.',
                         en: '{n} students are enrolled.')
                     : 't1_cs_del_none'.tr,
@@ -175,7 +175,7 @@ class TeacherCourseFigures extends StatelessWidget {
           ),
         ]);
     final studentsWord = countText(students,
-        ar1: 'طالب', ar2: 'طالبان', arFew: 'طلاب', arMany: 'طالبًا', en1: 'student', en: 'students');
+        ar1: 'طالب', ar2: 'طالبين', arFew: 'طلاب', arMany: 'طالب', en1: 'student', en: 'students');
     final sessionsWord = recorded
         ? countText(sessions, ar1: 'درس', ar2: 'درسان', arFew: 'دروس', arMany: 'درسًا', en1: 'lesson', en: 'lessons')
         : countText(sessions, ar1: 'حصة', ar2: 'حصتان', arFew: 'حصص', arMany: 'حصة', en1: 'session', en: 'sessions');

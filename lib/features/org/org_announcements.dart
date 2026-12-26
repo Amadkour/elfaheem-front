@@ -19,6 +19,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_image_cropper.dart';
@@ -1112,7 +1113,7 @@ Future<void> showAnnouncementEditor(BuildContext context,
           final d = await showDatePicker(
               context: ctx, initialDate: local.isBefore(now) ? now : local, firstDate: now, lastDate: now.add(const Duration(days: 365)));
           if (d == null || !ctx.mounted) return null;
-          final tm = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(local));
+          final tm = await showAppTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(local));
           if (tm == null) return null;
           return DateTime(d.year, d.month, d.day, tm.hour, tm.minute).toUtc();
         }

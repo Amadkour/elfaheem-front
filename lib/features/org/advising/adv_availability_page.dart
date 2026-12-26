@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -293,7 +294,7 @@ class AdvRuleForm extends StatelessWidget {
 
 Future<TimeOfDay?> _pickTime(BuildContext context, String hhmm) {
   final m = advMinutes(hhmm) ?? 9 * 60;
-  return showTimePicker(context: context, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
+  return showAppTimePicker(context: context, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
 }
 
 Future<DateTime?> _pickDay(BuildContext context, DateTime? initial, {DateTime? first}) {

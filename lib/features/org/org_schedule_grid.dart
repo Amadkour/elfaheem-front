@@ -22,7 +22,7 @@ enum GridFilterKind { all, cohort, teacher, assistant, room, group, student }
 String gridFilterLabel(GridFilterKind k) => switch (k) {
   GridFilterKind.all => t('الكل', 'All'),
   GridFilterKind.cohort => t('البرنامج / المستوى', 'Program / level'),
-  GridFilterKind.teacher => t('المدرس', 'Instructor'),
+  GridFilterKind.teacher => t('المعلم', 'Instructor'),
   GridFilterKind.assistant => t('المعيد', 'TA'),
   GridFilterKind.room => t('القاعة', 'Room'),
   GridFilterKind.group => t('المجموعة', 'Group'),

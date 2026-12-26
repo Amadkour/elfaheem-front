@@ -487,7 +487,7 @@ String essayCodeText(EngineResult r) => switch (r.code) {
       'grading_busy' => t('قائمة التصحيح ممتلئة الآن — أعد المحاولة بعد قليل', 'The marking queue is full: try again in a moment'),
       'score_invalid' => t('درجة غير صالحة', 'That mark is not valid'),
       'run_not_found' => t('هذا التصحيح غير موجود', 'This correction was not found'),
-      'forbidden' => t('ليس لديك صلاحية إدارة هذا المقرر', 'You cannot manage this course'),
+      'forbidden' => t('ما عندك صلاحية إدارة هذا المقرر', 'You cannot manage this course'),
       _ => r.message.isNotEmpty ? r.message : t('تعذّر الاتصال — حاول مرة أخرى', 'Could not connect: try again'),
     };
 

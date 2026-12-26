@@ -338,7 +338,7 @@ class _AdminFeaturesPageState extends State<AdminFeaturesPage> {
                 child: AppEmpty(
                     icon: Icons.search_off_rounded,
                     title: t('لا توجد ميزات مطابقة', 'No matching features'),
-                    actionLabel: t('مسح الفلاتر', 'Clear filters'),
+                    actionLabel: t('امسح التصفية', 'Clear filters'),
                     onAction: () => setState(() {
                           _q = '';
                           _group = null;

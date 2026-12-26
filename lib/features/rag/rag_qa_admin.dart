@@ -496,7 +496,7 @@ class _RagQaAdminBodyState extends State<RagQaAdminBody> {
                       if (shown.isEmpty)
                         AppEmpty(
                             icon: Icons.question_answer_outlined,
-                            title: lib.items.isEmpty ? t('لا إجابات معتمدة بعد', 'No Q&A pairs yet') : t('لا نتائج', 'Nothing matches'),
+                            title: lib.items.isEmpty ? t('لا إجابات معتمدة بعد', 'No Q&A pairs yet') : t('ما لقينا شي', 'Nothing matches'),
                             message: lib.items.isEmpty
                                 ? t('أضف سؤالاً وإجابته المعتمدة ليجيب بها المساعد فوراً قبل البحث في المستندات.',
                                     'Add a question and its approved answer; the assistant gives it at once, before searching the documents.')

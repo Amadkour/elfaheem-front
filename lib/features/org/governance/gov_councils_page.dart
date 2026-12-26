@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -182,7 +183,7 @@ class _NewSessionSheetBodyState extends State<NewSessionSheetBody> {
     final base = _at ?? DateTime.now().add(const Duration(days: 1));
     final d = await showDatePicker(context: context, firstDate: DateTime.now().subtract(const Duration(days: 1)), lastDate: DateTime(2100), initialDate: base);
     if (d == null || !mounted) return;
-    final tm = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
+    final tm = await showAppTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
     if (tm == null || !mounted) return;
     setState(() => _at = DateTime(d.year, d.month, d.day, tm.hour, tm.minute));
   }

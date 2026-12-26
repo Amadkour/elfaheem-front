@@ -26,10 +26,12 @@ class CourseEnrolledCardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final label = countText(count,
+        ar0: 'ما فيه طلاب للحين',
+        en0: 'No students yet',
         ar1: 'طالب واحد',
-        ar2: 'طالبان',
+        ar2: 'طالبين',
         arFew: '{n} طلاب',
-        arMany: '{n} طالبًا',
+        arMany: '{n} طالب',
         en1: '1 student',
         en: '{n} students');
     return AppCard(

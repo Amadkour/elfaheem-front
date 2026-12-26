@@ -176,7 +176,7 @@ class _CourseTile extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
               const SizedBox(height: AppSpace.xxs / 2),
-              Text(teacher == null ? t('بلا مدرس بعد', 'No teacher yet') : '$teacher',
+              Text(teacher == null ? t('بلا معلم بعد', 'No teacher yet') : '$teacher',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: AppType.meta(context).copyWith(color: teacher == null ? c.warning : c.textMedium)),
               const SizedBox(height: AppSpace.sm),
@@ -224,7 +224,7 @@ class _CourseTile extends StatelessWidget {
               PopupMenuItem(value: 'profile', child: Text(t('ملف المقرر', 'Course profile'))),
               if (s.can('courses', 'update')) PopupMenuItem(value: 'edit', child: Text(t('تعديل', 'Edit'))),
               if (s.can('courses', 'update')) PopupMenuItem(value: 'code', child: Text(t('كود المقرر', 'Course code'))),
-              if (s.can('schedule')) PopupMenuItem(value: 'timetable', child: Text(t('الجدول وتوزيع المدرسين', 'Timetable & teaching loads'))),
+              if (s.can('schedule')) PopupMenuItem(value: 'timetable', child: Text(t('الجدول وتوزيع المعلمين', 'Timetable & teaching loads'))),
               PopupMenuItem(value: 'archive', child: Text(t('الفصول والأرشيف', 'Terms & archive'))),
               if (s.can('students', 'update')) PopupMenuItem(value: 'enroll', child: Text(t('تسجيل طلاب', 'Enroll students'))),
               if (s.can('courses', 'delete')) PopupMenuItem(value: 'unlink', child: Text(t('فصل عن المؤسسة', 'Remove'), style: TextStyle(color: c.danger))),
@@ -375,7 +375,7 @@ Future<Map<String, dynamic>?> showOrgCourseForm(BuildContext context, {Map<Strin
             ),
             const SizedBox(height: AppSpace.sm),
             OrgPickField<int>(
-              label: t('المدرس', 'Teacher'),
+              label: t('المعلم', 'Teacher'),
               icon: Icons.person_rounded,
               value: teacherId,
               // an explicit teacher_id: null unassigns (C6); the course is unpublished while it has no teacher
@@ -394,9 +394,9 @@ Future<Map<String, dynamic>?> showOrgCourseForm(BuildContext context, {Map<Strin
               padding: const EdgeInsets.only(top: AppSpace.xxs, bottom: AppSpace.xs),
               child: Text(
                   teacherId == null
-                      ? t('بدون مدرس يبقى المقرر غير منشور حتى تعيينه. الخادم يتحقق من أهلية المدرس للقسم.',
+                      ? t('بدون معلم يبقى المقرر غير منشور حتى تعيينه. الخادم يتحقق من أهلية المعلم للقسم.',
                           'Without a teacher the course stays unpublished until one is assigned. The server checks the teacher is eligible for the department.')
-                      : t('الخادم يتحقق من أهلية المدرس لنطاق المقرر.', 'The server checks the teacher is eligible for the course scope.'),
+                      : t('الخادم يتحقق من أهلية المعلم لنطاق المقرر.', 'The server checks the teacher is eligible for the course scope.'),
                   style: AppType.meta(ctx).copyWith(color: c.textLight)),
             ),
             if (options.isNotEmpty) ...[
@@ -420,7 +420,7 @@ Future<Map<String, dynamic>?> showOrgCourseForm(BuildContext context, {Map<Strin
             ]),
             OrgSwitchRow(
                 title: t('منشور', 'Published'),
-                subtitle: canPublish ? null : t('عيّن مدرساً أولاً', 'Assign a teacher first'),
+                subtitle: canPublish ? null : t('عيّن معلماً أولاً', 'Assign a teacher first'),
                 value: published && canPublish,
                 onChanged: canPublish ? (v) => set(() => published = v) : (_) {}),
             OrgSwitchRow(
@@ -461,7 +461,7 @@ Future<Map<String, dynamic>?> showOrgCourseForm(BuildContext context, {Map<Strin
                 if (edit == null) body.removeWhere((k, v) => v == null);
                 if (orgCourseUnassigns(isEdit: edit != null, original: origTeacher, chosen: teacherId) &&
                     !await confirm(ctx,
-                        message: t('إلغاء تعيين المدرس؟ سيصبح المقرر غير منشور حتى تعيّن مدرساً آخر.',
+                        message: t('إلغاء تعيين المعلم؟ سيصبح المقرر غير منشور حتى تعيّن معلماً آخر.',
                             'Unassign the teacher? The course becomes unpublished until you assign another one.'),
                         danger: true)) {
                   return;

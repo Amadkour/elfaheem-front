@@ -13,6 +13,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -364,7 +365,7 @@ class _TeacherSlotFormState extends State<TeacherSlotForm> {
   }
 
   Future<void> _pickTime() async {
-    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: _wall.hour, minute: _wall.minute));
+    final t = await showAppTimePicker(context: context, initialTime: TimeOfDay(hour: _wall.hour, minute: _wall.minute));
     if (t != null && mounted) setState(() => _wall = DateTime(_wall.year, _wall.month, _wall.day, t.hour, t.minute));
   }
 

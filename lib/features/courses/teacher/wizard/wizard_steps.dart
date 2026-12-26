@@ -244,7 +244,7 @@ String wizardPlaceText(CourseFormProvider p) {
 
 /// "n seats" (Arabic's 1 / 2 / 3–10 / 11+ forms).
 String wizardSeatsText(int n) => countText(n,
-    ar1: 'مقعد واحد', ar2: 'مقعدان', arFew: '{n} مقاعد', arMany: '{n} مقعدًا', en1: '1 seat', en: '{n} seats');
+    ar1: 'مقعد واحد', ar2: 'مقعدين', arFew: '{n} مقاعد', arMany: '{n} مقعد', en1: '1 seat', en: '{n} seats');
 
 /// The review's summary line: the kind, the place and the seats ("Subject · In person at the centre and at home ·
 /// 20 seats"). The seats: their sum when every offered mode has a number, "open seats" when one has no limit, nothing

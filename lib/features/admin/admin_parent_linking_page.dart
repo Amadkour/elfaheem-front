@@ -65,7 +65,7 @@ class _AdminParentLinkingPageState extends State<AdminParentLinkingPage> {
       final ok = await appConfirm(context,
           danger: true,
           confirmLabel: t('تجاهل التعديلات', 'Discard changes'),
-          message: t('لديك تعديلات غير محفوظة في إعدادات الربط. تجاهلها والانتقال؟',
+          message: t('عندك تعديلات غير محفوظة في إعدادات الربط. تجاهلها والانتقال؟',
               'You have unsaved parent-link settings. Discard them and switch?'));
       if (!ok || !mounted) return;
       _epoch++;

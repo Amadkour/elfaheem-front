@@ -1058,7 +1058,7 @@ class _ManualAddSheetState extends State<_ManualAddSheet> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(t('إضافة أعضاء يدوياً', 'Add members manually'), style: AppType.section(context)),
         const SizedBox(height: AppSpace.xxs),
-        Text(t('أي عضو في المؤسسة: طلاب، مدرسون، معيدون، إداريون.', 'Any organization member: students, teachers, assistants, staff.'),
+        Text(t('أي عضو في المؤسسة: طلاب، معلمون، معيدون، إداريون.', 'Any organization member: students, teachers, assistants, staff.'),
             style: AppType.meta(context).copyWith(color: c.textMedium)),
         const SizedBox(height: AppSpace.sm),
         TextField(

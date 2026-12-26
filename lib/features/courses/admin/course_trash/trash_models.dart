@@ -27,7 +27,7 @@ class TrashPerson {
 
 /// A role as words.
 String trashRoleLabel(String role) => switch (role) {
-      'teacher' => t('مدرّس', 'Teacher'),
+      'teacher' => t('معلم', 'Teacher'),
       'admin' => t('مشرف', 'Admin'),
       'super-admin' || 'super_admin' => t('مشرف عام', 'Super admin'),
       'developer' => t('مطوّر', 'Developer'),
@@ -45,7 +45,7 @@ String trashPersonText(TrashPerson? p) {
 
 /// How a course got into the trash.
 String trashViaLabel(String via) => switch (via) {
-      'teacher' => t('حذفه المدرّس', 'Deleted by the teacher'),
+      'teacher' => t('حذفه المعلم', 'Deleted by the teacher'),
       'admin' => t('حذفه مشرف', 'Deleted by an admin'),
       'legacy' => t('حُذف قبل وجود سلة المحذوفات', 'Deleted before the trash existed'),
       _ => '',

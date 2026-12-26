@@ -20,6 +20,7 @@ import 'package:flutter_education_app/core/routing/deferred_screens.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -93,7 +94,7 @@ class CalTimeFields extends StatelessWidget {
 
     Future<void> pickTime(bool isStart) async {
       final base = isStart ? start : end;
-      final tod = await showTimePicker(context: context, initialTime: TimeOfDay(hour: base.hour, minute: base.minute));
+      final tod = await showAppTimePicker(context: context, initialTime: TimeOfDay(hour: base.hour, minute: base.minute));
       if (tod == null) return;
       if (isStart) {
         final s = DateTime(start.year, start.month, start.day, tod.hour, tod.minute);
@@ -230,7 +231,7 @@ class StuMeetingTime extends StatelessWidget {
       onChanged(s, s.add(end.difference(start)));
     });
     final hour = field(t('الساعة', 'Time'), AppTime.clockMinutes(start.hour * 60 + start.minute), () async {
-      final v = await showTimePicker(context: context, initialTime: TimeOfDay(hour: start.hour, minute: start.minute));
+      final v = await showAppTimePicker(context: context, initialTime: TimeOfDay(hour: start.hour, minute: start.minute));
       if (v == null) return;
       final s = DateTime(start.year, start.month, start.day, v.hour, v.minute);
       onChanged(s, s.add(end.difference(start)));
@@ -420,7 +421,7 @@ class _AudiencePickerState extends State<_AudiencePicker> {
                         if (asMapList(d['people']).isEmpty && asMapList(d['departments']).isEmpty && asMapList(d['courses']).isEmpty)
                           AppEmpty(
                               icon: Icons.person_search_rounded,
-                              title: t('لا نتائج', 'No results'),
+                              title: t('ما لقينا شي', 'No results'),
                               message: t('يمكن دعوة أعضاء مؤسساتك فقط.', 'You can invite members of your organizations.')),
                       ]),
           ),

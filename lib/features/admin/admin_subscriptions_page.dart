@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/design/app_async.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppField, AppFieldLabel, AppTile, AppLoadingShape, AppLoadingState, AppTabItem, AppTabs, AppWidth;
 import 'package:flutter_education_app/design/app_buttons.dart';
@@ -348,7 +349,7 @@ class _SubTile extends StatelessWidget {
             ),
             child: Column(children: [
               if (s.senderName != null)
-                KeyValue('admin_sender'.tr, '${s.senderName} ${s.senderPhone ?? ''}'),
+                KeyValue('admin_sender'.tr, '${s.senderName} ${phoneText(s.senderPhone ?? '')}'),
               if (s.transferReference != null)
                 KeyValue('admin_reference_2'.tr, s.transferReference!),
               if (s.rejectionReason != null)

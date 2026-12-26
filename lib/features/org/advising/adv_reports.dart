@@ -199,7 +199,7 @@ class AdvQuickExportsCard extends StatelessWidget {
     return AdvAnCard(
       icon: Icons.file_download_outlined,
       title: t('تصدير سريع', 'Quick exports'),
-      subtitle: t('بفلاتر الصفحة الحالية', 'With the page\'s current filters'),
+      subtitle: t('بتصفية الصفحة الحالية', 'With the page\'s current filters'),
       children: [
         for (var i = 0; i < datasets.length; i++) ...[
           if (i > 0) Divider(height: AppSpace.md, color: c.divider),

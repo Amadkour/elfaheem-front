@@ -11,6 +11,7 @@
 //   autoDirOf(context, text) the same pair (direction, alignment) for a widget that is not a plain Text
 //                             (SelectableText.rich, a Wrap of words).
 //   ltrIsolate(text)         a figure that reads left to right in either language ("100%", never "%100").
+//   phoneText(phone)         a phone number as it is dialled ("+966 50 …"), never "966…+", in the person's digits.
 //   bidiIsolate(text)        server / user text spliced INTO a translated sentence (an error after "فشل اختبار
 //                             السلامة: "): wrapped in FIRST STRONG ISOLATE … POP DIRECTIONAL ISOLATE, so it keeps its own
 //                             order ("3.7/s is below the floor of 5.0/s", not "s is below the floor of 5.0/s/3.7") and the
@@ -20,6 +21,7 @@
 library;
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_education_app/core/app_digits.dart';
 
 /// The direction of [text] by its first strong letter; null when it has none.
 TextDirection? contentDirection(String text) {
@@ -50,6 +52,16 @@ String bidiIsolate(String text) => text.isEmpty ? text : '${String.fromCharCode(
 /// [text] between U+2066 LEFT-TO-RIGHT ISOLATE and U+2069 POP DIRECTIONAL ISOLATE: a figure that reads left to right
 /// in Arabic too ("100%", not "%100"), the app's percent form everywhere.
 String ltrIsolate(String text) => text.isEmpty ? text : '${String.fromCharCode(0x2066)}$text${String.fromCharCode(0x2069)}';
+
+/// [phone] to READ anywhere, alone or inside a joined line: left to right in Arabic too, in the person's digits. A bare
+/// "+966500002711" in a right-to-left line is drawn «966500002711+». The mark around each space keeps the number's
+/// groups in order: Arabic-Indic groups with only a space between them would swap places. For a link or a copy, use the
+/// raw number.
+String phoneText(String phone) {
+  final p = phone.trim();
+  final lrm = String.fromCharCode(0x200E);
+  return ltrIsolate(appDigits(p).replaceAll(RegExp(r'\s+'), '$lrm $lrm'));
+}
 
 /// The direction of [text] ([contentDirection], else the page's) and the alignment that puts it on the page's start
 /// edge.

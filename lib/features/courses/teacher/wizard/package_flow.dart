@@ -69,7 +69,7 @@ class CfTeachingTypeFields extends StatelessWidget {
     final cards = [
       card('live', Icons.videocam_outlined, _t('مباشر', 'Live'), _t('حصص بالصوت والصورة في مواعيد', 'Live classes at set times')),
       card('recorded', Icons.play_circle_outline_rounded, _t('مسجّل', 'Recorded'), _t('دروس مسجّلة يشوفها الطالب وقت ما يبي', 'Recorded lessons to watch any time')),
-      card('both', Icons.layers_outlined, _t('الاثنان', 'Both'), _t('مباشر ومسجّل مع بعض', 'Live and recorded')),
+      card('both', Icons.layers_outlined, _t('الثنتين', 'Both'), _t('مباشر ومسجّل مع بعض', 'Live and recorded')),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       for (var i = 0; i < cards.length; i++) ...[if (i > 0) const SizedBox(height: AppSpace.sm), cards[i]],

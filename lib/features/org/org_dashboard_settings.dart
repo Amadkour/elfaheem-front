@@ -421,7 +421,7 @@ Future<void> showJoinCode(BuildContext context) async {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             SheetHeader(t('كود الانضمام', 'Join code')),
-            Text(t('شارك هذا الكود مع الطلاب والمدرسين ليدخلوا مؤسستك مباشرة.', 'Share this code so students and teachers can join directly.'),
+            Text(t('شارك هذا الكود مع الطلاب والمعلمين ليدخلوا مؤسستك مباشرة.', 'Share this code so students and teachers can join directly.'),
                 textAlign: TextAlign.center, style: TextStyle(fontFamily: AppFonts.family, color: c.textMedium)),
             const SizedBox(height: 16),
             SelectableText(code, textDirection: TextDirection.ltr, style: TextStyle(fontFamily: AppFonts.display, fontSize: 34, letterSpacing: 6, fontWeight: FontWeight.w800, color: c.primary)),

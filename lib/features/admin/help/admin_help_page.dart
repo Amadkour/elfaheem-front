@@ -400,7 +400,7 @@ class _NewEntrySheetState extends State<_NewEntrySheet> {
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: AppButton.primary(
-            label: ar ? 'متابعة' : 'Continue',
+            label: ar ? 'كمّل' : 'Continue',
             onPressed: _id == null ? null : () => Navigator.pop(context, (_id!, _role)),
           ),
         ),

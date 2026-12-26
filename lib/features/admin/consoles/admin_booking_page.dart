@@ -14,6 +14,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
@@ -300,7 +302,7 @@ class _AdminBookingPageState extends State<AdminBookingPage> {
     final lines = [
       if (cInt(payer['user_id']) != cInt(student['user_id'])) trp('ow_adm_paid_by', {'name': cStr(payer['name'], '—')}),
       trp('ow_adm_sender', {'name': cStr(t['sender_name'], '—')}),
-      [cStr(t['sender_phone']), cStr(t['transfer_reference'])].where((s) => s.isNotEmpty).join(' · '),
+      [phoneText(cStr(t['sender_phone'])), cStr(t['transfer_reference'])].where((s) => s.isNotEmpty).join(' · '),
       if (t['booking_id'] != null) trp('ow_adm_booking', {'id': '${t['booking_id']}'}),
       if (t['submitted_at'] != null) trp('a2_bk_sent', {'at': _when(t['submitted_at'])}),
       if (cStr(t['rejection_reason']).isNotEmpty) trp('ow_adm_reason', {'reason': cStr(t['rejection_reason'])}),
@@ -864,7 +866,7 @@ Future<DateTime?> _pickInstant(BuildContext context) async {
   final now = AppTime.toZone(DateTime.now().toUtc());
   final d = await showDatePicker(context: context, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: now);
   if (d == null || !context.mounted) return null;
-  final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 19, minute: 30));
+  final t = await showAppTimePicker(context: context, initialTime: const TimeOfDay(hour: 19, minute: 30));
   if (t == null) return null;
   return AppTime.fromZone(DateTime(d.year, d.month, d.day, t.hour, t.minute)).toUtc();
 }
@@ -1077,7 +1079,7 @@ class _GroupSheetState extends State<_GroupSheet> {
             label: _time == null ? 'a2_bk_time'.tr : AppTime.clock(_hhmm(_time!)),
             icon: Icons.schedule_rounded,
             onPressed: () async {
-              final t = await showTimePicker(context: context, initialTime: _time ?? const TimeOfDay(hour: 19, minute: 30));
+              final t = await showAppTimePicker(context: context, initialTime: _time ?? const TimeOfDay(hour: 19, minute: 30));
               if (t != null && mounted) setState(() => _time = t);
             },
           ),

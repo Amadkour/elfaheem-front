@@ -290,7 +290,7 @@ class _OverviewTab extends StatelessWidget {
     if (pending > 0) {
       list.add(_Insight(Icons.pending_actions_rounded, context.colors.primary,
           appDigits(countText(pending,
-              ar1: 'لديك اختبار واحد لم تؤدّه بعد.', ar2: 'لديك اختباران لم تؤدّهما بعد.', arFew: 'لديك {n} اختبارات لم تؤدّها بعد.', arMany: 'لديك {n} اختبارًا لم تؤدّه بعد.',
+              ar1: 'عندك اختبار واحد ما سويته للحين.', ar2: 'عندك اختبارين ما سويتها للحين.', arFew: 'عندك {n} اختبارات ما سويتها للحين.', arMany: 'عندك {n} اختبار ما سويتها للحين.',
               en1: 'You have 1 exam you have not taken yet.', en: 'You have {n} exams you have not taken yet.'))));
     }
     return list;

@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
@@ -1116,7 +1117,7 @@ extension on ModuleFieldEditor {
           icon: Icons.schedule_rounded,
           size: AppButtonSize.sm,
           onPressed: () async {
-            final picked = await showTimePicker(
+            final picked = await showAppTimePicker(
               context: context,
               initialTime: v ?? const TimeOfDay(hour: 8, minute: 0),
               builder: (context, child) => MediaQuery(

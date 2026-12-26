@@ -535,7 +535,7 @@ class _NewIdentifierFormState extends State<NewIdentifierForm> {
       way(IdFillWay.hand, Icons.edit_note_rounded, t('أدخله بيدك', 'Enter it by hand'), t('قائمة سريعة بأسماء الطلاب.', 'A fast list of the students.')),
       way(IdFillWay.excel, Icons.table_chart_rounded, t('استورد من Excel', 'Import from Excel'), t('نزّل القالب، املأه، ثم ارفعه.', 'Download the template, fill it in, upload it.')),
       const SizedBox(height: AppSpace.xs),
-      AppPrimaryButton(key: const ValueKey('ident.create'), label: t('متابعة', 'Continue'), onPressed: _label.text.trim().isEmpty ? null : () => widget.onDone(_label.text.trim(), _way)),
+      AppPrimaryButton(key: const ValueKey('ident.create'), label: t('كمّل', 'Continue'), onPressed: _label.text.trim().isEmpty ? null : () => widget.onDone(_label.text.trim(), _way)),
     ]);
   }
 }

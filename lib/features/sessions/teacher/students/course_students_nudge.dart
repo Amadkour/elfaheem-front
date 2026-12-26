@@ -131,7 +131,7 @@ class _NudgeComposerState extends State<NudgeComposer> {
     final one = widget.singleName;
     if (one != null) return t('تذكير $one', 'Nudge $one');
     final n = countText(widget.students,
-        ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
+        ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students');
     return t('تذكير $n', 'Nudge $n');
   }
 
@@ -264,7 +264,7 @@ class _NudgeComposerState extends State<NudgeComposer> {
             accent: AppAccent.sun,
             text: countText(widget.skipped,
                 ar1: 'سيتم تخطي طالب واحد تم تذكيره مؤخرًا.', ar2: 'سيتم تخطي طالبين تم تذكيرهما مؤخرًا.',
-                arFew: 'سيتم تخطي {n} طلاب تم تذكيرهم مؤخرًا.', arMany: 'سيتم تخطي {n} طالبًا تم تذكيرهم مؤخرًا.',
+                arFew: 'سيتم تخطي {n} طلاب تم تذكيرهم مؤخرًا.', arMany: 'سيتم تخطي {n} طالب تم تذكيرهم مؤخرًا.',
                 en1: '1 student nudged recently will be skipped.', en: '{n} students nudged recently will be skipped.'),
           ),
         ],

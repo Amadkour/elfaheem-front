@@ -411,7 +411,7 @@ class _FindUserSheetState extends State<_FindUserSheet> {
         if (_busy)
           const AppListSkeleton(items: 2)
         else if (_searched && _found.isEmpty)
-          Text(t('لا نتائج', 'No results'), style: AppType.body(context))
+          Text(t('ما لقينا شي', 'No results'), style: AppType.body(context))
         else
           for (final u in _found)
             InkWell(

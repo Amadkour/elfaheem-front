@@ -14,6 +14,7 @@ library;
 
 import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -103,7 +104,7 @@ class PaContactBox extends StatelessWidget {
     final c = contact;
     final c2 = context.colors;
     final lines = [
-      if (c != null) [c.name, c.phone].where((x) => x.trim().isNotEmpty).join(' · '),
+      if (c != null) [c.name, phoneText(c.phone)].where((x) => x.trim().isNotEmpty).join(' · '),
       if (c != null && c.address.isNotEmpty) c.address,
       if (c?.landmark case final String l when l.trim().isNotEmpty) l,
       if (c?.notes case final String n when n.trim().isNotEmpty) n,

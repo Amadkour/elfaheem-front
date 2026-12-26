@@ -173,7 +173,7 @@ class _ExamGenSheetState extends State<ExamGenSheet> {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSheetHeader(t('أسئلة من مستندات المقرر', 'Questions from the course documents')),
+        AppSheetHeader(t('أسئلة من ملفات الدورة', 'Questions from the course documents')),
         ExamGenForm(
           step: _step,
           documents: [for (final d in mine.where((d) => d.status == 'ready')) d.displayTitle],
@@ -356,7 +356,7 @@ class QuickGenerateCard extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t('أنشئ الأسئلة لي من مستندات المقرر', 'Generate the questions for me from the course documents'),
+            Text(t('أنشئ الأسئلة لي من ملفات الدورة', 'Generate the questions for me from the course documents'),
                 style: appText(14.5, w: FontWeight.w800, c: c.textDark)),
             const SizedBox(height: 2),
             Text(t('تختار النوع والعدد فقط، ثم تراجعها قبل النشر', 'You pick the type and how many; you review them before publishing'),

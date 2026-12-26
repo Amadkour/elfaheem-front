@@ -172,7 +172,7 @@ class CsCourseList extends StatelessWidget {
           ]);
         }
         final c = context.colors;
-        final head = [t('الدورة', 'Course'), t('المدرّس', 'Teacher'), t('نشط', 'Active'), t('ينتهي قريباً', 'Expiring'), t('منتهٍ', 'Expired'), t('الإيراد', 'Revenue'), t('الحالة', 'Status'), t('مشاكل', 'Issues')];
+        final head = [t('الدورة', 'Course'), t('المعلم', 'Teacher'), t('نشط', 'Active'), t('ينتهي قريباً', 'Expiring'), t('منتهٍ', 'Expired'), t('الإيراد', 'Revenue'), t('الحالة', 'Status'), t('مشاكل', 'Issues')];
         return Container(
           decoration: _cardDeco(context),
           child: AppHScroll(

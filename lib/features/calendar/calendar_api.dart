@@ -185,7 +185,7 @@ String calErrorText(Object e) {
     case 'too_long':
       return t('الاجتماع أطول من المسموح', 'The meeting is longer than allowed');
     case 'course_forbidden':
-      return t('يستطيع مدرّس المقرر فقط فعل ذلك', 'Only the course teacher can do this');
+      return t('يستطيع معلم المقرر فقط فعل ذلك', 'Only the course teacher can do this');
   }
   return apiErrorText(ApiException.from(e));
 }

@@ -255,7 +255,7 @@ class _MostJoined extends StatelessWidget {
                 Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
                 Text(
                   appDigits(countText(x.students,
-                      ar1: 'طالب واحد', ar2: 'طالبان', arFew: '${x.students} طلاب', arMany: '${x.students} طالبًا', en1: '1 student', en: '${x.students} students')),
+                      ar1: 'طالب واحد', ar2: 'طالبين', arFew: '${x.students} طلاب', arMany: '${x.students} طالب', en1: '1 student', en: '${x.students} students')),
                   style: AppType.meta(context),
                 ),
               ]),

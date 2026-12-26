@@ -256,7 +256,7 @@ class _CourseTrashPageState extends State<CourseTrashPage> {
                 onRetry: _load,
                 emptyIcon: _tab == 0 ? Icons.delete_outline_rounded : Icons.delete_forever_outlined,
                 emptyTitle: _q.trim().isNotEmpty
-                    ? t('لا نتائج مطابقة', 'No matching courses')
+                    ? t('ما لقينا شي مطابق', 'No matching courses')
                     : (_tab == 0 ? t('السلة فارغة', 'The trash is empty') : t('لا دورات محذوفة نهائيًا', 'No permanently deleted courses')),
                 builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (_tab == 0)

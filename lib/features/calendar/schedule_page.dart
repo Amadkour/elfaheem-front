@@ -1825,7 +1825,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           child: AppBanner(
             icon: Icons.mark_email_unread_rounded,
             color: c.primary,
-            text: t('لديك $pending ${pending == 1 ? 'دعوة' : 'دعوات'} بانتظار ردك', 'You have $pending invitation${pending == 1 ? '' : 's'} awaiting your answer'),
+            text: t('عندك $pending ${pending == 1 ? 'دعوة' : 'دعوات'} بانتظار ردك', 'You have $pending invitation${pending == 1 ? '' : 's'} awaiting your answer'),
             action: IconButton(tooltip: t('عرض', 'Open'), onPressed: () => _openMeeting(firstPending.meetingId!), icon: const Icon(Icons.open_in_new_rounded)),
           ),
         ),

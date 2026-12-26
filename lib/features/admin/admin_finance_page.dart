@@ -19,7 +19,7 @@ import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber, appPercent;
 import 'package:flutter_education_app/core/plural.dart';
-import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
+import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate, phoneText;
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
@@ -398,7 +398,7 @@ class _HistoryTabState extends State<_HistoryTab> {
     );
     final chips = [
       AdmFiltersChip(
-        label: t('الفلاتر', 'Filters'),
+        label: t('تصفية', 'Filters'),
         count: f.activeCount,
         onTap: () => showFinSheet<void>(context, (ctx) => _FilterSheet(provider: p, tab: 1)),
       ),
@@ -414,7 +414,7 @@ class _HistoryTabState extends State<_HistoryTab> {
       body = AppEmpty(
         icon: Icons.search_off_rounded,
         title: t('لا توجد نتائج مطابقة', 'Nothing matches these filters'),
-        actionLabel: f.activeCount > 0 || f.search.isNotEmpty ? t('مسح الفلاتر', 'Clear filters') : null,
+        actionLabel: f.activeCount > 0 || f.search.isNotEmpty ? t('امسح التصفية', 'Clear filters') : null,
         onAction: () => p.resetFilters(1),
       );
     } else {
@@ -1215,7 +1215,7 @@ class _PaymentCardState extends State<_PaymentCard> {
                 children: [
                   _Kv(t('رقم العملية', 'Payment #'), '${p['id']}'),
                   _Kv(t('البريد', 'E-mail'), asStr(student['gmail']), copy: true),
-                  _Kv(t('الهاتف', 'Phone'), asStr(student['phone']), copy: true),
+                  _Kv(t('الهاتف', 'Phone'), asStr(student['phone']), copy: true, phone: true),
                   if (teacher.isNotEmpty) _Kv(t('المعلم', 'Teacher'), asStr(teacher['name'])),
                   _Kv(t('مرجع المعاملة', 'Transaction'), asStr(p['transaction_id']), copy: true),
                   _Kv(t('مزود الدفع', 'Provider'), asStr(p['provider'])),
@@ -1408,7 +1408,7 @@ class _ProofBlock extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _Kv(t('المُرسِل', 'Sender'), asStr(proof['sender_name']), compact: true),
-                _Kv(t('هاتف المُرسِل', 'Sender phone'), asStr(proof['sender_phone']), copy: true, compact: true),
+                _Kv(t('هاتف المُرسِل', 'Sender phone'), asStr(proof['sender_phone']), copy: true, phone: true, compact: true),
                 _Kv(t('مرجع التحويل', 'Reference'), asStr(proof['transfer_reference']), copy: true, compact: true),
                 const SizedBox(height: AppSpace.xxs),
                 Wrap(
@@ -1449,13 +1449,16 @@ Widget _miniChip(IconData icon, String label, AppTone tone) =>
 
 /// "label  value" row; tap copies the value when [copy]. Hidden when the value is empty.
 class _Kv extends StatelessWidget {
-  const _Kv(this.label, this.value, {this.copy = false, this.danger = false, this.compact = false});
+  const _Kv(this.label, this.value, {this.copy = false, this.danger = false, this.compact = false, this.phone = false});
 
   final String label;
   final String value;
   final bool copy;
   final bool danger;
   final bool compact;
+
+  /// Drawn with [phoneText]; the copy keeps the raw number.
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
@@ -1476,7 +1479,7 @@ class _Kv extends StatelessWidget {
             ),
             Expanded(
               child: Text(
-                value,
+                phone ? phoneText(value) : value,
                 style: AppType.meta(context).copyWith(color: danger ? _red : c.textDark, fontWeight: FontWeight.w600),
               ),
             ),

@@ -13,6 +13,7 @@ import 'package:flutter_education_app/core/notif_link.dart' show NotifLink;
 import 'package:flutter_education_app/design/action_banner.dart' show ActionBanner;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -792,7 +793,7 @@ class _SessionEditBodyState extends State<SessionEditBody> {
     final base = _at ?? DateTime.now().add(const Duration(days: 1));
     final d = await showDatePicker(context: context, firstDate: DateTime.now().subtract(const Duration(days: 1)), lastDate: DateTime(2100), initialDate: base.isBefore(DateTime.now().subtract(const Duration(days: 1))) ? DateTime.now() : base);
     if (d == null || !mounted) return;
-    final tm = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
+    final tm = await showAppTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
     if (tm == null || !mounted) return;
     setState(() => _at = DateTime(d.year, d.month, d.day, tm.hour, tm.minute));
   }
@@ -1070,7 +1071,7 @@ class _GovSessionScreenState extends State<GovSessionScreen> {
     final d = await showDatePicker(context: context, firstDate: now, lastDate: DateTime(2100), initialDate: base.isBefore(now) ? now : base,
         helpText: t('موعد انتهاء المراجعة', 'Review deadline'));
     if (d == null || !mounted) return;
-    final tm = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
+    final tm = await showAppTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
     if (tm == null || !mounted) return;
     final at = DateTime(d.year, d.month, d.day, tm.hour, tm.minute);
     if (!at.isAfter(DateTime.now())) {

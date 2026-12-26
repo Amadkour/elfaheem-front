@@ -329,7 +329,7 @@ class SharePeopleLayout extends StatelessWidget {
     } else if (results.isEmpty) {
       body = AppEmpty(
         icon: Icons.person_search_rounded,
-        title: t('لا نتائج', 'No results'),
+        title: t('ما لقينا شي', 'No results'),
         message: query.trim().isEmpty
             ? t('ابحث بالاسم، أو اكتب @اسم المستخدم كاملاً لأي شخص على المنصة.', 'Search by name, or type the full @username of anyone on the platform.')
             : t('جرّب @اسم المستخدم كاملاً.', 'Try the full @username.'),

@@ -252,10 +252,10 @@ class CourseInstructorCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(gt('المدرس', 'Instructor'), style: AppType.meta(context)),
+                Text(gt('المعلم', 'Instructor'), style: AppType.meta(context)),
                 const SizedBox(height: AppSpace.xxs / 2),
                 Text(
-                  name.isNotEmpty ? name : gt('المدرس', 'Instructor'),
+                  name.isNotEmpty ? name : gt('المعلم', 'Instructor'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppType.section(context),

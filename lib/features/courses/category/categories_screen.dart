@@ -405,7 +405,7 @@ class _CategoriesBodyState extends State<_CategoriesBody> {
           selected: d ?? '',
           onSelect: (v) => widget.onFilters(widget.filters.withDelivery(v.isEmpty ? null : v)),
           segments: [
-            CourseSegment('', 'sa_cat_all'.tr),
+            CourseSegment('', 'sa_cat_any'.tr),
             CourseSegment('online', 'sa_guest_chip_online'.tr),
             CourseSegment('in_person', 'sa_guest_chip_person'.tr),
           ],

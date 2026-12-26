@@ -153,7 +153,7 @@ class _BubbleHomeScreenState extends State<_BubbleHomePage> {
           const SizedBox(height: AppSpace.sm),
           Padding(padding: const EdgeInsets.only(bottom: AppSpace.sm), child: AppNumberField(controller: count, label: t('عدد الأسئلة المستخدمة', 'Questions used'), min: 1)),
           const SizedBox(height: AppSpace.md),
-          AppPrimaryButton(label: t('متابعة', 'Continue'), icon: Icons.arrow_forward_rounded, onPressed: () => Navigator.pop(ctx, true)),
+          AppPrimaryButton(label: t('كمّل', 'Continue'), icon: Icons.arrow_forward_rounded, onPressed: () => Navigator.pop(ctx, true)),
         ]));
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
@@ -210,7 +210,7 @@ class _BubbleHomeScreenState extends State<_BubbleHomePage> {
             TeaBanner(
               icon: Icons.pending_actions_rounded,
               text: teaDigits(t('متابعة استيراد «${d['name'] ?? 'ورقة'}»', 'Continue importing "${d['name'] ?? 'a sheet'}"')),
-              action: AppButton.link(label: t('متابعة', 'Continue'), onPressed: () => _import(resumeId: d['id'] as int)),
+              action: AppButton.link(label: t('كمّل', 'Continue'), onPressed: () => _import(resumeId: d['id'] as int)),
             ),
           if (own.isNotEmpty) _SheetCard(title: t('أوراقي المحفوظة', 'My saved sheets'), items: own, busy: _busy, onPick: _startRun),
           _SheetCard(title: t('أوراق المنصة الجاهزة', 'Ready platform sheets'), items: ready, busy: _busy, onPick: _startRun),

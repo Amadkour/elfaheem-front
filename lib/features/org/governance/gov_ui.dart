@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -62,7 +63,7 @@ Future<DateTime?> pickGovDateTime(BuildContext context, {DateTime? initial, Date
     lastDate: DateTime(now.year + 3),
   );
   if (d == null || !context.mounted) return null;
-  final tm = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(local));
+  final tm = await showAppTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(local));
   if (tm == null) return null;
   return DateTime(d.year, d.month, d.day, tm.hour, tm.minute).toUtc();
 }

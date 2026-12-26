@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredBubbleHome, deferredExamsHome;
@@ -874,7 +875,7 @@ class _CreateExamSheetState extends State<_CreateExamSheet> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (d == null || !context.mounted) return;
-    final t = await showTimePicker(
+    final t = await showAppTimePicker(
       context: context,
       initialTime: TimeOfDay.now(),
     );
@@ -901,7 +902,7 @@ class _CreateExamSheetState extends State<_CreateExamSheet> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (d == null || !context.mounted) return;
-    final t = await showTimePicker(
+    final t = await showAppTimePicker(
       context: context,
       initialTime: const TimeOfDay(hour: 23, minute: 59),
     );

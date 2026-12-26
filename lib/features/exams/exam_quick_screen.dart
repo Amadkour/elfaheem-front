@@ -234,7 +234,7 @@ class QuickStartChooser extends StatelessWidget {
             icon: Icons.auto_awesome_rounded,
             title: t('أنشئه لي', 'Generate for me'),
             text: canGenerate
-                ? t('أسئلة من مستندات المقرر، تراجعها وتعدّلها قبل النشر', 'Questions written from the course documents; you review and edit them before publishing')
+                ? t('أسئلة من ملفات الدورة، تراجعها وتعدّلها قبل النشر', 'Questions written from the course documents; you review and edit them before publishing')
                 : t('يحتاج إلى مقرر: افتح الاختبار من داخل مقرر', 'Needs a course: start the exam from inside a course'),
             onTap: canGenerate ? () => onPick(QuickStart.generate) : null,
           ),

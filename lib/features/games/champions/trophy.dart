@@ -257,7 +257,7 @@ class _WinTrophySceneState extends State<WinTrophyScene> with SingleTickerProvid
                     AppSpace.gapLg,
                     AppButton.primary(
                       key: const ValueKey('trophy.continue'),
-                      label: widget.continueLabel ?? t('متابعة', 'Continue'),
+                      label: widget.continueLabel ?? t('كمّل', 'Continue'),
                       expand: true,
                       onPressed: widget.onContinue,
                     ),

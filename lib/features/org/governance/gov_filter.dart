@@ -551,7 +551,7 @@ class _ItemFilterBarState extends State<ItemFilterBar> {
           if (widget.onSaveFilter != null || widget.savedFilters.isNotEmpty) ...[
             const SizedBox(width: AppSpace.xxs),
             PopupMenuButton<Object>(
-              tooltip: t('الفلاتر المحفوظة', 'Saved filters'),
+              tooltip: t('التصفيات المحفوظة', 'Saved filters'),
               icon: Icon(Icons.bookmark_border_rounded, color: c.textMedium),
               onSelected: (v) {
                 if (v == 'save') {
@@ -578,7 +578,7 @@ class _ItemFilterBarState extends State<ItemFilterBar> {
                     ]),
                   ),
                 if (widget.savedFilters.isEmpty)
-                  PopupMenuItem<Object>(enabled: false, child: Text(t('لا فلاتر محفوظة بعد', 'No saved filters yet'))),
+                  PopupMenuItem<Object>(enabled: false, child: Text(t('لا تصفيات محفوظة بعد', 'No saved filters yet'))),
                 if (widget.onSaveFilter != null) ...[
                   const PopupMenuDivider(),
                   PopupMenuItem<Object>(

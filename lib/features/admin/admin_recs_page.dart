@@ -59,7 +59,7 @@ class _AdminRecommendationsPageState extends State<AdminRecommendationsPage> {
   Future<void> _load() async {
     if (_stats != null && _dirty) {
       final ok = await appConfirm(context,
-          message: t('لديك أوزان لم تُحفظ. التحديث سيتجاهلها. متابعة؟', 'You have unsaved weights. Refreshing discards them. Continue?'));
+          message: t('عندك أوزان لم تُحفظ. التحديث سيتجاهلها. متابعة؟', 'You have unsaved weights. Refreshing discards them. Continue?'));
       if (!ok || !mounted) return;
     }
     await _fetch(takeWeights: true);
@@ -195,7 +195,7 @@ class RecsAdminView extends StatelessWidget {
   static String _weightHelp(String k) => switch (k) {
         'similar_students' => t('ما درسه طلاب يشبهونه في الاهتمامات والمسار.', 'What students with similar interests and paths took.'),
         'content' => t('قرب المجال والمواضيع والمستوى من اهتمامات الطالب.', 'How close the field, topics and level are to the student’s interests.'),
-        'same_teacher' => t('دورات مدرّسين سبق للطالب أن درس معهم.', 'Courses by instructors the student already learned from.'),
+        'same_teacher' => t('دورات معلمين سبق للطالب أن درس معهم.', 'Courses by instructors the student already learned from.'),
         _ => t('الدورات الأكثر اشتراكاً هذه الفترة.', 'The courses most students enrolled in lately.'),
       };
 

@@ -386,7 +386,7 @@ Future<int?> showStaffCandidates(BuildContext context, OrgScheduleProvider p, in
         subtitle: Text(
             ok
                 ? [
-                    '${x['role']}' == 'teacher' ? t('مدرس', 'Teacher') : t('معيد', 'Teaching assistant'),
+                    '${x['role']}' == 'teacher' ? t('معلم', 'Teacher') : t('معيد', 'Teaching assistant'),
                     if (x['wants_course'] == true) t('يفضّل هذا المقرر ★', 'prefers this course ★'),
                     t('${x['weekly_sessions']} حصة أسبوعياً', '${x['weekly_sessions']} sessions / week'),
                     avail == null ? t('متاح كل الأوقات', 'available any time') : t('$avail فترة متاحة', '$avail periods available'),
@@ -405,14 +405,14 @@ Future<int?> showStaffCandidates(BuildContext context, OrgScheduleProvider p, in
           kind == 'lab'
               ? (pol['teacher_may_teach_lab'] == false
                   ? t('السكشن للمعيدين فقط (حسب إعدادات المؤسسة).', 'Labs are for teaching assistants only (institution settings).')
-                  : t('يُقترح معيد، ويُسمح للمدرس بتدريس السكشن حسب الإعدادات.', 'A teaching assistant is suggested; teachers may teach labs by the settings.'))
+                  : t('يُقترح معيد، ويُسمح للمعلم بتدريس السكشن حسب الإعدادات.', 'A teaching assistant is suggested; teachers may teach labs by the settings.'))
               : t('مرتبون حسب الأنسب: من يفضّل المقرر، ثم الأقل حملاً والأكثر إتاحة.', 'Best first: who prefers the course, then lighter load and more availability.'),
           style: AppType.meta(ctx).copyWith(color: c.textMedium)),
       const SizedBox(height: AppSpace.xs),
       if (eligible.isEmpty)
         Padding(
           padding: const EdgeInsets.all(AppSpace.sm),
-          child: Text(t('لا يوجد مرشح مؤهل. أضف عضو هيئة للقسم أو راجع إعداد المدرسين العامين.', 'No eligible candidate. Add a staff member to the department or check the general-teacher setting.'),
+          child: Text(t('لا يوجد مرشح مؤهل. أضف عضو هيئة للقسم أو راجع إعداد المعلمين العامين.', 'No eligible candidate. Add a staff member to the department or check the general-teacher setting.'),
               style: AppType.row(ctx).copyWith(color: c.warning)),
         ),
       for (final x in eligible) row(x),
@@ -595,7 +595,7 @@ Future<bool> showLoadForm(BuildContext context, OrgScheduleProvider p, Map<Strin
             Row(children: [
               Expanded(
                 child: OrgPickField<int>(
-                  label: t('المدرس', 'Teacher'),
+                  label: t('المعلم', 'Teacher'),
                   icon: Icons.person_rounded,
                   value: teacher,
                   allowNone: true,
@@ -683,7 +683,7 @@ Future<bool> showLoadForm(BuildContext context, OrgScheduleProvider p, Map<Strin
                   ]),
                   Text(
                       assistants.isEmpty
-                          ? t('بدون معيد يدرّسه المدرس إن سمحت الإعدادات، وإلا يرفض الخادم الحفظ.', 'Without an assistant the teacher teaches it if the settings allow; otherwise the server refuses.')
+                          ? t('بدون معيد يدرّسه المعلم إن سمحت الإعدادات، وإلا يرفض الخادم الحفظ.', 'Without an assistant the teacher teaches it if the settings allow; otherwise the server refuses.')
                           : t('يدرّسه المعيد في وقت منفصل عن المحاضرة.', 'Taught by the assistant, at a different time from the lecture.'),
                       style: AppType.meta(ctx).copyWith(color: c.textMedium)),
                   const SizedBox(height: AppSpace.xs),
@@ -754,7 +754,7 @@ Future<bool> showLoadForm(BuildContext context, OrgScheduleProvider p, Map<Strin
 
 /// Problems a load has before generating (local hints; the server decides).
 List<String> loadHints(Map<String, dynamic> l) => [
-      if (l['teacher_id'] == null) t('بلا مدرس', 'no teacher'),
+      if (l['teacher_id'] == null) t('بلا معلم', 'no teacher'),
       if (asInt(l['lab_sessions_per_week']) > 0 && ((l['assistant_ids'] as List?) ?? const []).isEmpty) t('السكشن بلا معيد', 'lab without an assistant'),
     ];
 

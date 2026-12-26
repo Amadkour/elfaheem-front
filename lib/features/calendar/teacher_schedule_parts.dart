@@ -265,7 +265,7 @@ class T3LiveBand extends StatelessWidget {
     final mins = nowUtc.difference(e.start).inMinutes;
     final on = mins <= 0
         ? 't5_live_now'.tr
-        : countText(mins, ar1: 'مباشر الآن، منذ دقيقة', ar2: 'مباشر الآن، منذ دقيقتين', arFew: 'مباشر الآن، منذ {n} دقائق', arMany: 'مباشر الآن، منذ {n} دقيقة', en1: 'Live now, for a minute', en: 'Live now, for {n} minutes');
+        : countText(mins, ar1: 'مباشر الحين من دقيقة', ar2: 'مباشر الحين من دقيقتين', arFew: 'مباشر الحين من {n} دقائق', arMany: 'مباشر الحين من {n} دقيقة', en1: 'Live now, for a minute', en: 'Live now, for {n} minutes');
     return LayoutBuilder(builder: (context, box) {
       final narrow = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 440;
       final back = onJoin == null

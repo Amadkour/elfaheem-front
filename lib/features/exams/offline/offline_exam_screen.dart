@@ -431,7 +431,7 @@ class _OfflineExamTakingScreenState extends State<OfflineExamTakingScreen> {
     final unanswered = _paper.onlineCount - _paper.answeredCount;
     final ok = await appConfirm(context,
         message: unanswered > 0
-            ? t('لديك $unanswered سؤالاً بلا إجابة. إنهاء الاختبار؟', 'You have $unanswered unanswered question(s). Finish the exam?')
+            ? t('عندك $unanswered سؤالاً بلا إجابة. إنهاء الاختبار؟', 'You have $unanswered unanswered question(s). Finish the exam?')
             : t('إنهاء الاختبار وتسليمه؟', 'Finish and hand in the exam?'),
         confirmLabel: t('تسليم', 'Hand in'));
     if (ok && mounted) await _finish('submitted');

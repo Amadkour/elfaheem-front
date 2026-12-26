@@ -30,7 +30,7 @@ num _n(Map m, String k) => (m[k] as num?) ?? 0;
 String plInsightText(Map i) {
   final params = Map<String, dynamic>.from(i['params'] as Map? ?? const {});
   if (params.containsKey('slot')) params['slot'] = 'pl_slot_${params['slot']}'.tr;
-  return appDigits(plFmt('pl_ins_${i['code']}', params));
+  return appDigits(plFmt('pl_ins_${i['code']}', plCounted(params)));
 }
 
 /// The finding's own icon (Pa2Reports: a flame for a streak, a clock for lateness …).
@@ -370,11 +370,11 @@ class PaReportBody extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (scheduled > 0) _line(context, kit.primaryTone.color, plFmt('pl_att_attended', {'a': _att['attended'], 'b': scheduled})),
       if (_n(_att, 'late_count') > 0)
-        _line(context, kit.warn.color, plFmt('pl_att_late', {'n': _att['late_count'], 'm': _att['avg_late_minutes']}))
+        _line(context, kit.warn.color, plFmt('pl_att_late', plAttLate(_n(_att, 'late_count'), _n(_att, 'avg_late_minutes'))))
       else if (_n(_s, 'sessions_attended') > 0)
         _line(context, kit.ok.color, 'pl_att_on_time'.tr),
       if (_n(_att, 'short_stays') > 0)
-        _line(context, kit.warn.color, plFmt('pl_att_short', {'n': _att['short_stays']}))
+        _line(context, kit.warn.color, plFmt('pl_att_short', {'n': _att['short_stays'], 'sessions': plSessionsText(_n(_att, 'short_stays'))}))
       else if (_n(_s, 'sessions_attended') > 0)
         _line(context, kit.ok.color, paT('ما طلع من أي حصة بدري.', 'Left no class early.')),
       if (_att['avg_presence_percentage'] != null)

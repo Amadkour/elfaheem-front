@@ -457,7 +457,7 @@
   },
   "ds_filters": {
     "en": "Filters",
-    "ar": "التصفية"
+    "ar": "تصفية"
   },
   "ds_clear_filters": {
     "en": "Clear filters",
@@ -573,7 +573,7 @@
   },
   "ds_unsaved_body": {
     "en": "You have changes that aren't saved yet.",
-    "ar": "لديك تغييرات لم تُحفظ بعد."
+    "ar": "عندك تغييرات ما انحفظت."
   },
   "ds_discard": {
     "en": "Discard",
@@ -825,7 +825,7 @@
   },
   "inbox_kind_exam": {
     "en": "Upcoming exam",
-    "ar": "امتحان قادم"
+    "ar": "اختبار قادم"
   },
   "inbox_starts_in": {
     "en": "Starts in {t}",
@@ -1073,7 +1073,7 @@
   },
   "teacher_profile": {
     "en": "Teacher Profile",
-    "ar": "ملف المدرس"
+    "ar": "ملف المعلم"
   },
   "both": {
     "en": "Both",
@@ -1901,7 +1901,7 @@
   },
   "moments-ago": {
     "en": "Moments ago",
-    "ar": "منذ لحظات"
+    "ar": "قبل شوي"
   },
   "since": {
     "en": "since",
@@ -2197,7 +2197,7 @@
   },
   "v5_game_resume": {
     "en": "Resume",
-    "ar": "متابعة"
+    "ar": "كمّل"
   },
   "v5_game_restart": {
     "en": "Start again",
@@ -2537,7 +2537,7 @@
   },
   "v5_path_review_since": {
     "en": "Due since {d}",
-    "ar": "مستحقة منذ {d}"
+    "ar": "مستحقة من {d}"
   },
   "v5_path_review_go": {
     "en": "Review",
@@ -3519,7 +3519,7 @@
   },
   "category_teacher": {
     "en": "Teacher",
-    "ar": "مدرس"
+    "ar": "معلم"
   },
   "category_student": {
     "en": "Student",
@@ -3595,23 +3595,23 @@
   },
   "ago_minutes_short": {
     "en": "{n}m ago",
-    "ar": "منذ {n} د"
+    "ar": "قبل {n} د"
   },
   "ago_hours_short": {
     "en": "{n}h ago",
-    "ar": "منذ {n} س"
+    "ar": "قبل {n} س"
   },
   "ago_days": {
     "en": "{n}d ago",
-    "ar": "منذ {n} يوم"
+    "ar": "قبل {n} يوم"
   },
   "ago_minutes_long": {
     "en": "{n} minutes ago",
-    "ar": "منذ {n} دقيقة"
+    "ar": "قبل {n} دقيقة"
   },
   "ago_hours_long": {
     "en": "{n} hours ago",
-    "ar": "منذ {n} ساعة"
+    "ar": "قبل {n} ساعة"
   },
   "new_complaint_tab": {
     "en": "New Complaint",
@@ -4527,11 +4527,11 @@
   },
   "are_you_sure_to_delete_account": {
     "en": "Are you sure to delete your account?",
-    "ar": "هل أنت متأكد من حذف الحساب؟"
+    "ar": "متأكد تبي تحذف حسابك؟"
   },
   "your_account_will_deleted_successfully_through_14_days": {
     "en": "Your account will deleted successfully through 14 days",
-    "ar": "سيُحذف الحساب نهائيًا خلال ١٤ يومًا"
+    "ar": "بينحذف الحساب نهائيًا خلال ١٤ يوم"
   },
   "donnot_have_schedule": {
     "en": "Donn't Have Appointments",
@@ -4543,7 +4543,7 @@
   },
   "continue": {
     "en": "Continue",
-    "ar": "متابعة"
+    "ar": "كمّل"
   },
   "required": {
     "en": "Required",
@@ -4719,7 +4719,7 @@
   },
   "suggested_solution_hint": {
     "en": "Have an idea how to fix it? Let us know",
-    "ar": "هل لديك فكرة لحل المشكلة؟ أخبرنا بها"
+    "ar": "عندك فكرة تحل المشكلة؟ قل لنا عنها"
   },
   "suggested_solution_placeholder": {
     "en": "Describe your suggested solution",
@@ -4935,7 +4935,7 @@
   },
   "no_other_courses_yet": {
     "en": "You don't have any other courses yet",
-    "ar": "لا توجد لديك دورات أخرى بعد"
+    "ar": "ما عندك دورات ثانية للحين"
   },
   "clear_btn": {
     "en": "Clear",
@@ -4963,7 +4963,7 @@
   },
   "certificate_template_card_hint": {
     "en": "Add a certificate now, or skip and set one up later from the certificate manager.",
-    "ar": "أضف شهادة الآن، أو تخطَّ هذه الخطوة وأضفها لاحقًا من مدير الشهادات."
+    "ar": "أضف شهادة الحين، أو تخطّى هذي الخطوة وأضفها بعدين من مدير الشهادات."
   },
   "certificate_title_label": {
     "en": "Certificate title",
@@ -5131,7 +5131,7 @@
   },
   "session_exam_no_attempts": {
     "en": "No attempts left — contact your teacher",
-    "ar": "استنفدت المحاولات — تواصل مع المدرس"
+    "ar": "خلصت محاولاتك، تواصل مع معلمك"
   },
   "session_exam_closed": {
     "en": "The exam deadline has passed",
@@ -8019,7 +8019,7 @@
   },
   "admin_you_have_a_withdrawal_in_progress": {
     "en": "You have a withdrawal in progress. Wait until it finishes before requesting another.",
-    "ar": "لديك طلب سحب قيد التنفيذ. انتظر حتى ينتهي قبل طلب سحب آخر."
+    "ar": "عندك طلب سحب تحت التنفيذ. انتظر لين يخلص قبل ما تطلب سحب ثاني."
   },
   "admin_payout_accounts": {
     "en": "Payout accounts",
@@ -8707,7 +8707,7 @@
   },
   "cas_enter_code": {
     "en": "Enter the code your teacher gave you to open \"{name}\"",
-    "ar": "أدخل الكود الذي أعطاه لك المدرس لفتح \"{name}\""
+    "ar": "اكتب الكود اللي عطاك إياه المعلم عشان تفتح \"{name}\""
   },
   "courses_list": {
     "en": "Courses",
@@ -8715,27 +8715,27 @@
   },
   "dev_request_sent": {
     "en": "The request was sent to the teacher. You will be notified once it is approved.",
-    "ar": "تم إرسال الطلب إلى المدرس. سيتم إشعارك بعد الموافقة."
+    "ar": "وصل طلبك للمعلم، وبنبلغك أول ما يوافق."
   },
   "dev_send_failed": {
     "en": "Could not send the request, please try again.",
-    "ar": "تعذر إرسال الطلب، حاول مرة أخرى."
+    "ar": "ما قدرنا نرسل الطلب، جرّب مرة ثانية."
   },
   "dev_pending_body": {
     "en": "You have a device change request under review by the teacher.",
-    "ar": "لديك طلب تغيير جهاز قيد المراجعة عند المدرس."
+    "ar": "طلب تغيير الجهاز عند المعلم، وننتظر رده."
   },
   "dev_used_this_month_body": {
     "en": "This account is registered on another device, and you have already used this month's device change request. You can send a new request next month.",
-    "ar": "هذا الحساب مسجّل على جهاز آخر، وقد استخدمت طلب تغيير الجهاز لهذا الشهر. يمكنك إرسال طلب جديد في الشهر القادم."
+    "ar": "حسابك مسجّل على جهاز ثاني، وطلب تغيير الجهاز لهالشهر استخدمته. تقدر ترسل طلب جديد الشهر الجاي."
   },
   "dev_blocked_body": {
     "en": "This account is registered on another device, and viewing is only possible from the device you registered and paid from.\n\nIf this is your new device, you can send a request to the teacher to move the account (once per month).",
-    "ar": "هذا الحساب مسجّل على جهاز آخر، ولا يمكن المشاهدة إلا من الجهاز الذي سجّلت ودفعت منه.\n\nإذا كان هذا جهازك الجديد يمكنك إرسال طلب للمدرس لنقل الحساب (مرة واحدة كل شهر)."
+    "ar": "حسابك مسجّل على جهاز ثاني، والمشاهدة تكون من الجهاز اللي سجّلت ودفعت منه.\n\nإذا هذا جهازك الجديد، أرسل طلب للمعلم وينقل حسابك عليه (مرة وحدة كل شهر)."
   },
   "dev_blocked_title": {
     "en": "Device not allowed",
-    "ar": "جهاز غير مسموح به"
+    "ar": "هذا الجهاز مو مسجّل في حسابك"
   },
   "dev_close": {
     "en": "Close",
@@ -8743,7 +8743,7 @@
   },
   "dev_send_request": {
     "en": "Send request to teacher",
-    "ar": "إرسال طلب للمدرس"
+    "ar": "أرسل طلب للمعلم"
   },
   "payment_callback": {
     "en": "Payment result",
@@ -8919,7 +8919,7 @@
   },
   "cf_type_both": {
     "en": "Both",
-    "ar": "الاثنان"
+    "ar": "الثنتين"
   },
   "cf_hint_live": {
     "en": "Live sessions only",
@@ -9179,7 +9179,7 @@
   },
   "lr_joined_ago": {
     "en": "Joined {t} ago",
-    "ar": "انضم منذ {t}"
+    "ar": "انضم من {t}"
   },
   "lr_stayed": {
     "en": "Stayed {t}",
@@ -9391,15 +9391,15 @@
   },
   "since_minutes": {
     "en": "{n}m ago",
-    "ar": "منذ {n} د"
+    "ar": "قبل {n} د"
   },
   "since_hours": {
     "en": "{n}h ago",
-    "ar": "منذ {n} ساعة"
+    "ar": "قبل {n} ساعة"
   },
   "since_days": {
     "en": "{n}d ago",
-    "ar": "منذ {n} يوم"
+    "ar": "قبل {n} يوم"
   },
   "appointment_delete_confirm": {
     "en": "Delete the appointment on {day} at {time}?",
@@ -10763,7 +10763,7 @@
   },
   "pl_retry": {
     "en": "Retry",
-    "ar": "إعادة المحاولة"
+    "ar": "جرّب مرة ثانية"
   },
   "pl_cancel": {
     "en": "Cancel",
@@ -10775,7 +10775,7 @@
   },
   "pl_loading": {
     "en": "Loading…",
-    "ar": "جارٍ التحميل…"
+    "ar": "نحمّل…"
   },
   "pl_min": {
     "en": "min",
@@ -10799,7 +10799,7 @@
   },
   "pl_none": {
     "en": "None",
-    "ar": "لا يوجد"
+    "ar": "ما فيه"
   },
   "pl_all": {
     "en": "All",
@@ -10847,27 +10847,27 @@
   },
   "pl_mode_desc_easy": {
     "en": "A valid code links the parent automatically.",
-    "ar": "الكود الصحيح يربط ولي الأمر تلقائياً."
+    "ar": "الكود الصحيح يربط ولي الأمر على طول."
   },
   "pl_mode_desc_advanced": {
     "en": "Code + data + documents; stays Pending until an admin approves.",
-    "ar": "الكود + البيانات + المستندات، وتبقى الحالة قيد المراجعة حتى يوافق المسؤول."
+    "ar": "الكود والبيانات والمستندات، ويبقى الطلب تحت المراجعة لين يوافق المسؤول."
   },
   "pl_mode_desc_external": {
     "en": "Code + data verified by an external service; linked only if it confirms.",
-    "ar": "الكود + البيانات يتم التحقق منها عبر خدمة خارجية ولا يتم الربط إلا إذا أكدتها."
+    "ar": "نتأكد من الكود والبيانات عن طريق خدمة خارجية، وما يتم الربط إلا إذا أكّدتها."
   },
   "pl_mode_hint_easy": {
     "en": "Enter the code your child created in the app.",
-    "ar": "أدخل الكود الذي أنشأه ابنك من التطبيق."
+    "ar": "اكتب الكود اللي سوّاه ابنك من التطبيق."
   },
   "pl_mode_hint_advanced": {
     "en": "Enter the code, fill the data and attach the required documents. An admin will review your request.",
-    "ar": "أدخل الكود واملأ البيانات وأرفق المستندات المطلوبة، وسيراجع المسؤول طلبك."
+    "ar": "اكتب الكود وعبّ البيانات وأرفق المستندات المطلوبة، والمسؤول يراجع طلبك."
   },
   "pl_mode_hint_external": {
     "en": "Enter the code and the data below. The link is made only after the verification succeeds.",
-    "ar": "أدخل الكود والبيانات التالية، ولا يتم الربط إلا بعد نجاح التحقق."
+    "ar": "اكتب الكود والبيانات اللي تحت، ويتم الربط بعد ما نتأكد منها."
   },
   "pl_link_code_title": {
     "en": "Parent link code",
@@ -10875,7 +10875,7 @@
   },
   "pl_link_code_hint": {
     "en": "Create a temporary code and give it to your parent. It works once and expires soon.",
-    "ar": "أنشئ كوداً مؤقتاً وأعطه لولي أمرك. يعمل مرة واحدة فقط وينتهي قريباً."
+    "ar": "سوِّ كود مؤقت وعطه لولي أمرك. يشتغل مرة وحدة وينتهي بسرعة."
   },
   "pl_expires_in": {
     "en": "Expires in",
@@ -10887,7 +10887,7 @@
   },
   "pl_copied": {
     "en": "Code copied",
-    "ar": "تم نسخ الكود"
+    "ar": "انتسخ الكود"
   },
   "pl_share": {
     "en": "Share",
@@ -10911,11 +10911,11 @@
   },
   "pl_generate_code": {
     "en": "Create code",
-    "ar": "إنشاء كود"
+    "ar": "سوِّ كود"
   },
   "pl_code_once": {
     "en": "A new code cancels the previous one.",
-    "ar": "الكود الجديد يلغي الكود السابق."
+    "ar": "الكود الجديد يلغي اللي قبله."
   },
   "pl_linked_parents": {
     "en": "Linked parents",
@@ -10947,7 +10947,7 @@
   },
   "pl_parents_only": {
     "en": "This area is for parent accounts only.",
-    "ar": "هذه الصفحة لحسابات أولياء الأمور فقط."
+    "ar": "هالصفحة لحسابات أولياء الأمور بس."
   },
   "pl_no_children": {
     "en": "No linked children yet.",
@@ -10967,15 +10967,15 @@
   },
   "pl_enter_code": {
     "en": "Enter the student's code",
-    "ar": "أدخل كود الطالب"
+    "ar": "اكتب كود الطالب"
   },
   "pl_field_required": {
     "en": "Required field",
-    "ar": "حقل إجباري"
+    "ar": "هالخانة مطلوبة"
   },
   "pl_doc_required": {
     "en": "Required document",
-    "ar": "مستند إجباري"
+    "ar": "هالمستند مطلوب"
   },
   "pl_documents": {
     "en": "Documents",
@@ -10999,15 +10999,15 @@
   },
   "pl_submit_request": {
     "en": "Submit request",
-    "ar": "إرسال الطلب"
+    "ar": "أرسل الطلب"
   },
   "pl_link_now": {
     "en": "Link now",
-    "ar": "ربط الآن"
+    "ar": "اربط الحين"
   },
   "pl_linked_ok": {
     "en": "Linked successfully",
-    "ar": "تم الربط بنجاح"
+    "ar": "تم الربط"
   },
   "pl_submitted_pending": {
     "en": "Request sent — waiting for admin review",
@@ -11055,11 +11055,11 @@
   },
   "pl_no_activity": {
     "en": "No activity in this period.",
-    "ar": "لا يوجد نشاط في هذه الفترة."
+    "ar": "ما فيه نشاط في هالفترة."
   },
   "pl_s_sessions": {
     "en": "Sessions attended",
-    "ar": "الحصص المحضورة"
+    "ar": "الحصص اللي حضرها"
   },
   "pl_s_time": {
     "en": "Study time",
@@ -11119,7 +11119,7 @@
   },
   "pl_not_retroactive": {
     "en": "Changes apply to new requests only. Requests already submitted keep the rules they were made under.",
-    "ar": "التغييرات تسري على الطلبات الجديدة فقط، والطلبات السابقة تحتفظ بالقواعد التي قُدّمت بها."
+    "ar": "التغييرات تمشي على الطلبات الجديدة بس، والطلبات اللي قبل تبقى على شروطها."
   },
   "pl_active_mode": {
     "en": "Active mode",
@@ -11223,11 +11223,11 @@
   },
   "pl_secret_saved": {
     "en": "A secret is saved. Leave empty to keep it.",
-    "ar": "يوجد مفتاح محفوظ. اتركه فارغاً للإبقاء عليه."
+    "ar": "فيه مفتاح محفوظ. خلّه فاضي عشان يبقى مثل ما هو."
   },
   "pl_secret_hint": {
     "en": "Stored encrypted; never shown again.",
-    "ar": "يُحفظ مشفراً ولا يظهر مرة أخرى."
+    "ar": "نحفظه مشفّر وما يظهر مرة ثانية."
   },
   "pl_clear_secret": {
     "en": "Remove the saved secret",
@@ -11259,7 +11259,7 @@
   },
   "pl_bad_json": {
     "en": "The request body is not valid JSON",
-    "ar": "محتوى الطلب ليس JSON صحيحاً"
+    "ar": "محتوى الطلب مو JSON صحيح"
   },
   "pl_requests_title": {
     "en": "Parent link requests",
@@ -11335,11 +11335,11 @@
   },
   "pl_decision_saved": {
     "en": "Decision recorded",
-    "ar": "تم تسجيل القرار"
+    "ar": "انحفظ القرار"
   },
   "pl_file_load_failed": {
     "en": "Could not load the file",
-    "ar": "تعذر تحميل الملف"
+    "ar": "ما قدرنا نحمّل الملف"
   },
   "parent": {
     "en": "Parent",
@@ -11575,43 +11575,43 @@
   },
   "pl_tier_attention": {
     "en": "Needs attention",
-    "ar": "يحتاج إلى اهتمام"
+    "ar": "يحتاج اهتمام"
   },
   "pl_tier_inactive": {
     "en": "No activity",
-    "ar": "لا يوجد نشاط"
+    "ar": "ما فيه نشاط"
   },
   "pl_tier_desc_excellent": {
     "en": "Attends, studies regularly and performs very well. Keep encouraging this routine.",
-    "ar": "منتظم في الحضور والمذاكرة ومستواه ممتاز. شجّعه على الاستمرار."
+    "ar": "الحضور والمذاكرة منتظمة والمستوى ممتاز. كلمة تشجيع منك تكمّلها."
   },
   "pl_tier_desc_good": {
     "en": "A good routine with some room to improve. See what stands out below.",
-    "ar": "روتين جيد مع مجال للتحسن. اطّلع على النقاط البارزة أدناه."
+    "ar": "انتظام زين وفيه مجال للأفضل. شوف أهم الملاحظات تحت."
   },
   "pl_tier_desc_fair": {
     "en": "Some activity, but attendance, regularity or results are below the target.",
-    "ar": "هناك نشاط لكن الحضور أو الانتظام أو النتائج أقل من المطلوب."
+    "ar": "فيه نشاط، بس الحضور أو الانتظام أو النتائج أقل من المطلوب."
   },
   "pl_tier_desc_attention": {
     "en": "Low engagement in this period. A talk with your child may help.",
-    "ar": "المشاركة ضعيفة في هذه الفترة. قد يفيد الحديث مع ابنك."
+    "ar": "المشاركة ضعيفة في هالفترة. كلامك مع ابنك ممكن يفرق."
   },
   "pl_tier_desc_inactive": {
     "en": "Nothing was recorded in this period.",
-    "ar": "لم يتم تسجيل أي نشاط في هذه الفترة."
+    "ar": "ما فيه أي نشاط في هالفترة."
   },
   "pl_score_how": {
     "en": "How is this score calculated?",
-    "ar": "كيف يُحسب هذا التقييم؟"
+    "ar": "كيف نحسب هالتقييم؟"
   },
   "pl_score_explain": {
     "en": "The score (0–100) combines four things. If one of them has no data in this period (for example no exams), it is left out and the rest are re-weighted.",
-    "ar": "التقييم (من ٠ إلى ١٠٠) يجمع أربعة عوامل. إذا لم تتوفر بيانات لأحدها في الفترة (مثل عدم وجود اختبارات) يُستبعد ويُعاد توزيع الأوزان."
+    "ar": "التقييم (من ٠ إلى ١٠٠) يجمع أربعة أشياء. إذا ما فيه بيانات لواحد منها في هالفترة (مثلًا ما فيه اختبارات) ما نحسبه، ونوزّع وزنه على الباقي."
   },
   "pl_score_note": {
     "en": "It is a guide to engagement, not an official grade.",
-    "ar": "هو مؤشر للمشاركة وليس درجة رسمية."
+    "ar": "هو مؤشر على المشاركة، مو درجة رسمية."
   },
   "pl_comp_attendance": {
     "en": "Attendance",
@@ -11631,19 +11631,19 @@
   },
   "pl_comp_desc_attendance": {
     "en": "share of scheduled sessions he/she attended",
-    "ar": "نسبة الحصص المجدولة التي حضرها"
+    "ar": "نسبة الحضور من الحصص المجدولة"
   },
   "pl_comp_desc_consistency": {
     "en": "how many days he/she studied compared with a healthy target",
-    "ar": "عدد أيام المذاكرة مقارنة بالهدف الصحي"
+    "ar": "عدد أيام المذاكرة مقارنة بالهدف المناسب"
   },
   "pl_comp_desc_performance": {
     "en": "average percentage in exams",
-    "ar": "متوسط النسبة المئوية في الاختبارات"
+    "ar": "متوسط النسبة في الاختبارات"
   },
   "pl_comp_desc_homework": {
     "en": "assignments handed in before the deadline",
-    "ar": "الواجبات المسلّمة قبل الموعد النهائي"
+    "ar": "الواجبات اللي تسلّمت قبل الموعد"
   },
   "pl_sec_insights": {
     "en": "What stands out",
@@ -11651,7 +11651,7 @@
   },
   "pl_sec_insights_hint": {
     "en": "Plain-language findings about behaviour — green is good, orange needs attention.",
-    "ar": "ملاحظات مبسطة عن سلوكه الدراسي — الأخضر جيد والبرتقالي يحتاج إلى انتباه."
+    "ar": "ملاحظات بسيطة عن المذاكرة: الأخضر زين والبرتقالي يحتاج انتباه."
   },
   "pl_sec_trend": {
     "en": "Progress over time",
@@ -11659,15 +11659,15 @@
   },
   "pl_sec_trend_hint_day": {
     "en": "The last 7 days. The dark bar is the selected day.",
-    "ar": "آخر ٧ أيام. العمود الداكن هو اليوم المحدد."
+    "ar": "آخر ٧ أيام. العمود الغامق هو اليوم المحدد."
   },
   "pl_sec_trend_hint_week": {
     "en": "The last 6 weeks. The dark bar is the selected week.",
-    "ar": "آخر ٦ أسابيع. العمود الداكن هو الأسبوع المحدد."
+    "ar": "آخر ٦ أسابيع. العمود الغامق هو الأسبوع المحدد."
   },
   "pl_sec_trend_hint_month": {
     "en": "The last 6 months. The dark bar is the selected month.",
-    "ar": "آخر ٦ أشهر. العمود الداكن هو الشهر المحدد."
+    "ar": "آخر ٦ شهور. العمود الغامق هو الشهر المحدد."
   },
   "pl_trend_minutes": {
     "en": "Study time",
@@ -11687,39 +11687,39 @@
   },
   "pl_sec_attendance_hint": {
     "en": "Compares the live sessions that were scheduled with the ones actually attended, and how on time he/she was.",
-    "ar": "مقارنة بين الحصص المجدولة والحصص التي حضرها فعلاً، ومدى التزامه بالمواعيد."
+    "ar": "الحصص المجدولة، وكم حصة منها انحضرت، والالتزام بالمواعيد."
   },
   "pl_att_none": {
     "en": "No scheduled sessions in this period.",
-    "ar": "لا توجد حصص مجدولة في هذه الفترة."
+    "ar": "ما فيه حصص مجدولة في هالفترة."
   },
   "pl_att_none_short": {
     "en": "no sessions scheduled",
-    "ar": "لا حصص مجدولة"
+    "ar": "ما فيه حصص مجدولة"
   },
   "pl_att_attended": {
     "en": "Attended {a} of {b} scheduled sessions.",
-    "ar": "حضر {a} من أصل {b} من الحصص المجدولة."
+    "ar": "الحضور {a} من أصل {b} من الحصص المجدولة."
   },
   "pl_att_late": {
     "en": "Arrived late {n} time(s), by about {m} minutes on average.",
-    "ar": "تأخر في الحضور {n} مرة، بمتوسط {m} دقيقة."
+    "ar": "تأخّر عن الدخول {times}، بمتوسط {minutes}."
   },
   "pl_att_on_time": {
     "en": "Always arrived on time.",
-    "ar": "كان يحضر في الموعد دائماً."
+    "ar": "الدخول دايم في الموعد."
   },
   "pl_att_short": {
     "en": "Left {n} session(s) before half of the time had passed.",
-    "ar": "غادر {n} حصة قبل مرور نصف وقتها."
+    "ar": "خروج قبل نص الوقت من {sessions}."
   },
   "pl_att_presence": {
     "en": "Stayed {p}% of the session time on average.",
-    "ar": "يبقى في الحصة {p}٪ من وقتها في المتوسط."
+    "ar": "متوسط البقاء في الحصة {p}٪ من وقتها."
   },
   "pl_att_missed_title": {
     "en": "Missed sessions",
-    "ar": "الحصص التي فاتته"
+    "ar": "الحصص اللي فاتت"
   },
   "pl_sec_homework": {
     "en": "Homework",
@@ -11727,7 +11727,7 @@
   },
   "pl_sec_homework_hint": {
     "en": "Assignments whose deadline fell in this period.",
-    "ar": "الواجبات التي حلّ موعد تسليمها في هذه الفترة."
+    "ar": "الواجبات اللي جاء موعد تسليمها في هالفترة."
   },
   "pl_hw_on_time": {
     "en": "On time",
@@ -11739,7 +11739,7 @@
   },
   "pl_hw_missing": {
     "en": "Not handed in",
-    "ar": "لم يُسلَّم"
+    "ar": "ما تسلّم"
   },
   "pl_sec_habits": {
     "en": "Study habits",
@@ -11747,7 +11747,7 @@
   },
   "pl_sec_habits_hint": {
     "en": "When he/she studies and how regular it is. It helps you choose a good time to follow up.",
-    "ar": "متى يذاكر ومدى انتظامه. يساعدك على اختيار وقت مناسب للمتابعة."
+    "ar": "متى تكون المذاكرة وكيف انتظامها. يساعدك تختار وقت مناسب للمتابعة."
   },
   "pl_habits_time": {
     "en": "Favourite time of day",
@@ -11759,31 +11759,31 @@
   },
   "pl_slot_morning": {
     "en": "Morning",
-    "ar": "صباحاً"
+    "ar": "الصباح"
   },
   "pl_slot_afternoon": {
     "en": "Afternoon",
-    "ar": "ظهراً/عصراً"
+    "ar": "الظهر والعصر"
   },
   "pl_slot_evening": {
     "en": "Evening",
-    "ar": "مساءً"
+    "ar": "المساء"
   },
   "pl_slot_night": {
     "en": "Night",
-    "ar": "ليلاً"
+    "ar": "الليل"
   },
   "pl_streak_now": {
     "en": "Days in a row",
-    "ar": "أيام متتالية"
+    "ar": "أيام ورا بعض"
   },
   "pl_streak_best": {
     "en": "Best streak",
-    "ar": "أفضل تتابع"
+    "ar": "أطول سلسلة أيام"
   },
   "pl_last_active": {
     "en": "Days since last activity",
-    "ar": "أيام منذ آخر نشاط"
+    "ar": "أيام من آخر نشاط"
   },
   "pl_today": {
     "en": "Today",
@@ -11795,7 +11795,7 @@
   },
   "pl_sec_courses_hint": {
     "en": "The ring is the course completion. Icons: sessions attended · study time · exam average · missed sessions.",
-    "ar": "الدائرة هي نسبة إتمام الدورة. الأيقونات: الحصص المحضورة · وقت المذاكرة · متوسط الاختبارات · الحصص الفائتة."
+    "ar": "الدائرة هي نسبة إتمام الدورة. الأيقونات: الحصص اللي انحضرت · وقت المذاكرة · متوسط الاختبارات"
   },
   "pl_k_study": {
     "en": "Study time",
@@ -11819,7 +11819,7 @@
   },
   "pl_k_streak_sub": {
     "en": "{n} in a row now",
-    "ar": "{n} متتالية حالياً"
+    "ar": "{n} ورا بعض الحين"
   },
   "pl_k_exams": {
     "en": "Exam average",
@@ -11827,7 +11827,7 @@
   },
   "pl_k_exams_none": {
     "en": "no exams taken",
-    "ar": "لم يخض أي اختبار"
+    "ar": "ما دخل أي اختبار"
   },
   "pl_k_exams_sub": {
     "en": "{a} taken · {b} passed",
@@ -11839,11 +11839,11 @@
   },
   "pl_k_homework_sub": {
     "en": "handed in on time",
-    "ar": "سُلّمت في الموعد"
+    "ar": "تسلّمت في الموعد"
   },
   "pl_k_homework_sent": {
     "en": "assignments handed in",
-    "ar": "واجبات تم تسليمها"
+    "ar": "واجبات تسلّمت"
   },
   "pl_k_content": {
     "en": "Lessons done",
@@ -11851,7 +11851,7 @@
   },
   "pl_k_content_sub": {
     "en": "videos & materials completed",
-    "ar": "فيديوهات ومواد تم إنهاؤها"
+    "ar": "فيديوهات ومواد خلصت"
   },
   "pl_k_weak": {
     "en": "To review",
@@ -11859,7 +11859,7 @@
   },
   "pl_k_weak_sub": {
     "en": "wrong answers saved for revision",
-    "ar": "أسئلة أخطأ فيها محفوظة للمراجعة"
+    "ar": "أسئلة غلط محفوظة للمراجعة"
   },
   "pl_k_certs": {
     "en": "Certificates",
@@ -11867,19 +11867,19 @@
   },
   "pl_k_certs_sub": {
     "en": "earned in this period",
-    "ar": "حصل عليها في هذه الفترة"
+    "ar": "في هالفترة"
   },
   "pl_ins_no_activity": {
     "en": "No study activity was recorded in this period.",
-    "ar": "لم يتم تسجيل أي نشاط دراسي في هذه الفترة."
+    "ar": "ما فيه أي نشاط دراسي في هالفترة."
   },
   "pl_ins_inactive_for": {
     "en": "No activity for {days} days. A gentle reminder may help.",
-    "ar": "لا يوجد نشاط منذ {days} أيام. تذكير لطيف قد يفيد."
+    "ar": "ما فيه نشاط من {days_n}. تذكير لطيف ممكن يفيد."
   },
   "pl_ins_streak": {
     "en": "Studied {days} days in a row — great consistency!",
-    "ar": "ذاكر {days} أيام متتالية — انتظام رائع!"
+    "ar": "مذاكرة {days_n} ورا بعض، انتظام رائع!"
   },
   "pl_ins_great_attendance": {
     "en": "Excellent attendance: {attended} of {scheduled} sessions ({rate}%).",
@@ -11887,67 +11887,67 @@
   },
   "pl_ins_low_attendance": {
     "en": "Low attendance: missed {missed} of {scheduled} sessions ({rate}% attended).",
-    "ar": "حضور ضعيف: فاتته {missed} من {scheduled} حصة (حضر {rate}٪)."
+    "ar": "الحضور ضعيف: فاتت {missed_n} من أصل {scheduled} (الحضور {rate}٪)."
   },
   "pl_ins_missed_sessions": {
     "en": "Missed {missed} session(s). Recordings may help him/her catch up.",
-    "ar": "فاتته {missed} حصة. التسجيلات قد تساعده على التعويض."
+    "ar": "فاتت {missed_n}. التسجيلات ممكن تساعد على التعويض."
   },
   "pl_ins_often_late": {
     "en": "Often joins late ({count} times, about {minutes} min).",
-    "ar": "يتأخر كثيراً في الانضمام ({count} مرات بمتوسط {minutes} دقيقة)."
+    "ar": "فيه تأخير متكرر عن الدخول ({times_n}، بمتوسط {minutes_n})."
   },
   "pl_ins_leaves_early": {
     "en": "Left {count} sessions early — he/she may lose focus or have a connection problem.",
-    "ar": "غادر {count} حصص مبكراً — قد يفقد التركيز أو تكون هناك مشكلة اتصال."
+    "ar": "خروج بدري من {sessions_n}، يمكن من التركيز أو من الاتصال."
   },
   "pl_ins_stays_full": {
     "en": "Stays in sessions almost to the end ({pct}% of the time).",
-    "ar": "يظل في الحصص تقريباً حتى النهاية ({pct}٪ من وقتها)."
+    "ar": "البقاء في الحصص شبه كامل لين النهاية ({pct}٪ من وقتها)."
   },
   "pl_ins_exam_up": {
     "en": "Exam average improved by {delta} points (now {avg}%).",
-    "ar": "متوسط الاختبارات تحسن بمقدار {delta} نقطة (الآن {avg}٪)."
+    "ar": "متوسط الاختبارات ارتفع {delta_n} (الحين {avg}٪)."
   },
   "pl_ins_exam_down": {
     "en": "Exam average dropped by {delta} points (now {avg}%).",
-    "ar": "متوسط الاختبارات انخفض بمقدار {delta} نقطة (الآن {avg}٪)."
+    "ar": "متوسط الاختبارات نزل {delta_n} (الحين {avg}٪)."
   },
   "pl_ins_failed_exams": {
     "en": "Did not pass {count} exam(s). Reviewing the mistakes can help.",
-    "ar": "لم ينجح في {count} اختبار. مراجعة الأخطاء قد تساعده."
+    "ar": "{exams_n} بدون نجاح. مراجعة الأخطاء ممكن تساعد."
   },
   "pl_ins_excellent_exams": {
     "en": "Very strong exam results ({avg}% average).",
-    "ar": "نتائج اختبارات قوية جداً (المتوسط {avg}٪)."
+    "ar": "نتائج الاختبارات قوية مرة (المتوسط {avg}٪)."
   },
   "pl_ins_late_homework": {
     "en": "Handed in {count} assignment(s) after the deadline.",
-    "ar": "سلّم {count} واجب بعد الموعد النهائي."
+    "ar": "تسلّم بعد الموعد: {homework_n}."
   },
   "pl_ins_missing_homework": {
     "en": "{count} assignment(s) were not handed in.",
-    "ar": "{count} واجب لم يتم تسليمه."
+    "ar": "ما تسلّم للحين: {homework_n}."
   },
   "pl_ins_homework_on_time": {
     "en": "All {count} assignments were handed in on time.",
-    "ar": "سلّم كل الواجبات ({count}) في الموعد."
+    "ar": "كل الواجبات تسلّمت في الموعد ({count})."
   },
   "pl_ins_review_weak": {
     "en": "{count} new questions need revision.",
-    "ar": "{count} سؤال جديد يحتاج مراجعة."
+    "ar": "أسئلة جديدة تحتاج مراجعة: {questions_n}."
   },
   "pl_ins_time_up": {
     "en": "Study time is up {pct}% compared with the previous period.",
-    "ar": "زاد وقت المذاكرة بنسبة {pct}٪ عن الفترة السابقة."
+    "ar": "زاد وقت المذاكرة {pct}٪ عن الفترة اللي قبل."
   },
   "pl_ins_time_down": {
     "en": "Study time is down {pct}% compared with the previous period.",
-    "ar": "قلّ وقت المذاكرة بنسبة {pct}٪ عن الفترة السابقة."
+    "ar": "قلّ وقت المذاكرة {pct}٪ عن الفترة اللي قبل."
   },
   "pl_ins_peak_time": {
     "en": "Studies mostly in the {slot}.",
-    "ar": "يذاكر غالباً في فترة: {slot}."
+    "ar": "أغلب المذاكرة في فترة: {slot}."
   },
   "pl_period_all": {
     "en": "All",
@@ -11983,31 +11983,31 @@
   },
   "pl_mark_all_read": {
     "en": "Mark all as read",
-    "ar": "تحديد الكل كمقروء"
+    "ar": "حدّد الكل كمقروء"
   },
   "pl_show_dismissed": {
     "en": "Show dismissed",
-    "ar": "عرض المُستبعدة"
+    "ar": "اعرض المخفية"
   },
   "pl_hide_dismissed": {
     "en": "Hide dismissed",
-    "ar": "إخفاء المُستبعدة"
+    "ar": "أخفِ المخفية"
   },
   "pl_mark_read": {
     "en": "Mark as read",
-    "ar": "تحديد كمقروء"
+    "ar": "حدّده كمقروء"
   },
   "pl_mark_unread": {
     "en": "Mark as unread",
-    "ar": "تحديد كغير مقروء"
+    "ar": "حدّده كغير مقروء"
   },
   "pl_dismiss": {
     "en": "Dismiss",
-    "ar": "استبعاد"
+    "ar": "أخفِ التنبيه"
   },
   "pl_alert_dismissed": {
     "en": "Alert dismissed",
-    "ar": "تم استبعاد التنبيه"
+    "ar": "أخفينا التنبيه"
   },
   "pl_undo": {
     "en": "Undo",
@@ -12015,27 +12015,27 @@
   },
   "pl_view_report": {
     "en": "View report",
-    "ar": "عرض التقرير"
+    "ar": "شوف التقرير"
   },
   "pl_alerts_empty": {
     "en": "No alerts — everything looks fine.",
-    "ar": "لا توجد تنبيهات — كل شيء على ما يرام."
+    "ar": "ما فيه تنبيهات، كل شي تمام."
   },
   "pl_alerts_empty_filter": {
     "en": "No alerts match this filter.",
-    "ar": "لا توجد تنبيهات تطابق هذا الفلتر."
+    "ar": "ما فيه تنبيهات بهالتصفية."
   },
   "pl_alerts_hint": {
     "en": "Ordered by priority, then newest first. Covers the last {d} days. Swipe to dismiss.",
-    "ar": "مرتبة حسب الأولوية ثم الأحدث، وتغطي آخر {d} يوماً. اسحب لاستبعاد التنبيه."
+    "ar": "مرتبة حسب الأولوية ثم الأحدث، وتغطي آخر {d} يوم. اسحب التنبيه عشان تخفيه."
   },
   "pl_just_now": {
     "en": "just now",
-    "ar": "الآن"
+    "ar": "قبل شوي"
   },
   "pl_hours_ago": {
     "en": "{n} h ago",
-    "ar": "منذ {n} ساعة"
+    "ar": "قبل {n} ساعة"
   },
   "pl_yesterday": {
     "en": "yesterday",
@@ -12043,7 +12043,7 @@
   },
   "pl_days_ago": {
     "en": "{n} days ago",
-    "ar": "منذ {n} يوماً"
+    "ar": "قبل {n} يوم"
   },
   "pl_in_hours": {
     "en": "in {n} h",
@@ -12051,55 +12051,55 @@
   },
   "pl_in_days": {
     "en": "in {n} days",
-    "ar": "بعد {n} يوماً"
+    "ar": "بعد {n} يوم"
   },
   "pl_alert_title_failed_exam": {
     "en": "Failed an exam",
-    "ar": "رسب في اختبار"
+    "ar": "اختبار بدون نجاح"
   },
   "pl_alert_title_missed_session": {
     "en": "Missed a live session",
-    "ar": "فاتته حصة مباشرة"
+    "ar": "فاتت حصة مباشرة"
   },
   "pl_alert_title_missing_homework": {
     "en": "Homework not handed in",
-    "ar": "واجب لم يُسلَّم"
+    "ar": "واجب ما تسلّم"
   },
   "pl_alert_title_low_attendance": {
     "en": "Low attendance this week",
-    "ar": "حضور ضعيف هذا الأسبوع"
+    "ar": "الحضور ضعيف هالأسبوع"
   },
   "pl_alert_title_inactive_long": {
     "en": "No activity for days",
-    "ar": "لا يوجد نشاط منذ أيام"
+    "ar": "ما فيه نشاط من أيام"
   },
   "pl_alert_title_inactive": {
     "en": "Activity has slowed down",
-    "ar": "النشاط تباطأ"
+    "ar": "النشاط خفّ"
   },
   "pl_alert_title_score_drop": {
     "en": "Exam score dropped",
-    "ar": "انخفاض في درجة اختبار"
+    "ar": "نزلت درجة اختبار"
   },
   "pl_alert_title_late_homework": {
     "en": "Homework handed in late",
-    "ar": "واجب سُلّم متأخراً"
+    "ar": "واجب تسلّم متأخر"
   },
   "pl_alert_title_left_early": {
     "en": "Left a session early",
-    "ar": "غادر حصة مبكراً"
+    "ar": "خروج بدري من حصة"
   },
   "pl_alert_title_late_arrival": {
     "en": "Joined a session late",
-    "ar": "تأخر في دخول حصة"
+    "ar": "تأخير عن دخول حصة"
   },
   "pl_alert_title_homework_due_soon": {
     "en": "Homework due soon",
-    "ar": "واجب يقترب موعده"
+    "ar": "واجب قرب موعده"
   },
   "pl_alert_title_course_expiring": {
     "en": "Course access ending",
-    "ar": "اشتراك دورة على وشك الانتهاء"
+    "ar": "اشتراك دورة قرب ينتهي"
   },
   "pl_alert_title_weak_backlog": {
     "en": "Questions piling up for revision",
@@ -12107,55 +12107,55 @@
   },
   "pl_alert_text_failed_exam": {
     "en": "Scored {pct}% in “{exam}” ({course}) and did not pass.",
-    "ar": "حصل على {pct}٪ في «{exam}» ({course}) ولم ينجح."
+    "ar": "الدرجة {pct}٪ في «{exam}» ({course})، وهي أقل من درجة النجاح."
   },
   "pl_alert_text_missed_session": {
     "en": "“{session}” ({course}) was not attended and its recording was not finished.",
-    "ar": "لم يحضر «{session}» ({course}) ولم يكمل مشاهدة تسجيلها."
+    "ar": "فاتت حصة «{session}» ({course})، وتسجيلها ما اكتملت مشاهدته."
   },
   "pl_alert_text_missing_homework": {
     "en": "“{title}” ({course}) passed its deadline without a submission.",
-    "ar": "انتهى موعد «{title}» ({course}) دون تسليم."
+    "ar": "انتهى موعد «{title}» ({course}) وما تسلّم."
   },
   "pl_alert_text_low_attendance": {
     "en": "Attended only {rate}% of this week's sessions (missed {missed} of {scheduled}).",
-    "ar": "حضر {rate}٪ فقط من حصص هذا الأسبوع (فاتته {missed} من {scheduled})."
+    "ar": "الحضور {rate}٪ بس من حصص هالأسبوع (فاتت {missed_n} من أصل {scheduled})."
   },
   "pl_alert_text_inactive_long": {
     "en": "No study activity for {days} days. It is worth checking in.",
-    "ar": "لا يوجد أي نشاط دراسي منذ {days} أيام. يُفضّل الاطمئنان عليه."
+    "ar": "ما فيه أي نشاط دراسي من {days_n}. الأفضل تتطمّن."
   },
   "pl_alert_text_inactive": {
     "en": "No study activity for {days} days.",
-    "ar": "لا يوجد نشاط دراسي منذ {days} أيام."
+    "ar": "ما فيه نشاط دراسي من {days_n}."
   },
   "pl_alert_text_score_drop": {
     "en": "Scored {pct}% in “{exam}” ({course}), well below the earlier average of {avg}%.",
-    "ar": "حصل على {pct}٪ في «{exam}» ({course}) وهي أقل بكثير من متوسطه السابق {avg}٪."
+    "ar": "الدرجة {pct}٪ في «{exam}» ({course})، أقل بكثير من المتوسط قبلها {avg}٪."
   },
   "pl_alert_text_late_homework": {
     "en": "“{title}” ({course}) was handed in after the deadline.",
-    "ar": "سلّم «{title}» ({course}) بعد الموعد النهائي."
+    "ar": "تسلّم «{title}» ({course}) بعد الموعد."
   },
   "pl_alert_text_left_early": {
     "en": "Stayed only {pct}% of “{session}” ({course}).",
-    "ar": "بقي {pct}٪ فقط من وقت «{session}» ({course})."
+    "ar": "انحضر {pct}٪ بس من وقت «{session}» ({course})."
   },
   "pl_alert_text_late_arrival": {
     "en": "Joined “{session}” ({course}) {minutes} minutes late.",
-    "ar": "دخل «{session}» ({course}) متأخراً {minutes} دقيقة."
+    "ar": "الدخول لحصة «{session}» ({course}) متأخر {minutes_n}."
   },
   "pl_alert_text_homework_due_soon": {
     "en": "“{title}” ({course}) is due in about {hours} h and nothing was submitted yet.",
-    "ar": "موعد تسليم «{title}» ({course}) بعد حوالي {hours} ساعة ولم يُسلَّم بعد."
+    "ar": "موعد تسليم «{title}» ({course}) بعد {hours_n} تقريبًا، وما تسلّم للحين."
   },
   "pl_alert_text_course_expiring": {
     "en": "Access to {course} ends in about {days} day(s).",
-    "ar": "ينتهي الاشتراك في {course} بعد حوالي {days} يوم."
+    "ar": "اشتراك {course} ينتهي بعد {days_n} تقريبًا."
   },
   "pl_alert_text_weak_backlog": {
     "en": "{count} wrong answers are saved and waiting for revision.",
-    "ar": "{count} سؤالاً أخطأ فيها محفوظة في انتظار المراجعة."
+    "ar": "أسئلة غلط تنتظر المراجعة: {questions_n}."
   },
   "verify_way_badge_recommended": {
     "en": "Recommended",
@@ -12283,7 +12283,7 @@
   },
   "att_t_method_hint": {
     "en": "The code, a number of nearby classmates, or both",
-    "ar": "الكود، أو عدد من الزملاء القريبين، أو الاثنان معاً"
+    "ar": "الكود، أو عدد من الزملاء القريبين، أو الثنتين مع بعض"
   },
   "att_method_code": {
     "en": "Code",
@@ -13574,7 +13574,7 @@
     "en": "{n} devices"
   },
   "dev_pill_days": {
-    "ar": "{n} يومًا",
+    "ar": "{n} يوم",
     "en": "{n} days"
   },
   "dev_pill_videos": {
@@ -14467,7 +14467,7 @@
   },
   "dl_gate_continue": {
     "en": "Continue",
-    "ar": "متابعة"
+    "ar": "كمّل"
   },
   "dl_gate_required": {
     "en": "Please answer first",
@@ -14579,7 +14579,7 @@
   },
   "dl_insight_great_me": {
     "en": "You're doing great — {a} is your strongest area.",
-    "ar": "أداؤك رائع — {a} هو أقوى نقطة لديك."
+    "ar": "أداؤك ممتاز — {a} هو أقوى شي عندك."
   },
   "dl_insight_great_other": {
     "en": "Doing well — strongest area: {a}.",
@@ -14775,7 +14775,7 @@
   },
   "dl_cert_both": {
     "en": "Both",
-    "ar": "الاثنان"
+    "ar": "الثنتين"
   },
   "dl_cert_note": {
     "en": "Certificates are made in Arabic and English. We'll notify you when they're all sent.",
@@ -14811,7 +14811,7 @@
   },
   "dl_view_both": {
     "en": "Both",
-    "ar": "الاثنان"
+    "ar": "الثنتين"
   },
   "dl_columns": {
     "en": "Columns",
@@ -14915,7 +14915,7 @@
   },
   "an_needs_attention": {
     "en": "Needs attention",
-    "ar": "يحتاج اهتمامًا"
+    "ar": "يحتاج اهتمام"
   },
   "an_open_report": {
     "en": "Open the full course report",
@@ -15051,7 +15051,7 @@
   },
   "dl_empty_sub": {
     "en": "Students appear here as soon as they enrol. You can also bring in a sheet you already have.",
-    "ar": "يظهر الطلاب هنا فور تسجيلهم في المقرر. ويمكنك أيضًا استيراد ملف لديك بالفعل."
+    "ar": "الطلاب يطلعون هنا أول ما يسجّلون في المقرر. وتقدر بعد تستورد ملف عندك."
   },
   "dl_err_above_max": {
     "en": "The full mark of this column is",
@@ -15299,7 +15299,7 @@
   },
   "dl_pres_both": {
     "en": "Both",
-    "ar": "الاثنان"
+    "ar": "الثنتين"
   },
   "dl_pres_numbers": {
     "en": "Numbers",
@@ -15451,15 +15451,15 @@
   },
   "pl_sec_marks_hint": {
     "en": "What the teachers shared, next to the class average — the same view your child has.",
-    "ar": "ما شاركه المعلمون بجانب متوسط الفصل — نفس ما يراه ابنك."
+    "ar": "الدرجات اللي شاركها المعلمين مع متوسط الفصل، نفس اللي يشوفه ابنك."
   },
   "pl_link_another": {
     "en": "Link another child",
-    "ar": "ربط ابن آخر"
+    "ar": "اربط ابن ثاني"
   },
   "pl_attention_courses": {
     "en": "{n} need attention",
-    "ar": "{n} تحتاج اهتمامًا"
+    "ar": "{n} تحتاج اهتمام"
   },
   "pl_unread_alerts": {
     "en": "{n} new alerts",
@@ -16107,7 +16107,7 @@
   },
   "dl_setup_continue": {
     "en": "Continue",
-    "ar": "متابعة"
+    "ar": "كمّل"
   },
   "dl_setup_sign_out": {
     "en": "Sign out",
@@ -16627,7 +16627,7 @@
   },
   "cert_discard_changes_body": {
     "en": "You have unsaved changes.",
-    "ar": "لديك تغييرات غير محفوظة."
+    "ar": "عندك تغييرات ما انحفظت."
   },
   "cert_discard": {
     "en": "Discard",
@@ -16679,7 +16679,7 @@
   },
   "cert_ph_teacher_name": {
     "en": "Teacher name",
-    "ar": "اسم المدرس"
+    "ar": "اسم المعلم"
   },
   "cert_ph_date": {
     "en": "Date",
@@ -17071,7 +17071,7 @@
   },
   "tx_filters": {
     "en": "Filters",
-    "ar": "التصفية"
+    "ar": "تصفية"
   },
   "tx_total": {
     "en": "Total",
@@ -17163,7 +17163,7 @@
   },
   "tx_format_excel_hint": {
     "en": "Filters & formulas",
-    "ar": "فلاتر وصيغ"
+    "ar": "تصفية وصيغ"
   },
   "tx_format_word_hint": {
     "en": "Editable document",
@@ -18199,11 +18199,11 @@
   },
   "rag_time_min": {
     "en": "{n} min ago",
-    "ar": "منذ {n} د"
+    "ar": "قبل {n} د"
   },
   "rag_time_hours": {
     "en": "{n} h ago",
-    "ar": "منذ {n} س"
+    "ar": "قبل {n} س"
   },
   "rag_time_yesterday": {
     "en": "Yesterday",
@@ -18211,7 +18211,7 @@
   },
   "rag_time_days": {
     "en": "{n} days ago",
-    "ar": "منذ {n} أيام"
+    "ar": "قبل {n} أيام"
   },
   "rag_chat_moved_to_chats": {
     "en": "Your previous chat is saved under Chats",
@@ -18447,7 +18447,7 @@
   },
   "pl_ov_alerts_hint": {
     "en": "Unread alerts about your children",
-    "ar": "تنبيهات غير مقروءة عن أبنائك"
+    "ar": "تنبيهات عن أبنائك ما قريتها"
   },
   "pl_ov_requests": {
     "en": "Link requests",
@@ -18455,23 +18455,23 @@
   },
   "pl_ov_requests_hint": {
     "en": "Pending link requests",
-    "ar": "طلبات ربط بانتظار الموافقة"
+    "ar": "طلبات ربط تنتظر الموافقة"
   },
   "pl_ov_children_hint": {
     "en": "Linked to your account",
-    "ar": "مرتبطون بحسابك"
+    "ar": "مرتبطين بحسابك"
   },
   "pl_ov_requests_pending": {
     "en": "{n} link request(s) pending",
-    "ar": "لديك {n} من طلبات الربط بانتظار الموافقة"
+    "ar": "عندك {n} من طلبات الربط تنتظر الموافقة"
   },
   "pl_no_children_title": {
     "en": "No children linked yet",
-    "ar": "لم يُربط أي ابن بعد"
+    "ar": "ما ربطت أي ابن للحين"
   },
   "pl_no_children_hint": {
     "en": "Link your child with the code they generate from their account",
-    "ar": "اربط ابنك بالرمز الذي يُنشئه من حسابه"
+    "ar": "اربط ابنك بالكود اللي يسويه من حسابه"
   },
   "pl_ov_courses_n": {
     "en": "{n} courses",
@@ -18483,11 +18483,11 @@
   },
   "pl_ov_attendance": {
     "en": "Attendance {n}% · 30 days",
-    "ar": "الحضور {n}٪ · ٣٠ يوماً"
+    "ar": "الحضور {n}٪ · ٣٠ يوم"
   },
   "pl_ov_attendance_none": {
     "en": "No attendance data yet",
-    "ar": "لا بيانات حضور بعد"
+    "ar": "ما فيه بيانات حضور للحين"
   },
   "pl_ov_alerts_n": {
     "en": "{n} open alerts",
@@ -18495,7 +18495,7 @@
   },
   "pl_ov_alerts_none": {
     "en": "No open alerts",
-    "ar": "لا تنبيهات مفتوحة"
+    "ar": "ما فيه تنبيهات مفتوحة"
   },
   "pl_ov_today_sessions": {
     "en": "Today's sessions",
@@ -18511,15 +18511,15 @@
   },
   "pl_ov_no_marks": {
     "en": "No marks yet",
-    "ar": "لا درجات بعد"
+    "ar": "ما فيه درجات للحين"
   },
   "pl_ov_next_exam": {
     "en": "Next exam",
-    "ar": "الامتحان القادم"
+    "ar": "الاختبار الجاي"
   },
   "pl_ov_no_exam": {
     "en": "No exam scheduled soon",
-    "ar": "لا امتحان قريب"
+    "ar": "ما فيه اختبار قريب"
   },
   "home_s_all_read": {
     "en": "All read",
@@ -18547,7 +18547,7 @@
   },
   "home_exam": {
     "en": "Exam",
-    "ar": "امتحان"
+    "ar": "اختبار"
   },
   "home_meeting": {
     "en": "Meeting",
@@ -18631,11 +18631,11 @@
   },
   "pl_requests_load_failed": {
     "en": "Could not load the requests",
-    "ar": "تعذّر تحميل الطلبات"
+    "ar": "ما قدرنا نحمّل الطلبات"
   },
   "pl_designs_load_failed": {
     "en": "Could not load the designs",
-    "ar": "تعذّر تحميل التصاميم"
+    "ar": "ما قدرنا نحمّل التصاميم"
   },
   "transfer_submit_failed": {
     "en": "Could not send the transfer request",
@@ -19055,7 +19055,7 @@
   },
   "home_live_for": {
     "en": "live for {t}",
-    "ar": "مباشر منذ {t}"
+    "ar": "مباشر من {t}"
   },
   "home_live_session": {
     "en": "Live session",
@@ -19295,11 +19295,11 @@
   },
   "chub_empty_filter_t": {
     "en": "Nothing matches",
-    "ar": "لا نتائج مطابقة"
+    "ar": "ما لقينا شي يطابق"
   },
   "chub_empty_filter_m": {
     "en": "Try another filter or search.",
-    "ar": "جرّب تصفية أو بحثاً آخر."
+    "ar": "جرّب تصفية أو بحث ثاني."
   },
   "chub_clear": {
     "en": "Clear filters",
@@ -19363,15 +19363,15 @@
   },
   "chub_ago_min": {
     "en": "{n} min ago",
-    "ar": "منذ {n} د"
+    "ar": "قبل {n} د"
   },
   "chub_ago_h": {
     "en": "{n} h ago",
-    "ar": "منذ {n} س"
+    "ar": "قبل {n} س"
   },
   "chub_ago_d": {
     "en": "{n} d ago",
-    "ar": "منذ {n} يوم"
+    "ar": "قبل {n} يوم"
   },
   "app_language": {
     "en": "Language",
@@ -20659,11 +20659,11 @@
   },
   "ci_teacher_title": {
     "en": "Instructor's name",
-    "ar": "اسم المدرّس"
+    "ar": "اسم المعلم"
   },
   "ci_teacher_label": {
     "en": "Instructor's name (required)",
-    "ar": "اسم المدرّس (مطلوب)"
+    "ar": "اسم المعلم (مطلوب)"
   },
   "ci_teacher_help": {
     "en": "Some recipients have no account on the platform, so the name printed on their certificate cannot be filled in automatically.",
@@ -20671,7 +20671,7 @@
   },
   "ci_teacher_required": {
     "en": "Enter the instructor's name to issue the certificates",
-    "ar": "اكتب اسم المدرّس لإصدار الشهادات"
+    "ar": "اكتب اسم المعلم عشان تصدر الشهادات"
   },
   "cv_entry_title": {
     "en": "Verify a certificate",
@@ -23643,7 +23643,7 @@
   },
   "ob_skip": {
     "en": "Skip",
-    "ar": "تخطَّ"
+    "ar": "تخطّى"
   },
   "ob_next": {
     "en": "Next",
@@ -23735,7 +23735,7 @@
   },
   "ob_have_account": {
     "en": "Already have an account?",
-    "ar": "لديك حساب بالفعل؟"
+    "ar": "عندك حساب؟"
   },
   "ob_subject_sheet": {
     "en": "Subject",
@@ -23947,7 +23947,7 @@
   },
   "md_no_results": {
     "en": "No results. Try another search or filter.",
-    "ar": "لا نتائج. جرّب بحثاً أو تصفية أخرى."
+    "ar": "ما لقينا شي. جرّب بحث أو تصفية ثانية."
   },
   "md_history": {
     "en": "History",
@@ -25115,7 +25115,7 @@
   },
   "md_p8_search_none": {
     "en": "Nothing found for “{q}”",
-    "ar": "لا نتائج لـ «{q}»"
+    "ar": "ما لقينا شي لـ «{q}»"
   },
   "md_p8_search_start": {
     "en": "Type at least 2 letters to search",
@@ -25219,7 +25219,7 @@
   },
   "legal_questions_title": {
     "en": "Questions about your data?",
-    "ar": "هل لديك سؤال عن بياناتك؟"
+    "ar": "عندك سؤال عن بياناتك؟"
   },
   "legal_questions_body": {
     "en": "We answer every request within 30 days. Write to",
@@ -25455,7 +25455,7 @@
   },
   "pp_status_on_track": {
     "en": "On track",
-    "ar": "على المسار الصحيح"
+    "ar": "ماشي تمام"
   },
   "pp_status_watch": {
     "en": "Keep an eye",
@@ -25463,7 +25463,7 @@
   },
   "pp_status_needs_you": {
     "en": "Needs you",
-    "ar": "يحتاج تدخّلك"
+    "ar": "يحتاج دعمك"
   },
   "pp_status_quiet": {
     "en": "Quiet week",
@@ -25471,31 +25471,31 @@
   },
   "pp_head_on_track": {
     "en": "{name} is doing well this week.",
-    "ar": "أداء {name} جيد هذا الأسبوع."
+    "ar": "أمور {name} طيبة هالأسبوع."
   },
   "pp_head_watch": {
     "en": "A few things to keep an eye on with {name}.",
-    "ar": "بعض الأمور تحتاج متابعتك مع {name}."
+    "ar": "فيه أشياء تحتاج متابعتك مع {name}."
   },
   "pp_head_needs_you": {
     "en": "{name} needs your support this week.",
-    "ar": "{name} بحاجة إلى دعمك هذا الأسبوع."
+    "ar": "فيه أشياء عند {name} تحتاج دعمك هالأسبوع."
   },
   "pp_head_quiet": {
     "en": "Nothing new for {name} this week.",
-    "ar": "لا جديد عن {name} هذا الأسبوع."
+    "ar": "ما فيه جديد عن {name} هالأسبوع."
   },
   "pp_how_title": {
     "en": "How is {name} doing?",
-    "ar": "كيف حال {name}؟"
+    "ar": "كيف أمور {name}؟"
   },
   "pp_this_week": {
     "en": "This week",
-    "ar": "هذا الأسبوع"
+    "ar": "هالأسبوع"
   },
   "pp_needs_title": {
     "en": "Needs your attention",
-    "ar": "ما يحتاج انتباهك"
+    "ar": "اللي يحتاج انتباهك"
   },
   "pp_subjects": {
     "en": "Subjects",
@@ -25511,7 +25511,7 @@
   },
   "pp_all_clear": {
     "en": "Nothing needs you right now.",
-    "ar": "لا شيء يحتاج تدخّلك الآن."
+    "ar": "ما فيه شي يحتاجك الحين."
   },
   "pp_switch_hint": {
     "en": "Choose a child",
@@ -25539,51 +25539,51 @@
   },
   "pp_m_vs_prev": {
     "en": "vs last month",
-    "ar": "عن الشهر السابق"
+    "ar": "عن الشهر اللي قبل"
   },
   "pp_m_grades_none": {
     "en": "No marks yet",
-    "ar": "لا درجات بعد"
+    "ar": "ما فيه درجات للحين"
   },
   "pp_m_work": {
     "en": "Missed work",
-    "ar": "ما فات"
+    "ar": "اللي فات"
   },
   "pp_m_work_none": {
     "en": "All caught up",
-    "ar": "لا شيء فائت"
+    "ar": "ما فات شي"
   },
   "pp_ins_missed_week": {
     "en": "{name} missed {sessions} in the last 7 days (of {scheduled}).",
-    "ar": "فاتت {name} {sessions} خلال آخر ٧ أيام (من أصل {scheduled})."
+    "ar": "فاتت {name} {sessions} في آخر ٧ أيام (من أصل {scheduled})."
   },
   "pp_ins_homework_missing": {
     "en": "{homework} passed the deadline without a submission.",
-    "ar": "لم يُسلَّم {homework} بعد انتهاء موعد التسليم."
+    "ar": "انتهى الموعد وما تسلّم: {homework}."
   },
   "pp_ins_failed_exams": {
     "en": "{exams} below the pass mark in the last 4 weeks.",
-    "ar": "{exams} دون درجة النجاح في آخر ٤ أسابيع."
+    "ar": "{exams} تحت درجة النجاح في آخر ٤ أسابيع."
   },
   "pp_ins_inactive": {
     "en": "No learning activity for {days}.",
-    "ar": "لا نشاط تعليمي منذ {days}."
+    "ar": "ما فيه نشاط تعليمي من {days}."
   },
   "pp_ins_grades_down": {
     "en": "The average fell {delta} points to {avg}% compared with the 4 weeks before.",
-    "ar": "انخفض المتوسط {delta} نقطة إلى {avg}% مقارنةً بالأسابيع الأربعة السابقة."
+    "ar": "المتوسط نزل {delta} نقطة وصار {avg}% مقارنة بآخر أربعة أسابيع قبلها."
   },
   "pp_ins_grades_up": {
     "en": "The average rose {delta} points to {avg}% — worth a word of praise.",
-    "ar": "ارتفع المتوسط {delta} نقطة إلى {avg}% — يستحق كلمة تشجيع."
+    "ar": "المتوسط ارتفع {delta} نقطة وصار {avg}%، ويستاهل كلمة تشجيع."
   },
   "pp_ins_focus_subject": {
     "en": "{course} needs focus: average {avg}%.",
-    "ar": "مادة {course} تحتاج تركيزًا: المتوسط {avg}%."
+    "ar": "مادة {course} تحتاج تركيز: المتوسط {avg}%."
   },
   "pp_ins_weak_backlog": {
     "en": "Wrong answers waiting for review in {course}: {count}.",
-    "ar": "إجابات خاطئة تنتظر المراجعة في {course}: {count}."
+    "ar": "إجابات غلط تنتظر المراجعة في {course}: {count}."
   },
   "pp_ins_homework_soon": {
     "en": "{homework} due in the next 3 days.",
@@ -25591,11 +25591,11 @@
   },
   "pp_ins_exam_soon": {
     "en": "Coming exam: {title} · {at}.",
-    "ar": "اختبار قادم: {title} · {at}."
+    "ar": "الاختبار الجاي: {title} · {at}."
   },
   "pp_ins_open_alerts": {
     "en": "Unread alerts: {count}.",
-    "ar": "تنبيهات غير مقروءة: {count}."
+    "ar": "تنبيهات ما قريتها: {count}."
   },
   "pp_ins_above_class": {
     "en": "{delta} points above the class average.",
@@ -25611,7 +25611,7 @@
   },
   "pp_act_message": {
     "en": "Message the teacher",
-    "ar": "راسل المدرّس"
+    "ar": "راسل المعلم"
   },
   "pp_act_report": {
     "en": "Open the report",
@@ -25619,7 +25619,7 @@
   },
   "pp_act_alerts": {
     "en": "See the alerts",
-    "ar": "اعرض التنبيهات"
+    "ar": "شوف التنبيهات"
   },
   "pp_subj_strength": {
     "en": "Strength",
@@ -25627,7 +25627,7 @@
   },
   "pp_subj_focus": {
     "en": "Needs focus",
-    "ar": "يحتاج تركيزًا"
+    "ar": "يحتاج تركيز"
   },
   "pp_subj_steady": {
     "en": "Steady",
@@ -25639,7 +25639,7 @@
   },
   "pp_subj_no_marks": {
     "en": "No marks yet",
-    "ar": "لا درجات بعد"
+    "ar": "ما فيه درجات للحين"
   },
   "pp_subj_progress": {
     "en": "{n}% complete",
@@ -25651,11 +25651,11 @@
   },
   "pp_subj_privacy": {
     "en": "The class average is a total of the whole class; no other student's mark is ever shown.",
-    "ar": "متوسط الفصل رقم مجمّع للفصل كله، ولا تظهر درجة أي طالب آخر أبدًا."
+    "ar": "متوسط الفصل رقم للفصل كله، وما تظهر فيه درجة أي طالب ثاني."
   },
   "pp_week_empty": {
     "en": "Nothing scheduled in the next 7 days.",
-    "ar": "لا شيء مجدول في الأيام السبعة القادمة."
+    "ar": "ما فيه شي مجدول في السبع أيام الجاية."
   },
   "pp_today": {
     "en": "Today",
@@ -25663,7 +25663,7 @@
   },
   "pp_tomorrow": {
     "en": "Tomorrow",
-    "ar": "غدًا"
+    "ar": "بكرة"
   },
   "pp_exam_tag": {
     "en": "Exam",
@@ -25675,7 +25675,7 @@
   },
   "pp_road_next": {
     "en": "Next: {name}",
-    "ar": "التالي: {name}"
+    "ar": "الجاي: {name}"
   },
   "pp_road_hint": {
     "en": "The path {name} follows in {field}.",
@@ -25683,7 +25683,7 @@
   },
   "pp_msg_title": {
     "en": "Message the teacher",
-    "ar": "مراسلة المدرّس"
+    "ar": "مراسلة المعلم"
   },
   "pp_msg_course": {
     "en": "Course",
@@ -25695,11 +25695,11 @@
   },
   "pp_msg_hint": {
     "en": "Ask a question or share something the teacher should know.",
-    "ar": "اسأل أو شارك ما يجب أن يعرفه المدرّس."
+    "ar": "اسأل، أو قل للمعلم اللي ودّك يعرفه."
   },
   "pp_msg_phone": {
     "en": "Add my phone number so the teacher can call me",
-    "ar": "أرفق رقم جوالي ليتصل بي المدرّس"
+    "ar": "أرفق رقم جوالي عشان يتصل بي المعلم"
   },
   "pp_msg_send": {
     "en": "Send",
@@ -25707,19 +25707,19 @@
   },
   "pp_msg_sent": {
     "en": "Sent to {name}.",
-    "ar": "أُرسلت إلى {name}."
+    "ar": "وصلت رسالتك لـ{name}."
   },
   "pp_msg_note": {
     "en": "The teacher gets it as a notification about {child}. Up to 3 messages per teacher a day.",
-    "ar": "تصل إلى المدرّس إشعارًا عن {child}. الحد الأقصى ٣ رسائل لكل مدرّس يوميًا."
+    "ar": "توصل المعلم كإشعار عن {child}. الحد ٣ رسائل لكل معلم في اليوم."
   },
   "pp_msg_empty": {
     "en": "Write your message first.",
-    "ar": "اكتب رسالتك أولًا."
+    "ar": "اكتب رسالتك أول."
   },
   "pp_msg_no_teacher": {
     "en": "No teacher to message yet.",
-    "ar": "لا يوجد مدرّس لمراسلته بعد."
+    "ar": "ما فيه معلم تراسله للحين."
   },
   "chat_reply": {
     "en": "Reply",
@@ -25987,7 +25987,7 @@
   },
   "chat_none_filtered": {
     "en": "Nothing matches this filter",
-    "ar": "لا نتائج لهذا الفلتر"
+    "ar": "ما فيه شي بهالتصفية"
   },
   "chat_empty_detail_title": {
     "en": "Your messages",
@@ -26659,7 +26659,7 @@
   },
   "profile_sec_teaching_sub": {
     "en": "Exams, your teacher file, certificates and recordings",
-    "ar": "الاختبارات وملفك كمدرس والشهادات والتسجيلات"
+    "ar": "الاختبارات وملفك كمعلم والشهادات والتسجيلات"
   },
   "profile_sec_learning": {
     "en": "My learning",
@@ -26935,7 +26935,7 @@
   },
   "cal_recur_add_date": {
     "en": "Skip a date",
-    "ar": "تخطَّ تاريخًا"
+    "ar": "أضف يوم بدون موعد"
   },
   "cal_recur_any_time": {
     "en": "Any time of the day",
@@ -26943,7 +26943,7 @@
   },
   "cal_recur_course_created": {
     "en": "Repeating meeting added — the course students are invited",
-    "ar": "أُضيف الاجتماع المتكرر ودُعي طلاب المقرر"
+    "ar": "أضفنا الاجتماع المتكرر ودعينا طلاب الدورة"
   },
   "cal_recur_course_meeting": {
     "en": "Repeating meeting",
@@ -26951,7 +26951,7 @@
   },
   "cal_recur_course_note": {
     "en": "The course's students are invited to every date.",
-    "ar": "يُدعى طلاب المقرر إلى كل المواعيد."
+    "ar": "ندعو طلاب الدورة لكل المواعيد."
   },
   "cal_recur_custom": {
     "en": "Custom…",
@@ -26991,7 +26991,7 @@
   },
   "cal_recur_no_end": {
     "en": "Until further notice",
-    "ar": "حتى إشعار آخر"
+    "ar": "بدون تاريخ نهاية"
   },
   "cal_recur_none": {
     "en": "Does not repeat",
@@ -26999,7 +26999,7 @@
   },
   "cal_recur_on_days": {
     "en": "On these days",
-    "ar": "في هذه الأيام"
+    "ar": "في هالأيام"
   },
   "cal_recur_remind_at_start": {
     "en": "When it starts",
@@ -27011,7 +27011,7 @@
   },
   "cal_recur_remove_date": {
     "en": "Remove this date",
-    "ar": "أزل هذا التاريخ"
+    "ar": "شِل هاليوم"
   },
   "cal_recur_repeat": {
     "en": "Repeat",
@@ -27019,11 +27019,11 @@
   },
   "cal_recur_skip_dates": {
     "en": "Skip dates",
-    "ar": "تواريخ مستثناة"
+    "ar": "أيام بدون مواعيد"
   },
   "cal_recur_skip_days": {
     "en": "Skip these days",
-    "ar": "استثنِ هذه الأيام"
+    "ar": "ما عدا هالأيام"
   },
   "cal_recur_starts": {
     "en": "Starts",
@@ -27627,7 +27627,7 @@
   },
   "t2_pay_open_strong": {
     "en": "You have a withdrawal in progress.",
-    "ar": "لديك طلب سحب قيد التنفيذ."
+    "ar": "عندك طلب سحب تحت التنفيذ."
   },
   "t2_pay_open_rest": {
     "en": "Wait until it is done before you ask for another one.",
@@ -27819,7 +27819,7 @@
   },
   "sc_exam_empty_open": {
     "en": "No open exams right now",
-    "ar": "ليس لديك اختبار مفتوح الآن"
+    "ar": "ما عندك اختبار مفتوح الحين"
   },
   "sc_exam_empty_coming": {
     "en": "Nothing coming up",
@@ -27927,7 +27927,7 @@
   },
   "sc_review_all_clear": {
     "en": "All clear",
-    "ar": "كل شيء واضح لديك"
+    "ar": "كل شي واضح عندك"
   },
   "sc_review_all_clear_sub": {
     "en": "Tap \"Save for review\" on any question that puzzles you",
@@ -28907,7 +28907,7 @@
   },
   "sb_learn_code_contact": {
     "en": "No code? Message the teacher",
-    "ar": "ليس لديك رمز؟ راسل المعلم"
+    "ar": "ما عندك رمز؟ راسل المعلم"
   },
   "sb_learn_code_label": {
     "en": "Code",
@@ -29139,7 +29139,7 @@
   },
   "sb_live_started": {
     "en": "Started {n} min ago",
-    "ar": "بدأت منذ {n} د"
+    "ar": "بدأت من {n} د"
   },
   "sb_live_you": {
     "en": "You",
@@ -30411,11 +30411,11 @@
   },
   "sd_teachers_title": {
     "en": "Teachers",
-    "ar": "المعلمون"
+    "ar": "المعلمين"
   },
   "sd_teachers_hero": {
     "en": "Find your teacher",
-    "ar": "اعثر على معلمك"
+    "ar": "دوّر على معلمك"
   },
   "sd_teachers_search": {
     "en": "Teacher name or subject",
@@ -30423,7 +30423,7 @@
   },
   "sd_teachers_filters": {
     "en": "Filters",
-    "ar": "الفلاتر"
+    "ar": "تصفية"
   },
   "sd_teachers_all_subjects": {
     "en": "All subjects",
@@ -30507,7 +30507,7 @@
   },
   "sd_link_give": {
     "en": "Give them this code",
-    "ar": "أعطه هذا الرمز"
+    "ar": "عطه هالرمز"
   },
   "sd_link_ends_in": {
     "en": "Ends in",
@@ -30531,7 +30531,7 @@
   },
   "sd_link_linked": {
     "en": "Linked with you",
-    "ar": "مرتبطون بك"
+    "ar": "مرتبطين بك"
   },
   "sd_link_unlink": {
     "en": "Unlink",
@@ -30899,7 +30899,7 @@
   },
   "t2_sch_line_free": {
     "en": "Nothing else on your schedule today.",
-    "ar": "ليس لديك شيء آخر اليوم."
+    "ar": "ما عندك شي ثاني اليوم."
   },
   "t2_sch_proposes": {
     "en": "proposes {when} instead",
@@ -30959,7 +30959,7 @@
   },
   "t2_chat_waiting": {
     "en": "You have {what}",
-    "ar": "لديك {what}"
+    "ar": "عندك {what}"
   },
   "t2_chat_sub": {
     "en": "Talk to your students, their parents and your colleagues in one place.",
@@ -31583,7 +31583,7 @@
   },
   "pa_add_child": {
     "en": "Add a child",
-    "ar": "أضف ابنًا"
+    "ar": "أضف ابن"
   },
   "pa_tab_today": {
     "en": "Today",
@@ -31599,35 +31599,35 @@
   },
   "pa_head_on_track": {
     "en": "{name} had a good week",
-    "ar": "أداء {name} جيد هذا الأسبوع"
+    "ar": "أمور {name} طيبة هالأسبوع"
   },
   "pa_head_watch": {
     "en": "A few things to follow with {name}",
-    "ar": "توجد أمور تحتاج متابعتك مع {name}"
+    "ar": "فيه أشياء تحتاج متابعتك مع {name}"
   },
   "pa_head_needs_you": {
     "en": "{name} needs your support this week",
-    "ar": "{name} يحتاج دعمك هذا الأسبوع"
+    "ar": "فيه أشياء عند {name} تحتاج دعمك هالأسبوع"
   },
   "pa_head_quiet": {
     "en": "A quiet week for {name}",
-    "ar": "أسبوع هادئ عند {name}"
+    "ar": "أسبوع هادي عند {name}"
   },
   "pa_head_line_on_track": {
     "en": "{name} is keeping up with classes and homework.",
-    "ar": "{name} يسير على خطته في الحصص والواجبات."
+    "ar": "الحصص والواجبات ماشية على الخطة."
   },
   "pa_head_line_watch": {
     "en": "Have a look at the notes below.",
-    "ar": "راجع الملاحظات أدناه."
+    "ar": "شوف الملاحظات اللي تحت."
   },
   "pa_head_line_needs_you": {
     "en": "The notes below say where to start.",
-    "ar": "تخبرك الملاحظات أدناه من أين تبدأ."
+    "ar": "الملاحظات اللي تحت تقول لك من وين تبدأ."
   },
   "pa_head_line_quiet": {
     "en": "Nothing new this week.",
-    "ar": "لا جديد هذا الأسبوع."
+    "ar": "ما فيه جديد هالأسبوع."
   },
   "pa_full_report": {
     "en": "Full report",
@@ -31643,7 +31643,7 @@
   },
   "pa_show_alerts": {
     "en": "Show alerts",
-    "ar": "اعرض التنبيهات"
+    "ar": "شوف التنبيهات"
   },
   "pa_attendance": {
     "en": "Attendance",
@@ -31655,7 +31655,7 @@
   },
   "pa_missed": {
     "en": "Missed",
-    "ar": "ما فات"
+    "ar": "اللي فات"
   },
   "pa_needs_title": {
     "en": "Needs your attention",
@@ -31663,7 +31663,7 @@
   },
   "pa_all_clear": {
     "en": "Nothing needs you right now.",
-    "ar": "لا شيء يحتاج إليك الآن."
+    "ar": "ما فيه شي يحتاجك الحين."
   },
   "pa_remote": {
     "en": "Remote",
@@ -31691,7 +31691,7 @@
   },
   "pa_path_next": {
     "en": "Next: {name}",
-    "ar": "التالي: {name}"
+    "ar": "الجاي: {name}"
   },
   "pa_latest_marks": {
     "en": "Latest marks",
@@ -31703,7 +31703,7 @@
   },
   "pa_msg_note": {
     "en": "A chat with the teacher opens in Messages, and the teacher sees that you are {name}'s parent. The reply comes in the same chat.",
-    "ar": "تُفتح لك محادثة مع المعلم في «الرسائل»، ويرى المعلم أنك ولي أمر {name}. ويردّ عليك في المحادثة نفسها."
+    "ar": "تنفتح لك محادثة مع المعلم في «الرسائل»، ويعرف المعلم إنك ولي أمر {name}، ويرد عليك فيها."
   },
   "pa_pick_teacher": {
     "en": "Pick the teacher",
@@ -31711,15 +31711,15 @@
   },
   "pa_hello_name": {
     "en": "Hello, {name}",
-    "ar": "أهلًا يا {name}"
+    "ar": "هلا يا {name}"
   },
   "pa_empty_title": {
     "en": "Link your child with the code from their account",
-    "ar": "اربط ابنك بالكود الذي يُنشئه من حسابه"
+    "ar": "اربط ابنك بالكود اللي يسويه من حسابه"
   },
   "pa_empty_sub": {
     "en": "Once linked you see their day, attendance and marks here, and you can book for them and message their teachers.",
-    "ar": "حالما تربطه سترى هنا يومه وحضوره ودرجاته، ويمكنك الحجز له ومراسلة معلميه."
+    "ar": "أول ما تربطه تشوف هنا يومه وحضوره ودرجاته، وتقدر تحجز له وتراسل معلمينه."
   },
   "pa_my_kids_day": {
     "en": "My children's day",
@@ -31727,11 +31727,11 @@
   },
   "pa_empty_card_sub": {
     "en": "You have not linked a child yet. Linking takes less than a minute.",
-    "ar": "لم تربط أي ابن حتى الآن. الربط يستغرق أقل من دقيقة."
+    "ar": "ما ربطت أي ابن للحين. الربط ما ياخذ دقيقة."
   },
   "pa_requests_pending": {
     "en": "{n} link requests are waiting for review.",
-    "ar": "لديك {n} من طلبات الربط قيد المراجعة."
+    "ar": "عندك {n} من طلبات الربط تحت المراجعة."
   },
   "pa_step1_title": {
     "en": "Your child opens their account",
@@ -31743,11 +31743,11 @@
   },
   "pa_step2_title": {
     "en": "They make the link code",
-    "ar": "يُنشئ كود الربط"
+    "ar": "يسوي كود الربط"
   },
   "pa_step2_text": {
     "en": "They tap \"Make a code\" and send it to you. The code works once.",
-    "ar": "يضغط «إنشاء كود» ويرسله إليك. الكود يعمل مرة واحدة."
+    "ar": "يضغط «سوِّ كود» ويرسله لك. الكود يشتغل مرة وحدة."
   },
   "pa_step3_title": {
     "en": "You type the code here",
@@ -31755,11 +31755,11 @@
   },
   "pa_step3_text": {
     "en": "Their account links to yours and you see their day straight away.",
-    "ar": "يُربط حسابه بحسابك، وترى يومه فورًا."
+    "ar": "ينربط حسابه بحسابك، وتشوف يومه على طول."
   },
   "pa_link_child": {
     "en": "Link a child",
-    "ar": "ربط ابن"
+    "ar": "اربط ابن"
   },
   "pa_my_requests": {
     "en": "My requests",
@@ -31767,7 +31767,7 @@
   },
   "pa_add_child_cta": {
     "en": "Create your child's account",
-    "ar": "أنشئ حسابًا لابنك"
+    "ar": "سوِّ حساب لابنك"
   },
   "pa_all_title": {
     "en": "My children's day: {classes}",
@@ -31775,19 +31775,19 @@
   },
   "pa_all_title_live": {
     "en": "My children's day: {classes}, one live now",
-    "ar": "يوم أبنائي: {classes}، وحصة مباشرة الآن"
+    "ar": "يوم أبنائي: {classes}، وفيه حصة مباشرة الحين"
   },
   "pa_all_live_line": {
     "en": "{name} is in {title} now.",
-    "ar": "{name} في حصة {title} الآن."
+    "ar": "{name} في حصة {title} الحين."
   },
   "pa_all_hint": {
     "en": "Tap a name above to see the details.",
-    "ar": "اضغط على اسم أيٍّ منهم أعلاه لترى تفاصيله."
+    "ar": "اضغط على اسم أي واحد منهم فوق عشان تشوف تفاصيله."
   },
   "pa_linked_kids": {
     "en": "Linked children",
-    "ar": "الأبناء المرتبطون"
+    "ar": "الأبناء المرتبطين"
   },
   "pa_classes_today": {
     "en": "Classes today",
@@ -31807,7 +31807,7 @@
   },
   "pa_attendance_month": {
     "en": "Attendance {n} this month",
-    "ar": "الحضور {n} هذا الشهر"
+    "ar": "الحضور {n} هالشهر"
   },
   "pa_my_kids": {
     "en": "My children",
@@ -31815,15 +31815,15 @@
   },
   "pa_kids_linked": {
     "en": "{n} children linked to your account",
-    "ar": "{n} أبناء مرتبطون بحسابك"
+    "ar": "{n} أبناء مرتبطين بحسابك"
   },
   "pa_kids_sub": {
     "en": "Tap a child to see their courses and marks.",
-    "ar": "اضغط على أي ابن لترى دوراته ودرجاته."
+    "ar": "اضغط على أي ابن عشان تشوف دوراته ودرجاته."
   },
   "pa_kids_waiting": {
     "en": "{name} is waiting for your consent so you can see their games, Quran and grammar.",
-    "ar": "{name} تنتظر موافقتك لترى ألعابها وحفظها ونحوها."
+    "ar": "نحتاج موافقتك عشان تشوف الألعاب والحفظ والنحو عند {name}."
   },
   "pa_courses": {
     "en": "Courses",
@@ -31859,11 +31859,11 @@
   },
   "pa_linked_since": {
     "en": "Linked to your account since {date}",
-    "ar": "مرتبط بحسابك منذ {date}"
+    "ar": "مرتبط بحسابك من {date}"
   },
   "pa_view_report": {
     "en": "View the report",
-    "ar": "عرض التقرير"
+    "ar": "شوف التقرير"
   },
   "pa_book_subject": {
     "en": "Book a subject",
@@ -31883,7 +31883,7 @@
   },
   "pa_courses_hint": {
     "en": "Tap a course for details",
-    "ar": "اضغط على الدورة لترى التفاصيل"
+    "ar": "اضغط على الدورة عشان تشوف التفاصيل"
   },
   "pa_att_n": {
     "en": "Attendance {n}",
@@ -31899,7 +31899,7 @@
   },
   "pa_as_child_sees": {
     "en": "Open it as your child sees it",
-    "ar": "افتحها كما يراها ابنك"
+    "ar": "افتحها مثل ما يشوفها ابنك"
   },
   "pa_course": {
     "en": "Course",
@@ -31919,11 +31919,11 @@
   },
   "pa_sessions_attended": {
     "en": "Classes attended",
-    "ar": "الحصص التي حضرها"
+    "ar": "الحصص اللي حضرها"
   },
   "pa_course_tone_success": {
     "en": "On track",
-    "ar": "تسير على نحو جيد"
+    "ar": "ماشية زين"
   },
   "pa_course_tone_warning": {
     "en": "Keep an eye on it",
@@ -31935,7 +31935,7 @@
   },
   "pa_course_line": {
     "en": "{name} has done {p} of {course}.",
-    "ar": "{name} أنجز {p} من {course}."
+    "ar": "{name} خلّص {p} من {course}."
   },
   "pa_courses_title": {
     "en": "Courses",
@@ -31987,11 +31987,11 @@
   },
   "pa_hw_missing_n": {
     "en": "{n} homework not handed in",
-    "ar": "{n} واجبات لم تُسلَّم"
+    "ar": "{n} واجبات ما تسلّمت"
   },
   "pa_score_how": {
     "en": "How is this score made?",
-    "ar": "كيف يُحسب هذا التقييم؟"
+    "ar": "كيف نحسب هالتقييم؟"
   },
   "pa_score_of": {
     "en": "Score {n} of 100",
@@ -32003,7 +32003,7 @@
   },
   "pa_score_explain": {
     "en": "The score is a number from 0 to 100 that brings four things together. Each part has a weight; when a part has no data in this period its weight is shared over the rest.",
-    "ar": "التقييم رقم من ٠ إلى ١٠٠ يجمع أربعة أمور. لكل جزء وزن، وإذا لم تتوفر بيانات لجزء في هذه الفترة نوزّع وزنه على الباقي."
+    "ar": "التقييم رقم من ٠ إلى ١٠٠ يجمع أربعة أشياء. لكل جزء وزن، وإذا ما فيه بيانات لجزء في هالفترة نوزّع وزنه على الباقي."
   },
   "pa_weight": {
     "en": "Weight {n}",
@@ -32011,7 +32011,7 @@
   },
   "pa_got_it": {
     "en": "Got it",
-    "ar": "حسنًا، فهمت"
+    "ar": "تمام، فهمت"
   },
   "pa_homework": {
     "en": "Homework",
@@ -32023,7 +32023,7 @@
   },
   "pa_highlights_hint": {
     "en": "Green is good news, orange deserves a look",
-    "ar": "الأخضر أمر جيد، والبرتقالي يستحق انتباهك"
+    "ar": "الأخضر زين، والبرتقالي يحتاج انتباهك"
   },
   "pa_alerts_title": {
     "en": "{n} alerts in the last {d} days",
@@ -32035,11 +32035,11 @@
   },
   "pa_alerts_none_title": {
     "en": "No alerts in the last {d} days",
-    "ar": "لا تنبيهات في آخر {d} يوم"
+    "ar": "ما فيه تنبيهات في آخر {d} يوم"
   },
   "pa_alerts_unread": {
     "en": "{n} you have not read yet.",
-    "ar": "{n} لم تقرأها حتى الآن."
+    "ar": "{n} ما قريتها للحين."
   },
   "pa_alerts_all_read": {
     "en": "Every alert is read.",
@@ -32055,23 +32055,23 @@
   },
   "pa_show_dismissed": {
     "en": "Show dismissed",
-    "ar": "عرض المُستبعدة"
+    "ar": "اعرض المخفية"
   },
   "pa_mark_all_read": {
     "en": "Mark all read",
-    "ar": "تحديد الكل كمقروء"
+    "ar": "حدّد الكل كمقروء"
   },
   "pa_alerts_empty": {
     "en": "No alerts, all is well",
-    "ar": "لا تنبيهات، كل شيء على ما يرام"
+    "ar": "ما فيه تنبيهات، كل شي تمام"
   },
   "pa_alerts_empty_sub": {
     "en": "Nothing needed your attention in the last {d} days.",
-    "ar": "لا شيء يحتاج إلى انتباهك في آخر {d} يوم."
+    "ar": "ما فيه شي يحتاج انتباهك في آخر {d} يوم."
   },
   "pa_alerts_empty_sub_name": {
     "en": "{name} had nothing that needed your attention in the last {d} days.",
-    "ar": "لا شيء عند {name} يحتاج إلى انتباهك في آخر {d} يوم."
+    "ar": "ما فيه شي عند {name} يحتاج انتباهك في آخر {d} يوم."
   },
   "pa_unread": {
     "en": "Unread",
@@ -32079,7 +32079,7 @@
   },
   "pa_join_child_title": {
     "en": "Or create your child's account here",
-    "ar": "أو أنشئ حساب ابنك هنا"
+    "ar": "أو سوِّ حساب ابنك من هنا"
   },
   "pa_optional": {
     "en": "Optional",
@@ -32119,11 +32119,11 @@
   },
   "pa_code_sub_new": {
     "en": "{name}'s account is ready and linked to yours. All that is left is signing in with the code.",
-    "ar": "حساب {name} جاهز ومربوط بحسابك. بقي أن يدخل بالكود."
+    "ar": "حساب {name} جاهز ومربوط بحسابك. باقي الدخول بالكود."
   },
   "pa_code_sub_again": {
     "en": "A new sign-in code for {name}. The old one no longer works.",
-    "ar": "كود دخول جديد لـ{name}. الكود القديم لم يعد يعمل."
+    "ar": "كود دخول جديد لـ{name}. الكود القديم ما عاد يشتغل."
   },
   "pa_child_ready": {
     "en": "{name}'s account is ready",
@@ -32155,7 +32155,7 @@
   },
   "pa_copied": {
     "en": "Copied",
-    "ar": "تم النسخ"
+    "ar": "انتسخ الكود"
   },
   "pa_code_once": {
     "en": "The code works once and ends after {h} hours. You can make a new one from Children.",
@@ -32227,15 +32227,15 @@
   },
   "pa_add_child_submit": {
     "en": "Create the account",
-    "ar": "أنشئ الحساب"
+    "ar": "سوِّ الحساب"
   },
   "pa_link_pending": {
     "en": "{n} requests in review",
-    "ar": "{n} طلبات قيد المراجعة"
+    "ar": "{n} طلبات تحت المراجعة"
   },
   "pa_link_sub": {
     "en": "With the code from your child's account",
-    "ar": "بالكود الذي ينشئه ابنك من حسابه"
+    "ar": "بالكود اللي يسويه ابنك من حسابه"
   },
   "pa_book_for_child": {
     "en": "Book for your child",
@@ -32243,7 +32243,7 @@
   },
   "pa_book_for_child_sub": {
     "en": "Pick the child and the subject",
-    "ar": "اختر الابن والمادة وتابع الحجز"
+    "ar": "اختر الابن والمادة وكمّل الحجز"
   },
   "pa_payments": {
     "en": "Payments and invoices",
@@ -32251,11 +32251,11 @@
   },
   "pa_payments_sub": {
     "en": "What you paid, with a receipt for each",
-    "ar": "ما دفعته، مع إيصال لكل دفعة"
+    "ar": "اللي دفعته، مع إيصال لكل دفعة"
   },
   "pa_my_linked_kids": {
     "en": "My linked children",
-    "ar": "أبنائي المرتبطون"
+    "ar": "أبنائي المرتبطين"
   },
   "pa_consent_done": {
     "en": "Consent given",
@@ -32311,7 +32311,7 @@
   },
   "pa_book_student_only": {
     "en": "For now your child confirms the booking from their own account; booking from the parent account is coming.",
-    "ar": "ابنك حاليًا هو من يؤكّد الحجز من حسابه، والحجز من حساب ولي الأمر قادم قريبًا."
+    "ar": "الحين ابنك هو اللي يأكّد الحجز من حسابه، والحجز من حساب ولي الأمر جاي قريب."
   },
   "pa_book_next": {
     "en": "Continue the booking",
@@ -32319,7 +32319,7 @@
   },
   "pa_book_soon": {
     "en": "Coming soon for parents",
-    "ar": "قريبًا لأولياء الأمور"
+    "ar": "قريب لأولياء الأمور"
   },
   "pa_pay_title": {
     "en": "{n} payments made",
@@ -32327,11 +32327,11 @@
   },
   "pa_pay_title_empty": {
     "en": "No payments yet",
-    "ar": "لا دفعات حتى الآن"
+    "ar": "ما فيه دفعات للحين"
   },
   "pa_pay_sub": {
     "en": "Everything you paid in one place, with a receipt for each payment.",
-    "ar": "كل ما دفعته في مكان واحد، مع إيصال لكل دفعة."
+    "ar": "كل اللي دفعته في مكان واحد، مع إيصال لكل دفعة."
   },
   "pa_pay_paid": {
     "en": "Paid",
@@ -32339,7 +32339,7 @@
   },
   "pa_pay_review": {
     "en": "In review",
-    "ar": "قيد المراجعة"
+    "ar": "تحت المراجعة"
   },
   "pa_pay_refunded": {
     "en": "Refunded",
@@ -32359,7 +32359,7 @@
   },
   "pa_pay_tab_review": {
     "en": "In review",
-    "ar": "قيد المراجعة"
+    "ar": "تحت المراجعة"
   },
   "pa_pay_tab_refunded": {
     "en": "Refunded",
@@ -32371,7 +32371,7 @@
   },
   "pa_pay_none_sub": {
     "en": "Payments made from this account show here.",
-    "ar": "الدفعات التي تتم من هذا الحساب تظهر هنا."
+    "ar": "الدفعات اللي تتم من هالحساب تطلع هنا."
   },
   "pa_pay_status_paid": {
     "en": "Paid",
@@ -32387,11 +32387,11 @@
   },
   "pa_pay_status_other": {
     "en": "Not completed",
-    "ar": "لم تكتمل"
+    "ar": "ما اكتملت"
   },
   "pa_pay_scope_note": {
     "en": "This list shows the payments made from your account. Each child's own payments and tax invoices will show here once they are available.",
-    "ar": "تضم هذه القائمة الدفعات التي تمّت من حسابك. وتظهر دفعات كل ابن والفواتير الضريبية هنا عند توفّرها."
+    "ar": "هنا الدفعات اللي تمّت من حسابك. ودفعات كل ابن والفواتير الضريبية تطلع هنا أول ما تتوفر."
   },
   "pa_receipt": {
     "en": "Payment receipt",
@@ -32467,7 +32467,7 @@
   },
   "pa_link_where_hint": {
     "en": "They tap \"Make a code\" and send it to you.",
-    "ar": "يضغط «إنشاء كود» ويرسله لك."
+    "ar": "يضغط «سوِّ كود» ويرسله لك."
   },
   "pa_code_sample": {
     "en": "K7Q29XM",
@@ -32491,7 +32491,7 @@
   },
   "pa_link_sent_on": {
     "en": "Sent {date}",
-    "ar": "أُرسل في {date}"
+    "ar": "انرسل في {date}"
   },
   "pa_msgs_kicker": {
     "en": "Messages",
@@ -32499,11 +32499,11 @@
   },
   "pa_msgs_title": {
     "en": "Your chats with your children's teachers",
-    "ar": "محادثاتك مع معلمي أبنائك"
+    "ar": "محادثاتك مع معلمين أبنائك"
   },
   "pa_msgs_sub": {
     "en": "Each chat is about one child, and the teacher sees that you are the parent.",
-    "ar": "كل محادثة مرتبطة بابن، ويرى المعلم أنك ولي أمره."
+    "ar": "كل محادثة مربوطة بابن، والمعلم يعرف إنك ولي أمره."
   },
   "a1_review": {
     "en": "Review",
@@ -33747,7 +33747,7 @@
   },
   "t1_wz_same_day_a": {
     "en": "You already have a slot on",
-    "ar": "لديك موعد يوم"
+    "ar": "عندك موعد يوم"
   },
   "t1_wz_same_day_b": {
     "en": "Do you want to add a second slot on the same day?",
@@ -33863,11 +33863,11 @@
   },
   "sa_cat_sub_all": {
     "en": "Pick a subject, or search for a course or a teacher",
-    "ar": "اختر مادة، أو ابحث عن دورة أو مدرّس"
+    "ar": "اختر مادة، أو ابحث عن دورة أو معلم"
   },
   "sa_cat_none_match": {
     "en": "Nothing matches",
-    "ar": "لا نتائج مطابقة"
+    "ar": "ما لقينا شي يطابق بحثك"
   },
   "sa_cat_none_match_hint": {
     "en": "Try another subject or fewer filters",
@@ -33875,7 +33875,7 @@
   },
   "sa_cat_none_yet": {
     "en": "No courses here yet",
-    "ar": "لا دورات هنا بعد"
+    "ar": "ما فيه دورات هنا للحين"
   },
   "sa_journey_next": {
     "en": "Your next step",
@@ -34171,7 +34171,7 @@
   },
   "sv_pl_ov_no_sessions": {
     "en": "No sessions today",
-    "ar": "لا حصص اليوم"
+    "ar": "ما فيه حصص اليوم"
   },
   "sv_home_online": {
     "en": "Online",
@@ -34247,7 +34247,7 @@
   },
   "pa_pay_all_sub": {
     "en": "Everything you paid for your children in one place, with the invoice for each payment.",
-    "ar": "كل ما دفعته لأبنائك في مكان واحد، مع الفاتورة لكل دفعة."
+    "ar": "كل اللي دفعته لأبنائك في مكان واحد، مع الفاتورة لكل دفعة."
   },
   "pa_pay_fig_paid": {
     "en": "Paid",
@@ -34327,7 +34327,7 @@
   },
   "pa_pay_more": {
     "en": "Show more",
-    "ar": "اعرض المزيد"
+    "ar": "شوف المزيد"
   },
   "pa_pay_invoice_note": {
     "en": "Tap a paid payment to open its invoice and download it as a PDF.",
@@ -34375,7 +34375,7 @@
   },
   "pa_invoice_refunded_at": {
     "en": "Refunded on {date}",
-    "ar": "استُرجعت في {date}"
+    "ar": "رجع المبلغ في {date}"
   },
   "pa_invoice_pdf": {
     "en": "Download PDF",
@@ -34383,7 +34383,7 @@
   },
   "pa_invoice_saved": {
     "en": "Invoice saved",
-    "ar": "حُفظت الفاتورة"
+    "ar": "انحفظت الفاتورة"
   },
   "pa_invoice_pdf_failed": {
     "en": "We couldn't make the PDF. Try again shortly.",
@@ -34567,7 +34567,7 @@
   },
   "t2_slot_overlap": {
     "en": "You already have a time then",
-    "ar": "لديك موعد في الوقت نفسه"
+    "ar": "عندك موعد في نفس الوقت"
   },
   "t2_slot_taken": {
     "en": "A student booked this time, so it can't be removed",
@@ -34611,7 +34611,7 @@
   },
   "a2_discard_q": {
     "en": "You have unsaved changes. Refreshing discards them. Continue?",
-    "ar": "لديك تعديلات لم تُحفظ، وسيتجاهلها التحديث. هل تريد المتابعة؟"
+    "ar": "عندك تعديلات ما انحفظت، والتحديث بيتجاهلها. تبي تكمّل؟"
   },
   "a2_wd_0": {
     "en": "Monday",
@@ -36111,7 +36111,7 @@
   },
   "pa_next_exam_line": {
     "en": "Next exam: {name}, {when}",
-    "ar": "الاختبار القادم: {name}، {when}"
+    "ar": "الاختبار الجاي: {name}، {when}"
   },
   "pa_yesterday": {
     "en": "Yesterday",
@@ -36127,7 +36127,7 @@
   },
   "pa_how_is": {
     "en": "How is {name}?",
-    "ar": "كيف حال {name}؟"
+    "ar": "كيف أمور {name}؟"
   },
   "pa_sum_att_full": {
     "en": "Every class attended",
@@ -36155,7 +36155,7 @@
   },
   "pa_sum_hw": {
     "en": "{homework} still to hand in.",
-    "ar": "ما زال {homework} بانتظار التسليم."
+    "ar": "باقي {homework} ما تسلّم."
   },
   "pa_note_sessions_missed": {
     "en": "{sessions} missed",
@@ -36163,23 +36163,23 @@
   },
   "pa_note_hw_missing": {
     "en": "{homework} not handed in",
-    "ar": "{homework} لم يُسلَّم بعد"
+    "ar": "ما تسلّم للحين: {homework}"
   },
   "pa_note_nothing_missed": {
     "en": "Nothing missed",
-    "ar": "لا شيء فائت"
+    "ar": "ما فات شي"
   },
   "pa_note_att_full": {
     "en": "Not one class missed",
-    "ar": "لم تفُته أي حصة"
+    "ar": "ما فاتت أي حصة"
   },
   "pa_note_grade_up": {
     "en": "{n} up on the month before",
-    "ar": "{n} عن الشهر السابق"
+    "ar": "{n} عن الشهر اللي قبل"
   },
   "pa_note_grade_down": {
     "en": "{n} down on the month before",
-    "ar": "{n} أقل من الشهر السابق"
+    "ar": "{n} أقل من الشهر اللي قبل"
   },
   "pa_class_avg": {
     "en": "Class average",
@@ -36191,15 +36191,15 @@
   },
   "pa_live_now": {
     "en": "Live now",
-    "ar": "مباشر الآن"
+    "ar": "مباشر الحين"
   },
   "pa_no_account_title": {
     "en": "Your child has no account?",
-    "ar": "ليس لدى ابنك حساب؟"
+    "ar": "ابنك ما عنده حساب؟"
   },
   "pa_no_account_text": {
     "en": "Register them from their phone or from here; then they get you the link code from \"Profile › Parent\".",
-    "ar": "سجّله من جواله أو من هنا، وبعدها يُنشئ لك كود الربط من «الملف الشخصي ‹ ولي الأمر»."
+    "ar": "سجّله من جواله أو من هنا، وبعدها يسوي لك كود الربط من «الملف الشخصي ‹ ولي الأمر»."
   },
   "pa_follow_more": {
     "en": "Follow more",
@@ -36223,11 +36223,11 @@
   },
   "pa_follow_book_sub": {
     "en": "Continue on the booking page",
-    "ar": "أكمِل في صفحة الحجز"
+    "ar": "كمّل في صفحة الحجز"
   },
   "pa_teachers": {
     "en": "Teachers",
-    "ar": "المعلمون"
+    "ar": "المعلمين"
   },
   "pa_link_card": {
     "en": "The link",
@@ -38239,7 +38239,7 @@
   },
   "a2f_dc_filters": {
     "en": "Filters",
-    "ar": "فلاتر"
+    "ar": "تصفية"
   },
   "a2f_dc_columns": {
     "en": "Columns",
@@ -38379,7 +38379,7 @@
   },
   "a2f_filters": {
     "en": "Filters",
-    "ar": "فلاتر"
+    "ar": "تصفية"
   },
   "a2f_log_search": {
     "en": "User number or page",
@@ -38587,7 +38587,7 @@
   },
   "a2g_filters": {
     "en": "Filters",
-    "ar": "الفلاتر"
+    "ar": "تصفية"
   },
   "a2g_review_them": {
     "en": "Review them",
@@ -38627,7 +38627,7 @@
   },
   "a2g_clear_filters": {
     "en": "Clear filters",
-    "ar": "مسح الفلاتر"
+    "ar": "امسح التصفية"
   },
   "a2g_all": {
     "en": "All",
@@ -38635,11 +38635,11 @@
   },
   "a2g_filter_students": {
     "en": "Filter students",
-    "ar": "فلتر الطلاب"
+    "ar": "تصفية الطلاب"
   },
   "a2g_filter_teachers": {
     "en": "Filter teachers",
-    "ar": "فلتر المعلمين"
+    "ar": "تصفية المعلمين"
   },
   "a2g_full_name": {
     "en": "Full name *",
@@ -38947,7 +38947,7 @@
   },
   "a2h2_filters": {
     "en": "Filters",
-    "ar": "الفلاتر"
+    "ar": "تصفية"
   },
   "a2h2_of_them_published": {
     "en": "{n} of them published to students",
@@ -39571,7 +39571,7 @@
   },
   "sc2_chat_calm": {
     "en": "No new messages",
-    "ar": "لا رسائل جديدة لديك"
+    "ar": "ما عندك رسائل جديدة"
   },
   "sc2_chat_new": {
     "en": "New message",
@@ -39619,7 +39619,7 @@
   },
   "s7d_teachers_sub": {
     "en": "Teachers for students, remote and in person",
-    "ar": "معلمون للطلاب، عن بُعد وحضوريًا"
+    "ar": "معلمين للطلاب، عن بُعد وحضوري"
   },
   "stu_games_dress": {
     "en": "Dress up your player",
@@ -39731,7 +39731,7 @@
   },
   "s7q_no_account": {
     "en": "No account? Create one",
-    "ar": "ليس لديك حساب؟ أنشئ حسابًا"
+    "ar": "ما عندك حساب؟ أنشئ حساب"
   },
   "s7q_res_high": {
     "en": "Excellent!",
@@ -39771,7 +39771,7 @@
   },
   "s7m_store_owned": {
     "en": "Owned",
-    "ar": "لديك"
+    "ar": "عندك"
   },
   "s7m_store_empty_hero": {
     "en": "Nothing for your grade yet",
@@ -40203,7 +40203,7 @@
   },
   "s7l_float_live_title": {
     "en": "Your maths teacher",
-    "ar": "مدرس الرياضيات"
+    "ar": "معلم الرياضيات"
   },
   "s7l_float_live_sub": {
     "en": "Live now, Maths",
@@ -41047,7 +41047,7 @@
   },
   "a2_acc_unsaved": {
     "en": "You have unsaved changes",
-    "ar": "لديك تغييرات لم تُحفظ بعد"
+    "ar": "عندك تغييرات ما انحفظت"
   },
   "a2_acc_st_devices": {
     "en": "Signed-in devices",
@@ -41959,7 +41959,7 @@
   },
   "a2l_par_filters": {
     "en": "Filters",
-    "ar": "الفلاتر"
+    "ar": "تصفية"
   },
   "a2l_par_f_link": {
     "en": "Link",
@@ -42871,31 +42871,31 @@
   },
   "pa2_consent_notice": {
     "en": "{name} is under the legal age, and we need your consent so you can see their games, Quran and grammar.",
-    "ar": "{name} دون السن النظامية، ونحتاج إلى موافقتك لتطّلع على ألعابها وحفظها ونحوها."
+    "ar": "عمر {name} أقل من السن النظامي، ونحتاج موافقتك عشان تشوف الألعاب والحفظ والنحو."
   },
   "pa2_consent_notice_generic": {
     "en": "Under the legal age: games, Quran and grammar show after you consent.",
-    "ar": "دون السن النظامية: تُعرض الألعاب والحفظ والنحو بعد موافقتك."
+    "ar": "العمر أقل من السن النظامي: الألعاب والحفظ والنحو تطلع بعد موافقتك."
   },
   "pa2_consent_need_title": {
     "en": "We need your consent first",
-    "ar": "نحتاج إلى موافقتك أولًا"
+    "ar": "نحتاج موافقتك أول"
   },
   "pa2_consent_need_body": {
     "en": "{name} is under the legal age, so their data is shown to a parent only after the parent consents. You give it once and can withdraw it at any time.",
-    "ar": "{name} دون السن النظامية، فلا نعرض بياناتها لوليّ الأمر إلا بعد موافقته. تُسجَّل الموافقة مرة واحدة، ويمكنك سحبها في أي وقت."
+    "ar": "عمر {name} أقل من السن النظامي، فما نعرض هالبيانات لولي الأمر إلا بعد موافقته. الموافقة مرة وحدة، وتقدر تسحبها أي وقت."
   },
   "pa2_consent_need_body_generic": {
     "en": "This student is under the legal age, so their data is shown to a parent only after the parent consents. You give it once and can withdraw it at any time.",
-    "ar": "هذا الطالب دون السن النظامية، فلا نعرض بياناته لوليّ الأمر إلا بعد موافقته. تُسجَّل الموافقة مرة واحدة، ويمكنك سحبها في أي وقت."
+    "ar": "عمر الطالب أقل من السن النظامي، فما نعرض هالبيانات لولي الأمر إلا بعد موافقته. الموافقة مرة وحدة، وتقدر تسحبها أي وقت."
   },
   "pa2_revoke_title": {
     "en": "Withdraw your consent to follow {name}?",
-    "ar": "هل تسحب موافقتك على متابعة {name}؟"
+    "ar": "تبي تسحب موافقتك على متابعة {name}؟"
   },
   "pa2_revoke_body": {
     "en": "You will not see {name}'s games, Quran and grammar until you consent again. The link stays, and reports and alerts work as before.",
-    "ar": "لن تطّلع على ألعاب {name} وحفظه ونحوه حتى توافق من جديد. يبقى الربط كما هو، وتظل التقارير والتنبيهات متاحة."
+    "ar": "ما راح تشوف الألعاب والحفظ والنحو عند {name} لين توافق من جديد. الربط يبقى مثل ما هو، والتقارير والتنبيهات تبقى عندك."
   },
   "pa2_book_summary": {
     "en": "Booking summary",
@@ -43135,7 +43135,7 @@
   },
   "p5s_hero_free": {
     "en": "Nothing on today",
-    "ar": "لا مواعيد لديك اليوم"
+    "ar": "ما عندك مواعيد اليوم"
   },
   "p5s_new_meeting": {
     "en": "New meeting",
@@ -43211,7 +43211,7 @@
   },
   "sa_step_skip": {
     "en": "Skip",
-    "ar": "تخطَّ"
+    "ar": "تخطّى"
   },
   "sa_register_more": {
     "en": "More details (optional)",
@@ -45383,7 +45383,7 @@
   },
   "c1_sch_free": {
     "en": "Nothing coming up",
-    "ar": "لا مواعيد قادمة لديك"
+    "ar": "ما عندك مواعيد جاية"
   },
   "c1_sch_free_sub": {
     "en": "Enjoy your time. Once you join a course, its classes show up here",
@@ -45899,11 +45899,11 @@
   },
   "pl_alert_title_subscription_ending": {
     "en": "Subscription ending",
-    "ar": "الاشتراك على وشك الانتهاء"
+    "ar": "الاشتراك قرب ينتهي"
   },
   "pl_alert_text_subscription_ending": {
     "en": "The subscription ends soon. Days left: {days}.",
-    "ar": "ينتهي الاشتراك قريبًا. الأيام المتبقية: {days}."
+    "ar": "الاشتراك ينتهي قريب، باقي {days_n}."
   },
   "w3_tp_title": {
     "en": "Your teacher profile",
@@ -46295,7 +46295,7 @@
   },
   "hub_hide_go_on": {
     "en": "Continue",
-    "ar": "متابعة"
+    "ar": "كمّل"
   },
   "hub_hide_undone": {
     "en": "The question is back",
@@ -46387,7 +46387,7 @@
   },
   "hub_quick_go": {
     "en": "Go on",
-    "ar": "متابعة"
+    "ar": "كمّل"
   },
   "hub_quick_lost": {
     "en": "Out of lives",
@@ -47059,7 +47059,7 @@
   },
   "nh_skip": {
     "en": "Skip",
-    "ar": "تخطَّ السؤال"
+    "ar": "تخطّى السؤال"
   },
   "nh_state_weak": {
     "en": "Needs review",
@@ -47335,15 +47335,15 @@
   },
   "u6_full_body": {
     "en": "Every seat is booked and this package has no waiting list. Choose another of the teacher's packages.",
-    "ar": "حُجزت كل المقاعد، ولا توجد قائمة انتظار لهذه الباقة. اختر باقة أخرى من باقات المعلم."
+    "ar": "كل المقاعد انحجزت، وما فيه قائمة انتظار لهالباقة. اختر باقة ثانية من باقات المعلم."
   },
   "u6_full_after_decline": {
     "en": "The payment did not go through and someone else took the last seat. You were not charged.",
-    "ar": "لم تكتمل عملية الدفع، وحجز غيرك المقعد الأخير. لم يُخصم منك شيء."
+    "ar": "الدفع ما اكتمل، وغيرك حجز المقعد الأخير. ما انخصم منك شي."
   },
   "u6_others": {
     "en": "See the teacher's other packages",
-    "ar": "شاهد باقات المعلم الأخرى"
+    "ar": "شوف باقات المعلم الثانية"
   },
   "u6_open": {
     "en": "Open for joining",
@@ -47379,11 +47379,11 @@
   },
   "u6_retry_action": {
     "en": "Try again",
-    "ar": "حاول مرة أخرى"
+    "ar": "جرّب مرة ثانية"
   },
   "u6_refund_chip": {
     "en": "Your payment is being reviewed",
-    "ar": "دفعتك قيد المراجعة"
+    "ar": "دفعتك تحت المراجعة"
   },
   "u6_refund_title": {
     "en": "We received your payment",
@@ -47431,11 +47431,11 @@
   },
   "u6_place_arrange": {
     "en": "Agreed with the teacher",
-    "ar": "يُتفق عليه مع المعلم"
+    "ar": "تتفق عليه مع المعلم"
   },
   "u6_place_arrange_t": {
     "en": "Agreed with the student",
-    "ar": "يُتفق عليه مع الطالب"
+    "ar": "تتفق عليه مع الطالب"
   },
   "u6_agree_title": {
     "en": "An in-person class",
@@ -47459,11 +47459,11 @@
   },
   "u6_ask_title": {
     "en": "Have a question?",
-    "ar": "لديك سؤال؟"
+    "ar": "عندك سؤال؟"
   },
   "u6_ask_body": {
     "en": "You have a seat, so you can message the teacher directly.",
-    "ar": "مقعدك محفوظ، ويمكنك مراسلة المعلم مباشرة."
+    "ar": "مقعدك محفوظ، وتقدر تراسل المعلم على طول."
   },
   "u6_ask_action": {
     "en": "Message the teacher",
@@ -47487,35 +47487,35 @@
   },
   "u6_contact_copied": {
     "en": "The number is copied",
-    "ar": "نُسخ الرقم"
+    "ar": "انتسخ الرقم"
   },
   "u6_contact_tip": {
     "en": "Use the number to arrange the class only, and never pay outside the platform.",
-    "ar": "استخدم الرقم للاتفاق على الدرس فقط، ولا تدفع خارج المنصة."
+    "ar": "استخدم الرقم للاتفاق على الدرس بس، ولا تدفع برّا المنصة."
   },
   "u6_contact_off": {
     "en": "Messages are switched off by the platform right now.",
-    "ar": "المراسلة متوقفة الآن من إدارة المنصة."
+    "ar": "المراسلة موقّفة الحين من إدارة المنصة."
   },
   "u6_contact_blocked": {
     "en": "A chat with this teacher cannot be opened.",
-    "ar": "لا يمكن فتح محادثة مع هذا المعلم."
+    "ar": "ما تقدر تفتح محادثة مع هالمعلم."
   },
   "u6_contact_sent": {
     "en": "You sent a message request before and the teacher did not accept it, so the chat is not open now.",
-    "ar": "أرسلت طلب مراسلة من قبل ولم يقبله المعلم، فلا تُفتح المحادثة الآن."
+    "ar": "أرسلت له طلب مراسلة قبل وما قبله، فما تنفتح المحادثة الحين."
   },
   "u6_contact_none": {
     "en": "The chat could not be opened now. Please try again later.",
-    "ar": "تعذّر فتح المحادثة الآن. حاول مرة أخرى لاحقاً."
+    "ar": "ما قدرنا نفتح المحادثة الحين. جرّب بعد شوي."
   },
   "u6_contact_by_phone": {
     "en": "You can call the teacher instead.",
-    "ar": "يمكنك الاتصال به على رقمه."
+    "ar": "تقدر تتصل به على رقمه."
   },
   "u6_contact_other": {
     "en": "Choose another package, or contact support if you have already booked.",
-    "ar": "اختر باقة أخرى، أو تواصل مع الدعم إن كنت قد حجزت."
+    "ar": "اختر باقة ثانية، أو تواصل مع الدعم إذا كنت حاجز."
   },
   "u6_area": {
     "en": "Area (in-person classes)",
@@ -47539,7 +47539,7 @@
   },
   "u6_area_hint": {
     "en": "With an area chosen, we show the in-person packages there.",
-    "ar": "عند اختيار منطقة نعرض الباقات الحضورية فيها مباشرة."
+    "ar": "إذا اخترت منطقة نعرض لك الباقات الحضورية فيها على طول."
   },
   "u6_area_head": {
     "en": "In-person packages in {n}",
@@ -47547,7 +47547,7 @@
   },
   "u6_area_none": {
     "en": "No in-person packages here now",
-    "ar": "لا باقات حضورية هنا الآن"
+    "ar": "ما فيه باقات حضورية هنا الحين"
   },
   "u6_area_none_body": {
     "en": "Try a wider area, or look for a teacher who teaches online.",
@@ -47559,11 +47559,11 @@
   },
   "u6_teachers_off": {
     "en": "The teachers page is switched off",
-    "ar": "صفحة المعلمين متوقفة الآن"
+    "ar": "صفحة المعلمين موقّفة الحين"
   },
   "u6_teachers_off_body": {
     "en": "The platform switched it off for now. Come back later.",
-    "ar": "أوقفتها إدارة المنصة مؤقتاً. ارجع إليها لاحقاً."
+    "ar": "وقّفتها إدارة المنصة مؤقتًا. ارجع لها بعدين."
   },
   "u6_wz_place": {
     "en": "Where are the in-person classes?",
@@ -47615,7 +47615,7 @@
   },
   "u6_paid_full_body": {
     "en": "It arrived after the course filled up. Our team is reviewing it now to give you a seat or return the full amount. Do not pay again; we will notify you.",
-    "ar": "وصلت بعد اكتمال مقاعد الدورة، ويراجعها فريقنا الآن ليحجز لك مقعداً أو يردّ المبلغ كاملاً. لا تدفع مرة أخرى، وسنرسل لك إشعاراً بالنتيجة."
+    "ar": "وصلت بعد ما اكتملت مقاعد الدورة، وفريقنا يراجعها الحين عشان يحجز لك مقعد أو يرجّع لك المبلغ كامل. لا تدفع مرة ثانية، وبيوصلك إشعار بالنتيجة."
   },
   "u6_course_full_title": {
     "en": "The course is full",
@@ -47623,11 +47623,11 @@
   },
   "u6_course_full_body": {
     "en": "There is no free seat now, and you were not charged.",
-    "ar": "لا يوجد مقعد متاح الآن، ولم يُخصم منك أي مبلغ."
+    "ar": "ما فيه مقعد متاح الحين، وما انخصم منك أي مبلغ."
   },
   "u6_course_full_path": {
     "en": "One of the path's courses filled up before your order was finished. You were not charged.",
-    "ar": "اكتملت مقاعد إحدى دورات المسار قبل إتمام طلبك. لم يُخصم منك أي مبلغ."
+    "ar": "اكتملت مقاعد وحدة من دورات المسار قبل ما يكتمل طلبك. ما انخصم منك أي مبلغ."
   },
   "hub_shooter_gun_2": {
     "en": "Twin guns!",
@@ -47963,7 +47963,7 @@
   },
   "hub_q_skip": {
     "en": "Skip",
-    "ar": "تخطَّ السؤال"
+    "ar": "تخطّى السؤال"
   },
   "hub_q_answer_one": {
     "en": "Answer at least one question.",
@@ -48155,7 +48155,7 @@
   },
   "cm_filters": {
     "en": "Filters",
-    "ar": "التصفية"
+    "ar": "تصفية"
   },
   "cm_clear_filters": {
     "en": "Clear filters",
@@ -50203,7 +50203,7 @@
   },
   "hv2_day_for_exam": {
     "en": "For your exam",
-    "ar": "استعدادًا للامتحان"
+    "ar": "استعداد للاختبار"
   },
   "hv2_day_game": {
     "en": "Game time",
@@ -50223,7 +50223,7 @@
   },
   "hv2_day_exam": {
     "en": "Exam",
-    "ar": "امتحان"
+    "ar": "اختبار"
   },
   "hv2_day_empty": {
     "en": "Nothing is planned for today.",
@@ -50247,7 +50247,7 @@
   },
   "hv2_conf_tight": {
     "en": "Not enough time before the exam.",
-    "ar": "الوقت لا يكفي قبل الامتحان."
+    "ar": "الوقت ما يكفي قبل الاختبار."
   },
   "hv2_rec": {
     "en": "Recommended",
@@ -50255,7 +50255,7 @@
   },
   "hv2_r_exam_first": {
     "en": "an exam comes before anything else",
-    "ar": "لأن الامتحان أولى من غيره"
+    "ar": "لأن الاختبار أولى من غيره"
   },
   "hv2_r_live_first": {
     "en": "a live lecture is not repeated",
@@ -50267,7 +50267,7 @@
   },
   "hv2_r_no_room": {
     "en": "no number of hours fits before the exam",
-    "ar": "لا يكفي أي عدد من الساعات قبل الامتحان"
+    "ar": "ما يكفي أي عدد من الساعات قبل الاختبار"
   },
   "hv2_o_attend": {
     "en": "Attend",
@@ -50279,7 +50279,7 @@
   },
   "hv2_o_raise_each": {
     "en": "every day until the exam",
-    "ar": "كل يوم حتى الامتحان"
+    "ar": "كل يوم لين الاختبار"
   },
   "hv2_o_keep": {
     "en": "Keep my hours as they are",
@@ -50291,11 +50291,11 @@
   },
   "hv2_w_exam_today": {
     "en": "An exam is today and some of its lessons are not done.",
-    "ar": "لديك امتحان اليوم وبعض دروسه لم تكتمل."
+    "ar": "عندك اختبار اليوم وبعض دروسه ما كملت."
   },
   "hv2_w_exam_short": {
     "en": "Some lessons will not be done before the exam.",
-    "ar": "بعض الدروس لن تكتمل قبل الامتحان."
+    "ar": "بعض الدروس ما راح تكمل قبل الاختبار."
   },
   "hv2_road_title": {
     "en": "Roadmap",
@@ -50823,7 +50823,7 @@
   },
   "vmerge_err_busy": {
     "en": "You have other edits running. Wait for one to finish, then try again.",
-    "ar": "لديك تعديلات أخرى قيد التنفيذ. انتظر انتهاء أحدها ثم أعد المحاولة."
+    "ar": "عندك تعديلات ثانية تحت التنفيذ. انتظر لين يخلص واحد منها وجرّب مرة ثانية."
   },
   "vmerge_err_drive_not_linked": {
     "en": "Your Drive isn't linked. Link it, then try again.",
@@ -50839,7 +50839,7 @@
   },
   "seat_plan_switch_sub": {
     "en": "A student asks for a seat, remote or in person, and joins once you accept.",
-    "ar": "يطلب الطالب مقعدًا عن بعد أو حضوريًا، وينضم بعد قبولك."
+    "ar": "الطالب يطلب مقعد عن بُعد أو حضوري، وينضم بعد ما تقبله."
   },
   "seat_plan_note": {
     "en": "You answer the requests from the Enrollment requests page. An accepted student finishes joining from the course page.",
@@ -51507,7 +51507,7 @@
   },
   "th2_needs_title": {
     "en": "Needs your attention",
-    "ar": "يبي انتباهك"
+    "ar": "يحتاج انتباهك"
   },
   "th2_today_title": {
     "en": "Today's schedule",
@@ -51515,7 +51515,7 @@
   },
   "th2_needs_chip_a11y": {
     "en": "Needs your attention, {n}",
-    "ar": "يبي انتباهك، {n}"
+    "ar": "يحتاج انتباهك، {n}"
   },
   "th2_today_chip_a11y": {
     "en": "Today's schedule, {n}",
@@ -53239,7 +53239,7 @@
   },
   "ip_seats_avail_sub": {
     "en": "How many students you can take in person. When the seats are full, new students wait for a free one.",
-    "ar": "عدد الطلاب اللي تقدر تستقبلهم حضوريًا. إذا اكتملت المقاعد ينتظر الطالب الجديد لين يفضى مقعد."
+    "ar": "عدد الطلاب اللي تقدر تستقبلهم حضوري. إذا اكتملت المقاعد ينتظر الطالب الجديد لين يفضى مقعد."
   },
   "pkg_place_q": {
     "en": "Where is it held?",
@@ -68407,7 +68407,7 @@
   },
   "sr_course_enrolled": {
     "en": "Enrolled students",
-    "ar": "الطلاب المسجلون"
+    "ar": "الطلاب المسجّلين"
   },
   "gc_link_use_your_phone_camera": {
     "en": "Use your phone's camera",
@@ -71184,5 +71184,21 @@
   "su_dob_required": {
     "en": "Enter your date of birth",
     "ar": "حط تاريخ ميلادك"
+  },
+  "pa_kids_waiting_m": {
+    "en": "{name} is waiting for your consent before you can see the games, Quran and grammar.",
+    "ar": "{name} ينتظر موافقتك عشان تشوف ألعابه وحفظه ودروس النحو."
+  },
+  "pa_kids_waiting_f": {
+    "en": "{name} is waiting for your consent before you can see the games, Quran and grammar.",
+    "ar": "{name} تنتظر موافقتك عشان تشوف ألعابها وحفظها ودروس النحو."
+  },
+  "pa2_consent_notice_m": {
+    "en": "{name} is under the legal age. We need your consent before you can see his games, Quran and grammar.",
+    "ar": "عمر {name} أقل من السن النظامي، ونحتاج موافقتك عشان تشوف ألعابه وحفظه ودروس النحو."
+  },
+  "pa2_consent_notice_f": {
+    "en": "{name} is under the legal age. We need your consent before you can see her games, Quran and grammar.",
+    "ar": "عمر {name} أقل من السن النظامي، ونحتاج موافقتك عشان تشوف ألعابها وحفظها ودروس النحو."
   }
 }

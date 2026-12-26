@@ -363,7 +363,7 @@ class _PlanningTab extends StatelessWidget {
                         ),
                         subtitle: Text(
                           [
-                            l['teacher_id'] == null ? t('بلا مدرس', 'no teacher') : (people[asInt(l['teacher_id'])] ?? '#${l['teacher_id']}'),
+                            l['teacher_id'] == null ? t('بلا معلم', 'no teacher') : (people[asInt(l['teacher_id'])] ?? '#${l['teacher_id']}'),
                             '${asInt(l['sessions_per_week'], 1)}× ${t('أسبوعياً', 'per week')}',
                             '${asInt(l['periods_per_session'], 1)} ${t('فترة', 'period(s)')}',
                             if (asInt(l['lab_sessions_per_week']) > 0) t('${l['lab_sessions_per_week']} سكشن', '${l['lab_sessions_per_week']} lab(s)'),
@@ -385,7 +385,7 @@ class _PlanningTab extends StatelessWidget {
           ),
           icon: Icons.event_available_rounded,
           child: p.staff.isEmpty
-              ? Padding(padding: const EdgeInsets.all(AppSpace.sm), child: Text(t('أضف مدرسين وهيئة معاونة أولاً.', 'Add teachers and staff first.')))
+              ? Padding(padding: const EdgeInsets.all(AppSpace.sm), child: Text(t('أضف معلمين وهيئة معاونة أولاً.', 'Add teachers and staff first.')))
               : Column(
                   children: [
                     Text(
@@ -400,7 +400,7 @@ class _PlanningTab extends StatelessWidget {
                           style: TextStyle(fontFamily: AppFonts.family, fontWeight: FontWeight.w600),
                         ),
                         subtitle: Text(
-                          {'teacher': t('مدرس', 'Teacher'), 'teacher_assistant': t('معيد', 'Teaching assistant'), 'admin_assistant': t('مساعد إداري', 'Admin assistant')}['${m['role']}'] ?? '',
+                          {'teacher': t('معلم', 'Teacher'), 'teacher_assistant': t('معيد', 'Teaching assistant'), 'admin_assistant': t('مساعد إداري', 'Admin assistant')}['${m['role']}'] ?? '',
                         ),
                         trailing: canEdit
                             ? Wrap(
@@ -679,7 +679,7 @@ class _TimetablesTab extends StatelessWidget {
         icon: Icons.calendar_month_rounded,
         title: t('الجداول الدراسية', 'Timetables'),
         subtitle: t(
-          'أربع خطوات: 1) الإعداد — الفترات والأماكن والمدرسون · 2) التوليد التلقائي · 3) المراجعة والإصلاح · 4) النشر والمشاركة. افتح أي جدول لترى خطوته التالية.',
+          'أربع خطوات: 1) الإعداد — الفترات والأماكن والمعلمون · 2) التوليد التلقائي · 3) المراجعة والإصلاح · 4) النشر والمشاركة. افتح أي جدول لترى خطوته التالية.',
           'Four steps: 1) Set up — periods, rooms and teachers · 2) Generate automatically · 3) Review & fix · 4) Publish & share. Open any timetable to see its next step.',
         ),
         stats: [
@@ -1027,7 +1027,7 @@ class _StudioState extends State<_Studio> {
       if (s.can('schedule', 'insert')) (Icons.event_available_rounded, t('فترات خاصة (تعويضية)', 'Special periods (make-up)'), () => _extrasSheet(context, p, courseNames, p.rooms)),
       (Icons.history_rounded, t('النسخ السابقة', 'Versions'), () => _revisionsSheet(context, p)),
       if (s.can('schedule', 'export')) (Icons.file_download_rounded, t('تصدير: إكسل · وورد · PDF', 'Export: Excel · Word · PDF'), () => _export(context, p)),
-      (Icons.content_copy_rounded, t('نسخ لكل مدرس ومجموعة', 'Copies for each teacher & group'), () => openTimetableCopies(context, p, canEdit: s.can('schedule', 'update'))),
+      (Icons.content_copy_rounded, t('نسخ لكل معلم ومجموعة', 'Copies for each teacher & group'), () => openTimetableCopies(context, p, canEdit: s.can('schedule', 'update'))),
       if (active && s.can('schedule', 'update'))
         (
           Icons.unpublished_rounded,
@@ -1666,7 +1666,7 @@ Future<void> _slotSheet(BuildContext context, OrgScheduleProvider p, Map<String,
             };
         Future<bool> reassign(String field, int? uid) async {
           final who = uid == null ? t('بلا أحد', 'nobody') : (p.staffOf(field == 'teacher_id' ? 'teacher' : 'teacher_assistant').where((u) => asInt(u['id']) == uid).firstOrNull?['name']?.toString() ?? '#$uid');
-          final scope = await askReassignScope(ctx, who: who, fieldLabel: field == 'teacher_id' ? t('المدرس', 'the teacher') : t('المعيد', 'the assistant'));
+          final scope = await askReassignScope(ctx, who: who, fieldLabel: field == 'teacher_id' ? t('المعلم', 'the teacher') : t('المعيد', 'the assistant'));
           if (scope == null || !ctx.mounted) return false;
           DateTime? date;
           if (scope == 'once') {
@@ -1821,7 +1821,7 @@ Future<void> _slotSheet(BuildContext context, OrgScheduleProvider p, Map<String,
                 for (final r in p.rooms) {'id': r['id'], 'name': '${r['name']} (${r['capacity']})'},
               ], (v) => room = v),
               const SizedBox(height: AppSpace.sm),
-              pick(t('المدرس', 'Teacher'), teacher, [for (final u in p.staffOf('teacher')) u], (v) => teacher = v),
+              pick(t('المعلم', 'Teacher'), teacher, [for (final u in p.staffOf('teacher')) u], (v) => teacher = v),
               const SizedBox(height: AppSpace.sm),
               pick(t('المعيد', 'Assistant'), assistant, p.staffOf('teacher_assistant'), (v) => assistant = v),
               const SizedBox(height: AppSpace.sm),
@@ -1856,7 +1856,7 @@ Future<void> _slotSheet(BuildContext context, OrgScheduleProvider p, Map<String,
               if (slot != null) ...[
                 const SizedBox(height: AppSpace.xxs),
                 Text(
-                  t('تغيير المدرس أو المعيد يسألك عن النطاق (كل المقرر · هذه الحصة أسبوعياً · تاريخ واحد) ويعرض الجدول قبل وبعد.',
+                  t('تغيير المعلم أو المعيد يسألك عن النطاق (كل المقرر · هذه الحصة أسبوعياً · تاريخ واحد) ويعرض الجدول قبل وبعد.',
                       'Changing the teacher or assistant asks for the scope (whole course · this weekly session · one date) and shows the timetable before and after.'),
                   style: AppType.meta(ctx).copyWith(color: c.textLight),
                 ),
@@ -1915,7 +1915,7 @@ Future<void> _extrasSheet(BuildContext context, OrgScheduleProvider p, Map<int, 
               children: [
                 SheetHeader(t('الفترات الخاصة', 'Special periods')),
                 Text(
-                  t('محاضرة أو سكشن إضافي في تاريخ محدد — يُبلَّغ الطلاب والمدرس فوراً.', 'An extra lecture or section on a specific date — students and the teacher are told right away.'),
+                  t('محاضرة أو سكشن إضافي في تاريخ محدد — يُبلَّغ الطلاب والمعلم فوراً.', 'An extra lecture or section on a specific date — students and the teacher are told right away.'),
                   style: AppType.label(ctx).copyWith(color: c.textMedium),
                 ),
                 const SizedBox(height: AppSpace.sm),

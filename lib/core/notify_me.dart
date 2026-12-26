@@ -34,7 +34,7 @@ String notifyMeErrorText(Object error) {
   String t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
   return switch (e.code) {
     'already_open' => t('أصبح متاحًا الآن. حدّث الصفحة.', 'It is open now. Refresh the page.'),
-    'too_many' => t('لديك تنبيهات كثيرة قيد الانتظار. أوقف أحدها أولًا.', 'You already wait for many alerts. Stop one of them first.'),
+    'too_many' => t('عندك تنبيهات كثيرة قيد الانتظار. أوقف أحدها أولًا.', 'You already wait for many alerts. Stop one of them first.'),
     'course_not_found' => t('هذه الدورة لم تعد متاحة.', 'This course is no longer available.'),
     'bad_kind' => t('هذا التنبيه غير متاح في هذا الإصدار.', 'This alert is not available in this version.'),
     _ => apiErrorText(e),

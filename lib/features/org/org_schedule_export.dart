@@ -214,7 +214,7 @@ const exportScopes = ['full', 'teachers', 'assistants', 'rooms', 'groups', 'memb
 
 String exportScopeLabel(String s) => switch (s) {
       'full' => t('الجدول كاملاً', 'Whole timetable'),
-      'teachers' => t('كل المدرسين', 'Every teacher'),
+      'teachers' => t('كل المعلمين', 'Every teacher'),
       'assistants' => t('كل المعيدين', 'Every assistant'),
       'rooms' => t('كل الأماكن', 'Every room'),
       'groups' => t('كل مجموعات الطلاب', 'Every student group'),
@@ -222,7 +222,7 @@ String exportScopeLabel(String s) => switch (s) {
     };
 
 String memberKindLabel(String k) => switch (k) {
-      'teacher' => t('مدرس', 'Teacher'),
+      'teacher' => t('معلم', 'Teacher'),
       'assistant' => t('معيد', 'Assistant'),
       'room' => t('مكان', 'Room'),
       'group' => t('مجموعة طلاب', 'Student group'),

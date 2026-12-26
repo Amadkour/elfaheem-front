@@ -57,7 +57,7 @@ class _JoinSettingsTabState extends State<_JoinSettingsTab> {
         ? t('لا أحد ينضم الآن — لا طلبات ولا أكواد.', 'Nobody can join right now — no requests, no codes.')
         : _requests!
             ? (_auto!
-                ? t('أي طالب أو مدرس يطلب الانضمام يُقبل فوراً، والأكواد تعمل.', 'Anyone who asks is accepted at once; codes work too.')
+                ? t('أي طالب أو معلم يطلب الانضمام يُقبل فوراً، والأكواد تعمل.', 'Anyone who asks is accepted at once; codes work too.')
                 : _withCode!
                     ? t('يلزم كود صالح وطلب معاً: الكود يرسل الطلب فقط، ثم تقبله أو ترفضه. الطلب بلا كود يُرفض.',
                         'A valid code AND a request: the code only sends the request, then you accept or reject it. Requests without a code are refused.')

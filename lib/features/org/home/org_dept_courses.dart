@@ -129,7 +129,7 @@ class OrgDeptCoursesList extends StatelessWidget {
     final teacher = '${asMap(r['teacher'])['name'] ?? ''}'.trim();
     final n = asInt(r['students']);
     return [
-      teacher.isEmpty ? t('بلا مدرس بعد', 'No teacher yet') : teacher,
+      teacher.isEmpty ? t('بلا معلم بعد', 'No teacher yet') : teacher,
       orgStudentsCountText(n),
       if (r['is_published'] != true) t('مسودة', 'Draft'),
     ].join(' · ');

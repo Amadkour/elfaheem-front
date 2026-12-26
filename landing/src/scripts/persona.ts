@@ -106,7 +106,7 @@ function init(root: HTMLElement) {
   const plural = new Intl.PluralRules(lang);
   const dict = JSON.parse(root.dataset.dict || '{}') as {
     courses: Plural;
-    show: { live: string; students: string; rating: string; online: string; center: string };
+    show: { live: string; students: Plural; rating: string; online: string; center: string };
     stars: string;
     demand: { waiting: string; booked: string; groups: string };
     teachers: Plural;
@@ -288,6 +288,7 @@ function init(root: HTMLElement) {
   };
 
   const covers = 7;
+  // the Arabic riyal sign is «ر.س»: Intl writes it with a full stop after it, which reads as the end of a sentence
   const money = (n: unknown, cur?: string | null) => {
     if (typeof n !== 'number' || !isFinite(n) || n <= 0) return '';
     try {
@@ -295,7 +296,7 @@ function init(root: HTMLElement) {
         style: 'currency',
         currency: cur || 'SAR',
         maximumFractionDigits: 0,
-      }).format(n);
+      }).format(n).replace('ر.س.', 'ر.س');
     } catch {
       return fmt.format(n);
     }
@@ -764,7 +765,7 @@ function init(root: HTMLElement) {
       r.append(h('i', '', '★'), document.createTextNode(' ' + fmt.format(c.rating)));
       foot.append(r);
     }
-    if (c.students > 0) foot.append(h('span', '', dict.show.students.replace('{n}', fmt.format(c.students))));
+    if (c.students > 0) foot.append(h('span', '', plain(dict.show.students, c.students)));
     body.append(foot);
     const pr = money(c.price, c.currency);
     if (pr) body.append(h('b', 'pp-wv__p', pr));

@@ -14,6 +14,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -194,7 +195,7 @@ class _AdminEngagementPageState extends State<AdminEngagementPage> {
     final d = _draft;
     if (d == null) return;
     final m = from ? d.quietFromMin : d.quietToMin;
-    final picked = await showTimePicker(
+    final picked = await showAppTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
       // the platform's 12h / 24h, as every clock on the page (AppTime.clockMinutes)

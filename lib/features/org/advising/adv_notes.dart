@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 
@@ -420,7 +421,7 @@ Future<DateTime?> pickAdvContactTime(BuildContext context, DateTime? initial) as
   final init = (initial ?? now).toLocal();
   final d = await showDatePicker(context: context, initialDate: init.isAfter(now) ? now : init, firstDate: DateTime(now.year - 1), lastDate: now);
   if (d == null || !context.mounted) return null;
-  final tm = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(init));
+  final tm = await showAppTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(init));
   final picked = DateTime(d.year, d.month, d.day, tm?.hour ?? init.hour, tm?.minute ?? init.minute);
   return picked.isAfter(now) ? now : picked;
 }

@@ -477,7 +477,7 @@ class _SlDailyViewState extends State<SlDailyView> {
   /// Stu2Quran mode=off: the platform (or the school) has them off.
   Widget _off(BuildContext context) => _framed(
         AppHero(
-          title: t('الدروس اليومية غير مفعّلة لديك', 'Daily lessons are not on for you'),
+          title: t('الدروس اليومية مو مفعّلة عندك', 'Daily lessons are not on for you'),
           subtitle: t('يمكنك الحفظ والتسميع مع معلمك كالمعتاد.', 'You can still memorize and recite with your teacher.'),
           wipe: false,
         ),
@@ -591,7 +591,7 @@ class _SlDailyViewState extends State<SlDailyView> {
           child: AppEmpty(
             key: const ValueKey('sl.paused'),
             icon: Icons.notifications_paused_rounded,
-            title: t('الدروس اليومية متوقفة لديك', 'Your daily lessons are off'),
+            title: t('دروسك اليومية موقّفة', 'Your daily lessons are off'),
             message: s.canToggle
                 ? t('فعّلها من الأسفل ليصلك درس قصير أو سؤال مراجعة عدة مرات في اليوم.',
                     'Switch them on below to get a short lesson or a review question a few times a day.')
@@ -647,7 +647,7 @@ class _SlDailyViewState extends State<SlDailyView> {
           child: AppEmpty(
             key: const ValueKey('sl.caught_up'),
             icon: Icons.task_alt_rounded,
-            title: t('أنهيتَ ما لديك الآن', "You're all caught up"),
+            title: t('خلّصت اللي عندك الحين', "You're all caught up"),
             message: t('يصلك الدرس التالي لاحقًا اليوم في أوقات النشاط.', 'The next one comes later today, during active hours.'),
           ),
         ));

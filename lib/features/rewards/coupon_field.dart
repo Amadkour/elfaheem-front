@@ -75,7 +75,7 @@ class CouponFieldController extends ChangeNotifier {
   Future<bool> apply(String raw) async {
     final code = normalizeCouponCode(raw);
     if (code.isEmpty) {
-      return _fail(t('اكتب رمز القسيمة أو اختر واحدة من قسائمك', 'Type a coupon code or pick one of your coupons'));
+      return _fail(t('اكتب رمز القسيمة أو اختر وحدة من قسائمك', 'Type a coupon code or pick one of your coupons'));
     }
     if (!kCouponCodeShape.hasMatch(code)) {
       return _fail(t('رمز القسيمة 10 أحرف وأرقام إنجليزية', 'A coupon code is 10 English letters and digits'));
@@ -264,7 +264,7 @@ class CouponFieldView extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         child: AppButton.ghost(
           key: const ValueKey('coupon.open'),
-          label: t('لديك قسيمة خصم؟', 'Have a coupon?'),
+          label: t('عندك قسيمة خصم؟', 'Have a coupon?'),
           icon: Icons.local_offer_rounded,
           onPressed: enabled ? onOpen : null,
         ),
@@ -305,7 +305,7 @@ class CouponFieldView extends StatelessWidget {
           const SizedBox(width: AppSpace.xs),
           AppButton.ghost(
             key: const ValueKey('coupon.remove'),
-            label: t('إزالة', 'Remove'),
+            label: t('شِلها', 'Remove'),
             onPressed: enabled ? onRemove : null,
           ),
         ]),
@@ -332,7 +332,7 @@ class CouponFieldView extends StatelessWidget {
           child: AppField(
             key: const ValueKey('coupon.code'),
             controller: controller,
-            label: mine.isEmpty ? t('رمز القسيمة', 'Coupon code') : t('أو اكتب رمزاً', 'Or type a code'),
+            label: mine.isEmpty ? t('رمز القسيمة', 'Coupon code') : t('أو اكتب رمز', 'Or type a code'),
             hint: 'K7M2PQ4XTH',
             ltr: true,
             enabled: enabled && !busy,
@@ -355,7 +355,7 @@ class CouponFieldView extends StatelessWidget {
           ),
         ),
       ]),
-      Text(t('قسيمة واحدة لكل طلب، وتُخصم قبل الرسوم والضريبة.', 'One coupon per order; it comes off before fees and VAT.'),
+      Text(t('قسيمة وحدة لكل طلب، وتنخصم قبل الرسوم والضريبة.', 'One coupon per order; it comes off before fees and VAT.'),
           style: AppType.meta(context).copyWith(color: c.textMedium)),
     ]);
   }

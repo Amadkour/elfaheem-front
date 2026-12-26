@@ -1197,7 +1197,7 @@ String authoringCodeText(String code) => switch (code) {
       'bad_extra_time' => t('الوقت الإضافي رقم صحيح غير سالب', 'Extra time is a whole number, not negative'),
       'accommodation_empty' => t('اختر تيسيراً واحداً على الأقل', 'Choose at least one accommodation'),
       'accommodation_not_found' => t('التيسير غير موجود', 'The accommodation was not found'),
-      'forbidden' => t('ليس لديك صلاحية على هذا', 'You do not have permission for this'),
+      'forbidden' => t('ما عندك صلاحية على هذا', 'You do not have permission for this'),
       'engine_unavailable' => t('خدمة الاختبارات الجديدة غير متاحة بعد على الخادم', 'The exam service is not available on the server yet'),
       _ => examScopeCodeText(code) ?? mediaCodeText(code) ?? examCodeText(code),
     };

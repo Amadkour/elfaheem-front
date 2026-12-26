@@ -379,7 +379,7 @@ class JoinFlowView extends StatelessWidget {
                 nextLabel: step == JoinStep.contact ? _t('كمّل التسجيل', 'Finish') : _t('التالي', 'Next'),
                 onNext: canNext ? onNext : null,
                 middle: step == JoinStep.contact && onSkip != null
-                    ? AuthLink(key: const ValueKey('join.skip'), label: _t('تخطَّ', 'Skip'), onTap: onSkip!)
+                    ? AuthLink(key: const ValueKey('join.skip'), label: _t('تخطّى', 'Skip'), onTap: onSkip!)
                     : null,
               ),
             ],
@@ -581,7 +581,7 @@ class JoinFlowView extends StatelessWidget {
                 ),
       JoinStep.delivery => (
           d.isTeacher ? _t('كيف تدرّس؟', 'How do you teach?') : _t('كيف تبي تدرس؟', 'How do you want to learn?'),
-          _t('تقدر تغيّرها بعدين من الفلاتر.', 'You can change this later in the filters.'),
+          _t('تقدر تغيّرها بعدين من التصفية.', 'You can change this later in the filters.'),
         ),
       JoinStep.contact => (
           _t('وش نناديك؟', 'What should we call you?'),
@@ -931,7 +931,7 @@ class JoinFlowView extends StatelessWidget {
       ),
       if (optional && onSkip != null) ...[
         const SizedBox(height: AppSpace.xxs),
-        Center(child: AuthLink(key: const ValueKey('join.skip'), label: _t('تخطَّ', 'Skip'), onTap: onSkip!)),
+        Center(child: AuthLink(key: const ValueKey('join.skip'), label: _t('تخطّى', 'Skip'), onTap: onSkip!)),
       ],
     ]);
   }

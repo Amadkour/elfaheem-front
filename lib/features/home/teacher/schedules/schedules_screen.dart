@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale, AppReveal;
@@ -318,7 +319,7 @@ class _AddScheduleSheetState extends State<AddScheduleSheet> {
       _end.hour * 60 + _end.minute > _start.hour * 60 + _start.minute;
 
   Future<void> _pick(bool isStart) async {
-    final p = await showTimePicker(
+    final p = await showAppTimePicker(
         context: context, initialTime: isStart ? _start : _end);
     if (p == null || !mounted) return;
     if(mounted) setState(() => isStart ? _start = p : _end = p);

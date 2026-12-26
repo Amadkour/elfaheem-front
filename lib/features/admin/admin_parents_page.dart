@@ -37,7 +37,7 @@ import 'package:flutter_education_app/core/base_provider.dart';
 import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
-import 'package:flutter_education_app/design/app_bidi.dart' show ltrIsolate;
+import 'package:flutter_education_app/design/app_bidi.dart' show phoneText;
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/master_detail/entity_specs.dart' show mdAgo;
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show openChatWith;
@@ -748,10 +748,10 @@ class _ParentDetailViewState extends State<ParentDetailView> {
   @override
   Widget build(BuildContext context) {
     final d = _d;
-    final phone = appDigits('${d?['phone'] ?? ''}');
+    final phone = phoneText('${d?['phone'] ?? ''}');
     return AdmPane(
       title: d == null ? 'a2l_par_one'.tr : '${d['name'] ?? ''}',
-      subtitle: d == null ? null : [if (phone.isNotEmpty) ltrIsolate(phone), 'a2l_par_role'.tr].join(AppConfig.lang == 'ar' ? '، ' : ', '),
+      subtitle: d == null ? null : [if (phone.isNotEmpty) phone, 'a2l_par_role'.tr].join(AppConfig.lang == 'ar' ? '، ' : ', '),
       leading: d == null
           ? null
           : AdmAvatar(name: '${d['name'] ?? ''}', url: d['image_url'] as String?, seed: widget.id, size: AppDashSize.glyph),

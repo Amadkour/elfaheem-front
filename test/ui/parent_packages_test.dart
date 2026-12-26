@@ -20,6 +20,7 @@ import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/features/parent/pay/pa_package_card.dart';
 import 'package:flutter_education_app/features/parent/pay/pa_packages_api.dart';
 import 'package:flutter_education_app/features/parent/pay/pa_packages_page.dart';
+import 'package:flutter_education_app/design/app_bidi.dart' show phoneText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -366,11 +367,11 @@ void main() {
       expect(find.byKey(const ValueKey('pkp.booking.2.cancel')), findsOneWidget); // no longer hidden by Pay
       expect(find.text('pkp_cancel_booking'.tr), findsOneWidget);
       expect(find.text('pkp_cancel_request'.tr), findsOneWidget); // the waiting one withdraws a request
-      expect(find.textContaining('0551234567'), findsOneWidget);
+      expect(find.textContaining(phoneText('0551234567')), findsOneWidget);
       expect(find.text('بجوار المسجد'), findsOneWidget);
       expect(find.byKey(const ValueKey('pkp.contact.edit')), findsOneWidget); // home: editable
       expect(find.textContaining('pkp_pay_by_accept'.tr.split('{when}').first), findsOneWidget);
-      expect(find.textContaining('2'), findsWidgets);
+      expect(find.textContaining(appNumber(2)), findsWidgets);
       expect(find.text(paFmt('pkp_wait_position', {'n': appNumber(2)})), findsOneWidget);
       expect(find.text('pkp_by_you'.tr), findsOneWidget);
     });

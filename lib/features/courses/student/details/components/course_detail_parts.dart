@@ -121,7 +121,7 @@ class CourseIncludedList extends StatelessWidget {
       if (course.totalHours > 0)
         (Icons.schedule_rounded, gt('$hours ساعة محتوى', '$hours hours of content'), c.textMedium),
       if (course.type == 'live')
-        (Icons.sensors_rounded, gt('بث مباشر مع المدرس', 'Live sessions with the teacher'), c.danger)
+        (Icons.sensors_rounded, gt('بث مباشر مع المعلم', 'Live sessions with the teacher'), c.danger)
       else
         (Icons.play_circle_outline_rounded, gt('دروس مسجّلة بوقتك', 'Recorded, learn at your pace'), c.textMedium),
       if (course.certificates.isNotEmpty)
@@ -607,7 +607,7 @@ class CourseBlockedView extends StatelessWidget {
                       const SizedBox(height: AppSpace.sm),
                       Text(
                         locked
-                            ? gt('أدخل كود الدخول الذي أرسله لك المدرس لتفتح الدورة.',
+                            ? gt('أدخل كود الدخول الذي أرسله لك المعلم لتفتح الدورة.',
                                 'Enter the access code your teacher gave you to open it.')
                             : gt('ربما لم يُنشر بعد أو أُزيل. جرّب لاحقاً أو تصفح دورات أخرى.',
                                 'It may not be published yet, or it was removed. Try again later or browse other courses.'),

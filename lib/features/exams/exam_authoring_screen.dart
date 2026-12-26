@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -89,7 +90,7 @@ Future<DateTime?> pickEngineDateTime(BuildContext context, DateTime? currentUtc)
   final last = DateTime(init.year > now.year + 3 ? init.year + 1 : now.year + 4);
   final d = await showDatePicker(context: context, initialDate: init, firstDate: first, lastDate: last);
   if (d == null || !context.mounted) return null;
-  final tm = await showTimePicker(context: context, initialTime: TimeOfDay(hour: init.hour, minute: init.minute));
+  final tm = await showAppTimePicker(context: context, initialTime: TimeOfDay(hour: init.hour, minute: init.minute));
   if (tm == null) return null;
   return AppTime.fromZone(DateTime(d.year, d.month, d.day, tm.hour, tm.minute));
 }

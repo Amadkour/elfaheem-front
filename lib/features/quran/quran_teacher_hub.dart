@@ -353,7 +353,7 @@ class _QuranHubViewState extends State<QuranHubView> {
   }
 
   static String _studentsText(int n) =>
-      n == 0 ? t('لا طلاب بعد', 'No students yet') : appDigits(countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students'));
+      n == 0 ? t('لا طلاب بعد', 'No students yet') : appDigits(countText(n, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students'));
 
   @override
   Widget build(BuildContext context) {

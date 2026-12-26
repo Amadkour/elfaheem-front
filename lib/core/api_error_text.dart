@@ -136,7 +136,7 @@ String? hubErrorText(String? code, [Map<String, dynamic> d = const {}]) => switc
               : _t('البداية يجب أن تكون قبل النهاية', 'The start must come before the end'),
       'quran_bad_ref' => _t('هذه الآية غير موجودة', 'There is no such ayah'),
       'quran_bad_value' => _t('أحد الاختيارات غير مقبول. راجعها ثم حاول مرة أخرى.', 'One of the choices is not accepted. Check them and try again.'),
-      'quran_plan_exists' => _t('لديك خطة حفظ لهذا الجزء من قبل', 'You already have a plan for this part'),
+      'quran_plan_exists' => _t('عندك خطة حفظ لهذا الجزء من قبل', 'You already have a plan for this part'),
       'quran_plan_limit' => _t('بلغت أكبر عدد من الخطط. أرشف خطة لتبدأ أخرى.', 'You have as many plans as allowed. Archive one to start another.'),
       'quran_plan_done' => _t('أتممت هذه الخطة بالفعل', 'This plan is already finished'),
       'quran_plan_not_found' => _t('هذه الخطة لم تعد موجودة. حدّث الصفحة.', 'This plan is no longer there. Reload the page.'),
@@ -521,7 +521,7 @@ String apiErrorText(ApiException e) {
           'Something you did offline could not be saved, so it was dropped from the queue.');
     // a parent's view of a minor's games / Quran / grammar, or a link redeem (D-1311, D-1371)
     case 'consent_required':
-      return hubErrorText(e.code, d) ?? _t('هذا الطالب دون السن القانونية: يلزم موافقتك كولي أمر أولاً. افتح "أبنائي" واضغط "إعطاء الموافقة".',
+      return hubErrorText(e.code, d) ?? _t('عمر الطالب أقل من السن النظامي: نحتاج موافقتك كولي أمر أول. افتح «الأبناء» ووافق من بطاقته.',
           'This student is under the legal age: your consent as their parent is needed first. Open My children and tap Give consent.');
     case 'program_kind_locked':
       return _t('لا يمكن التحويل من برنامج القرآن أو إليه بعد تسجيل طلاب فيه',

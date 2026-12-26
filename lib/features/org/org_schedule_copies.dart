@@ -163,7 +163,7 @@ class _CopiesPageState extends State<_CopiesPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
           child: Text(
-              t('يرى كل مدرس ومعيد وطالب حصصه فقط من الجدول المنشور. إرسال نسخة من إصدار آخر إليهم يحتاج تحديثاً في الخادم.',
+              t('يرى كل معلم ومعيد وطالب حصصه فقط من الجدول المنشور. إرسال نسخة من إصدار آخر إليهم يحتاج تحديثاً في الخادم.',
                   'Each teacher, assistant and student sees only their own sessions of the published timetable. Sending them a copy of another version needs a server update.'),
               style: AppType.meta(context).copyWith(color: c.textLight)),
         ),

@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_time_picker.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_time.dart';
@@ -24,7 +25,7 @@ const int kWeeklySlotMinutes = 50;
 
 /// A length in minutes, "50 minutes".
 String weeklySlotMinutesText(int n) => countText(n,
-    ar1: 'دقيقة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
+    ar1: 'دقيقة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes');
 
 class LocalAddScheduleSheet extends StatefulWidget {
   const LocalAddScheduleSheet({super.key, required this.existing, required this.onAdd, this.initial});
@@ -65,7 +66,7 @@ class LocalAddScheduleSheetState extends State<LocalAddScheduleSheet> {
 
   Future<void> _pick(bool isStart) async {
     final now = isStart ? _start : _end;
-    final p = await showTimePicker(context: context, initialTime: TimeOfDay(hour: now ~/ 60 % 24, minute: now % 60));
+    final p = await showAppTimePicker(context: context, initialTime: TimeOfDay(hour: now ~/ 60 % 24, minute: now % 60));
     if (p == null || !mounted) return;
     final m = p.hour * 60 + p.minute;
     setState(() {

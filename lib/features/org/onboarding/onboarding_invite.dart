@@ -10,6 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
@@ -143,7 +144,7 @@ class OnbDraftPickerView extends StatelessWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(x.fullName.isEmpty ? t('بدون اسم', 'No name yet') : x.fullName, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
-                        Text([x.phone, x.email].where((e) => e.isNotEmpty).join(' · ').isEmpty ? t('بلا وسيلة اتصال', 'No contact') : [x.phone, x.email].where((e) => e.isNotEmpty).join(' · '),
+                        Text([phoneText(x.phone), x.email].where((e) => e.isNotEmpty).join(' · ').isEmpty ? t('بلا وسيلة اتصال', 'No contact') : [phoneText(x.phone), x.email].where((e) => e.isNotEmpty).join(' · '),
                             maxLines: 2, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: AppType.meta(context)),
                       ]),
                     ),

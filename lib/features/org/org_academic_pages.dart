@@ -422,12 +422,12 @@ class _SettingsTabState extends State<_SettingsTab> {
         icon: Icons.co_present_rounded,
         child: Column(children: [
           OrgSwitchRow(
-              title: t('المدرس العام يدرّس مقررات الأقسام', 'General teachers may teach department courses'),
-              subtitle: t('المدرس بلا قسم علمي — وإلا يدرّس المقررات العامة فقط', 'A teacher with no academic department — otherwise general courses only'),
+              title: t('المعلم العام يدرّس مقررات الأقسام', 'General teachers may teach department courses'),
+              subtitle: t('المعلم بلا قسم علمي — وإلا يدرّس المقررات العامة فقط', 'A teacher with no academic department — otherwise general courses only'),
               value: allowGeneral,
               onChanged: (v) => setState(() => allowGeneral = v)),
           OrgSwitchRow(
-              title: t('يمكن للمدرس تدريس السكشن / المعمل', 'Teachers may teach labs'),
+              title: t('يمكن للمعلم تدريس السكشن / المعمل', 'Teachers may teach labs'),
               subtitle: t('وإلا يحتاج كل سكشن معيداً', 'Otherwise every lab needs a teaching assistant'),
               value: teacherLab,
               onChanged: (v) => setState(() => teacherLab = v)),

@@ -64,7 +64,7 @@ AppTone prjGradeStateTone(PrjGradeState s) => switch (s) {
 String _teams(int n) => countText(n, ar1: 'فريق واحد', ar2: 'فريقان', arFew: '{n} فرق', arMany: '{n} فريقًا', en1: '1 team', en: '{n} teams');
 
 String _students(int n) =>
-    countText(n, ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students');
+    countText(n, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students');
 
 /// The queue from plain values: chips, cards and «عرض المزيد».
 class PrjGradingQueue extends StatelessWidget {

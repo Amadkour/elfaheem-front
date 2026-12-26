@@ -75,7 +75,7 @@ class FeedbackDraft {
 String feedbackCodeText(String? code, String fallback) => switch (code) {
       'super_admin_required' => t('للمشرف العام فقط', 'Super admin only'),
       'org_admin_required' => t('لمدير المؤسسة فقط', 'Organization admin only'),
-      'forbidden' => t('ليس لديك صلاحية', 'You do not have permission'),
+      'forbidden' => t('ما عندك صلاحية', 'You do not have permission'),
       'bad_format' => t('الصيغة jsonl أو csv', 'The format is jsonl or csv'),
       'bad_since' => t('تاريخ غير صالح', 'Invalid date'),
       _ => fallback,

@@ -27,7 +27,7 @@ import 'package:flutter_education_app/features/courses/course_price_tag.dart' sh
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 import 'package:provider/provider.dart';
 
-import '../app_bidi.dart' show ltrIsolate;
+import '../app_bidi.dart' show ltrIsolate, phoneText;
 import '../app_copyable.dart';
 import '../app_kit.dart';
 import 'entity_chip.dart';
@@ -520,7 +520,7 @@ class EntityHeader extends StatelessWidget {
             copyable.add(s.text('email')!);
           }
           if (s.text('phone') != null) {
-            meta.add(s.text('phone')!);
+            meta.add(phoneText(s.text('phone')!));
             copyable.add(s.text('phone')!);
           }
           hiddenNote = _hiddenByStudent(s.audience);

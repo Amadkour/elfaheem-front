@@ -826,7 +826,7 @@ class HubNoDegreesBody extends StatelessWidget {
       key: const ValueKey('exam.hub.no_degrees.import'),
       icon: Icons.upload_file_rounded,
       title: t('استيراد من Excel', 'Import from Excel'),
-      text: t('لديك الدرجات في ملف؟ نطابقها مع طلاب المقرر.', 'Have the grades in a file? We match them to the course\'s students.'),
+      text: t('عندك الدرجات في ملف؟ نطابقها مع طلاب المقرر.', 'Have the grades in a file? We match them to the course\'s students.'),
       recommended: importRecommended,
       onTap: onImport,
     );
@@ -930,7 +930,7 @@ class ExamHubBody extends StatelessWidget {
       return AppEmpty(
         icon: Icons.fact_check_outlined,
         title: t('لا اختبارات بعد', 'No exams yet'),
-        message: t('أنشئ أول اختبار: يدوياً، أو مولّداً من مستندات المقرر، أو من ملف، أو من Google Forms.',
+        message: t('أنشئ أول اختبار: يدوياً، أو مولّداً من ملفات الدورة، أو من ملف، أو من Google Forms.',
             'Create your first exam: by hand, generated from the course documents, from a file or from Google Forms.'),
         actionLabel: t('اختبار جديد', 'New exam'),
         onAction: onNew,

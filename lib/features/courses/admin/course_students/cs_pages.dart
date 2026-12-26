@@ -187,7 +187,7 @@ class _CourseStudentsPageState extends State<CourseStudentsPage> {
               const SizedBox(height: AppSpace.xs),
               CsLookupResults(items: _found, onOpen: (s) => showCsProfileDrawer(context, s.id, title: s.name, api: _api, onChanged: _load)),
             ] else if (!_lookingUp && _lookup.text.trim().length >= 2 && _lookupError == null)
-              Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: Text(t('لا نتائج', 'No match'), style: AppType.meta(context))),
+              Padding(padding: const EdgeInsets.only(top: AppSpace.xs), child: Text(t('ما لقينا شي', 'No match'), style: AppType.meta(context))),
             const SizedBox(height: AppSpace.lg),
             Text(t('الدورات', 'Courses'), style: AppType.section(context)),
             const SizedBox(height: AppSpace.xs),
@@ -200,7 +200,7 @@ class _CourseStudentsPageState extends State<CourseStudentsPage> {
             const SizedBox(height: AppSpace.sm),
             _FilterWrap([
               _Filter(label: t('التصنيف', 'Category'), value: ex['category_id'], options: {for (final x in _data.categories) '${x.id}': x.name}, onChanged: (v) => _setExtra('category_id', v)),
-              _Filter(label: t('المدرّس', 'Teacher'), value: ex['teacher_id'], options: {for (final x in _data.teachers) '${x.id}': x.name}, onChanged: (v) => _setExtra('teacher_id', v)),
+              _Filter(label: t('المعلم', 'Teacher'), value: ex['teacher_id'], options: {for (final x in _data.teachers) '${x.id}': x.name}, onChanged: (v) => _setExtra('teacher_id', v)),
               _Filter(
                 label: t('الحالة', 'Status'),
                 value: ex['status'],

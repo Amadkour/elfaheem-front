@@ -60,18 +60,31 @@ IconData _typeIcon(String t) {
 }
 
 /// "3 days ago", "in 5 hours" …
-String _ago(dynamic iso) {
+String paAlertAgo(dynamic iso, {DateTime? now}) {
   final d = parseUtc(iso?.toString());
   if (d == null) return '';
-  final diff = DateTime.now().toUtc().difference(d);
-  if (diff.isNegative) {
-    final h = (-diff.inMinutes / 60).ceil();
-    return h < 24 ? appDigits(plFmt('pl_in_hours', {'n': h})) : appDigits(plFmt('pl_in_days', {'n': (h / 24).ceil()}));
+  final diff = (now ?? DateTime.now().toUtc()).difference(d);
+  final ahead = d.difference(now ?? DateTime.now().toUtc());
+  if (ahead.inMinutes >= 1) {
+    if (ahead.inMinutes < 60) return paT('بعد دقايق', 'in a few minutes');
+    final h = (ahead.inMinutes / 60).round();
+    if (h < 24) return countText(h, ar1: 'بعد ساعة', ar2: 'بعد ساعتين', arFew: 'بعد {n} ساعات', arMany: 'بعد {n} ساعة', en1: 'in 1 hour', en: 'in {n} hours');
+    return countText((h / 24).round(), ar1: 'بعد يوم', ar2: 'بعد يومين', arFew: 'بعد {n} أيام', arMany: 'بعد {n} يوم', en1: 'in 1 day', en: 'in {n} days');
   }
   if (diff.inMinutes < 60) return 'pl_just_now'.tr;
   if (diff.inHours < 24) return countText(diff.inHours, ar1: 'قبل ساعة', ar2: 'قبل ساعتين', arFew: 'قبل {n} ساعات', arMany: 'قبل {n} ساعة', en1: '1 hour ago', en: '{n} hours ago');
   if (diff.inDays == 1) return 'pl_yesterday'.tr;
   return countText(diff.inDays, ar1: 'قبل يوم', ar2: 'قبل يومين', arFew: 'قبل {n} أيام', arMany: 'قبل {n} يوم', en1: '1 day ago', en: '{n} days ago');
+}
+
+/// "3 alerts in the last 30 days, 1 of them urgent", each count with its noun.
+String paAlertsTitle(int n, int urgent, int days) {
+  final window = countText(days, ar1: 'في آخر يوم', ar2: 'في آخر يومين', arFew: 'في آخر {n} أيام', arMany: 'في آخر {n} يوم', en1: 'in the last day', en: 'in the last {n} days');
+  if (n == 1 && urgent == 1) return '${paT('تنبيه واحد عاجل', '1 urgent alert')} $window';
+  final head = countText(n, ar1: 'تنبيه واحد', ar2: 'تنبيهين', arFew: '{n} تنبيهات', arMany: '{n} تنبيه', en1: '1 alert', en: '{n} alerts');
+  if (urgent == 0) return '$head $window';
+  return '$head $window${paT('، ', ', ')}'
+      '${countText(urgent, ar1: 'واحد منها عاجل', ar2: 'اثنين منها عاجلة', arFew: '{n} منها عاجلة', arMany: '{n} منها عاجلة', en1: '1 of them urgent', en: '{n} of them urgent')}';
 }
 
 class ParentAlertsPage extends StatefulWidget {
@@ -116,12 +129,10 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
       kicker: 'pl_tab_alerts'.tr,
       title: live.isEmpty
           ? paFmt('pa_alerts_none_title', {'d': appDigits('${p.days}')})
-          : paFmt(high > 0 ? 'pa_alerts_title_urgent' : 'pa_alerts_title', {
-              'n': appDigits('${live.length}'),
-              'd': appDigits('${p.days}'),
-              'h': appDigits('$high'),
-            }),
-      subtitle: unread == 0 ? 'pa_alerts_all_read'.tr : paFmt('pa_alerts_unread', {'n': appDigits('$unread')}),
+          : paAlertsTitle(live.length, high, p.days),
+      subtitle: unread == 0
+          ? 'pa_alerts_all_read'.tr
+          : countText(unread, ar1: 'واحد ما قريته للحين.', ar2: 'اثنين ما قريتها للحين.', arFew: '{n} ما قريتها للحين.', arMany: '{n} ما قريتها للحين.', en1: '1 not read yet.', en: '{n} not read yet.'),
       statsOnPhone: true,
       statColumns: 4,
       stats: [
@@ -251,7 +262,7 @@ class _AlertCard extends StatelessWidget {
         params[base] = (plIsAr ? params['${base}_ar'] : params['${base}_en']) ?? params['${base}_en'] ?? '';
       }
     }
-    return appDigits(plFmt('pl_alert_text_${alert['type']}', params));
+    return appDigits(plFmt('pl_alert_text_${alert['type']}', plCounted(params)));
   }
 
   /// Everything under the title starts where the title does.
@@ -315,7 +326,7 @@ class _AlertCard extends StatelessWidget {
           final wide = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= Breakpoints.mobile * .7;
           final meta = Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
             _KidTag(id: childId, name: '${child['name']}'),
-            Text(_ago(alert['at']), style: AppType.meta(context)),
+            Text(paAlertAgo(alert['at']), style: AppType.meta(context)),
             if (showPriority) AppStatusBadge(label: 'pl_prio_$prio'.tr, tone: prio == 'high' ? AppTone.danger : (prio == 'medium' ? AppTone.warning : AppTone.success)),
           ]);
           final report = AppButton.secondary(

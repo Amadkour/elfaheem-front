@@ -49,12 +49,12 @@ String appUpdatedText(DateTime at, DateTime now) {
   final ar = AppConfig.lang == 'ar';
   if (m < 1) return ar ? '$head · الآن' : '$head just now';
   if (m < 60) {
-    final n = countText(m, ar1: 'منذ دقيقة', ar2: 'منذ دقيقتين', arFew: 'منذ {n} دقائق', arMany: 'منذ {n} دقيقة', en1: '1 min ago', en: '{n} min ago');
+    final n = countText(m, ar1: 'قبل دقيقة', ar2: 'قبل دقيقتين', arFew: 'قبل {n} دقائق', arMany: 'قبل {n} دقيقة', en1: '1 min ago', en: '{n} min ago');
     return ar ? '$head · $n' : '$head $n';
   }
   final h = d.inHours;
   if (h < 24) {
-    final n = countText(h, ar1: 'منذ ساعة', ar2: 'منذ ساعتين', arFew: 'منذ {n} ساعات', arMany: 'منذ {n} ساعة', en1: '1 h ago', en: '{n} h ago');
+    final n = countText(h, ar1: 'قبل ساعة', ar2: 'قبل ساعتين', arFew: 'قبل {n} ساعات', arMany: 'قبل {n} ساعة', en1: '1 h ago', en: '{n} h ago');
     return ar ? '$head · $n' : '$head $n';
   }
   return '$head · ${AppTime.dateTime(at.toUtc())}';

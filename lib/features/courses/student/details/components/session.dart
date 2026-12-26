@@ -119,8 +119,8 @@ class SessionsTab extends StatelessWidget {
                 icon: live ? Icons.sensors_off_rounded : Icons.video_library_outlined,
                 title: live ? gt('لا يوجد بث مباشر الآن', 'Nothing is live right now') : 'sv_sessions_empty'.tr,
                 message: live
-                    ? gt('ستظهر الحصة هنا فور أن يبدأ المدرس البث', 'The session shows up here as soon as the teacher goes live')
-                    : gt('سيضيف المدرس الحصص قريباً', 'The teacher will add sessions soon'),
+                    ? gt('ستظهر الحصة هنا فور أن يبدأ المعلم البث', 'The session shows up here as soon as the teacher goes live')
+                    : gt('سيضيف المعلم الحصص قريباً', 'The teacher will add sessions soon'),
               ),
             ),
           ),

@@ -461,7 +461,7 @@ class _GradeAssignSheetState extends State<GradeAssignSheet> {
       AppField(controller: _q, label: t('ابحث عن طالب', 'Search a student'), onChanged: (_) => setState(() {})),
       const SizedBox(height: AppSpace.xs),
       if (shown.isEmpty)
-        Padding(padding: const EdgeInsets.all(AppSpace.md), child: Text(t('لا نتائج', 'No matches'), textAlign: TextAlign.center, style: AppType.body(context)))
+        Padding(padding: const EdgeInsets.all(AppSpace.md), child: Text(t('ما لقينا شي', 'No matches'), textAlign: TextAlign.center, style: AppType.body(context)))
       else
         ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: _pickerHeight),

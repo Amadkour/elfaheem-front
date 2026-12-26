@@ -213,7 +213,7 @@ const Map<String, (String, String)> _fallback = {
   ),
   'att_t_method': ('طريقة التحقق من الطلاب', 'How to identify students'),
   'att_t_method_hint': (
-    'الكود، أو عدد من الزملاء القريبين، أو الاثنان معاً',
+    'الكود، أو عدد من الزملاء القريبين، أو الثنتين مع بعض',
     'The code, a number of nearby classmates, or both'
   ),
   'att_method_code': ('الكود', 'Code'),

@@ -1053,7 +1053,7 @@ class OrgScheduleProvider extends AdminBase {
     try {
       await api.post('$base/schedules/${schedule!['id']}/extras', body: body);
       await loadExtras();
-      toast(t('أُضيفت الفترة وأُبلغ الطلاب والمدرس 📅', 'Added — students and the teacher were notified 📅'));
+      toast(t('أُضيفت الفترة وأُبلغ الطلاب والمعلم 📅', 'Added — students and the teacher were notified 📅'));
       return null;
     } on ApiException catch (e) {
       final detail = ApiException.asMap(e.body)?['detail'];

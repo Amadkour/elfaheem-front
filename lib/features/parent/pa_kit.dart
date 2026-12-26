@@ -104,6 +104,11 @@ String paFmt(String key, Map<String, Object?> params) {
   return s;
 }
 
+/// [paFmt] of the sentence written for this child: `<key>_m` for a boy, `<key>_f` for a girl, [key] itself (worded
+/// for both) when the study profile has no gender.
+String paFmtKid(String key, Object? gender, Map<String, Object?> params) =>
+    paFmt(gender == 'm' || gender == 'f' ? '${key}_$gender' : key, params);
+
 bool paWide(BuildContext context) => (MediaQuery.maybeSizeOf(context)?.width ?? 0) >= Breakpoints.mobile;
 
 /// The accent a child wears everywhere (by id, so it never moves when the list changes).

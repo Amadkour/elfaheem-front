@@ -112,7 +112,7 @@ class OrgPalettePerson {
 /// The member role in words.
 String orgPaletteRoleLabel(String role) => switch (role) {
       'student' => _t('طالب', 'Student'),
-      'teacher' => _t('مدرس', 'Teacher'),
+      'teacher' => _t('معلم', 'Teacher'),
       'teacher_assistant' => _t('معيد', 'Teaching assistant'),
       'admin_assistant' => _t('مساعد إداري', 'Admin assistant'),
       'org_admin' => _t('مدير المؤسسة', 'Organization admin'),

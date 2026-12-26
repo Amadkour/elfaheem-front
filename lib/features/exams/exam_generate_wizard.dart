@@ -213,7 +213,7 @@ class GenSourcesStep extends StatelessWidget {
     if (groups.isNotEmpty) return _grouped(context);
     final free = materials.where((m) => !m.used).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(t('مستندات المقرر', 'Course documents'), style: _label(context)),
+      Text(t('ملفات الدورة', 'Course documents'), style: _label(context)),
       const SizedBox(height: AppSpace.xxs),
       if (documents.isEmpty)
         TeaBanner(
@@ -281,7 +281,7 @@ class GenSourcesStep extends StatelessWidget {
     final empty = groups.every((g) => g.documents.isEmpty);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Expanded(child: Text(t('مستندات المقررات', 'Documents of the courses'), style: _label(context))),
+        Expanded(child: Text(t('ملفات الدورات', 'Documents of the courses'), style: _label(context))),
         if (onAll != null && !empty) AppButton.link(label: t('اختر الكل', 'Pick all'), onPressed: onAll),
       ]),
       if (empty) ...[
@@ -886,7 +886,7 @@ class _ExamGenEntryState extends State<ExamGenEntry> {
   Widget build(BuildContext context) {
     final p = _probe;
     if (p == null) {
-      return AppSheetContent(title: t('أسئلة من مستندات المقرر', 'Questions from the course documents'), children: const [
+      return AppSheetContent(title: t('أسئلة من ملفات الدورة', 'Questions from the course documents'), children: const [
         AppSkeletonBox(height: 18),
         SizedBox(height: AppSpace.sm),
         AppSkeletonBox(height: 48),
@@ -1537,7 +1537,7 @@ class _ExamGenWizardState extends State<ExamGenWizard> {
     final generating = _step == GenWizardStep.generate;
     return AppSheetContent(
       icon: Icons.auto_awesome_rounded,
-      title: t('أسئلة من مستندات المقرر', 'Questions from the course documents'),
+      title: t('أسئلة من ملفات الدورة', 'Questions from the course documents'),
       footer: generating
           ? null
           : GenNavBar(

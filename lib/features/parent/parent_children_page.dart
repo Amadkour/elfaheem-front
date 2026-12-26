@@ -98,7 +98,7 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
     final all = [for (final ch in p.children) if (ch['id'] is num) ch];
     final sel = kids?.selected;
     final shown = sel == null ? all : [for (final ch in all) if ((ch['id'] as num).toInt() == sel) ch];
-    final waiting = [for (final ch in all) if (ch['needs_consent'] == true) '${ch['name']}'.split(' ').first];
+    final waiting = [for (final ch in all) if (ch['needs_consent'] == true) (name: '${ch['name']}'.split(' ').first, gender: ch['gender'])];
     final profiles = [for (final ch in all) p.profiles[(ch['id'] as num).toInt()]].whereType<DlProfile>().toList();
     final courses = profiles.fold<int>(0, (n, pr) => n + pr.courses.length);
     final atts = [for (final pr in profiles) ?pr.attendance];
@@ -111,7 +111,7 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
           ar0: 'ما فيه أبناء مرتبطين بحسابك', en0: 'No children linked to your account',
           ar1: 'ابن واحد مرتبط بحسابك', ar2: 'اثنين من أبنائك مرتبطين بحسابك', arFew: '{n} أبناء مرتبطين بحسابك', arMany: '{n} ابن مرتبطين بحسابك',
           en1: '1 child linked to your account', en: '{n} children linked to your account'),
-      subtitle: waiting.isEmpty ? 'pa_kids_sub'.tr : paFmt('pa_kids_waiting', {'name': waiting.first}),
+      subtitle: waiting.isEmpty ? 'pa_kids_sub'.tr : paFmtKid('pa_kids_waiting', waiting.first.gender, {'name': waiting.first.name}),
       stats: [
         AppHeroStat(label: 'pa_courses'.tr, value: profiles.isEmpty ? '—' : appDigits('$courses')),
         AppHeroStat(label: 'pa_avg_attendance'.tr, value: avg == null ? '—' : appDigits('$avg%')),
@@ -219,7 +219,7 @@ class ParentChildCard extends StatelessWidget {
               else if (pr != null)
                 Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.md), child: PaRings(profile: pr, progressTone: tone)),
               if (needsConsent) ...[
-                ConsentNeededNotice(childName: name, onGive: () => paGiveConsent(context, id, name, grade)),
+                ConsentNeededNotice(childName: name, gender: '${data['gender'] ?? ''}', onGive: () => paGiveConsent(context, id, name, grade)),
                 const SizedBox(height: AppSpace.sm),
               ],
               ParentChildActions(id: id, name: name, needsConsent: needsConsent),

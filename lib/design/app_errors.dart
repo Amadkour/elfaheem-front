@@ -41,7 +41,7 @@ IconData appErrorIcon(ApiErrorKind k) => switch (k) {
 /// The title line of an error kind, in the current language.
 String appErrorTitle(ApiErrorKind k) => switch (k) {
       ApiErrorKind.validation => _tx('راجع الحقل المحدَّد', 'Check the highlighted field'),
-      ApiErrorKind.permission => _tx('ليست لديك صلاحية لهذا الإجراء', "You don't have the rights for this"),
+      ApiErrorKind.permission => _tx('ما عندك صلاحية لهذا الإجراء', "You don't have the rights for this"),
       ApiErrorKind.conflict => _tx('يتعارض هذا مع بيانات موجودة', 'This clashes with existing data'),
       ApiErrorKind.notFound => _tx('لم يُعثر عليه — ربما حُذف', 'Not found: it may have been removed'),
       ApiErrorKind.rateLimit => _tx('محاولات كثيرة — انتظر لحظة', 'Too many tries: wait a moment'),

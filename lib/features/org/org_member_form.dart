@@ -32,7 +32,7 @@ const orgMemberRoles = ['student', 'teacher', 'teacher_assistant', 'admin_assist
 
 Map<String, String> orgRoleLabels() => {
       'student': t('طالب', 'Student'),
-      'teacher': t('مدرس', 'Teacher'),
+      'teacher': t('معلم', 'Teacher'),
       'teacher_assistant': t('معيد', 'Teaching assistant'),
       'admin_assistant': t('مساعد إداري', 'Admin assistant'),
       'org_admin': t('مدير مشارك للمؤسسة', 'Co-admin of the organization'),
@@ -233,9 +233,9 @@ Future<Map<String, dynamic>?> showOrgMemberForm(
                   padding: const EdgeInsets.only(top: AppSpace.xxs),
                   child: Text(
                       data.allowGeneral
-                          ? t('مدرس عام: يدرّس المقررات العامة، ومقررات الأقسام مسموحة حسب إعدادات المؤسسة.',
+                          ? t('معلم عام: يدرّس المقررات العامة، ومقررات الأقسام مسموحة حسب إعدادات المؤسسة.',
                               'General teacher: teaches general courses; department courses are allowed by the institution\'s settings.')
-                          : t('مدرس عام: يدرّس المقررات العامة فقط (إعدادات المؤسسة لا تسمح للعام بمقررات الأقسام).',
+                          : t('معلم عام: يدرّس المقررات العامة فقط (إعدادات المؤسسة لا تسمح للعام بمقررات الأقسام).',
                               'General teacher: general courses only (the institution doesn\'t allow general teachers on department courses).'),
                       style: AppType.meta(ctx).copyWith(color: c.textLight)),
                 ),

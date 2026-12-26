@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_education_app/design/app_bidi.dart';
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
@@ -270,7 +271,7 @@ class _StudentCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               _open(context, EntityRef(EntityKind.student, x.studentId, label: x.studentName), AppType.bodyStrong(context)),
               if ((x.studentPhone ?? '').isNotEmpty)
-                Text(appDigits(x.studentPhone!), textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                Text(phoneText(x.studentPhone!), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
               if ((x.studentEmail ?? '').isNotEmpty)
                 Text(x.studentEmail!, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
               if ((x.studentLevel ?? '').isNotEmpty)
