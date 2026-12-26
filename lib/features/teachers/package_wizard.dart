@@ -1246,6 +1246,9 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       fixedCount: _d.sessionsCount > 0 ? _d.sessionsCount : null,
       enabled: !_isLocked('schedule') || _scheduleFirstSet,
       label: t('التكرار', 'Repeat'),
+      // each weekday its own time, the end of the course and the hint (fx1229)
+      perDayTimes: true,
+      hint: 'w29d_hint'.tr,
       onChanged: (r) {
         if (r != null) _d.startDate = r.startDate;
         onChanged(r?.toJson());
