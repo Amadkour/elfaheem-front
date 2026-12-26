@@ -388,7 +388,7 @@ class T1FirstCourse extends StatelessWidget {
       Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
         AppButton.primary(label: 'hs_add_course'.tr, icon: Icons.add_rounded, onPressed: onNew),
         if (onHelp != null)
-          AppButton.secondary(label: AppConfig.lang == 'ar' ? 'ماذا أحتاج أن أجهّز؟' : 'What do I need to prepare?', onPressed: onHelp),
+          AppButton.secondary(label: AppConfig.lang == 'ar' ? 'وش أحتاج أجهّز؟' : 'What do I need to prepare?', onPressed: onHelp),
       ]),
     ]);
     return CustomPaint(

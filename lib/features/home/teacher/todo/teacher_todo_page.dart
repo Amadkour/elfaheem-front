@@ -197,8 +197,8 @@ class _TeacherTodoViewState extends State<TeacherTodoView> {
         : items.isEmpty
             ? 'todo_all_clear_short'.tr
             : high > 0
-                ? countText(high, ar1: 'مهمة عاجلة واحدة', ar2: 'مهمتان عاجلتان', arFew: '{n} مهام عاجلة', arMany: '{n} مهمة عاجلة', en1: '1 urgent item', en: '{n} urgent items')
-                : countText(items.length, ar1: 'مهمة واحدة', ar2: 'مهمتان', arFew: '{n} مهام', arMany: '{n} مهمة', en1: '1 item', en: '{n} items');
+                ? countText(high, ar1: 'مهمة عاجلة واحدة', ar2: 'مهمتين عاجلتين', arFew: '{n} مهام عاجلة', arMany: '{n} مهمة عاجلة', en1: '1 urgent item', en: '{n} urgent items')
+                : countText(items.length, ar1: 'مهمة واحدة', ar2: 'مهمتين', arFew: '{n} مهام', arMany: '{n} مهمة', en1: '1 item', en: '{n} items');
 
     final Widget hero = AppHero(
       title: 'todo_title'.tr,
@@ -291,7 +291,7 @@ class _TeacherTodoViewState extends State<TeacherTodoView> {
           ),
         AppCard(
           variant: AppCardVariant.flat,
-          title: AppConfig.lang == 'ar' ? 'كيف تُبنى القائمة؟' : 'How is the list built?',
+          title: AppConfig.lang == 'ar' ? 'كيف تنبني القائمة؟' : 'How is the list built?',
           action: Icon(Icons.info_outline_rounded, size: AppIconSize.md, color: c.textMedium),
           child: Text('todo_how'.tr, style: AppType.meta(context).copyWith(height: 1.6)),
         ),

@@ -132,7 +132,7 @@ void main() {
 
     test('the Go-live course card', () {
       expect([for (final n in [0, 1, 2, 4, 12, 1300]) goLiveStudentsText(n)],
-          ['لا طلاب بعد', 'طالب واحد', 'طالبان', '4 طلاب', '12 طالبًا', '${appCompactNumber(1300)} طالبًا']);
+          ['ما فيه طلاب للحين', 'طالب واحد', 'طالبين', '4 طلاب', '12 طالب', '${appCompactNumber(1300)} طالب']);
       AppConfig.lang = 'en';
       expect(goLiveStudentsText(4), '4 students');
     });

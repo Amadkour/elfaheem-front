@@ -35,12 +35,12 @@ const kTeacherLibraryFeatureKey = 'teacher_home.library';
 
 /// "١٢٠ طالبًا" in words (the spine's foot shows the short figure, a screen reader says this).
 String teacherShelfStudents(int n) => countText(n,
-        ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا', en1: '1 student', en: '{n} students')
+        ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students')
     .replaceAll('{n}', appDigits('$n'));
 
 /// "٣٤ عملية بيع" in words.
 String teacherShelfSales(int n) => countText(n,
-        ar1: 'عملية بيع واحدة', ar2: 'عمليتا بيع', arFew: '{n} عمليات بيع', arMany: '{n} عملية بيع', en1: '1 sale', en: '{n} sales')
+        ar1: 'عملية بيع واحدة', ar2: 'عمليتين بيع', arFew: '{n} عمليات بيع', arMany: '{n} عملية بيع', en1: '1 sale', en: '{n} sales')
     .replaceAll('{n}', appDigits('$n'));
 
 String _pick(String ar, String en) => AppConfig.lang == 'ar' ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en);

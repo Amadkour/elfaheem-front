@@ -360,7 +360,7 @@ class _GoLiveEntryState extends State<GoLiveEntry> {
 
 /// A course's students on its card: "طالب واحد" / "طالبان" / "4 طلاب" / "12 طالبًا" (compact above 999: "1.3K طالب").
 String goLiveStudentsText(int n) => countText(n,
-        ar0: 'لا طلاب بعد', ar1: 'طالب واحد', ar2: 'طالبان', arFew: '{n} طلاب', arMany: '{n} طالبًا',
+        ar0: 'ما فيه طلاب للحين', ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب',
         en0: 'No students yet', en1: '1 student', en: '{n} students', number: appCompactNumber(n));
 
 Future<GoLivePrefs> _loadPrefs(int? userId) async {
@@ -710,8 +710,8 @@ class GoLiveSheetView extends StatelessWidget {
             onTap: onUseSuggestion == null || s == null ? null : () => onUseSuggestion!(false),
             icon: Icons.bolt_rounded,
             tone: AppAreaScope.of(context).mark,
-            title: t('حصة مباشرة جديدة الآن', 'New live session now'),
-            subtitle: t('تُضاف إلى حصص الدورة وتبدأ فورًا', "Added to the course's sessions, starts right away"),
+            title: t('حصة مباشرة جديدة الحين', 'New live session now'),
+            subtitle: t('تنضاف لحصص الدورة وتبدأ على طول', "Added to the course's sessions, starts right away"),
             child: !useSuggestion || s == null
                 ? Padding(
                     padding: const EdgeInsets.only(top: AppSpace.md),
@@ -745,7 +745,7 @@ class GoLiveSheetView extends StatelessWidget {
                 icon: Icons.radio_button_checked_rounded,
                 tone: record ? c.kit.live : null,
                 title: t('سجّل الحصة', 'Record this session'),
-                subtitle: t('يشاهدها الطلاب لاحقًا من صفحة الدورة', 'Students can watch it later from the course'),
+                subtitle: t('يشوفها الطلاب بعدين من صفحة الدورة', 'Students can watch it later from the course'),
                 value: record,
                 onChanged: busy ? null : onRecord,
               ),
@@ -761,7 +761,7 @@ class GoLiveSheetView extends StatelessWidget {
             _SwitchRow(
               icon: mic ? Icons.mic_none_rounded : Icons.mic_off_outlined,
               title: mic ? t('الميكروفون مفعّل', 'Mic on') : t('الميكروفون مغلق', 'Mic off'),
-              subtitle: mic ? null : t('يمكنك تشغيله من داخل الغرفة', 'You can turn it on in the room'),
+              subtitle: mic ? null : t('تقدر تشغّله من داخل الغرفة', 'You can turn it on in the room'),
               value: mic,
               onChanged: busy ? null : onMic,
             ),
@@ -791,7 +791,7 @@ class GoLiveSheetView extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(_kSheetInset, AppSpace.sm, _kSheetInset, AppSpace.xs),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (courses.isNotEmpty) _GoButton(label: rejoin ? t('العودة إلى البث', 'Rejoin the live') : t('ابدأ البث الآن', 'Go live now'), busy: busy, onPressed: onGo),
+            if (courses.isNotEmpty) _GoButton(label: rejoin ? t('العودة إلى البث', 'Rejoin the live') : t('ابدأ البث الحين', 'Go live now'), busy: busy, onPressed: onGo),
             if (onMeetNow != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.xxs),
@@ -824,8 +824,8 @@ String _suggestionLine(GoLiveSuggestion s, DateTime now) {
   final when = mins > 0
       ? t('بعد {d}', 'in {d}').replaceAll('{d}', homeDurationText(mins))
       : (end != null && now.isBefore(end)
-          ? t('جارية الآن', 'running now')
-          : t('منذ {d}', '{d} ago').replaceAll('{d}', homeDurationText(mins.abs().clamp(1, 600))));
+          ? t('شغّالة الحين', 'running now')
+          : t('من {d}', '{d} ago').replaceAll('{d}', homeDurationText(mins.abs().clamp(1, 600))));
   return appDigits('$range${t('، ', ', ')}$when');
 }
 
@@ -1165,8 +1165,8 @@ class _NoCourse extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: AppEmpty(
           icon: Icons.auto_stories_rounded,
-          title: t('لا توجد دورة بعد', 'No course yet'),
-          message: t('أنشئ دورة لتبث لطلابها مباشرة، أو ابدأ اجتماعًا دون دورة.',
+          title: t('ما عندك دورة للحين', 'No course yet'),
+          message: t('أنشئ دورة عشان تبث لطلابها مباشر، أو ابدأ اجتماع بدون دورة.',
               'Create a course to go live with its students, or start a meeting without one.'),
           actionLabel: onNewCourse == null ? null : t('إضافة دورة', 'Add a course'),
           onAction: onNewCourse,
