@@ -18553,7 +18553,7 @@
   },
   "assistant_entry_sub": {
     "en": "Ask how to do anything in the app",
-    "ar": "اسأل كيف تنجز أي شيء في التطبيق"
+    "ar": "اسأله كيف تسوّي أي شي"
   },
   "assistant_bubble_show": {
     "en": "Floating assistant button",
@@ -27102,9 +27102,9 @@
   "t1_hm_step1": {"en": "Complete your teacher profile", "ar": "أكمل ملفك كمعلم"},
   "t1_hm_step1_sub": {"en": "A short bio and your documents so we can verify your account", "ar": "نبذة عنك ومستنداتك عشان نوثّق حسابك"},
   "t1_hm_step2": {"en": "Create a course", "ar": "أنشئ دورة"},
-  "t1_hm_step2_sub": {"en": "Title, price and schedule in one place", "ar": "العنوان والسعر والمواعيد في مكان واحد"},
-  "t1_hm_step3": {"en": "Add your first session and publish", "ar": "أضف أول حصة وانشر"},
-  "t1_hm_step3_sub": {"en": "and start receiving enrollments", "ar": "وابدأ استقبال الاشتراكات"},
+  "t1_hm_step2_sub": {"en": "A few simple steps, and you can keep it as a draft", "ar": "خطوات بسيطة، وتقدر تحفظها كمسودة"},
+  "t1_hm_step3": {"en": "Add a package and publish", "ar": "ضيف باقة وانشر"},
+  "t1_hm_step3_sub": {"en": "Set the price and the times, then start receiving students", "ar": "حدّد السعر والمواعيد وابدأ تستقبل طلابك"},
   "t1_hm_h_first_plain": {"en": "Welcome, let's get your first course ready", "ar": "حيّاك الله، خلّنا نجهّز أول دورة لك"},
   "t1_hm_no_classes_today": {"en": "No classes today", "ar": "ما عندك حصص اليوم"},
   "t1_hm_first_course": {"en": "Create your first course", "ar": "أنشئ دورتك الأولى"},
@@ -36054,7 +36054,7 @@
   "bkr_requests_title": {"en": "Booking requests", "ar": "طلبات الحجز"},
   "bkr_seats_paid": {"en": "paid", "ar": "دفعوا"},
   "bkr_policy_title": {"en": "Accepting requests", "ar": "قبول الطلبات"},
-  "bkr_policy_entry_sub": {"en": "Approve each booking yourself, or accept it automatically", "ar": "توافق على كل حجز بنفسك أو ينقبل تلقائي"},
+  "bkr_policy_entry_sub": {"en": "Your approval, or automatic", "ar": "بموافقتك أو قبول تلقائي"},
   "bkr_policy_sub": {"en": "For each way you teach, choose whether a student's request waits for your approval or is accepted at once and goes straight to payment.", "ar": "لكل طريقة تدريس، اختر هل طلب الطالب ينتظر موافقتك أو ينقبل على طول ويروح للدفع مباشرة."},
   "bkr_policy_center": {"en": "In person at the centre", "ar": "حضوري في المركز"},
   "bkr_policy_home": {"en": "In person by agreement with the student", "ar": "حضوري بالاتفاق مع الطالب"},

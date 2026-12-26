@@ -3,6 +3,7 @@
 //
 //   course       the teacher's course screen (the home's course list knows it), else the one course page
 //   transfers    Payment requests (TeacherTransfersScreen)
+//   package_requests  the course's package bookings on the waiting requests (PackageBookingsPage, fx1228 t-home)
 //   complaints   the Complaints page (AppNavigator module `support`)
 //   calendar     the meeting in the calendar; a clash of two lessons → the calendar
 //   exam_review  the exam's review queue · exam_appeals its appeals · omr_review the scanned sheets' questions
@@ -15,6 +16,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredTeacherSessionsScreen;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart' show TeacherTransfersScreen;
+import 'package:flutter_education_app/features/courses/packages_desk/package_bookings_page.dart' show openPackageBookings;
 import 'package:flutter_education_app/features/exams/exam_insights_screen.dart' show ExamAppealsScreen;
 import 'package:flutter_education_app/features/exams/exam_review_screen.dart' show ExamReviewScreen;
 import 'package:flutter_education_app/features/exams/paper/review/omr_review_page.dart' show OmrReviewPage;
@@ -55,6 +57,12 @@ Future<bool> openTodoAction(BuildContext context, TodoItem item) async {
           ),
         ));
       }
+      return true;
+    // booking requests on the course's packages: straight to the waiting ones, where Accept / Decline are
+    case 'package_requests':
+      final id = n('course_id') ?? item.courseId;
+      if (id == null) return false;
+      await openPackageBookings(context, id, status: 'requested');
       return true;
     case 'transfers':
       await nav.push(MaterialPageRoute(builder: (_) => const TeacherTransfersScreen()));
