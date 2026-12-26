@@ -866,7 +866,7 @@ class TeacherProfileView extends StatelessWidget {
         else if (p.reviewsCount > 0)
           AppHeroStat(value: appDigits('${p.reviewsCount}'), label: t('تقييم', 'Reviews')),
         if (p.yearsExperience > 0) AppHeroStat(value: appDigits('${p.yearsExperience}'), label: t('سنوات خبرة', 'Years of experience')),
-        if (from != null) AppHeroStat(value: from, label: t('تبدأ الباقات من', 'Packages from')),
+        if (from != null) AppHeroStat(value: from, label: t('الباقات من', 'Packages from')),
       ],
     );
     final packages = AppCard(
