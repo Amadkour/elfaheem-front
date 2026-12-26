@@ -921,7 +921,7 @@
   },
   "phone": {
     "en": "Mobile Number",
-    "ar": "رقم الهاتف"
+    "ar": "رقم الجوال"
   },
   "password": {
     "en": "Password",
@@ -941,11 +941,11 @@
   },
   "doesn't_have_account": {
     "en": "Doesn't have account?",
-    "ar": "ليس لديك حساب؟"
+    "ar": "ما عندك حساب؟"
   },
   "have_account": {
     "en": "Already have an account?",
-    "ar": "هل لديك حساب بالفعل؟"
+    "ar": "عندك حساب؟"
   },
   "create_account": {
     "en": "Create account",
@@ -957,7 +957,7 @@
   },
   "reset_link_hint": {
     "en": "we will send code to this email",
-    "ar": "سنرسل رمزًا إلى هذا البريد الإلكتروني"
+    "ar": "بنرسل رمز على هالبريد الإلكتروني"
   },
   "login_entre": {
     "en": "Login",
@@ -965,7 +965,7 @@
   },
   "login_welcome": {
     "en": "to continue your learning journey",
-    "ar": "لمتابعة رحلتك التعليمية"
+    "ar": "عشان تكمّل دراستك"
   },
   "registration_welcome": {
     "en": "Create your own account",
@@ -997,7 +997,7 @@
   },
   "enter_verification_code": {
     "en": "Enter Verification Code",
-    "ar": "أدخل رمز التحقق"
+    "ar": "اكتب رمز التحقق"
   },
   "verification_code_sent": {
     "en": "The verification code has been sent to",
@@ -1009,7 +1009,7 @@
   },
   "resend": {
     "en": "Resend Code",
-    "ar": "أعد إرسال الرمز"
+    "ar": "أرسل الرمز مرة ثانية"
   },
   "experience": {
     "en": "Years of experience",
@@ -1093,7 +1093,7 @@
   },
   "reset_password_welcome": {
     "en": "Reset password to a new one",
-    "ar": "إعادة تعيين كلمة مرور جديدة"
+    "ar": "حط كلمة مرور جديدة"
   },
   "reset_password": {
     "en": "Reset password",
@@ -1177,7 +1177,7 @@
   },
   "add_session": {
     "en": "Add session",
-    "ar": "إضافة الجلسة"
+    "ar": "ضيف حصة"
   },
   "account": {
     "en": "Account",
@@ -1197,11 +1197,11 @@
   },
   "login_subtitle": {
     "en": "Welcome back! Please enter your details.",
-    "ar": "مرحباً بعودتك! الرجاء إدخال بياناتك."
+    "ar": "هلا بك من جديد! اكتب بياناتك."
   },
   "register_subtitle": {
     "en": "Join us to start learning.",
-    "ar": "انضم إلينا لتبدأ رحلة التعلم."
+    "ar": "انضم لنا وابدأ تتعلّم."
   },
   "teacher_profile_subtitle": {
     "en": "Tell us about your professional background.",
@@ -1225,15 +1225,15 @@
   },
   "password_mismatch": {
     "en": "Passwords do not match",
-    "ar": "كلمات المرور غير متطابقة"
+    "ar": "كلمات المرور مو متطابقة"
   },
   "invalid_otp": {
     "en": "Invalid verification code",
-    "ar": "رمز التحقق غير صحيح"
+    "ar": "رمز التحقق مو صحيح"
   },
   "otp_resent": {
     "en": "Verification code resent",
-    "ar": "تم إعادة إرسال رمز التحقق"
+    "ar": "أرسلنا لك رمز التحقق مرة ثانية"
   },
   "verification": {
     "en": "Verification",
@@ -1361,11 +1361,11 @@
   },
   "edit_session": {
     "en": "Edit session",
-    "ar": "تعديل الجلسة"
+    "ar": "عدّل الحصة"
   },
   "delete_session": {
     "en": "Delete session",
-    "ar": "حذف الجلسة"
+    "ar": "احذف الحصة"
   },
   "delete_session_successfully": {
     "en": "Delete Session Successfully",
@@ -1825,11 +1825,11 @@
   },
   "password_min_length": {
     "en": "New password must be at least 8 characters",
-    "ar": "يجب أن تكون كلمة المرور الجديدة ٨ أحرف على الأقل"
+    "ar": "كلمة المرور الجديدة لازم تكون ٨ حروف على الأقل"
   },
   "password_same_as_old": {
     "en": "New password must be different from the current password",
-    "ar": "كلمة المرور الجديدة يجب أن تختلف عن كلمة المرور الحالية"
+    "ar": "كلمة المرور الجديدة لازم تكون غير الحالية"
   },
   "new_password_mismatch": {
     "en": "New password does not match confirmation",
@@ -1853,7 +1853,7 @@
   },
   "phone_label": {
     "en": "Phone Number",
-    "ar": "رقم الهاتف"
+    "ar": "رقم الجوال"
   },
   "dob_label": {
     "en": "Date of Birth",
@@ -2141,11 +2141,11 @@
   },
   "unlock_potential": {
     "en": "Unlock your\nfull potential\ntoday.",
-    "ar": "اكتشف\nإمكاناتك\nالكاملة اليوم."
+    "ar": "اكتشف\nقدراتك\nكلها اليوم."
   },
   "join_students_hint": {
     "en": "Join thousands of students and educators in a rich digital learning experience.",
-    "ar": "انضم إلى آلاف الطلاب والمعلمين في تجربة تعليمية رقمية ثرية."
+    "ar": "انضم لآلاف الطلاب والمعلمين وتعلّم معهم."
   },
   "feature_live_sessions": {
     "en": "Live sessions & on-demand courses",
@@ -2153,11 +2153,11 @@
   },
   "feature_expert_teachers": {
     "en": "Expert teachers across all specializations",
-    "ar": "معلمون متخصصون في جميع المجالات"
+    "ar": "معلمين متخصصين في كل المجالات"
   },
   "feature_assessments": {
     "en": "Interactive assessments & progress tracking",
-    "ar": "اختبارات تفاعلية ومتابعة التقدم"
+    "ar": "اختبارات تفاعلية ومتابعة لتقدّمك"
   },
   "badge_students": {
     "en": "10k+ Students",
@@ -2885,7 +2885,7 @@
   },
   "show_all": {
     "en": "Show all",
-    "ar": "عرض الكل"
+    "ar": "شوف الكل"
   },
   "you_progress": {
     "en": "Your Progress",
@@ -4203,7 +4203,7 @@
   },
   "edit_session_title": {
     "en": "Edit session",
-    "ar": "تعديل الجلسة"
+    "ar": "عدّل الحصة"
   },
   "new_session_title": {
     "en": "New class",
@@ -4563,7 +4563,7 @@
   },
   "finish_profile_to_unlock_docs": {
     "en": "Finish your profile to unlock document uploads",
-    "ar": "أكمل ملفك الشخصي لفتح رفع المستندات"
+    "ar": "كمّل ملفك الشخصي عشان ترفع المستندات"
   },
   "finish_registration": {
     "en": "Finish Registration",
@@ -4571,11 +4571,11 @@
   },
   "registration_failed": {
     "en": "Registration failed. Please try again",
-    "ar": "فشل التسجيل. حاول مرة أخرى"
+    "ar": "ما قدرنا نسجّلك، حاول مرة ثانية"
   },
   "missing_docs_body": {
     "en": "Please upload all required documents before continuing",
-    "ar": "يرجى رفع جميع المستندات المطلوبة قبل المتابعة"
+    "ar": "ارفع كل المستندات المطلوبة قبل ما تكمّل"
   },
   "required_documents": {
     "en": "Required Documents",
@@ -4587,7 +4587,7 @@
   },
   "documents_section_hint": {
     "en": "Upload the required documents to verify your teacher account",
-    "ar": "قم برفع المستندات المطلوبة للتحقق من حساب المعلم الخاص بك"
+    "ar": "ارفع المستندات المطلوبة عشان نوثّق حسابك كمعلم"
   },
   "documents_manage_subtitle": {
     "en": "Manage your uploaded verification documents",
@@ -4615,7 +4615,7 @@
   },
   "add_another_document": {
     "en": "Add another document",
-    "ar": "إضافة مستند آخر"
+    "ar": "ضيف مستند ثاني"
   },
   "add_custom_document": {
     "en": "Add custom document",
@@ -5275,7 +5275,7 @@
   },
   "sender_phone_label": {
     "en": "Sender Phone Number (optional)",
-    "ar": "رقم هاتف المُرسِل (اختياري)"
+    "ar": "رقم جوال المُرسِل (اختياري)"
   },
   "bank_reference_label": {
     "en": "Bank Transfer Reference Number (optional)",
@@ -5571,7 +5571,7 @@
   },
   "incorrect_email_or_password": {
     "en": "Invalid credentials check E-MAIL or PASSWORD",
-    "ar": "بياناتك غير صحيحة، تحقق من البريد الإلكتروني أو كلمة المرور"
+    "ar": "بياناتك مو صحيحة، تأكّد من البريد الإلكتروني أو كلمة المرور"
   },
   "not_found": {
     "en": "This Page still loading, click to reload",
@@ -5803,7 +5803,7 @@
   },
   "sender_phone_short": {
     "en": "Sender phone",
-    "ar": "هاتف المُرسِل"
+    "ar": "جوال المُرسِل"
   },
   "reference_number": {
     "en": "Reference number",
@@ -5843,7 +5843,7 @@
   },
   "student_phone_label": {
     "en": "Student phone",
-    "ar": "هاتف الطالب"
+    "ar": "جوال الطالب"
   },
   "device_monthly_limit_note": {
     "en": "Note: only one request per student can be approved each month.",
@@ -6303,11 +6303,11 @@
   },
   "exam_session_exam_pct": {
     "en": "Session exam · {pct}%",
-    "ar": "اختبار الجلسة · {pct}%"
+    "ar": "اختبار الحصة · {pct}%"
   },
   "exam_session_exam": {
     "en": "Session exam",
-    "ar": "اختبار الجلسة"
+    "ar": "اختبار الحصة"
   },
   "exam_closed": {
     "en": "Exam closed",
@@ -6375,7 +6375,7 @@
   },
   "course_hero_lessons": {
     "en": "Sessions",
-    "ar": "جلسة"
+    "ar": "حصة"
   },
   "course_hero_hours": {
     "en": "Hours",
@@ -6391,11 +6391,11 @@
   },
   "course_hero_lessons_one": {
     "en": "Session",
-    "ar": "جلسة"
+    "ar": "حصة"
   },
   "course_hero_lessons_few": {
     "en": "Sessions",
-    "ar": "جلسات"
+    "ar": "حصص"
   },
   "course_hero_hours_one": {
     "en": "Hour",
@@ -7067,7 +7067,7 @@
   },
   "admin_require_sender_phone": {
     "en": "Require sender phone",
-    "ar": "طلب رقم هاتف المرسل"
+    "ar": "طلب رقم جوال المرسل"
   },
   "admin_require_transfer_reference": {
     "en": "Require transfer reference",
@@ -7351,7 +7351,7 @@
   },
   "admin_search_name_email_or_phone": {
     "en": "Search by name, e-mail or phone",
-    "ar": "ابحث بالاسم أو البريد أو رقم الهاتف"
+    "ar": "ابحث بالاسم أو البريد أو رقم الجوال"
   },
   "admin_inactive": {
     "en": "Inactive",
@@ -7407,7 +7407,7 @@
   },
   "admin_phone": {
     "en": "Phone",
-    "ar": "رقم الهاتف"
+    "ar": "رقم الجوال"
   },
   "admin_birth_date": {
     "en": "Date of birth",
@@ -8119,7 +8119,7 @@
   },
   "admin_instapay_address_phone": {
     "en": "InstaPay address / phone",
-    "ar": "عنوان إنستاباي / رقم الهاتف"
+    "ar": "عنوان إنستاباي / رقم الجوال"
   },
   "admin_saudi_iban_sa": {
     "en": "Saudi IBAN (SA…)",
@@ -8127,7 +8127,7 @@
   },
   "admin_mobile_optional": {
     "en": "Mobile (optional)",
-    "ar": "رقم الهاتف (اختياري)"
+    "ar": "رقم الجوال (اختياري)"
   },
   "admin_city_optional": {
     "en": "City (optional)",
@@ -8523,7 +8523,7 @@
   },
   "an2_ins_low_att": {
     "en": "You attended {a} of {sessions} in {course}. Join the next one to get back on track.",
-    "ar": "حضرت {a} من {sessions} في {course}. احضر الجلسة القادمة لتعود إلى المسار."
+    "ar": "حضرت {a} من {sessions} في {course}. احضر الحصة الجاية وترجع للمسار."
   },
   "an2_ins_low_exams_review": {
     "en": "Your exam average in {course} is {pct}. Go over the {questions} you saved before the next exam.",
@@ -8687,7 +8687,7 @@
   },
   "sessions_empty": {
     "en": "No sessions yet",
-    "ar": "لا توجد جلسات بعد"
+    "ar": "ما فيه حصص للحين"
   },
   "cas_too_many": {
     "en": "Too many attempts. Try again in {minutes} min",
@@ -8803,7 +8803,7 @@
   },
   "hs_add_course": {
     "en": "Add a new course",
-    "ar": "إضافة دورة جديدة"
+    "ar": "ضيف دورة جديدة"
   },
   "teacher_home": {
     "en": "Home",
@@ -8823,7 +8823,7 @@
   },
   "qw_live_now": {
     "en": "Live now",
-    "ar": "مباشر الآن"
+    "ar": "مباشر الحين"
   },
   "qw_ends_in": {
     "en": "Ends in",
@@ -8843,7 +8843,7 @@
   },
   "qw_start_now": {
     "en": "Start now",
-    "ar": "ابدأ الآن"
+    "ar": "ابدأ الحين"
   },
   "qw_minute_short": {
     "en": "m",
@@ -9403,7 +9403,7 @@
   },
   "appointment_delete_confirm": {
     "en": "Delete the appointment on {day} at {time}?",
-    "ar": "هل تريد حذف موعد يوم {day} الساعة {time}؟"
+    "ar": "تبي تحذف موعد يوم {day} الساعة {time}؟"
   },
   "plan_monthly": {
     "en": "Monthly",
@@ -9779,7 +9779,7 @@
   },
   "sender_phone_field": {
     "en": "Sender Phone Number",
-    "ar": "رقم هاتف المُرسِل"
+    "ar": "رقم جوال المُرسِل"
   },
   "bank_reference_field": {
     "en": "Bank Transfer Reference Number",
@@ -9879,7 +9879,7 @@
   },
   "apm_require_phone": {
     "en": "Require the sender's phone number",
-    "ar": "إلزام رقم هاتف المُرسِل"
+    "ar": "إلزام رقم جوال المُرسِل"
   },
   "apm_require_reference": {
     "en": "Require the transfer reference number",
@@ -10150,15 +10150,15 @@
     "en": "No views left"
   },
   "email_or_phone": {
-    "ar": "البريد الإلكتروني أو الهاتف",
+    "ar": "البريد الإلكتروني أو الجوال",
     "en": "Email or phone"
   },
   "phone_with_country_code": {
-    "ar": "الهاتف (مع رمز الدولة)",
+    "ar": "الجوال (مع رمز الدولة)",
     "en": "Phone (with country code)"
   },
   "phone_required": {
-    "ar": "رقم الهاتف مطلوب",
+    "ar": "رقم الجوال مطلوب",
     "en": "Phone number is required"
   },
   "verification_code_sent_sms": {
@@ -10555,19 +10555,19 @@
   },
   "phone_link_title": {
     "en": "Verify your phone number",
-    "ar": "تأكيد رقم هاتفك"
+    "ar": "أكّد رقم جوالك"
   },
   "phone_link_hint": {
     "en": "Tap a button below and send us a message from your phone number. We detect it automatically.",
-    "ar": "اضغط أحد الأزرار بالأسفل وأرسل لنا رسالة من رقم هاتفك. سنتعرف عليها تلقائياً."
+    "ar": "اضغط واحد من الأزرار تحت وأرسل لنا رسالة من رقم جوالك، وبنتعرّف عليها تلقائي."
   },
   "phone_link_telegram": {
     "en": "Continue with Telegram",
-    "ar": "المتابعة عبر تيليجرام"
+    "ar": "كمّل بتيليجرام"
   },
   "phone_link_whatsapp": {
     "en": "Continue with WhatsApp",
-    "ar": "المتابعة عبر واتساب"
+    "ar": "كمّل بواتساب"
   },
   "phone_link_telegram_short": {
     "en": "Telegram",
@@ -10583,23 +10583,23 @@
   },
   "phone_link_tg_steps": {
     "en": "In Telegram press Start, then “Share my number”.",
-    "ar": "في تيليجرام اضغط Start ثم «مشاركة رقمي»."
+    "ar": "في تيليجرام اضغط Start وبعدها «مشاركة رقمي»."
   },
   "phone_link_wa_steps": {
     "en": "In WhatsApp just press Send on the ready-made message.",
-    "ar": "في واتساب، يكفي أن تضغط «إرسال» على الرسالة الجاهزة."
+    "ar": "في واتساب بس اضغط «إرسال» على الرسالة الجاهزة."
   },
   "phone_link_same_number": {
     "en": "Use the same phone number you registered with.",
-    "ar": "استخدم نفس رقم الهاتف الذي سجلت به."
+    "ar": "استخدم نفس رقم الجوال اللي سجّلت به."
   },
   "phone_link_waiting": {
     "en": "Waiting for your confirmation…",
-    "ar": "في انتظار تأكيدك…"
+    "ar": "ننتظر تأكيدك…"
   },
   "phone_link_expired": {
     "en": "The link expired. Get a new one.",
-    "ar": "انتهت صلاحية الرابط. احصل على رابط جديد."
+    "ar": "انتهت صلاحية الرابط. خذ رابط جديد."
   },
   "phone_link_new": {
     "en": "Get a new link",
@@ -10607,15 +10607,15 @@
   },
   "could_not_open_link": {
     "en": "Could not open the app",
-    "ar": "تعذر فتح التطبيق"
+    "ar": "ما قدرنا نفتح التطبيق"
   },
   "phone_link_open_on_phone": {
     "en": "or continue on your phone",
-    "ar": "أو أكمل من هاتفك"
+    "ar": "أو كمّل من جوالك"
   },
   "phone_link_scan": {
     "en": "Scan this code with your phone camera. It opens Telegram or WhatsApp on your phone, and this page continues by itself.",
-    "ar": "امسح الكود بكاميرا هاتفك ليفتح تيليجرام أو واتساب على هاتفك، وستكمل هذه الصفحة تلقائياً."
+    "ar": "امسح الرمز بكاميرا جوالك عشان يفتح لك تيليجرام أو واتساب، وهالصفحة تكمّل لحالها."
   },
   "phone_link_copy": {
     "en": "Copy link",
@@ -10623,23 +10623,23 @@
   },
   "phone_link_copied": {
     "en": "Link copied",
-    "ar": "تم نسخ الرابط"
+    "ar": "انتسخ الرابط"
   },
   "verify_way_title": {
     "en": "How would you like to verify?",
-    "ar": "كيف تودّ تأكيد حسابك؟"
+    "ar": "كيف تبي تأكّد حسابك؟"
   },
   "verify_way_subtitle": {
     "en": "Choose what is easiest for you. You can switch on the next screen.",
-    "ar": "اختر الطريقة الأسهل لك. تستطيع تغييرها في الشاشة التالية."
+    "ar": "اختر الأسهل لك، وتقدر تغيّرها في الشاشة الجاية."
   },
   "verify_way_single_subtitle": {
     "en": "Your account will be verified this way.",
-    "ar": "سيتم تأكيد حسابك بهذه الطريقة."
+    "ar": "بنأكّد حسابك بهالطريقة."
   },
   "verify_way_both_hint": {
     "en": "Both e-mail and phone are required. Choose which one to start with.",
-    "ar": "التأكيد مطلوب بالبريد والهاتف معاً. اختر بأيهما تبدأ."
+    "ar": "لازم تأكّد البريد والجوال مع بعض. اختر وش تبدأ به."
   },
   "verify_way_email": {
     "en": "E-mail",
@@ -10647,7 +10647,7 @@
   },
   "verify_way_email_sub": {
     "en": "We send a 4-digit code to your inbox.",
-    "ar": "سنرسل رمزاً من ٤ أرقام إلى بريدك الإلكتروني."
+    "ar": "بنرسل رمز من ٤ أرقام على بريدك الإلكتروني."
   },
   "verify_way_telegram": {
     "en": "Telegram",
@@ -10655,7 +10655,7 @@
   },
   "verify_way_telegram_sub": {
     "en": "Tap once and share your number. No code to type.",
-    "ar": "اضغط مرة واحدة وشارك رقمك. بدون كتابة كود."
+    "ar": "اضغط مرة وحدة وشارك رقمك، بدون ما تكتب رمز."
   },
   "verify_way_whatsapp": {
     "en": "WhatsApp",
@@ -10663,11 +10663,11 @@
   },
   "verify_way_whatsapp_link_sub": {
     "en": "Press Send on a ready message. No code to type.",
-    "ar": "اضغط إرسال على رسالة جاهزة. بدون كتابة كود."
+    "ar": "اضغط إرسال على رسالة جاهزة، بدون ما تكتب رمز."
   },
   "verify_way_whatsapp_code_sub": {
     "en": "We send a 4-digit code to your WhatsApp.",
-    "ar": "سنرسل رمزاً من ٤ أرقام عبر واتساب."
+    "ar": "بنرسل رمز من ٤ أرقام على واتساب."
   },
   "verify_way_sms": {
     "en": "SMS",
@@ -10675,7 +10675,7 @@
   },
   "verify_way_sms_sub": {
     "en": "We send a 4-digit code by text message.",
-    "ar": "سنرسل رمزاً من ٤ أرقام في رسالة نصية."
+    "ar": "بنرسل رمز من ٤ أرقام في رسالة نصية."
   },
   "verify_way_badge_fast": {
     "en": "Fastest",
@@ -10699,7 +10699,7 @@
   },
   "guest_login_required": {
     "en": "Log in to continue",
-    "ar": "سجّل الدخول للمتابعة"
+    "ar": "سجّل دخولك عشان تكمّل"
   },
   "guest_keep_browsing": {
     "en": "Keep browsing",
@@ -11171,7 +11171,7 @@
   },
   "pl_type_phone": {
     "en": "Phone",
-    "ar": "هاتف"
+    "ar": "جوال"
   },
   "pl_type_date": {
     "en": "Date",
@@ -11267,7 +11267,7 @@
   },
   "pl_search_hint": {
     "en": "Parent or student: name, e-mail, phone or @username",
-    "ar": "ولي الأمر أو الطالب: الاسم أو البريد أو الهاتف أو @اسم المستخدم"
+    "ar": "ولي الأمر أو الطالب: الاسم أو البريد أو الجوال أو @اسم المستخدم"
   },
   "pl_request_details": {
     "en": "Request details",
@@ -11287,7 +11287,7 @@
   },
   "pl_phone": {
     "en": "Phone",
-    "ar": "الهاتف"
+    "ar": "الجوال"
   },
   "pl_answers": {
     "en": "Submitted data",
@@ -11491,11 +11491,11 @@
   },
   "att_relay_sub": {
     "en": "Let offline classmates check in through your phone. We cannot read their data or change their result.",
-    "ar": "اسمح لزملائك غير المتصلين بتسجيل حضورهم عبر هاتفك. لا نقرأ بياناتهم ولا نستطيع تغيير نتيجتهم."
+    "ar": "خلّ زملاءك اللي ما عندهم نت يسجّلون حضورهم من جوالك. ما نقرأ بياناتهم ولا نقدر نغيّر نتيجتهم."
   },
   "att_relay_on": {
     "en": "Your phone is ready to help classmates",
-    "ar": "هاتفك جاهز لمساعدة زملائك"
+    "ar": "جوالك جاهز يساعد زملاءك"
   },
   "att_relay_helped": {
     "en": "You helped {n} classmates",
@@ -12159,7 +12159,7 @@
   },
   "verify_way_badge_recommended": {
     "en": "Recommended",
-    "ar": "موصى به"
+    "ar": "ننصح به"
   },
   "verify_channel_email": {
     "en": "Email",
@@ -12167,19 +12167,19 @@
   },
   "verify_channel_phone": {
     "en": "Phone",
-    "ar": "الهاتف"
+    "ar": "الجوال"
   },
   "verify_step_done": {
     "en": "Verified ✓ — one more step",
-    "ar": "تم التأكيد ✓ — خطوة أخيرة"
+    "ar": "تم التأكيد ✓ باقي خطوة أخيرة"
   },
   "verify_try_another_way": {
     "en": "Didn't get it? Switch to another way above.",
-    "ar": "لم يصلك؟ جرّب طريقة أخرى من الأعلى."
+    "ar": "ما وصلك؟ جرّب طريقة ثانية من فوق."
   },
   "verify_sending": {
     "en": "Sending the code…",
-    "ar": "جارٍ إرسال الرمز…"
+    "ar": "نرسل الرمز الحين…"
   },
   "att_stage_witness": {
     "en": "Signals from nearby classmates",
@@ -12211,19 +12211,19 @@
   },
   "att_visible_yes": {
     "en": "Your phone is visible to nearby classmates",
-    "ar": "هاتفك ظاهر للزملاء القريبين"
+    "ar": "جوالك ظاهر للزملاء القريبين"
   },
   "att_visible_no": {
     "en": "Your phone is not visible to classmates right now",
-    "ar": "هاتفك غير ظاهر للزملاء حالياً"
+    "ar": "جوالك مو ظاهر للزملاء الحين"
   },
   "att_t_relay_on": {
     "en": "Your phone is receiving check-ins from nearby offline students and sending them to the server",
-    "ar": "هاتفك يستقبل حضور الطلاب غير المتصلين القريبين ويرسله للخادم"
+    "ar": "جوالك يستقبل حضور الطلاب غير المتصلين القريبين ويرسله للخادم"
   },
   "att_t_relay_off": {
     "en": "Your phone is not visible to offline students (turn on Bluetooth and Location)",
-    "ar": "هاتفك غير ظاهر للطلاب غير المتصلين (فعّل البلوتوث والموقع)"
+    "ar": "جوالك غير ظاهر للطلاب غير المتصلين (فعّل البلوتوث والموقع)"
   },
   "att_launch_btn": {
     "en": "Start attendance",
@@ -12267,7 +12267,7 @@
   },
   "att_err_web_not_allowed": {
     "en": "The teacher did not allow web check-in. Use the mobile app.",
-    "ar": "المعلّم لم يسمح بتسجيل الحضور من الويب. استخدم تطبيق الهاتف."
+    "ar": "المعلم ما سمح بتسجيل الحضور من الويب. استخدم التطبيق على جوالك."
   },
   "att_err_teacher_location": {
     "en": "Could not get your location. Turn on location or join the Wi-Fi and try again.",
@@ -12315,7 +12315,7 @@
   },
   "att_t_allow_web_hint": {
     "en": "When off: students can check in from the mobile app only",
-    "ar": "عند الإيقاف: الحضور من تطبيق الهاتف فقط"
+    "ar": "عند الإيقاف: الحضور من تطبيق الجوال فقط"
   },
   "att_t_location": {
     "en": "Check location",
@@ -12375,7 +12375,7 @@
   },
   "att_t_location_hint_web": {
     "en": "On the web the location is rough. Use the browser location or one shared from your phone.",
-    "ar": "على الويب الموقع تقريبي. يمكنك استخدام موقع المتصفح أو موقع مشارَك من الهاتف."
+    "ar": "على الويب الموقع تقريبي. يمكنك استخدام موقع المتصفح أو موقع مشارَك من الجوال."
   },
   "att_t_web_loc_title": {
     "en": "Where should the classroom location come from?",
@@ -12383,7 +12383,7 @@
   },
   "att_t_web_loc_body": {
     "en": "The browser gives a rough location (it can be off by hundreds of metres). It is more accurate to share your position from the mobile app and come back here.",
-    "ar": "المتصفح يعطي موقعاً تقريبياً (قد يخطئ بمئات الأمتار). الأدق أن تشارك موقعك من تطبيق الهاتف ثم تعود هنا."
+    "ar": "المتصفح يعطي موقعاً تقريبياً (قد يخطئ بمئات الأمتار). الأدق أن تشارك موقعك من تطبيق الجوال ثم تعود هنا."
   },
   "att_t_web_loc_browser": {
     "en": "Use browser location",
@@ -12391,15 +12391,15 @@
   },
   "att_t_web_loc_mobile": {
     "en": "Location shared from mobile",
-    "ar": "موقع مشارَك من الهاتف"
+    "ar": "موقع مشارَك من الجوال"
   },
   "att_t_shared_found": {
     "en": "A location shared from your phone was found",
-    "ar": "تم العثور على موقع مشارَك من الهاتف"
+    "ar": "تم العثور على موقع مشارَك من الجوال"
   },
   "att_t_shared_missing": {
     "en": "Nothing shared yet. Open the mobile app and tap \"Share location for web\".",
-    "ar": "لا يوجد موقع مشارَك. افتح التطبيق على الهاتف واضغط «مشاركة الموقع للويب»."
+    "ar": "لا يوجد موقع مشارَك. افتح التطبيق على الجوال واضغط «مشاركة الموقع للويب»."
   },
   "att_t_shared_check": {
     "en": "Check",
@@ -12415,7 +12415,7 @@
   },
   "att_err_no_shared_location": {
     "en": "No location shared from mobile. Share it from the app or use the browser location.",
-    "ar": "لا يوجد موقع مشارَك من الهاتف. شاركه من التطبيق أو استخدم موقع المتصفح."
+    "ar": "لا يوجد موقع مشارَك من الجوال. شاركه من التطبيق أو استخدم موقع المتصفح."
   },
   "att_t_fullscreen": {
     "en": "Show code full screen",
@@ -12442,7 +12442,7 @@
     "ar": "إلغاء"
   },
   "admin_search_subscriptions": {
-    "ar": "ابحث بالاسم أو البريد أو الهاتف أو اسم المرسل أو المرجع",
+    "ar": "ابحث بالاسم أو البريد أو الجوال أو اسم المرسل أو المرجع",
     "en": "Search name, email, phone, sender or reference"
   },
   "admin_search_categories": {
@@ -12586,11 +12586,11 @@
     "en": "Email verified"
   },
   "admin_filter_phone_verified": {
-    "ar": "الهاتف موثّق",
+    "ar": "الجوال موثّق",
     "en": "Phone verified"
   },
   "admin_filter_has_phone": {
-    "ar": "لديه رقم هاتف",
+    "ar": "لديه رقم جوال",
     "en": "Has phone number"
   },
   "admin_filter_country": {
@@ -12934,11 +12934,11 @@
     "en": "Turn on every way users may choose. When several are on they are offered in this order: Telegram, Email, WhatsApp, SMS. Sending is automatic for each way."
   },
   "auth_require_all": {
-    "ar": "اشتراط البريد والهاتف معًا",
+    "ar": "اشتراط البريد والجوال معًا",
     "en": "Require email AND phone"
   },
   "auth_require_all_hint": {
-    "ar": "متوقف: يكفي التحقق بأي طريقة مفعّلة. مفعّل: يجب على المستخدم التحقق من القناة الأخرى أيضًا (البريد + طريقة هاتف واحدة).",
+    "ar": "متوقف: يكفي التحقق بأي طريقة مفعّلة. مفعّل: يجب على المستخدم التحقق من القناة الأخرى أيضًا (البريد + طريقة جوال واحدة).",
     "en": "Off: verifying with any one enabled way is enough. On: the user must also verify the other channel (email + one phone way)."
   },
   "auth_offer_first": {
@@ -12998,7 +12998,7 @@
     "en": "Email"
   },
   "auth_login_phone": {
-    "ar": "رقم الهاتف",
+    "ar": "رقم الجوال",
     "en": "Phone"
   },
   "auth_login_username": {
@@ -13006,7 +13006,7 @@
     "en": "Sign in with username"
   },
   "auth_login_username_hint": {
-    "ar": "يمكن لمن اختار اسم مستخدم أن يكتبه بدل البريد أو رقم الهاتف",
+    "ar": "يمكن لمن اختار اسم مستخدم أن يكتبه بدل البريد أو رقم الجوال",
     "en": "People who picked a @username can type it instead of their e-mail or phone"
   },
   "email_or_username": {
@@ -13014,11 +13014,11 @@
     "en": "Email or username"
   },
   "phone_or_username": {
-    "ar": "رقم الهاتف أو اسم المستخدم",
+    "ar": "رقم الجوال أو اسم المستخدم",
     "en": "Phone or username"
   },
   "email_phone_or_username": {
-    "ar": "البريد أو الهاتف أو اسم المستخدم",
+    "ar": "البريد أو الجوال أو اسم المستخدم",
     "en": "Email, phone or username"
   },
   "username_label": {
@@ -13034,11 +13034,11 @@
     "en": "your.name"
   },
   "username_rules": {
-    "ar": "من ٣ إلى ٣٠ حرفاً: أحرف إنجليزية صغيرة وأرقام والنقطة (.) والشرطة السفلية (_). يمكنك اختياره لاحقاً من ملفك الشخصي.",
+    "ar": "من ٣ إلى ٣٠ حرف: حروف إنجليزية صغيرة وأرقام والنقطة (.) والشرطة السفلية (_). وتقدر تختاره بعدين من ملفك الشخصي.",
     "en": "3–30 characters: a–z, 0–9, dot (.) and underscore (_). You can also pick one later in your profile."
   },
   "username_checking": {
-    "ar": "جارٍ التحقق من توفّره…",
+    "ar": "نتأكد إنه متاح…",
     "en": "Checking availability…"
   },
   "username_available": {
@@ -13050,23 +13050,23 @@
     "en": "This is your current username"
   },
   "username_taken": {
-    "ar": "مستخدم من شخص آخر",
+    "ar": "ماخذه شخص ثاني",
     "en": "is already taken"
   },
   "username_reserved": {
-    "ar": "هذا الاسم محجوز للمنصة، اختر اسماً آخر",
+    "ar": "هالاسم محجوز للمنصة، اختر اسم ثاني",
     "en": "This name is reserved — pick another one"
   },
   "username_invalid": {
-    "ar": "اسم المستخدم غير صالح",
+    "ar": "اسم المستخدم مو صحيح",
     "en": "That username isn't valid"
   },
   "username_unchecked": {
-    "ar": "تعذّر التحقق الآن، سنتأكد منه عند الحفظ",
+    "ar": "ما قدرنا نتحقق الحين، بنتأكد منه إذا حفظت",
     "en": "Couldn't check right now — we'll confirm it when you save"
   },
   "username_will_remove": {
-    "ar": "سيُحذف اسم المستخدم عند الحفظ",
+    "ar": "بينشال اسم المستخدم إذا حفظت",
     "en": "Your username will be removed when you save"
   },
   "username_try": {
@@ -13074,43 +13074,43 @@
     "en": "Try:"
   },
   "username_wait_check": {
-    "ar": "لحظة، ما زلنا نتحقق من اسم المستخدم",
+    "ar": "لحظة، للحين نتحقق من اسم المستخدم",
     "en": "One moment — we're still checking the username"
   },
   "username_fix_first": {
-    "ar": "عدّل اسم المستخدم أولاً أو اتركه فارغاً",
+    "ar": "عدّل اسم المستخدم أول أو خلّه فاضي",
     "en": "Fix the username first, or leave it empty"
   },
   "username_rule_chars": {
-    "ar": "استخدم أحرفاً إنجليزية صغيرة (a–z) وأرقاماً و . و _ فقط",
+    "ar": "استخدم حروف إنجليزية صغيرة (a–z) وأرقام و . و _ بس",
     "en": "Use only a–z, 0–9, . and _"
   },
   "username_rule_short": {
-    "ar": "٣ أحرف على الأقل",
+    "ar": "٣ حروف على الأقل",
     "en": "At least 3 characters"
   },
   "username_rule_long": {
-    "ar": "٣٠ حرفاً على الأكثر",
+    "ar": "٣٠ حرف بالكثير",
     "en": "30 characters at most"
   },
   "username_rule_letter": {
-    "ar": "يجب أن يحتوي على حرف واحد على الأقل",
+    "ar": "لازم يكون فيه حرف واحد على الأقل",
     "en": "Needs at least one letter"
   },
   "username_rule_dot_edge": {
-    "ar": "لا يبدأ بنقطة ولا ينتهي بها",
+    "ar": "ما يبدأ بنقطة ولا ينتهي بها",
     "en": "Can't start or end with a dot"
   },
   "username_rule_double_dot": {
-    "ar": "لا يحتوي على نقطتين متتاليتين",
+    "ar": "ما يصير فيه نقطتين ورا بعض",
     "en": "Can't have two dots in a row"
   },
   "username_rule_www": {
-    "ar": "لا يبدأ بـ www",
+    "ar": "ما يبدأ بـ www",
     "en": "Can't start with www"
   },
   "username_rule_domain": {
-    "ar": "لا ينتهي بما يشبه نطاق موقع مثل ‎.com",
+    "ar": "ما ينتهي بشي يشبه عنوان موقع مثل ‎.com",
     "en": "Can't end like a web address, such as .com"
   },
   "required_documents_title": {
@@ -13402,7 +13402,7 @@
     "en": "Contact"
   },
   "content_contacts_hint": {
-    "ar": "البريد والهاتف وواتساب والموقع وحسابات التواصل الاجتماعي.",
+    "ar": "البريد والجوال وواتساب والموقع وحسابات التواصل الاجتماعي.",
     "en": "Email, phone, WhatsApp, website and social accounts."
   },
   "content_new_contact": {
@@ -13426,7 +13426,7 @@
     "en": "Email"
   },
   "content_type_phone": {
-    "ar": "الهاتف",
+    "ar": "الجوال",
     "en": "Phone"
   },
   "content_type_whatsapp": {
@@ -13682,7 +13682,7 @@
     "en": "Email"
   },
   "about_type_phone": {
-    "ar": "الهاتف",
+    "ar": "الجوال",
     "en": "Phone"
   },
   "about_type_whatsapp": {
@@ -13746,7 +13746,7 @@
     "en": "Collapse all"
   },
   "terms_empty": {
-    "ar": "لم تتم إضافة أي شروط بعد.",
+    "ar": "ما فيه شروط مضافة للحين.",
     "en": "No terms have been added yet."
   },
   "terms_no_match": {
@@ -13767,7 +13767,7 @@
   },
   "att_radio_hint": {
     "en": "Turn it on from the phone's quick settings (an app cannot switch it on by itself)",
-    "ar": "فعّله من الإعدادات السريعة للهاتف (لا يمكن للتطبيق تشغيله بنفسه)"
+    "ar": "فعّله من الإعدادات السريعة للجوال (لا يمكن للتطبيق تشغيله بنفسه)"
   },
   "att_radio_hint_ios": {
     "en": "Swipe down from the top-right corner to Control Center and switch it on there",
@@ -13783,7 +13783,7 @@
   },
   "att_t_web_asks_body": {
     "en": "The web app needs the classroom location from your phone to start attendance.",
-    "ar": "نسخة الويب تحتاج موقع القاعة من هاتفك لبدء الحضور."
+    "ar": "نسخة الويب تحتاج موقع القاعة من جوالك لبدء الحضور."
   },
   "att_t_share_now": {
     "en": "Share now",
@@ -13795,19 +13795,19 @@
   },
   "att_t_waiting_mobile": {
     "en": "Waiting for your phone… it will send the location by itself",
-    "ar": "بانتظار هاتفك… سيتم إرسال الموقع تلقائياً"
+    "ar": "بانتظار جوالك… سيتم إرسال الموقع تلقائياً"
   },
   "att_t_ask_phone": {
     "en": "Ask phone",
-    "ar": "اطلب من الهاتف"
+    "ar": "اطلب من الجوال"
   },
   "att_err_no_mobile_device": {
     "en": "No phone is registered for your account. Open the mobile app once.",
-    "ar": "لا يوجد هاتف مسجّل لحسابك. افتح التطبيق على الهاتف مرة واحدة."
+    "ar": "لا يوجد جوال مسجّل لحسابك. افتح التطبيق على الجوال مرة واحدة."
   },
   "att_err_mobile_no_answer": {
     "en": "The phone did not answer. Open the mobile app and tap \"Share location for web\".",
-    "ar": "لم يرد الهاتف. افتح التطبيق على الهاتف واضغط «مشاركة الموقع للويب»."
+    "ar": "لم يرد الجوال. افتح التطبيق على الجوال واضغط «مشاركة الموقع للويب»."
   },
   "dl_title": {
     "en": "Data Lab",
@@ -14119,7 +14119,7 @@
   },
   "dl_t_phone": {
     "en": "Phone",
-    "ar": "الهاتف"
+    "ar": "الجوال"
   },
   "dl_t_identifier": {
     "en": "Student ID / code",
@@ -14147,7 +14147,7 @@
   },
   "dl_merge_none": {
     "en": "Map at least one column as name, e-mail, phone or ID first.",
-    "ar": "حدد أولاً عموداً واحداً على الأقل كاسم أو بريد أو هاتف أو كود."
+    "ar": "حدد أولاً عموداً واحداً على الأقل كاسم أو بريد أو جوال أو كود."
   },
   "dl_ask_explain": {
     "en": "Students of this course will be asked for this value the next time they open the app. Their sheet lines are matched automatically when they answer.",
@@ -15287,7 +15287,7 @@
   },
   "dl_no_match_sub": {
     "en": "Try another name, e-mail, phone or ID.",
-    "ar": "جرّب اسمًا أو بريدًا أو هاتفًا أو رقمًا آخر."
+    "ar": "جرّب اسمًا أو بريدًا أو جوالًا أو رقمًا آخر."
   },
   "dl_pass_rate": {
     "en": "Passed",
@@ -16083,7 +16083,7 @@
   },
   "dl_setup_err_phone": {
     "en": "Please enter a valid phone number",
-    "ar": "من فضلك اكتب رقم هاتف صحيحًا"
+    "ar": "اكتب رقم جوال صحيح"
   },
   "dl_setup_err_pass": {
     "en": "Choose a password of at least 8 characters",
@@ -16175,7 +16175,7 @@
   },
   "dl_fix_undecided_q": {
     "en": "lines without e-mail or phone have no decision yet. They will be left out — continue?",
-    "ar": "سطرًا بدون بريد أو هاتف لم يُتخذ قرار بشأنها. سيتم تجاهلها — هل تريد المتابعة؟"
+    "ar": "سطرًا بدون بريد أو جوال لم يُتخذ قرار بشأنها. سيتم تجاهلها — هل تريد المتابعة؟"
   },
   "dl_imp_cols": {
     "en": "columns",
@@ -16227,11 +16227,11 @@
   },
   "dl_plan_phone": {
     "en": "new accounts with a phone only — you hand over the login",
-    "ar": "حسابات جديدة بهاتف فقط — تسلّمهم بيانات الدخول بنفسك"
+    "ar": "حسابات جديدة بجوال فقط — تسلّمهم بيانات الدخول بنفسك"
   },
   "dl_plan_no_contact": {
     "en": "without e-mail or phone — decide below",
-    "ar": "بدون بريد أو هاتف — قرّر بالأسفل"
+    "ar": "بدون بريد أو جوال — قرّر بالأسفل"
   },
   "dl_plan_sheet_only": {
     "en": "kept in the sheet only",
@@ -16243,7 +16243,7 @@
   },
   "dl_fix_title": {
     "en": "Students without e-mail or phone",
-    "ar": "طلاب بدون بريد أو هاتف"
+    "ar": "طلاب بدون بريد أو جوال"
   },
   "dl_fix_sub": {
     "en": "Add at least one, keep them in the sheet only, or ignore them. The other students are imported anyway.",
@@ -16267,7 +16267,7 @@
   },
   "dl_res_phone": {
     "en": "accounts with a phone only — give them their login",
-    "ar": "حسابات بهاتف فقط — سلّمهم بيانات الدخول"
+    "ar": "حسابات بجوال فقط — سلّمهم بيانات الدخول"
   },
   "dl_res_left_out": {
     "en": "left out",
@@ -16751,7 +16751,7 @@
   },
   "account_not_verified": {
     "en": "Your account is not verified yet",
-    "ar": "حسابك غير مفعّل بعد"
+    "ar": "حسابك ما تفعّل للحين"
   },
   "admin_custom_module": {
     "en": "Custom module",
@@ -17203,7 +17203,7 @@
   },
   "ctx_personal_hint": {
     "en": "Your own courses and sessions",
-    "ar": "دوراتك وجلساتك الخاصة"
+    "ar": "دوراتك وحصصك الخاصة"
   },
   "ctx_organizations": {
     "en": "Your organizations",
@@ -17223,11 +17223,11 @@
   },
   "home_live": {
     "en": "Live now",
-    "ar": "مباشر الآن"
+    "ar": "مباشر الحين"
   },
   "home_next": {
     "en": "Next up",
-    "ar": "التالي"
+    "ar": "الجاي"
   },
   "home_until": {
     "en": "Until",
@@ -17239,11 +17239,11 @@
   },
   "home_todo_clear": {
     "en": "You're all caught up",
-    "ar": "لا شيء ينتظرك"
+    "ar": "ما فيه شي ينتظرك"
   },
   "home_todo_hint": {
     "en": "Forms, requests and replies waiting",
-    "ar": "نماذج وطلبات وردود بانتظارك"
+    "ar": "نماذج وطلبات وردود تنتظرك"
   },
   "home_today": {
     "en": "Today",
@@ -17251,19 +17251,19 @@
   },
   "home_today_sessions": {
     "en": "Today's sessions",
-    "ar": "جلسات اليوم"
+    "ar": "حصص اليوم"
   },
   "home_full_timetable": {
     "en": "Full timetable",
-    "ar": "الجدول كاملاً"
+    "ar": "الجدول كامل"
   },
   "home_no_classes_today": {
     "en": "No classes today",
-    "ar": "لا محاضرات اليوم"
+    "ar": "ما فيه حصص اليوم"
   },
   "home_no_classes_hint": {
     "en": "Plan ahead: your whole week is in the timetable",
-    "ar": "خطط مسبقاً: أسبوعك كله في الجدول"
+    "ar": "رتّب من بدري: أسبوعك كله في الجدول"
   },
   "home_extra_session": {
     "en": "Extra",
@@ -17275,7 +17275,7 @@
   },
   "home_capacity": {
     "en": "Up to {n} students",
-    "ar": "حتى {n} طالب"
+    "ar": "لين {n} طالب"
   },
   "home_needs_you": {
     "en": "Needs you",
@@ -17287,7 +17287,7 @@
   },
   "home_t_attendance_hint": {
     "en": "Past sessions with no attendance",
-    "ar": "جلسات سابقة بلا حضور"
+    "ar": "حصص سابقة بدون حضور"
   },
   "home_t_grading": {
     "en": "Waiting for grades",
@@ -17295,7 +17295,7 @@
   },
   "home_t_grading_hint": {
     "en": "Submissions not graded yet",
-    "ar": "تسليمات لم تُصحَّح بعد"
+    "ar": "تسليمات ما تصحّحت للحين"
   },
   "home_t_material": {
     "en": "Material missing",
@@ -17303,7 +17303,7 @@
   },
   "home_t_material_hint": {
     "en": "Past sessions with no material",
-    "ar": "جلسات سابقة بلا مواد"
+    "ar": "حصص سابقة بدون مواد"
   },
   "home_t_requests": {
     "en": "Enrollment requests",
@@ -17311,7 +17311,7 @@
   },
   "home_t_requests_hint": {
     "en": "Students waiting for approval",
-    "ar": "طلاب بانتظار الموافقة"
+    "ar": "طلاب ينتظرون موافقتك"
   },
   "home_no_sessions_today": {
     "en": "No sessions today",
@@ -17319,19 +17319,19 @@
   },
   "home_no_sessions_today_hint": {
     "en": "A good day to prepare material or add a session",
-    "ar": "يوم مناسب لتجهيز المواد أو إضافة جلسة"
+    "ar": "يوم زين تجهّز فيه المواد أو تضيف حصة"
   },
   "home_t_no_courses": {
     "en": "Create your first course",
-    "ar": "أنشئ دورتك الأولى"
+    "ar": "أنشئ أول دورة لك"
   },
   "home_t_no_courses_hint": {
     "en": "Your courses and their students appear here",
-    "ar": "ستظهر هنا دوراتك وطلابها"
+    "ar": "هنا تطلع دوراتك وطلابها"
   },
   "home_t_free_day": {
     "en": "No sessions on your calendar today",
-    "ar": "لا جلسات في يومك اليوم"
+    "ar": "ما عندك حصص اليوم"
   },
   "home_t_day_done": {
     "en": "Done",
@@ -17339,7 +17339,7 @@
   },
   "home_t_sessions_today": {
     "en": "sessions today",
-    "ar": "جلسات اليوم"
+    "ar": "حصص اليوم"
   },
   "home_students": {
     "en": "Students",
@@ -17355,11 +17355,11 @@
   },
   "home_s_start_learning_hint": {
     "en": "Pick your first course",
-    "ar": "اختر دورتك الأولى"
+    "ar": "اختر أول دورة لك"
   },
   "home_s_continue": {
     "en": "Continue learning",
-    "ar": "تابع التعلم"
+    "ar": "كمّل تعلّمك"
   },
   "home_s_free_today": {
     "en": "Your day is free",
@@ -17367,15 +17367,15 @@
   },
   "home_s_free_hint": {
     "en": "Use it to catch up on recorded sessions",
-    "ar": "استغله لمتابعة الجلسات المسجلة"
+    "ar": "استغل وقتك وتابع الحصص المسجّلة"
   },
   "home_org_waiting": {
     "en": "Waiting in your organizations",
-    "ar": "بانتظارك في مؤسساتك"
+    "ar": "تنتظرك في مؤسساتك"
   },
   "home_org_waiting_hint": {
     "en": "Open the organization to see it",
-    "ar": "افتح المؤسسة لتراه"
+    "ar": "افتح المؤسسة وشوفها"
   },
   "home_downloads": {
     "en": "Downloads",
@@ -17399,11 +17399,11 @@
   },
   "home_s_no_courses": {
     "en": "No courses yet",
-    "ar": "لا دورات بعد"
+    "ar": "ما عندك دورات للحين"
   },
   "home_s_no_courses_hint": {
     "en": "Enroll in a course and it shows up here",
-    "ar": "اشترك في دورة وستظهر هنا"
+    "ar": "اشترك في دورة وتطلع لك هنا"
   },
   "home_s_browse": {
     "en": "Browse courses",
@@ -17423,7 +17423,7 @@
   },
   "home_admin_sub": {
     "en": "Here is the platform today",
-    "ar": "هذه حال المنصة اليوم"
+    "ar": "هذا وضع المنصة اليوم"
   },
   "home_admin_pulse": {
     "en": "Platform pulse",
@@ -17431,11 +17431,11 @@
   },
   "home_admin_waiting": {
     "en": "items wait for your decision",
-    "ar": "عناصر بانتظار قرارك"
+    "ar": "أشياء تنتظر قرارك"
   },
   "home_admin_clear": {
     "en": "Nothing waits for your decision",
-    "ar": "لا شيء بانتظار قرارك"
+    "ar": "ما فيه شي ينتظر قرارك"
   },
   "home_admin_numbers": {
     "en": "Platform numbers",
@@ -18083,23 +18083,23 @@
   },
   "reauth_title": {
     "en": "Confirm it's you",
-    "ar": "تأكيد هويتك"
+    "ar": "نتأكد إنه أنت"
   },
   "reauth_body": {
     "en": "Enter your current password to continue.",
-    "ar": "أدخل كلمة المرور الحالية للمتابعة."
+    "ar": "اكتب كلمة المرور الحالية عشان تكمّل."
   },
   "reauth_mfa_code": {
     "en": "Two-step code (only if enabled)",
-    "ar": "رمز التحقق بخطوتين (إن كان مفعّلاً)"
+    "ar": "رمز التحقق بخطوتين (إذا مفعّل)"
   },
   "phone_change_verify": {
     "en": "Saved — now verify your new phone number",
-    "ar": "تم الحفظ — تحقق الآن من رقم هاتفك الجديد"
+    "ar": "تم الحفظ، والحين أكّد رقم جوالك الجديد"
   },
   "phone_verified_done": {
     "en": "Phone number verified",
-    "ar": "تم التحقق من رقم الهاتف"
+    "ar": "تم تأكيد رقم جوالك"
   },
   "settings_search": {
     "en": "Search settings",
@@ -18359,7 +18359,7 @@
   },
   "admin_alert_otp_hint": {
     "en": "Phone codes cannot be delivered: set OTP_PROVIDER on the server",
-    "ar": "لا يمكن إرسال رموز الهاتف: اضبط OTP_PROVIDER على الخادم"
+    "ar": "لا يمكن إرسال رموز الجوال: اضبط OTP_PROVIDER على الخادم"
   },
   "admin_alert_older_than_days": {
     "en": "older than {n} days",
@@ -18387,19 +18387,19 @@
   },
   "home_t_earnings_month": {
     "en": "Earnings this month",
-    "ar": "أرباح هذا الشهر"
+    "ar": "أرباح هالشهر"
   },
   "home_t_payout_pending": {
     "en": "Payout pending",
-    "ar": "مستحقات قيد الصرف"
+    "ar": "مستحقات في الطريق"
   },
   "home_t_payout_pending_hint": {
     "en": "Waiting to be paid out",
-    "ar": "بانتظار التحويل"
+    "ar": "تنتظر التحويل"
   },
   "home_t_payout_none": {
     "en": "Nothing waiting to be paid out",
-    "ar": "لا مستحقات بانتظار التحويل"
+    "ar": "ما فيه مستحقات تنتظر التحويل"
   },
   "home_t_enrollments_trend": {
     "en": "Enrollments over the last days",
@@ -18427,15 +18427,15 @@
   },
   "home_t_enter_room": {
     "en": "Enter room",
-    "ar": "دخول القاعة"
+    "ar": "ادخل القاعة"
   },
   "home_t_course_line": {
     "en": "{s} students · {n} sessions",
-    "ar": "{s} طالب · {n} جلسة"
+    "ar": "{s} طالب · {n} حصة"
   },
   "home_refresh_failed": {
     "en": "Could not refresh — showing the last data",
-    "ar": "تعذّر التحديث — تُعرض آخر البيانات"
+    "ar": "ما قدرنا نحدّث، هذي آخر البيانات"
   },
   "pl_tab_today": {
     "en": "Today",
@@ -18479,7 +18479,7 @@
   },
   "pl_ov_sessions_n": {
     "en": "{n} sessions today",
-    "ar": "{n} جلسات اليوم"
+    "ar": "{n} حصص اليوم"
   },
   "pl_ov_attendance": {
     "en": "Attendance {n}% · 30 days",
@@ -18499,11 +18499,11 @@
   },
   "pl_ov_today_sessions": {
     "en": "Today's sessions",
-    "ar": "جلسات اليوم"
+    "ar": "حصص اليوم"
   },
   "pl_ov_no_sessions": {
     "en": "No sessions today",
-    "ar": "لا جلسات اليوم"
+    "ar": "ما فيه حصص اليوم"
   },
   "pl_ov_latest_marks": {
     "en": "Latest marks",
@@ -18523,15 +18523,15 @@
   },
   "home_s_all_read": {
     "en": "All read",
-    "ar": "لا جديد"
+    "ar": "ما فيه جديد"
   },
   "home_s_unread_hint": {
     "en": "Tap to read them",
-    "ar": "اضغط لقراءتها"
+    "ar": "اضغط واقراها"
   },
   "home_this_week": {
     "en": "This week",
-    "ar": "هذا الأسبوع"
+    "ar": "هالأسبوع"
   },
   "home_open_calendar": {
     "en": "Calendar",
@@ -18539,11 +18539,11 @@
   },
   "home_continue_learning": {
     "en": "Continue learning",
-    "ar": "واصل التعلّم"
+    "ar": "كمّل تعلّمك"
   },
   "home_next_on": {
     "en": "Next: {t} · {d}",
-    "ar": "التالي: {t} · {d}"
+    "ar": "الجاي: {t} · {d}"
   },
   "home_exam": {
     "en": "Exam",
@@ -18563,11 +18563,11 @@
   },
   "home_no_next_lecture": {
     "en": "No lecture scheduled yet",
-    "ar": "لا محاضرة مجدولة بعد"
+    "ar": "ما فيه حصة مجدولة للحين"
   },
   "home_next_lecture": {
     "en": "Next: {n}",
-    "ar": "التالي: {n}"
+    "ar": "الجاي: {n}"
   },
   "admin_home_ai_title": {
     "en": "AI assistant",
@@ -18663,11 +18663,11 @@
   },
   "auth_welcome_back": {
     "en": "Welcome back",
-    "ar": "أهلاً بعودتك"
+    "ar": "هلا بك من جديد"
   },
   "auth_login_sub": {
     "en": "Sign in to continue your learning journey.",
-    "ar": "سجّل الدخول لتتابع رحلتك التعليمية."
+    "ar": "سجّل دخولك وكمّل دراستك."
   },
   "auth_forgot": {
     "en": "Forgot password?",
@@ -18683,23 +18683,23 @@
   },
   "auth_create_account": {
     "en": "Create an account",
-    "ar": "أنشئ حساباً"
+    "ar": "سوّ حساب"
   },
   "auth_reset_title": {
     "en": "Reset your password",
-    "ar": "استعادة كلمة المرور"
+    "ar": "رجّع كلمة المرور"
   },
   "auth_reset_sub": {
     "en": "Tell us how you sign in and we'll send you a code to set a new password.",
-    "ar": "اكتب ما تسجّل به الدخول وسنرسل لك رمزاً لتعيين كلمة مرور جديدة."
+    "ar": "اكتب اللي تسجّل به الدخول، وبنرسل لك رمز عشان تحط كلمة مرور جديدة."
   },
   "auth_register_title": {
     "en": "Create your account",
-    "ar": "أنشئ حسابك"
+    "ar": "سوّ حسابك"
   },
   "auth_register_sub": {
     "en": "It takes less than a minute.",
-    "ar": "لن يستغرق الأمر أكثر من دقيقة."
+    "ar": "ما ياخذ منك دقيقة."
   },
   "auth_i_am": {
     "en": "I am a",
@@ -18711,19 +18711,19 @@
   },
   "auth_create_my_account": {
     "en": "Create my account",
-    "ar": "إنشاء حسابي"
+    "ar": "سوّ حسابي"
   },
   "auth_verify_sub": {
     "en": "One quick step to secure your account.",
-    "ar": "خطوة سريعة لتأمين حسابك."
+    "ar": "خطوة سريعة عشان نأمّن حسابك."
   },
   "auth_reset_code_sub": {
     "en": "Enter the code we sent you to choose a new password.",
-    "ar": "اكتب الرمز الذي أرسلناه لك لتختار كلمة مرور جديدة."
+    "ar": "اكتب الرمز اللي أرسلناه لك عشان تختار كلمة مرور جديدة."
   },
   "reset_code_sent_neutral": {
     "en": "We sent a code to the e-mail or phone on the account {name}, if it exists.",
-    "ar": "أرسلنا رمزاً إلى البريد أو الهاتف المسجَّل في الحساب {name} إن كان موجوداً."
+    "ar": "أرسلنا رمز على البريد أو الجوال المسجّل في الحساب {name} إذا كان موجود."
   },
   "pw_strength_title": {
     "en": "Password strength",
@@ -18743,15 +18743,15 @@
   },
   "pw_strength_very_strong": {
     "en": "Very strong",
-    "ar": "قوية جداً"
+    "ar": "قوية مرة"
   },
   "pw_req_title": {
     "en": "Your password needs",
-    "ar": "تحتاج كلمة المرور إلى"
+    "ar": "كلمة المرور تحتاج"
   },
   "pw_req_min8": {
     "en": "At least 8 characters",
-    "ar": "٨ أحرف على الأقل"
+    "ar": "٨ حروف على الأقل"
   },
   "pw_req_upper": {
     "en": "One capital letter (A-Z)",
@@ -18799,7 +18799,7 @@
   },
   "terms_jump_to_end": {
     "en": "Go to the end of the terms",
-    "ar": "انتقل إلى نهاية الشروط"
+    "ar": "روح لآخر الشروط"
   },
   "username_confirm_title": {
     "en": "Your account is confirmed",
@@ -18807,7 +18807,7 @@
   },
   "username_confirm_note": {
     "en": "This is your name here. People can find you by it.",
-    "ar": "هذا اسمك في المنصة، ويجدك الآخرون به."
+    "ar": "هذا اسمك في المنصة، والناس يلقونك به."
   },
   "username_confirm_current": {
     "en": "Your username",
@@ -18815,7 +18815,7 @@
   },
   "username_confirm_keep": {
     "en": "All good",
-    "ar": "حسنًا"
+    "ar": "تمام"
   },
   "username_confirm_change": {
     "en": "Change it",
@@ -18823,11 +18823,11 @@
   },
   "username_confirm_remove": {
     "en": "Remove it",
-    "ar": "احذفه"
+    "ar": "شيله"
   },
   "username_confirm_later": {
     "en": "Not now",
-    "ar": "ليس الآن"
+    "ar": "مو الحين"
   },
   "username_confirm_change_title": {
     "en": "Choose your username",
@@ -18843,19 +18843,19 @@
   },
   "username_confirm_changed": {
     "en": "Your new username is saved",
-    "ar": "تم حفظ اسم المستخدم الجديد"
+    "ar": "انحفظ اسم المستخدم الجديد"
   },
   "username_confirm_removed": {
     "en": "Your username was removed — you can add one any time from your profile",
-    "ar": "تم حذف اسم المستخدم — يمكنك إضافة اسم في أي وقت من ملفك الشخصي"
+    "ar": "انشال اسم المستخدم، وتقدر تضيف اسم أي وقت من ملفك الشخصي"
   },
   "username_change_again_on": {
     "en": "You can change it again on {date}. You can still remove it.",
-    "ar": "يمكنك تغييره مرة أخرى في {date}، ويمكنك حذفه الآن."
+    "ar": "تقدر تغيّره مرة ثانية يوم {date}، وتقدر تشيله الحين."
   },
   "username_change_locked": {
     "en": "You changed it recently — you can change it again later, or remove it now.",
-    "ar": "غيّرته مؤخراً — يمكنك تغييره لاحقاً، أو حذفه الآن."
+    "ar": "غيّرته قريب. تقدر تغيّره بعدين، أو تشيله الحين."
   },
   "username_keep_current": {
     "en": "Keep my username",
@@ -18919,7 +18919,7 @@
   },
   "bio_not_you": {
     "en": "Not you?",
-    "ar": "لست أنت؟"
+    "ar": "مو أنت؟"
   },
   "bio_or_password": {
     "en": "or use your password",
@@ -18927,47 +18927,47 @@
   },
   "bio_welcome_name": {
     "en": "Welcome back, {name}",
-    "ar": "أهلاً بعودتك، {name}"
+    "ar": "هلا بك من جديد، {name}"
   },
   "bio_login_sub": {
     "en": "One touch and you're in, or use your password below.",
-    "ar": "لمسة واحدة وتدخل، أو استخدم كلمة المرور بالأسفل."
+    "ar": "لمسة وحدة وتدخل، أو استخدم كلمة المرور تحت."
   },
   "bio_prompt_reason": {
     "en": "Confirm it's you to sign in",
-    "ar": "أكّد أنك أنت لتسجيل الدخول"
+    "ar": "أكّد إنه أنت عشان تسجّل دخولك"
   },
   "bio_enable_reason": {
     "en": "Confirm it's you to turn on quick sign-in",
-    "ar": "أكّد أنك أنت لتفعيل الدخول السريع"
+    "ar": "أكّد إنه أنت عشان تفعّل الدخول السريع"
   },
   "bio_offer_title_fingerprint": {
     "en": "Sign in with your fingerprint next time?",
-    "ar": "هل تريد الدخول ببصمتك في المرة القادمة؟"
+    "ar": "تبي تدخل ببصمتك المرة الجاية؟"
   },
   "bio_offer_title_face": {
     "en": "Sign in with Face ID next time?",
-    "ar": "هل تريد الدخول عبر Face ID في المرة القادمة؟"
+    "ar": "تبي تدخل بـ Face ID المرة الجاية؟"
   },
   "bio_offer_title_touch": {
     "en": "Sign in with Touch ID next time?",
-    "ar": "هل تريد الدخول عبر Touch ID في المرة القادمة؟"
+    "ar": "تبي تدخل بـ Touch ID المرة الجاية؟"
   },
   "bio_offer_title_generic": {
     "en": "Sign in faster next time?",
-    "ar": "هل تريد الدخول بشكل أسرع في المرة القادمة؟"
+    "ar": "تبي تدخل أسرع المرة الجاية؟"
   },
   "bio_offer_body": {
     "en": "Skip the password on this phone: one touch and you're in. You can turn it off any time from Security in your profile.",
-    "ar": "تخطَّ كلمة المرور على هذا الهاتف: لمسة واحدة وتدخل. يمكنك إيقافه في أي وقت من «الأمان» في حسابك."
+    "ar": "ادخل بدون كلمة المرور على هالجوال: لمسة وحدة وتدخل. تقدر توقّفه أي وقت من «الأمان» في حسابك."
   },
   "bio_offer_point_private": {
     "en": "Your fingerprint or face never leaves this phone",
-    "ar": "بصمتك أو وجهك لا يغادران هذا الهاتف أبداً"
+    "ar": "بصمتك أو وجهك ما يطلعون من هالجوال أبد"
   },
   "bio_offer_point_device": {
     "en": "Works on this phone only, and stops when your password changes",
-    "ar": "يعمل على هذا الهاتف فقط، ويتوقف عند تغيير كلمة المرور"
+    "ar": "يشتغل على هالجوال بس، ويوقف إذا غيّرت كلمة المرور"
   },
   "bio_offer_enable": {
     "en": "Turn on",
@@ -18975,31 +18975,31 @@
   },
   "bio_offer_later": {
     "en": "Not now",
-    "ar": "ليس الآن"
+    "ar": "مو الحين"
   },
   "bio_enabled_notice": {
     "en": "Quick sign-in is on for this phone",
-    "ar": "تم تفعيل الدخول السريع على هذا الهاتف"
+    "ar": "تفعّل الدخول السريع على هالجوال"
   },
   "bio_disabled_notice": {
     "en": "Quick sign-in is off for this phone",
-    "ar": "تم إيقاف الدخول السريع على هذا الهاتف"
+    "ar": "توقّف الدخول السريع على هالجوال"
   },
   "bio_gone_notice": {
     "en": "Quick sign-in was turned off for your security. Sign in with your password to turn it on again.",
-    "ar": "أُوقف الدخول السريع حفاظاً على أمانك. سجّل الدخول بكلمة المرور لتفعيله من جديد."
+    "ar": "وقّفنا الدخول السريع عشان أمان حسابك. سجّل دخولك بكلمة المرور وفعّله من جديد."
   },
   "bio_lockout_notice": {
     "en": "Too many tries. Use your password, or try again in a little while.",
-    "ar": "محاولات كثيرة. استخدم كلمة المرور، أو حاول مرة أخرى بعد قليل."
+    "ar": "محاولات كثيرة. استخدم كلمة المرور، أو حاول مرة ثانية بعد شوي."
   },
   "bio_unavailable_notice": {
     "en": "Add a fingerprint or face in your phone's settings first.",
-    "ar": "أضف بصمة أو وجهاً من إعدادات هاتفك أولاً."
+    "ar": "ضيف بصمة أو وجه من إعدادات جوالك أول."
   },
   "bio_failed_notice": {
     "en": "Couldn't sign you in that way. Try again or use your password.",
-    "ar": "تعذّر الدخول بهذه الطريقة. حاول مرة أخرى أو استخدم كلمة المرور."
+    "ar": "ما قدرت تدخل بهالطريقة. حاول مرة ثانية أو استخدم كلمة المرور."
   },
   "bio_setting_fingerprint": {
     "en": "Fingerprint sign-in",
@@ -19019,15 +19019,15 @@
   },
   "bio_setting_sub": {
     "en": "On this phone only",
-    "ar": "على هذا الهاتف فقط"
+    "ar": "على هالجوال بس"
   },
   "bio_forget_title": {
     "en": "Forget this account on this phone?",
-    "ar": "نسيان هذا الحساب على هذا الهاتف؟"
+    "ar": "ننسى هالحساب على هالجوال؟"
   },
   "bio_forget_body": {
     "en": "Quick sign-in will be turned off here. You can still sign in with your password.",
-    "ar": "سيتوقف الدخول السريع هنا. يمكنك دائماً الدخول بكلمة المرور."
+    "ar": "بيوقف الدخول السريع هنا، وتقدر دايم تدخل بكلمة المرور."
   },
   "bio_forget": {
     "en": "Forget",
@@ -19047,7 +19047,7 @@
   },
   "home_live_join_hint": {
     "en": "Opens the room and joins you in",
-    "ar": "يفتح القاعة ويُدخلك مباشرة"
+    "ar": "يفتح القاعة ويدخلك على طول"
   },
   "home_live_with": {
     "en": "with {name}",
@@ -19059,7 +19059,7 @@
   },
   "home_live_session": {
     "en": "Live session",
-    "ar": "جلسة مباشرة"
+    "ar": "حصة مباشرة"
   },
   "home_live_meeting": {
     "en": "Live meeting",
@@ -19067,7 +19067,7 @@
   },
   "home_show_all": {
     "en": "Show all ({n})",
-    "ar": "عرض الكل ({n})"
+    "ar": "شوف الكل ({n})"
   },
   "home_show_less": {
     "en": "Show less",
@@ -19099,11 +19099,11 @@
   },
   "home_sum_todo": {
     "en": "{n} to do",
-    "ar": "{n} مطلوب منك"
+    "ar": "{n} تنتظرك"
   },
   "home_needs_folded": {
     "en": "{n} waiting · tap to show",
-    "ar": "{n} بانتظارك · اضغط للعرض"
+    "ar": "{n} تنتظرك · اضغط تشوفها"
   },
   "shell_navigation": {
     "en": "Main navigation",
@@ -19115,7 +19115,7 @@
   },
   "home_course_live_now": {
     "en": "Live now: {n}",
-    "ar": "مباشر الآن: {n}"
+    "ar": "مباشر الحين: {n}"
   },
   "home_sum_live": {
     "en": "{n} live now",
@@ -19123,7 +19123,7 @@
   },
   "home_sum_next": {
     "en": "next at {t}",
-    "ar": "التالي {t}"
+    "ar": "الجاية {t}"
   },
   "home_sum_clear": {
     "en": "all caught up",
@@ -19139,7 +19139,7 @@
   },
   "home_section_empty": {
     "en": "Nothing here yet",
-    "ar": "لا شيء هنا بعد"
+    "ar": "ما فيه شي هنا للحين"
   },
   "home_t_your_teaching": {
     "en": "Your teaching",
@@ -19543,19 +19543,19 @@
   },
   "course_list_lessons_1": {
     "en": "1 session",
-    "ar": "جلسة واحدة"
+    "ar": "حصة وحدة"
   },
   "course_list_lessons_2": {
     "en": "2 sessions",
-    "ar": "جلستان"
+    "ar": "حصتين"
   },
   "course_list_lessons_few": {
     "en": "{n} sessions",
-    "ar": "{n} جلسات"
+    "ar": "{n} حصص"
   },
   "course_list_lessons_many": {
     "en": "{n} sessions",
-    "ar": "{n} جلسة"
+    "ar": "{n} حصة"
   },
   "course_list_hours": {
     "en": "{n} h",
@@ -19599,7 +19599,7 @@
   },
   "course_list_sessions_sem": {
     "en": "{n} sessions",
-    "ar": "{n} جلسة"
+    "ar": "{n} حصة"
   },
   "course_list_rating_sem": {
     "en": "Rating {n}",
@@ -19615,7 +19615,7 @@
   },
   "session_rate_it": {
     "en": "Rate this session",
-    "ar": "قيّم الجلسة"
+    "ar": "قيّم الحصة"
   },
   "vod_listen_short": {
     "en": "Listen",
@@ -19927,7 +19927,7 @@
   },
   "studio_small_body": {
     "en": "The full editor works best on a tablet or computer. You can still continue on this phone — the page will be small and some tools sit in menus.",
-    "ar": "يعمل المحرر الكامل بأفضل شكل على جهاز لوحي أو كمبيوتر. يمكنك المتابعة على هذا الهاتف — ستظهر الصفحة صغيرة وبعض الأدوات داخل القوائم."
+    "ar": "يعمل المحرر الكامل بأفضل شكل على جهاز لوحي أو كمبيوتر. يمكنك المتابعة على هذا الجوال — ستظهر الصفحة صغيرة وبعض الأدوات داخل القوائم."
   },
   "studio_small_continue": {
     "en": "Continue anyway",
@@ -20703,7 +20703,7 @@
   },
   "cv_no_camera": {
     "en": "To scan a QR code, open this page in the Alfaheem app on your phone.",
-    "ar": "لمسح رمز QR، افتح هذه الصفحة في تطبيق الفهيم على هاتفك."
+    "ar": "عشان تمسح رمز QR، افتح هالصفحة في تطبيق الفهيم على جوالك."
   },
   "cv_bad_number": {
     "en": "This is not a certificate number. It looks like NB-2026-ABC234.",
@@ -22995,7 +22995,7 @@
   },
   "get_app_android_fail": {
     "en": "Seeing \"App not installed\"? Try the file for older phones.",
-    "ar": "ظهرت رسالة «لم يتم تثبيت التطبيق»؟ جرّب ملف الهواتف الأقدم."
+    "ar": "ظهرت رسالة «لم يتم تثبيت التطبيق»؟ جرّب ملف الجوالات الأقدم."
   },
   "get_app_ios_step1": {
     "en": "Tap the Share button in Safari's toolbar.",
@@ -23055,11 +23055,11 @@
   },
   "get_app_arch_arm64-v8a": {
     "en": "Most phones (64-bit)",
-    "ar": "معظم الهواتف (٦٤-بت)"
+    "ar": "معظم الجوالات (٦٤-بت)"
   },
   "get_app_arch_armeabi-v7a": {
     "en": "Older phones (32-bit)",
-    "ar": "الهواتف الأقدم (٣٢-بت)"
+    "ar": "الجوالات الأقدم (٣٢-بت)"
   },
   "get_app_arch_universal": {
     "en": "All devices (larger file)",
@@ -23651,7 +23651,7 @@
   },
   "ob_start": {
     "en": "Get started",
-    "ar": "هيا نبدأ"
+    "ar": "يلا نبدأ"
   },
   "ob_p1_title": {
     "en": "Learn with the best teachers",
@@ -23659,23 +23659,23 @@
   },
   "ob_p1_body": {
     "en": "Live classes and recorded lessons, in one place, whenever it suits you.",
-    "ar": "حصص مباشرة ودروس مسجّلة في مكان واحد، في الوقت الذي يناسبك."
+    "ar": "حصص مباشرة ودروس مسجّلة في مكان واحد، بالوقت اللي يناسبك."
   },
   "ob_p2_title": {
     "en": "Study anywhere, safely",
-    "ar": "ادرس في أي مكان وبأمان"
+    "ar": "ادرس من أي مكان وبأمان"
   },
   "ob_p2_body": {
     "en": "Protected videos, exams and your results, always at hand on your phone.",
-    "ar": "فيديوهات محمية واختبارات ونتائجك دائمًا بين يديك على هاتفك."
+    "ar": "فيديوهات محمية واختبارات ونتايجك دايم معك على جوالك."
   },
   "ob_p3_title": {
     "en": "Try it free first",
-    "ar": "جرّب أولًا بدون حساب"
+    "ar": "جرّب أول بدون حساب"
   },
   "ob_p3_body": {
     "en": "Browse courses as a guest, then create an account when you are ready.",
-    "ar": "تصفّح الدورات كزائر، ثم أنشئ حسابك عندما تكون مستعدًا."
+    "ar": "تصفّح الدورات كضيف، وسوّ حسابك إذا صرت جاهز."
   },
   "ob_page_of": {
     "en": "Step {n} of {total}",
@@ -23783,15 +23783,15 @@
   },
   "session_locked_finish_first": {
     "en": "Finish «{name}» first to open this session",
-    "ar": "أنهِ «{name}» أولاً لفتح هذه الجلسة"
+    "ar": "خلّص «{name}» أول عشان تنفتح هالحصة"
   },
   "session_locked_finish_previous": {
     "en": "Finish the previous session first to open this one",
-    "ar": "أنهِ الجلسة السابقة أولاً لفتح هذه الجلسة"
+    "ar": "خلّص الحصة اللي قبلها أول عشان تنفتح هالحصة"
   },
   "session_locked_subscribe": {
     "en": "This session is locked — subscribe to the course to open it",
-    "ar": "هذه الجلسة مقفلة — اشترك في الدورة لفتحها"
+    "ar": "هالحصة مقفّلة، اشترك في الدورة عشان تفتحها"
   },
   "dl_access_ended": {
     "en": "Access ended",
@@ -24211,7 +24211,7 @@
   },
   "md_no_activity": {
     "en": "No activity yet",
-    "ar": "لا نشاط بعد"
+    "ar": "ما فيه نشاط للحين"
   },
   "md_just_now": {
     "en": "just now",
@@ -24535,7 +24535,7 @@
   },
   "md_p4_tl_live": {
     "en": "Attended a live session",
-    "ar": "حضر جلسة مباشرة"
+    "ar": "حضر حصة مباشرة"
   },
   "md_p4_tl_exam": {
     "en": "Took an exam",
@@ -24699,11 +24699,11 @@
   },
   "md_p7_empty_submissions": {
     "en": "No submissions yet",
-    "ar": "لا توجد تسليمات بعد"
+    "ar": "ما فيه تسليمات للحين"
   },
   "md_p7_empty_reviews": {
     "en": "No reviews yet",
-    "ar": "لا توجد تقييمات بعد"
+    "ar": "ما فيه تقييمات للحين"
   },
   "md_p7_empty_lessons": {
     "en": "No lessons yet",
@@ -24715,11 +24715,11 @@
   },
   "md_p7_empty_students": {
     "en": "No students yet",
-    "ar": "لا يوجد طلاب بعد"
+    "ar": "ما فيه طلاب للحين"
   },
   "md_p7_empty_students_hint": {
     "en": "Students appear here once they enroll in your courses",
-    "ar": "سيظهر الطلاب هنا عند التحاقهم بدوراتك"
+    "ar": "طلابك يطلعون هنا أول ما يسجّلون في دوراتك"
   },
   "md_p7_search_students": {
     "en": "Search by name",
@@ -24727,11 +24727,11 @@
   },
   "md_p7_search_submissions": {
     "en": "Search assessment, student or course",
-    "ar": "ابحث عن تقييم أو طالب أو دورة"
+    "ar": "دوّر على تقييم أو طالب أو دورة"
   },
   "md_p7_search_reviews": {
     "en": "Search reviews",
-    "ar": "ابحث في التقييمات"
+    "ar": "دوّر في التقييمات"
   },
   "md_p7_search_grades": {
     "en": "Search assessment or course",
@@ -24815,7 +24815,7 @@
   },
   "md_p7_grade_held": {
     "en": "Result pending",
-    "ar": "النتيجة قيد المراجعة"
+    "ar": "نراجع النتيجة الحين"
   },
   "md_p7_grade_untitled": {
     "en": "Assessment",
@@ -25243,11 +25243,11 @@
   },
   "todo_see_all": {
     "en": "See all",
-    "ar": "عرض الكل"
+    "ar": "شوف الكل"
   },
   "todo_see_all_n": {
     "en": "See all {n}",
-    "ar": "عرض الكل ({n})"
+    "ar": "شوف الكل ({n})"
   },
   "todo_open_list": {
     "en": "Open the list",
@@ -25299,7 +25299,7 @@
   },
   "todo_do_materials": {
     "en": "Add materials",
-    "ar": "أضف المواد"
+    "ar": "ضيف المواد"
   },
   "todo_do_upload": {
     "en": "Open the lesson",
@@ -25379,7 +25379,7 @@
   },
   "todo_dismiss": {
     "en": "Dismiss",
-    "ar": "تجاهل"
+    "ar": "تجاهلها"
   },
   "todo_toast_done": {
     "en": "Marked done — it comes back only if something new happens",
@@ -25527,7 +25527,7 @@
   },
   "pp_m_attendance_none": {
     "en": "No sessions this week",
-    "ar": "لا جلسات هذا الأسبوع"
+    "ar": "ما فيه حصص هالأسبوع"
   },
   "pp_m_grades": {
     "en": "Average mark",
@@ -25607,7 +25607,7 @@
   },
   "pp_ins_full_attendance": {
     "en": "Every session this week attended ({count}).",
-    "ar": "حضور كامل لكل جلسات الأسبوع ({count})."
+    "ar": "حضور كامل لكل حصص الأسبوع ({count})."
   },
   "pp_act_message": {
     "en": "Message the teacher",
@@ -25699,7 +25699,7 @@
   },
   "pp_msg_phone": {
     "en": "Add my phone number so the teacher can call me",
-    "ar": "أرفق رقم هاتفي ليتصل بي المدرّس"
+    "ar": "أرفق رقم جوالي ليتصل بي المدرّس"
   },
   "pp_msg_send": {
     "en": "Send",
@@ -26595,15 +26595,15 @@
   },
   "session_exam_gate_note_teacher": {
     "en": "Students must pass this exam to open the next session",
-    "ar": "على الطالب اجتياز هذا الاختبار لفتح الجلسة التالية"
+    "ar": "لازم الطالب ينجح في هالاختبار عشان تنفتح له الحصة اللي بعدها"
   },
   "session_exam_gate_note_student": {
     "en": "Pass this exam to open the next session",
-    "ar": "اجتز هذا الاختبار لفتح الجلسة التالية"
+    "ar": "انجح في هالاختبار عشان تنفتح لك الحصة اللي بعدها"
   },
   "session_exam_pinned_end": {
     "en": "Pinned to the end of the session",
-    "ar": "مثبّت في نهاية الجلسة"
+    "ar": "مثبّت في نهاية الحصة"
   },
   "shell_group_general": {
     "en": "General",
@@ -26639,11 +26639,11 @@
   },
   "home_t_day_live": {
     "en": "Live now",
-    "ar": "مباشرة الآن"
+    "ar": "مباشرة الحين"
   },
   "home_t_day_ahead": {
     "en": "Still ahead",
-    "ar": "قادمة"
+    "ar": "جاية"
   },
   "profile_edit_short": {
     "en": "Edit profile",
@@ -26763,7 +26763,7 @@
   },
   "home_nothing_waiting": {
     "en": "Nothing waiting",
-    "ar": "لا شيء بانتظارك"
+    "ar": "ما فيه شي ينتظرك"
   },
   "stat_no_activity": {
     "en": "No activity yet",
@@ -26771,7 +26771,7 @@
   },
   "home_week_sessions": {
     "en": "Sessions this week",
-    "ar": "جلسات هذا الأسبوع"
+    "ar": "حصص هالأسبوع"
   },
   "home_week_sessions_hint": {
     "en": "Monday to Sunday",
@@ -26783,7 +26783,7 @@
   },
   "home_up_next": {
     "en": "Up next",
-    "ar": "التالي لك"
+    "ar": "الجاي لك"
   },
   "home_tasks": {
     "en": "Your tasks",
@@ -28227,7 +28227,7 @@
   },
   "sa_login_kicker": {
     "en": "Welcome",
-    "ar": "أهلًا بك"
+    "ar": "حيّاك الله"
   },
   "sa_login_hero": {
     "en": "Your lessons are waiting",
@@ -28243,7 +28243,7 @@
   },
   "sa_login_title": {
     "en": "Welcome back",
-    "ar": "مرحبًا بعودتك"
+    "ar": "هلا بك من جديد"
   },
   "sa_login_forgot": {
     "en": "Forgot it?",
@@ -28259,27 +28259,27 @@
   },
   "sa_login_create": {
     "en": "Create an account",
-    "ar": "أنشئ حسابًا"
+    "ar": "سوّ حساب"
   },
   "sa_login_guest": {
     "en": "Continue as a guest",
-    "ar": "المتابعة كضيف"
+    "ar": "كمّل كضيف"
   },
   "sa_kid_entry_title": {
     "en": "Got a code from your parent?",
-    "ar": "هل لديك رمز من وليّ أمرك؟"
+    "ar": "عندك رمز من ولي أمرك؟"
   },
   "sa_kid_entry_sub": {
     "en": "Use it the first time, no password needed",
-    "ar": "سجّل الدخول به أول مرة، دون كلمة مرور"
+    "ar": "سجّل دخولك به أول مرة، بدون كلمة مرور"
   },
   "sa_kid_kicker": {
     "en": "Hi there",
-    "ar": "أهلًا بك"
+    "ar": "حيّاك الله"
   },
   "sa_kid_hero": {
     "en": "Your parent set up your account",
-    "ar": "أعدّ وليّ أمرك حسابك"
+    "ar": "ولي أمرك جهّز لك حسابك"
   },
   "sa_kid_squiggle": {
     "en": "account",
@@ -28287,31 +28287,31 @@
   },
   "sa_kid_enter_title": {
     "en": "Sign in with your parent's code",
-    "ar": "الدخول برمز وليّ أمرك"
+    "ar": "ادخل برمز ولي أمرك"
   },
   "sa_kid_enter_sub": {
     "en": "Type the 6-digit code they sent you.",
-    "ar": "اكتب الرمز المكوّن من ٦ أرقام الذي أرسله إليك."
+    "ar": "اكتب الرمز المكوّن من ٦ أرقام اللي أرسله لك."
   },
   "sa_kid_enter_hint": {
     "en": "No code? Ask your parent for one",
-    "ar": "ليس لديك رمز؟ اطلبه من وليّ أمرك"
+    "ar": "ما عندك رمز؟ اطلبه من ولي أمرك"
   },
   "sa_kid_enter_go": {
     "en": "Continue",
-    "ar": "متابعة"
+    "ar": "كمّل"
   },
   "sa_kid_back_login": {
     "en": "Have an account? Back to sign in",
-    "ar": "لديك حساب؟ العودة إلى الدخول"
+    "ar": "عندك حساب؟ ارجع لتسجيل الدخول"
   },
   "sa_kid_code_label": {
     "en": "The code from your parent",
-    "ar": "الرمز من وليّ أمرك"
+    "ar": "الرمز من ولي أمرك"
   },
   "sa_kid_code_wrong": {
     "en": "This code is wrong or has expired. Ask your parent for a new one.",
-    "ar": "الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزًا جديدًا من وليّ أمرك."
+    "ar": "الرمز مو صحيح أو انتهت صلاحيته. اطلب رمز جديد من ولي أمرك."
   },
   "sa_kid_found_title": {
     "en": "Is this your account?",
@@ -28319,7 +28319,7 @@
   },
   "sa_kid_found_sub": {
     "en": "Make sure it's you before you go on.",
-    "ar": "تأكد أنه أنت قبل أن تتابع."
+    "ar": "تأكّد إنه أنت قبل ما تكمّل."
   },
   "sa_kid_parent": {
     "en": "Your parent: {name}",
@@ -28327,11 +28327,11 @@
   },
   "sa_kid_yes": {
     "en": "Yes, that's me",
-    "ar": "نعم، هذا أنا"
+    "ar": "إي، هذا أنا"
   },
   "sa_kid_not_me": {
     "en": "That's not me",
-    "ar": "لست أنا"
+    "ar": "مو أنا"
   },
   "sa_kid_pass_title": {
     "en": "Choose a password",
@@ -28339,15 +28339,15 @@
   },
   "sa_kid_pass_sub": {
     "en": "So you can sign in later without a code.",
-    "ar": "لتدخل لاحقًا دون رمز."
+    "ar": "عشان تدخل بعدين بدون رمز."
   },
   "sa_kid_pass_go": {
     "en": "Open my account",
-    "ar": "الدخول إلى حسابي"
+    "ar": "ادخل حسابي"
   },
   "sa_kid_username_notice": {
     "en": "Next time, sign in with {username} and your password.",
-    "ar": "في المرة القادمة سجّل الدخول باسم المستخدم {username} وكلمة مرورك."
+    "ar": "المرة الجاية سجّل دخولك باسم المستخدم {username} وكلمة مرورك."
   },
   "sa_home_top_title": {
     "en": "Home",
@@ -28439,11 +28439,11 @@
   },
   "sa_forgot_kicker": {
     "en": "No worries",
-    "ar": "لا تقلق"
+    "ar": "ولا يهمك"
   },
   "sa_forgot_hero": {
     "en": "Your account back in two steps",
-    "ar": "استعد حسابك بخطوتين"
+    "ar": "رجّع حسابك بخطوتين"
   },
   "sa_forgot_squiggle": {
     "en": "two",
@@ -28455,7 +28455,7 @@
   },
   "sa_forgot_sub": {
     "en": "No problem, we'll send you a code.",
-    "ar": "لا بأس، سنرسل لك رمزًا على هاتفك."
+    "ar": "بسيطة، بنرسل لك رمز على جوالك."
   },
   "sa_register_kicker": {
     "en": "New account",
@@ -28471,19 +28471,19 @@
   },
   "sa_register_title": {
     "en": "Create your account",
-    "ar": "أنشئ حسابك"
+    "ar": "سوّ حسابك"
   },
   "sa_register_sub": {
     "en": "It takes less than a minute",
-    "ar": "يستغرق أقل من دقيقة"
+    "ar": "ما ياخذ منك دقيقة"
   },
   "sa_verify_kicker": {
     "en": "Almost there",
-    "ar": "أوشكت على الانتهاء"
+    "ar": "باقي شوي"
   },
   "sa_verify_hero": {
     "en": "Making sure the account is yours",
-    "ar": "نتحقق من أن الحساب لك"
+    "ar": "نتأكد إن الحساب لك"
   },
   "sa_verify_squiggle": {
     "en": "yours",
@@ -28507,31 +28507,31 @@
   },
   "sa_appr_kicker": {
     "en": "Just a moment",
-    "ar": "لحظات فقط"
+    "ar": "لحظات بس"
   },
   "sa_appr_hero": {
     "en": "Your account opens soon",
-    "ar": "سيُفعَّل حسابك قريبًا"
+    "ar": "حسابك بيتفعّل قريب"
   },
   "sa_appr_squiggle": {
     "en": "soon",
-    "ar": "قريبًا"
+    "ar": "قريب"
   },
   "sa_appr_title": {
     "en": "We're reviewing your account",
-    "ar": "نراجع حسابك"
+    "ar": "نراجع حسابك الحين"
   },
   "sa_appr_sub": {
     "en": "Usually less than a day, and we'll let you know.",
-    "ar": "عادةً أقل من يوم، وسنرسل لك إشعارًا."
+    "ar": "عادةً أقل من يوم، وبيوصلك إشعار منّا."
   },
   "sa_appr_kicker_rejected": {
     "en": "Nearly there",
-    "ar": "بقي أمر بسيط"
+    "ar": "باقي شي بسيط"
   },
   "sa_appr_hero_rejected": {
     "en": "Your account needs a small fix",
-    "ar": "يحتاج حسابك إلى تعديل بسيط"
+    "ar": "حسابك يحتاج تعديل بسيط"
   },
   "sa_appr_squiggle_rejected": {
     "en": "fix",
@@ -28539,11 +28539,11 @@
   },
   "sa_appr_title_rejected": {
     "en": "We need a small change",
-    "ar": "نحتاج إلى تعديل بسيط"
+    "ar": "نحتاج تعديل بسيط"
   },
   "sa_appr_sub_rejected": {
     "en": "Contact us to see what to change.",
-    "ar": "تواصل معنا لتعرف ما الذي تعدّله."
+    "ar": "تواصل معنا عشان تعرف وش تعدّل."
   },
   "sa_appr_step_paid": {
     "en": "We received your account fee",
@@ -28559,7 +28559,7 @@
   },
   "sa_appr_step_fix": {
     "en": "Your details need a change",
-    "ar": "بياناتك تحتاج إلى تعديل"
+    "ar": "بياناتك تحتاج تعديل"
   },
   "sa_appr_step_open": {
     "en": "We open your account",
@@ -28567,15 +28567,15 @@
   },
   "sa_appr_now": {
     "en": "Now",
-    "ar": "الآن"
+    "ar": "الحين"
   },
   "sa_appr_soon": {
     "en": "Soon",
-    "ar": "قريبًا"
+    "ar": "قريب"
   },
   "sa_appr_check": {
     "en": "Check now",
-    "ar": "تحقّق الآن"
+    "ar": "تحقّق الحين"
   },
   "sa_appr_contact": {
     "en": "Contact us",
@@ -28603,7 +28603,7 @@
   },
   "sa_fee_sub": {
     "en": "You pay it once, that's all.",
-    "ar": "تدفعها مرة واحدة فقط."
+    "ar": "تدفعها مرة وحدة بس."
   },
   "sa_fee_label": {
     "en": "Activation fee",
@@ -28611,7 +28611,7 @@
   },
   "sa_fee_once": {
     "en": "One time",
-    "ar": "مرة واحدة"
+    "ar": "مرة وحدة"
   },
   "sa_fee_pay": {
     "en": "Pay {price}",
@@ -28619,7 +28619,7 @@
   },
   "sa_fee_check": {
     "en": "Paid? Check now",
-    "ar": "هل دفعت؟ تحقّق الآن"
+    "ar": "دفعت؟ تحقّق الحين"
   },
   "sa_my_kicker": {
     "en": "My courses",
@@ -28687,7 +28687,7 @@
   },
   "sa_ob_kicker1": {
     "en": "Welcome",
-    "ar": "أهلًا بك"
+    "ar": "حيّاك الله"
   },
   "sa_ob_kicker2": {
     "en": "Safe and calm",
@@ -28695,11 +28695,11 @@
   },
   "sa_ob_kicker3": {
     "en": "Let's start",
-    "ar": "هيا نبدأ"
+    "ar": "يلا نبدأ"
   },
   "sa_ob_chip_live": {
     "en": "Live now",
-    "ar": "مباشر الآن"
+    "ar": "مباشر الحين"
   },
   "sa_ob_chip_recorded": {
     "en": "Recorded lessons",
@@ -28743,11 +28743,11 @@
   },
   "sa_gs_kicker": {
     "en": "Welcome",
-    "ar": "أهلًا وسهلًا"
+    "ar": "حيّاك الله"
   },
   "sa_gs_title": {
     "en": "What do you want to learn?",
-    "ar": "ماذا تودّ أن تتعلّم؟"
+    "ar": "وش تبي تتعلّم؟"
   },
   "sa_gs_squiggle": {
     "en": "learn",
@@ -28767,11 +28767,11 @@
   },
   "sa_live_title": {
     "en": "Join the meeting now",
-    "ar": "انضم إلى الاجتماع الآن"
+    "ar": "انضم للاجتماع الحين"
   },
   "sa_live_squiggle": {
     "en": "now",
-    "ar": "الآن"
+    "ar": "الحين"
   },
   "sa_legal_kicker": {
     "en": "Plain and clear",
@@ -28787,11 +28787,11 @@
   },
   "sa_phone_required": {
     "en": "Enter your phone number",
-    "ar": "اكتب رقم هاتفك"
+    "ar": "اكتب رقم جوالك"
   },
   "sa_phone_invalid": {
     "en": "Check the number and its country code",
-    "ar": "تأكد من الرقم ورمز الدولة"
+    "ar": "تأكّد من الرقم ورمز الدولة"
   },
   "sa_phone_country": {
     "en": "Country code",
@@ -28799,15 +28799,15 @@
   },
   "sa_phone_search": {
     "en": "Search for a country",
-    "ar": "ابحث عن دولة"
+    "ar": "دوّر على دولة"
   },
   "sa_phone_none": {
     "en": "No country matches",
-    "ar": "لا توجد دولة بهذا الاسم"
+    "ar": "ما فيه دولة بهالاسم"
   },
   "sa_phone_hint": {
     "en": "Your number",
-    "ar": "رقمك"
+    "ar": "رقم جوالك"
   },
   "sa_gate_kicker": {
     "en": "Your space",
@@ -28823,11 +28823,11 @@
   },
   "sa_gate_no_account": {
     "en": "No account?",
-    "ar": "ليس لديك حساب؟"
+    "ar": "ما عندك حساب؟"
   },
   "sa_gate_create": {
     "en": "Create one",
-    "ar": "أنشئه"
+    "ar": "سوّ حساب"
   },
   "sa_gate_r1": {
     "en": "Keep your progress",
@@ -28835,7 +28835,7 @@
   },
   "sa_gate_r1_sub": {
     "en": "Carry on from any device",
-    "ar": "وتابع من أي جهاز"
+    "ar": "وكمّل من أي جهاز"
   },
   "sa_gate_r2": {
     "en": "Join live classes",
@@ -28851,15 +28851,15 @@
   },
   "sa_gate_r3_sub": {
     "en": "Everything in order for you",
-    "ar": "كل شيء مرتّب لك"
+    "ar": "كل شي مرتّب لك"
   },
   "sa_guest_promo": {
     "en": "Set up your account in a minute",
-    "ar": "أنشئ حسابك في دقيقة"
+    "ar": "سوّ حسابك في دقيقة"
   },
   "sa_guest_promo_cta": {
     "en": "Create your account",
-    "ar": "أنشئ حسابك"
+    "ar": "سوّ حسابك"
   },
   "sa_appr_browse": {
     "en": "Browse courses",
@@ -29339,7 +29339,7 @@
   },
   "sb_nb_title": {
     "en": "{subject} notebook",
-    "ar": "كشكول {subject}"
+    "ar": "دفتر {subject}"
   },
   "sb_nb_write_note": {
     "en": "Write a note",
@@ -29411,7 +29411,7 @@
   },
   "sb_nb_back": {
     "en": "Back to the notebook",
-    "ar": "العودة إلى الكشكول"
+    "ar": "ارجع للدفتر"
   },
   "sb_nb_save": {
     "en": "Save",
@@ -29419,7 +29419,7 @@
   },
   "sb_nb_saved": {
     "en": "Saved in your notebook",
-    "ar": "حُفظت في كشكولك"
+    "ar": "انحفظت في دفترك"
   },
   "sb_nb_today_at": {
     "en": "Today, {time}",
@@ -29431,7 +29431,7 @@
   },
   "sb_nb_empty_title": {
     "en": "Your notebook is empty",
-    "ar": "كشكولك فارغ"
+    "ar": "دفترك فاضي"
   },
   "sb_nb_empty_msg": {
     "en": "Write your first note for this subject",
@@ -29507,7 +29507,7 @@
   },
   "nb_ws_fullscreen": {
     "en": "Open the notebook full screen",
-    "ar": "افتح الكشكول بملء الشاشة"
+    "ar": "افتح الدفتر على كامل الشاشة"
   },
   "nb_ws_stamp": {
     "en": "Video time",
@@ -29527,11 +29527,11 @@
   },
   "nb_fab_tip": {
     "en": "Notebook",
-    "ar": "الكشكول"
+    "ar": "الدفتر"
   },
   "nb_fab_capture": {
     "en": "Capture this frame to my notebook",
-    "ar": "التقط هذه اللقطة إلى كشكولي"
+    "ar": "خذ هاللقطة لدفتري"
   },
   "nb_fab_notes": {
     "en": "Quick notes over the video",
@@ -29543,11 +29543,11 @@
   },
   "nb_frame_saved": {
     "en": "Frame pinned on your notebook page",
-    "ar": "ثُبّتت اللقطة على صفحة كشكولك"
+    "ar": "ثبّتنا اللقطة على صفحة دفترك"
   },
   "nb_frame_open": {
     "en": "Open notebook",
-    "ar": "افتح الكشكول"
+    "ar": "افتح الدفتر"
   },
   "nb_frame_failed": {
     "en": "Couldn't capture the frame. Try another moment",
@@ -29603,15 +29603,15 @@
   },
   "nb_quick_off": {
     "en": "The notebook is off for now",
-    "ar": "الكشكول متوقف حالياً"
+    "ar": "الدفتر موقّف الحين"
   },
   "nb_ws_open": {
     "en": "My notebook",
-    "ar": "كشكولي"
+    "ar": "دفتري"
   },
   "nb_ws_close": {
     "en": "Close the notebook",
-    "ar": "أغلق الكشكول"
+    "ar": "سكّر الدفتر"
   },
   "nb_fs_enter": {
     "en": "Full screen",
@@ -29623,19 +29623,19 @@
   },
   "nb_dock_shrink": {
     "en": "Shrink the notebook",
-    "ar": "صغّر الكشكول"
+    "ar": "صغّر الدفتر"
   },
   "nb_dock_expand": {
     "en": "Open the notebook again",
-    "ar": "كبّر الكشكول مرة أخرى"
+    "ar": "كبّر الدفتر مرة ثانية"
   },
   "nb_dock_resize": {
     "en": "Drag to make the notebook wider or narrower",
-    "ar": "اسحب لتوسّع الكشكول أو تضيّقه"
+    "ar": "اسحب عشان توسّع الدفتر أو تضيّقه"
   },
   "nb_dock_card": {
     "en": "Notebook",
-    "ar": "الكشكول"
+    "ar": "الدفتر"
   },
   "nb_dock_drag": {
     "en": "Drag me anywhere",
@@ -29859,7 +29859,7 @@
   },
   "sb_subj_notes": {
     "en": "Subject notebook",
-    "ar": "كشكول المادة"
+    "ar": "دفتر المادة"
   },
   "sb_subj_schedule": {
     "en": "My class schedule",
@@ -30275,11 +30275,11 @@
   },
   "v5_engage_ch_both": {
     "en": "Push and in the app",
-    "ar": "إشعار الهاتف وداخل التطبيق"
+    "ar": "إشعار الجوال وداخل التطبيق"
   },
   "v5_engage_ch_push": {
     "en": "Push only",
-    "ar": "إشعار الهاتف فقط"
+    "ar": "إشعار الجوال فقط"
   },
   "v5_engage_ch_in_app": {
     "en": "In the app only",
@@ -30655,7 +30655,7 @@
   },
   "sd_h_edit_d": {
     "en": "Change your phone and we send you a code",
-    "ar": "إذا غيّرت هاتفك نرسل لك رمزًا"
+    "ar": "إذا غيّرت جوالك نرسل لك رمز"
   },
   "sd_h_quran_progress": {
     "en": "My memorization",
@@ -30983,7 +30983,7 @@
   },
   "bk_booked": {
     "en": "Booked",
-    "ar": "تم الحجز"
+    "ar": "تم حجزك"
   },
   "bk_booked_as": {
     "en": "Booked in the name of {name}",
@@ -31015,7 +31015,7 @@
   },
   "bk_details_hint": {
     "en": "For example: the street, a landmark nearby, or the house number",
-    "ar": "مثلًا: الشارع، أو علامة قريبة، أو رقم البيت"
+    "ar": "مثل: الشارع، أو علامة قريبة، أو رقم البيت"
   },
   "bk_district": {
     "en": "District",
@@ -31047,7 +31047,7 @@
   },
   "bk_edit_how": {
     "en": "Change how you study",
-    "ar": "غيّر طريقة الدراسة"
+    "ar": "غيّر طريقة دراستك"
   },
   "bk_edit_kind": {
     "en": "Change the class type",
@@ -31183,7 +31183,7 @@
   },
   "bk_one_group_text": {
     "en": "Your seat is held until you confirm.",
-    "ar": "مكانك محجوز لك إلى أن تأكّد."
+    "ar": "مكانك محجوز لك لين تأكّد."
   },
   "bk_open_subject": {
     "en": "Open the subject",
@@ -31343,7 +31343,7 @@
   },
   "bk_signin_text": {
     "en": "Your booking is kept until you finish.",
-    "ar": "حجزك محفوظ إلى أن تكمّل."
+    "ar": "حجزك محفوظ لين تكمّل."
   },
   "bk_signin_title": {
     "en": "Sign in so we can confirm your booking",
@@ -31439,7 +31439,7 @@
   },
   "bk_bot_sub": {
     "en": "Explains, gives you examples, and tests you",
-    "ar": "يشرح لك، يعطيك أمثلة، ويختبرك"
+    "ar": "يشرح لك ويعطيك أمثلة ويختبرك"
   },
   "bk_bot_thinking": {
     "en": "Thinking…",
@@ -31455,7 +31455,7 @@
   },
   "bk_cal_next": {
     "en": "Next month",
-    "ar": "الشهر التالي"
+    "ar": "الشهر الجاي"
   },
   "bk_cal_others": {
     "en": "Show the other subjects' classes",
@@ -31463,7 +31463,7 @@
   },
   "bk_cal_prev": {
     "en": "Previous month",
-    "ar": "الشهر السابق"
+    "ar": "الشهر اللي قبل"
   },
   "bk_cal_title": {
     "en": "My classes",
@@ -31515,11 +31515,11 @@
   },
   "bk_mine_offered": {
     "en": "A seat freed up for you. Pay before {time}",
-    "ar": "توفّر لك مقعد. ادفع قبل {time}"
+    "ar": "توفّر لك مقعد، ادفع قبل {time}"
   },
   "bk_mine_pending": {
     "en": "Your seat is held. Pay before {time}",
-    "ar": "مكانك محجوز. ادفع قبل {time}"
+    "ar": "مكانك محجوز، ادفع قبل {time}"
   },
   "bk_mine_proposed": {
     "en": "We got your times, and we fix the time soon",
@@ -31527,7 +31527,7 @@
   },
   "bk_mine_scheduled": {
     "en": "We fixed your time. Pay before {time}",
-    "ar": "ثبّتنا موعدك. ادفع قبل {time}"
+    "ar": "ثبّتنا موعدك، ادفع قبل {time}"
   },
   "bk_mine_title": {
     "en": "Your booking",
@@ -32819,11 +32819,11 @@
   },
   "a1_otp_off": {
     "en": "Phone verification messages are paused for now; new students verify by email only. We told the super admin.",
-    "ar": "رسائل التحقق بالهاتف متوقفة مؤقتًا، والطلاب الجدد يتحققون بالبريد فقط. أبلغنا المشرف العام."
+    "ar": "رسائل التحقق بالجوال متوقفة مؤقتًا، والطلاب الجدد يتحققون بالبريد فقط. أبلغنا المشرف العام."
   },
   "a1_otp_off_sup": {
     "en": "Phone verification codes are off: the text message provider is not connected yet, so phone sign-up falls back to email.",
-    "ar": "رموز التحقق بالهاتف متوقفة. مزوّد الرسائل النصية لم يُربط بعد، فيعود التسجيل بالهاتف إلى البريد."
+    "ar": "رموز التحقق بالجوال متوقفة. مزوّد الرسائل النصية لم يُربط بعد، فيعود التسجيل بالجوال إلى البريد."
   },
   "a1_set_provider": {
     "en": "Set up the provider",
@@ -32927,7 +32927,7 @@
   },
   "t1_cl_m_qr_d": {
     "en": "Students scan it with their phones, and it works on a weak connection",
-    "ar": "يمسحه الطلاب بهواتفهم، ويعمل حتى لو كان الاتصال ضعيفًا"
+    "ar": "يمسحه الطلاب بجوالاتهم، ويعمل حتى لو كان الاتصال ضعيفًا"
   },
   "t1_cl_m_manual": {
     "en": "Manual",
@@ -32951,11 +32951,11 @@
   },
   "t1_cl_code_instruction": {
     "en": "Open the course on your phone and type the code",
-    "ar": "افتح الدورة في هاتفك واكتب الكود"
+    "ar": "افتح الدورة في جوالك واكتب الكود"
   },
   "t1_cl_qr_instruction": {
     "en": "Scan the code with your phone to check in",
-    "ar": "امسح الرمز بهاتفك لتسجيل حضورك"
+    "ar": "امسح الرمز بجوالك لتسجيل حضورك"
   },
   "t1_cl_code_change": {
     "en": "The code changes in {n} s",
@@ -32983,7 +32983,7 @@
   },
   "t1_cl_offline_note": {
     "en": "Your phone receives the check-ins of offline students and uploads them as soon as it is back online.",
-    "ar": "يستقبل هاتفك حضور الطلاب غير المتصلين ويرفعه فور عودة الاتصال."
+    "ar": "يستقبل جوالك حضور الطلاب غير المتصلين ويرفعه فور عودة الاتصال."
   },
   "t1_cl_manual_title": {
     "en": "Manual attendance, {lesson}",
@@ -33187,7 +33187,7 @@
   },
   "t1_hm_inbox_sub": {
     "en": "What needs your reply or decision comes first, notifications after. We count only what needs action.",
-    "ar": "ما يحتاج منك ردًّا أو قرارًا أولًا، والإشعارات بعده. نعدّ لك ما يحتاج إلى عمل فقط."
+    "ar": "اللي يحتاج منك رد أو قرار يجي أول، وبعده الإشعارات. نعدّ لك بس اللي يحتاج منك شغل."
   },
   "t1_hm_age_today": {
     "en": "Today",
@@ -33203,11 +33203,11 @@
   },
   "t1_hm_transfers_sub": {
     "en": "Parents transferred the course fee and uploaded the receipt. Check the amount and the reference; the moment you accept, the course opens for the student.",
-    "ar": "حوّل أولياء أمور رسوم الدورة ورفعوا الإيصال. تحقّق من المبلغ ورقم المرجع، وفور قبولك يُفتح محتوى الدورة للطالب."
+    "ar": "أولياء الأمور حوّلوا رسوم الدورة ورفعوا الإيصال. تأكّد من المبلغ ورقم المرجع، وأول ما تقبل ينفتح محتوى الدورة للطالب."
   },
   "t1_hm_tr_waiting": {
     "en": "Waiting for your review",
-    "ar": "تحويلات بانتظار المراجعة"
+    "ar": "تحويلات تنتظر المراجعة"
   },
   "t1_hm_tr_total": {
     "en": "Total of transfers",
@@ -33219,7 +33219,7 @@
   },
   "t1_hm_meet_now": {
     "en": "Meet now",
-    "ar": "ابدأ الاجتماع الآن"
+    "ar": "ابدأ الاجتماع الحين"
   },
   "t1_hm_links_search": {
     "en": "Search by meeting or course",
@@ -33251,11 +33251,11 @@
   },
   "t1_hm_earnings_month": {
     "en": "Earnings this month",
-    "ar": "أرباح هذا الشهر"
+    "ar": "أرباح هالشهر"
   },
   "t1_hm_upcoming": {
     "en": "Your upcoming sessions",
-    "ar": "حصصك القادمة"
+    "ar": "حصصك الجاية"
   },
   "t1_hm_go_live": {
     "en": "Go live",
@@ -33263,7 +33263,7 @@
   },
   "t1_hm_go_back": {
     "en": "Back to the live",
-    "ar": "العودة إلى البث"
+    "ar": "ارجع للبث"
   },
   "t1_hm_live_now": {
     "en": "A meeting is live now",
@@ -33299,11 +33299,11 @@
   },
   "t1_hm_payout_due": {
     "en": "Payout pending {n}",
-    "ar": "مستحقات قيد الصرف {n}"
+    "ar": "مستحقات في الطريق {n}"
   },
   "t1_hm_step1": {
     "en": "Complete your teacher profile",
-    "ar": "أكمل ملفك كمعلم"
+    "ar": "كمّل ملفك كمعلم"
   },
   "t1_hm_step1_sub": {
     "en": "A short bio and your documents so we can verify your account",
@@ -33335,7 +33335,7 @@
   },
   "t1_hm_first_course": {
     "en": "Create your first course",
-    "ar": "أنشئ دورتك الأولى"
+    "ar": "أنشئ أول دورة لك"
   },
   "t1_hm_first_course_sub": {
     "en": "Your courses and students show here. Start from a draft and publish it when it's ready; students only see it once you publish.",
@@ -33363,7 +33363,7 @@
   },
   "t1_hm_live_short": {
     "en": "Live now",
-    "ar": "مباشر الآن"
+    "ar": "مباشر الحين"
   },
   "t1_hm_money": {
     "en": "Your money",
@@ -33391,7 +33391,7 @@
   },
   "t1_hm_payout_title": {
     "en": "Payout on its way",
-    "ar": "مستحقات قيد الصرف"
+    "ar": "مستحقاتك في الطريق"
   },
   "t1_hm_of_them_urgent": {
     "en": ", {n} of them urgent",
@@ -33951,11 +33951,11 @@
   },
   "sa_gs_sub": {
     "en": "Finish the sentence and we'll show you the courses.",
-    "ar": "أكمل الجملة لنُريك الدورات."
+    "ar": "كمّل الجملة ونوريك الدورات."
   },
   "sa_gs_i_want": {
     "en": "I want to learn",
-    "ar": "أودّ أن أتعلّم"
+    "ar": "أبي أتعلّم"
   },
   "sa_gs_for": {
     "en": "for",
@@ -33991,7 +33991,7 @@
   },
   "sa_gs_have": {
     "en": "Have an account?",
-    "ar": "لديك حساب؟"
+    "ar": "عندك حساب؟"
   },
   "sa_gs_login": {
     "en": "Sign in",
@@ -33999,19 +33999,19 @@
   },
   "sa_gs_create": {
     "en": "Create an account",
-    "ar": "أنشئ حسابًا"
+    "ar": "سوّ حساب"
   },
   "sa_gs_subject_sheet": {
     "en": "Which subject?",
-    "ar": "ما المادة؟"
+    "ar": "وش المادة؟"
   },
   "sa_gs_subject_search": {
     "en": "Search for a subject",
-    "ar": "ابحث عن مادة"
+    "ar": "دوّر على مادة"
   },
   "sa_gs_none": {
     "en": "No subject by that name",
-    "ar": "لا توجد مادة بهذا الاسم"
+    "ar": "ما فيه مادة بهالاسم"
   },
   "sa_gs_level_sheet": {
     "en": "Which grade?",
@@ -34019,7 +34019,7 @@
   },
   "sa_gs_mode_sheet": {
     "en": "How do you want to study?",
-    "ar": "كيف تودّ أن تدرس؟"
+    "ar": "كيف تبي تدرس؟"
   },
   "sa_gs_done": {
     "en": "Done",
@@ -34055,7 +34055,7 @@
   },
   "sa_gl_have_account": {
     "en": "Have an account?",
-    "ar": "لديك حساب؟"
+    "ar": "عندك حساب؟"
   },
   "sa_gl_with_account": {
     "en": "Join with your account",
@@ -34063,23 +34063,23 @@
   },
   "sa_gl_after_meeting": {
     "en": "Enjoyed the meeting?",
-    "ar": "هل أعجبك الاجتماع؟"
+    "ar": "عجبك الاجتماع؟"
   },
   "sa_gl_after_class": {
     "en": "Enjoyed the class?",
-    "ar": "هل أعجبتك الحصة؟"
+    "ar": "عجبتك الحصة؟"
   },
   "sa_gl_after_sub": {
     "en": "Make your account and set up your own meetings.",
-    "ar": "أنشئ حسابك ونظّم اجتماعاتك بنفسك."
+    "ar": "سوّ حسابك ونظّم اجتماعاتك بنفسك."
   },
   "sa_gl_after_create": {
     "en": "Create your account",
-    "ar": "أنشئ حسابك"
+    "ar": "سوّ حسابك"
   },
   "sa_gl_after_later": {
     "en": "Not now",
-    "ar": "ليس الآن"
+    "ar": "مو الحين"
   },
   "sa_legal_privacy": {
     "en": "Privacy",
@@ -34223,7 +34223,7 @@
   },
   "sb_att_bluetooth_off": {
     "en": "A setting on your phone is off. Check your phone's connection settings and try again, or ask your teacher.",
-    "ar": "أحد إعدادات هاتفك مغلق. افحص إعدادات الاتصال في هاتفك وحاول مرة أخرى، أو اسأل معلمك."
+    "ar": "واحد من إعدادات جوالك مقفّل. شيّك على إعدادات الاتصال في جوالك وحاول مرة ثانية، أو اسأل معلمك."
   },
   "sb_gl_room_full": {
     "en": "The session is full right now. Try again in a little while.",
@@ -34395,7 +34395,7 @@
   },
   "pa_invoice_not_ready_sub": {
     "en": "This payment is still in review or didn't go through.",
-    "ar": "هذي الدفعة لسّا تحت المراجعة أو ما تمّت."
+    "ar": "هذي الدفعة للحين تحت المراجعة أو ما تمّت."
   },
   "sd_nick_chip": {
     "en": "My name in games",
@@ -35383,7 +35383,7 @@
   },
   "ow_att_via_classmate_hint": {
     "en": "No internet? A nearby classmate's phone sends it for you",
-    "ar": "لا يتوفر لديك إنترنت؟ يمكن لهاتف زميل قريب أن يرسله عنك"
+    "ar": "ما عندك نت؟ جوال زميل قريب منك يقدر يرسله عنك"
   },
   "ow_mat_title": {
     "en": "Add materials to the class",
@@ -35911,7 +35911,7 @@
   },
   "ow_transfer_phone": {
     "en": "Sender's phone",
-    "ar": "هاتف المحوِّل"
+    "ar": "جوال المحوِّل"
   },
   "ow_transfer_reference": {
     "en": "Transfer reference",
@@ -36199,7 +36199,7 @@
   },
   "pa_no_account_text": {
     "en": "Register them from their phone or from here; then they get you the link code from \"Profile › Parent\".",
-    "ar": "سجّله من هاتفه أو من هنا، وبعدها يُنشئ لك كود الربط من «الملف الشخصي ‹ ولي الأمر»."
+    "ar": "سجّله من جواله أو من هنا، وبعدها يُنشئ لك كود الربط من «الملف الشخصي ‹ ولي الأمر»."
   },
   "pa_follow_more": {
     "en": "Follow more",
@@ -36287,11 +36287,11 @@
   },
   "a2h_otp_title": {
     "en": "Phone verification codes are off.",
-    "ar": "أكواد التأكيد بالهاتف متوقفة."
+    "ar": "أكواد التأكيد بالجوال متوقفة."
   },
   "a2h_otp_text": {
     "en": "The text message provider is not connected yet, so phone sign-up falls back to email.",
-    "ar": "مزوّد الرسائل النصية لم يُربط بعد، فيعود التسجيل بالهاتف إلى البريد الإلكتروني."
+    "ar": "مزوّد الرسائل النصية لم يُربط بعد، فيعود التسجيل بالجوال إلى البريد الإلكتروني."
   },
   "a2h_income": {
     "en": "Income",
@@ -38515,7 +38515,7 @@
   },
   "a2g_search_people": {
     "en": "Search by name, email or phone",
-    "ar": "ابحث بالاسم أو البريد أو الهاتف"
+    "ar": "ابحث بالاسم أو البريد أو الجوال"
   },
   "a2g_col_student": {
     "en": "Student",
@@ -38651,7 +38651,7 @@
   },
   "a2g_phone": {
     "en": "Mobile number",
-    "ar": "رقم الهاتف"
+    "ar": "رقم الجوال"
   },
   "a2g_gen_password": {
     "en": "Generate a strong password",
@@ -38751,7 +38751,7 @@
   },
   "a2g_phone_fact": {
     "en": "Mobile",
-    "ar": "الهاتف"
+    "ar": "الجوال"
   },
   "a2g_not_verified": {
     "en": "Not verified",
@@ -39963,15 +39963,15 @@
   },
   "s7a_gs_kicker": {
     "en": "Welcome",
-    "ar": "أهلًا بك"
+    "ar": "حيّاك الله"
   },
   "s7a_gs_hero": {
     "en": "Try first, sign up when you're sure",
-    "ar": "جرّب أولًا، وسجّل عندما تقتنع"
+    "ar": "جرّب أول، وسجّل إذا اقتنعت"
   },
   "s7a_gs_squiggle": {
     "en": "when you're sure",
-    "ar": "عندما تقتنع"
+    "ar": "إذا اقتنعت"
   },
   "s7e_flag_save": {
     "en": "Save for review",
@@ -40083,7 +40083,7 @@
   },
   "s7f_edit_sub": {
     "en": "If you change your phone we send you a code",
-    "ar": "إذا غيّرت هاتفك فسنرسل لك رمزًا"
+    "ar": "إذا غيّرت جوالك بنرسل لك رمز"
   },
   "s7f_edit_name": {
     "en": "Full name",
@@ -40095,7 +40095,7 @@
   },
   "s7f_edit_phone": {
     "en": "Phone",
-    "ar": "الهاتف"
+    "ar": "الجوال"
   },
   "s7f_edit_email": {
     "en": "Email",
@@ -40111,7 +40111,7 @@
   },
   "s7f_edit_note": {
     "en": "Changed your phone? We'll send you a code",
-    "ar": "هل غيّرت هاتفك؟ سنرسل لك رمزًا"
+    "ar": "غيّرت جوالك؟ بنرسل لك رمز"
   },
   "s7f_edit_save": {
     "en": "Save",
@@ -40207,7 +40207,7 @@
   },
   "s7l_float_live_sub": {
     "en": "Live now, Maths",
-    "ar": "مباشر الآن، الرياضيات"
+    "ar": "مباشر الحين، الرياضيات"
   },
   "s7l_float_exam_title": {
     "en": "Passed the functions test",
@@ -40223,7 +40223,7 @@
   },
   "s7l_float_streak_sub": {
     "en": "Keep going and earn a star",
-    "ar": "واصل واحصل على نجمة"
+    "ar": "كمّل وتكسب نجمة"
   },
   "s7l_verify_last": {
     "en": "Last step",
@@ -40231,7 +40231,7 @@
   },
   "s7l_verify_phone_title": {
     "en": "Confirm your phone",
-    "ar": "أكّد رقم هاتفك"
+    "ar": "أكّد رقم جوالك"
   },
   "s7l_verify_email_title": {
     "en": "Confirm your email",
@@ -40239,11 +40239,11 @@
   },
   "s7l_verify_sent": {
     "en": "We sent a {n}-digit code to {to}",
-    "ar": "أرسلنا لك رمزًا من {n} أرقام إلى {to}"
+    "ar": "أرسلنا لك رمز من {n} أرقام على {to}"
   },
   "s7l_verify_resend_in": {
     "en": "Didn't get it? We resend in {t}",
-    "ar": "لم يصلك؟ سنرسله مجددًا بعد {t}"
+    "ar": "ما وصلك؟ بنرسله مرة ثانية بعد {t}"
   },
   "s7l_forgot_send": {
     "en": "Send the code",
@@ -40251,11 +40251,11 @@
   },
   "s7l_forgot_remember": {
     "en": "Remembered it?",
-    "ar": "هل تذكّرتها؟"
+    "ar": "تذكّرتها؟"
   },
   "s7l_forgot_back": {
     "en": "Back to sign in",
-    "ar": "العودة إلى تسجيل الدخول"
+    "ar": "ارجع لتسجيل الدخول"
   },
   "sa_appr_checking": {
     "en": "Checking…",
@@ -40987,7 +40987,7 @@
   },
   "a2_acc_mfa_off_d": {
     "en": "A code from your phone after the password keeps the account safe even if the password leaks.",
-    "ar": "رمز من هاتفك بعد كلمة المرور يحمي حسابك حتى إن عُرفت كلمة المرور."
+    "ar": "رمز من جوالك بعد كلمة المرور يحمي حسابك حتى إن عُرفت كلمة المرور."
   },
   "a2_acc_mfa_unknown": {
     "en": "We couldn't check two-step verification right now.",
@@ -41231,7 +41231,7 @@
   },
   "a2k_links_parent_phone": {
     "en": "Parent's phone",
-    "ar": "هاتف ولي الأمر"
+    "ar": "جوال ولي الأمر"
   },
   "a2k_links_method": {
     "en": "Method",
@@ -41899,7 +41899,7 @@
   },
   "a2l_par_search": {
     "en": "Search by the parent's or child's name, or the phone",
-    "ar": "ابحث باسم ولي الأمر أو الابن أو الهاتف"
+    "ar": "ابحث باسم ولي الأمر أو الابن أو الجوال"
   },
   "a2l_par_status_active": {
     "en": "Active",
@@ -42015,7 +42015,7 @@
   },
   "a2l_par_link_search": {
     "en": "Student name, e-mail or phone",
-    "ar": "اسم الطالب أو بريده أو هاتفه"
+    "ar": "اسم الطالب أو بريده أو جواله"
   },
   "a2l_par_link_hint": {
     "en": "Type at least part of the student's name.",
@@ -42351,15 +42351,15 @@
   },
   "v9_par_h_phone_changed": {
     "en": "Changed the phone number",
-    "ar": "غيّر رقم الهاتف"
+    "ar": "غيّر رقم الجوال"
   },
   "v9_par_h_phone_added": {
     "en": "Added a phone number",
-    "ar": "أُضيف رقم هاتف"
+    "ar": "أُضيف رقم جوال"
   },
   "v9_par_h_phone_removed": {
     "en": "Removed the phone number",
-    "ar": "أُزيل رقم الهاتف"
+    "ar": "أُزيل رقم الجوال"
   },
   "v9_par_h_email_changed": {
     "en": "Changed the e-mail",
@@ -42387,11 +42387,11 @@
   },
   "t1_hm_vs_last_month": {
     "en": "on last month",
-    "ar": "عن الشهر الماضي"
+    "ar": "عن الشهر اللي راح"
   },
   "t1_hm_students_hint": {
     "en": "Counting starts with the first enrollment",
-    "ar": "يبدأ العدّ مع أول اشتراك"
+    "ar": "يبدأ العدّ من أول اشتراك"
   },
   "t1_hm_rating_hint": {
     "en": "After your students' first rating",
@@ -42599,7 +42599,7 @@
   },
   "sd13_secure_line": {
     "en": "Secure payment, the receipt reaches your phone",
-    "ar": "دفع آمن، ويصلك الإيصال على هاتفك"
+    "ar": "دفعك آمن، والإيصال يوصلك على جوالك"
   },
   "sd13_copy_link": {
     "en": "Copy the link",
@@ -43215,11 +43215,11 @@
   },
   "sa_register_more": {
     "en": "More details (optional)",
-    "ar": "تفاصيل أخرى (اختيارية)"
+    "ar": "تفاصيل ثانية (اختيارية)"
   },
   "sa_register_less": {
     "en": "Fewer details",
-    "ar": "إخفاء التفاصيل"
+    "ar": "أخفِ التفاصيل"
   },
   "admin_cat_stages": {
     "en": "Offered at these stages",
@@ -43363,7 +43363,7 @@
   },
   "su_login_sub": {
     "en": "Sign in and carry on from where you stopped.",
-    "ar": "سجّل الدخول وتابع من حيث توقفت."
+    "ar": "سجّل دخولك وكمّل من وين ما وقفت."
   },
   "su_bio_password": {
     "en": "Use your password",
@@ -43371,19 +43371,19 @@
   },
   "su_bio_other": {
     "en": "Not you? Use another account",
-    "ar": "لست أنت؟ ادخل بحساب آخر"
+    "ar": "مو أنت؟ ادخل بحساب ثاني"
   },
   "su_bio_hint_finger": {
     "en": "Touch the fingerprint to sign in.",
-    "ar": "المس البصمة لتدخل."
+    "ar": "المس البصمة عشان تدخل."
   },
   "su_bio_hint_face": {
     "en": "Look at your phone to sign in.",
-    "ar": "انظر إلى هاتفك لتدخل."
+    "ar": "ناظر جوالك عشان تدخل."
   },
   "su_bio_hint_any": {
     "en": "Use your fingerprint or face to sign in.",
-    "ar": "استخدم بصمتك أو وجهك لتدخل."
+    "ar": "استخدم بصمتك أو وجهك عشان تدخل."
   },
   "su_terms_full": {
     "en": "Read the full text",
@@ -43395,7 +43395,7 @@
   },
   "su_forgot_back": {
     "en": "Remembered it? Back to sign in",
-    "ar": "تذكّرتها؟ العودة إلى تسجيل الدخول"
+    "ar": "تذكّرتها؟ ارجع لتسجيل الدخول"
   },
   "su_newpw_save": {
     "en": "Save the password",
@@ -43403,7 +43403,7 @@
   },
   "su_verify_scan": {
     "en": "Scan the code with your phone",
-    "ar": "امسح الرمز بهاتفك"
+    "ar": "امسح الرمز بجوالك"
   },
   "su_verify_wa": {
     "en": "Send us a message on WhatsApp",
@@ -43427,7 +43427,7 @@
   },
   "su_verify_link_sub": {
     "en": "One message from your number and your account is confirmed.",
-    "ar": "رسالة واحدة من رقمك ويتأكد حسابك."
+    "ar": "رسالة وحدة من رقمك ويتأكّد حسابك."
   },
   "su_appr_edit": {
     "en": "Edit your details",
@@ -43435,7 +43435,7 @@
   },
   "su_appr_resend": {
     "en": "Send them again",
-    "ar": "أرسلها مرة أخرى"
+    "ar": "أرسلها مرة ثانية"
   },
   "su_appr_step_reviewed": {
     "en": "We reviewed your details",
@@ -43447,7 +43447,7 @@
   },
   "su_fee_more": {
     "en": "Other ways",
-    "ar": "طرق أخرى"
+    "ar": "طرق ثانية"
   },
   "su_study_title": {
     "en": "Two questions and you're set",
@@ -43463,35 +43463,35 @@
   },
   "su_register_hero_sub": {
     "en": "Live classes, lessons, and a quiz after each one.",
-    "ar": "حصص مباشرة، ودروس، واختبار بعد كل درس."
+    "ar": "حصص مباشرة ودروس، واختبار بعد كل درس."
   },
   "su_verify_hero_sub": {
     "en": "So your teachers' messages reach you.",
-    "ar": "لتصلك رسائل معلميك."
+    "ar": "عشان توصلك رسائل معلمينك."
   },
   "su_forgot_hero_sub": {
     "en": "A code on your phone, then a new password.",
-    "ar": "رمز على هاتفك، ثم كلمة مرور جديدة."
+    "ar": "رمز على جوالك، وبعدها كلمة مرور جديدة."
   },
   "su_mfa_hero_sub": {
     "en": "One small code from your phone.",
-    "ar": "رمز صغير من هاتفك."
+    "ar": "رمز صغير من جوالك."
   },
   "su_appr_hero_sub": {
     "en": "We review new accounts to keep this a safe place.",
-    "ar": "نراجع الحسابات الجديدة لنحافظ على بيئة آمنة."
+    "ar": "نراجع الحسابات الجديدة عشان يبقى المكان آمن."
   },
   "su_fee_hero_sub": {
     "en": "Then every course is open to you.",
-    "ar": "وبعدها كل الدورات أمامك."
+    "ar": "وبعدها كل الدورات قدّامك."
   },
   "su_kid_hero_sub": {
     "en": "Type the code they sent you and you are in.",
-    "ar": "اكتب الرمز الذي وصلك منه وادخل مباشرة."
+    "ar": "اكتب الرمز اللي وصلك منه وادخل على طول."
   },
   "su_gs_hero_sub": {
     "en": "Browse courses and teachers without an account.",
-    "ar": "تصفّح الدورات والمعلمين دون حساب."
+    "ar": "تصفّح الدورات والمعلمين بدون حساب."
   },
   "su_back": {
     "en": "Back",
@@ -43503,27 +43503,27 @@
   },
   "su_reg_kicker": {
     "en": "Welcome",
-    "ar": "أهلًا بك"
+    "ar": "حيّاك الله"
   },
   "su_reg_hero": {
     "en": "Create your account",
-    "ar": "أنشئ حسابك"
+    "ar": "سوّ حسابك"
   },
   "su_reg_hero_sub": {
     "en": "Choose \"Parent\" to follow your children, book for them and message their teachers.",
-    "ar": "اختر «ولي أمر» لتتابع أبناءك وتحجز لهم وتراسل معلميهم."
+    "ar": "اختر «ولي أمر» عشان تتابع عيالك وتحجز لهم وتراسل معلمينهم."
   },
   "su_reg_role": {
     "en": "What kind of account?",
-    "ar": "ما نوع حسابك؟"
+    "ar": "وش نوع حسابك؟"
   },
   "su_reg_role_student": {
     "en": "I study and want to learn",
-    "ar": "أدرس وأريد أن أتعلّم"
+    "ar": "أدرس وأبي أتعلّم"
   },
   "su_reg_role_parent": {
     "en": "I follow my children",
-    "ar": "أتابع أبنائي"
+    "ar": "أتابع عيالي"
   },
   "su_reg_role_teacher": {
     "en": "I teach here",
@@ -43531,7 +43531,7 @@
   },
   "su_reg_approval_hint": {
     "en": "A parent's account may need the platform's approval before it opens. We message you as soon as it does.",
-    "ar": "قد يحتاج حساب ولي الأمر إلى موافقة الإدارة قبل تفعيله، وسنرسل إليك رسالة فور تفعيله."
+    "ar": "حساب ولي الأمر ممكن يحتاج موافقة الإدارة قبل ما يتفعّل، وبنرسل لك رسالة أول ما يتفعّل."
   },
   "su_pfee_bar": {
     "en": "Activate the account",
@@ -43539,15 +43539,15 @@
   },
   "su_pfee_line": {
     "en": "A one-time fee",
-    "ar": "رسوم لمرة واحدة"
+    "ar": "رسوم مرة وحدة"
   },
   "su_pfee_kicker": {
     "en": "One last step",
-    "ar": "خطوة أخيرة"
+    "ar": "آخر خطوة"
   },
   "su_pfee_hero_sub": {
     "en": "A one-time fee opens your parent account, where you follow all your children.",
-    "ar": "رسوم لمرة واحدة تفتح حساب ولي الأمر لتتابع فيه كل أبنائك."
+    "ar": "رسوم مرة وحدة تفتح لك حساب ولي الأمر، وتتابع فيه كل عيالك."
   },
   "su_pfee_label": {
     "en": "Parent account activation",
@@ -43555,23 +43555,23 @@
   },
   "su_pfee_once": {
     "en": "Paid once only",
-    "ar": "تُدفع مرة واحدة فقط"
+    "ar": "تدفعها مرة وحدة بس"
   },
   "su_pfee_b1": {
     "en": "Follow all your children from one account",
-    "ar": "متابعة كل أبنائك من حساب واحد"
+    "ar": "تتابع كل عيالك من حساب واحد"
   },
   "su_pfee_b2": {
     "en": "Weekly reports and instant alerts",
-    "ar": "تقارير أسبوعية وتنبيهات فورية"
+    "ar": "تقارير أسبوعية وتنبيهات أول بأول"
   },
   "su_pfee_b3": {
     "en": "Book and pay for your children in one place",
-    "ar": "الحجز والدفع لأبنائك من مكان واحد"
+    "ar": "تحجز وتدفع لعيالك من مكان واحد"
   },
   "su_pfee_b4": {
     "en": "Message their teachers directly",
-    "ar": "مراسلة معلميهم مباشرة"
+    "ar": "تراسل معلمينهم على طول"
   },
   "su_pfee_pick": {
     "en": "Choose how to pay",
@@ -43579,11 +43579,11 @@
   },
   "su_pfee_review": {
     "en": "We received your receipt and it is being reviewed",
-    "ar": "استلمنا إيصال التحويل وهو قيد المراجعة"
+    "ar": "وصلنا إيصال التحويل ونراجعه الحين"
   },
   "su_pfee_review_sub": {
     "en": "We open your account as soon as it is confirmed. You do not need to pay again.",
-    "ar": "نفتح حسابك فور التأكد منه، ولا تحتاج إلى الدفع مرة أخرى."
+    "ar": "نفتح حسابك أول ما نتأكد منه، وما تحتاج تدفع مرة ثانية."
   },
   "su_pfee_to": {
     "en": "Transfer to",
@@ -43591,15 +43591,15 @@
   },
   "su_pfee_receipt": {
     "en": "Receipt sent",
-    "ar": "تم إرسال الإيصال"
+    "ar": "أرسلت الإيصال"
   },
   "su_pfee_receipt_on": {
     "en": "Receipt sent on {date}",
-    "ar": "أُرسل الإيصال يوم {date}"
+    "ar": "أرسلت الإيصال يوم {date}"
   },
   "su_appr_sub_edit": {
     "en": "Correct your details and send them again.",
-    "ar": "عدّل بياناتك وأرسلها مرة أخرى."
+    "ar": "عدّل بياناتك وأرسلها مرة ثانية."
   },
   "ad6_prev": {
     "en": "Previous",
@@ -43983,7 +43983,7 @@
   },
   "ad6_phone": {
     "en": "Phone",
-    "ar": "الهاتف"
+    "ar": "الجوال"
   },
   "ad6_approve_account": {
     "en": "Approve the account",
@@ -45139,7 +45139,7 @@
   },
   "dev_note_hint": {
     "en": "For example: I bought a new phone",
-    "ar": "مثال: اشتريت هاتفًا جديدًا"
+    "ar": "مثال: اشتريت جوال جديد"
   },
   "sb_lessons_subject_page": {
     "en": "Subject page",
@@ -45911,11 +45911,11 @@
   },
   "w3_tp_pending": {
     "en": "Under review",
-    "ar": "قيد المراجعة"
+    "ar": "نراجعه الحين"
   },
   "w3_tp_rejected": {
     "en": "Needs changes",
-    "ar": "يحتاج إلى تعديل"
+    "ar": "يحتاج تعديل"
   },
   "w3_tp_pending_sub": {
     "en": "We are reviewing your documents. You can prepare your course as a draft until you are approved.",
@@ -47471,7 +47471,7 @@
   },
   "u6_contact_phone": {
     "en": "The teacher's phone",
-    "ar": "هاتف المعلم"
+    "ar": "جوال المعلم"
   },
   "u6_contact_call": {
     "en": "Call",
@@ -47595,7 +47595,7 @@
   },
   "u6_wz_phone_on": {
     "en": "Your phone is shown on this package",
-    "ar": "رقم هاتفك ظاهر لطلاب هذه الباقة"
+    "ar": "رقم جوالك ظاهر لطلاب هالباقة"
   },
   "u6_wz_place_needed": {
     "en": "Choose an area, write the address, or turn on agreeing with the student",
@@ -50011,7 +50011,7 @@
   },
   "left_dev_sub": {
     "en": "A student opens your courses on one device. When they change phones, they ask you here.",
-    "ar": "يفتح الطالب دوراتك من جهاز واحد. إذا غيّر هاتفه طلب موافقتك هنا."
+    "ar": "الطالب يفتح دوراتك من جهاز واحد. إذا غيّر جواله يطلب موافقتك هنا."
   },
   "left_dev_approved": {
     "en": "Approved this month",
@@ -50387,7 +50387,7 @@
   },
   "nbs_title": {
     "en": "My notebooks",
-    "ar": "كشاكيلي"
+    "ar": "دفاتري"
   },
   "hv2_cab_courses": {
     "en": "My courses",
@@ -50407,11 +50407,11 @@
   },
   "nbs_empty": {
     "en": "No notebooks yet",
-    "ar": "لا كشاكيل بعد"
+    "ar": "ما فيه دفاتر للحين"
   },
   "nbs_empty_hint": {
     "en": "Open a lesson and write your first note: its notebook shows here.",
-    "ar": "افتح درسًا واكتب أول ملاحظة، وسيظهر كشكول الدورة هنا."
+    "ar": "افتح درس واكتب أول ملاحظة، وبيطلع دفتر الدورة هنا."
   },
   "hub_q_mean_title": {
     "en": "Meaning of ayah {n}",
@@ -51291,7 +51291,7 @@
   },
   "th_c1_my_books": {
     "en": "My books",
-    "ar": "الكتب الخاصة بي"
+    "ar": "كتبي"
   },
   "th_c1_all_courses": {
     "en": "All my courses",
@@ -51303,7 +51303,7 @@
   },
   "th_c1_book_pending": {
     "en": "In review",
-    "ar": "قيد المراجعة"
+    "ar": "نراجعه الحين"
   },
   "th_c1_book_hidden": {
     "en": "Hidden",
@@ -53279,7 +53279,7 @@
   },
   "ip_at_home": {
     "en": "At the student's home",
-    "ar": "في منزل الطالب"
+    "ar": "في بيت الطالب"
   },
   "ip_badge_home_short": {
     "en": "At home",
@@ -53511,7 +53511,7 @@
   },
   "r2_coming_up": {
     "en": "Coming up",
-    "ar": "القادم"
+    "ar": "الجاي"
   },
   "r2_kind_session": {
     "en": "Session",
@@ -57975,7 +57975,7 @@
   },
   "gov.sp_qr_phone": {
     "en": "Mobile number",
-    "ar": "رقم الهاتف"
+    "ar": "رقم الجوال"
   },
   "gov.sp_qr_send": {
     "en": "Send",
@@ -59026,8 +59026,8 @@
     "ar": "مستحقاتي المالية"
   },
   "gov.fin_egp_n": {
-    "en": "EGP {n}",
-    "ar": "{n} جنيه"
+    "en": "SAR {n}",
+    "ar": "{n} ريال"
   },
   "gov.fin_entitlements": {
     "en": "Entitlements",
@@ -60335,7 +60335,7 @@
   },
   "gov.sa_mobile": {
     "en": "Mobile number",
-    "ar": "رقم الهاتف المحمول"
+    "ar": "رقم الجوال"
   },
   "gov.ct_title": {
     "en": "Control and examinations",
@@ -62042,8 +62042,8 @@
     "ar": "يسري من"
   },
   "gov.pw_egyptian": {
-    "en": "Egyptian product",
-    "ar": "منتج مصري"
+    "en": "National product",
+    "ar": "منتج وطني"
   },
   "gov.pw_ext_decision_date": {
     "en": "Outside decision date",
@@ -62058,8 +62058,8 @@
     "ar": "اكتب الرقم والتاريخ معًا حين تعتمد جهة خارجية هذه الطريقة."
   },
   "gov.pw_governorate": {
-    "en": "Governorate",
-    "ar": "المحافظة"
+    "en": "Region",
+    "ar": "المنطقة"
   },
   "gov.pw_grounds": {
     "en": "Grounds of the complaint",
@@ -62682,8 +62682,8 @@
     "ar": "تعديل جهة الاتصال"
   },
   "gov.slc_egp": {
-    "en": "EGP",
-    "ar": "جنيه"
+    "en": "SAR",
+    "ar": "ريال"
   },
   "gov.slc_elections": {
     "en": "Union elections",
@@ -63058,8 +63058,8 @@
     "ar": "عدد أفراد الأسرة"
   },
   "gov.slc_r_monthly_income": {
-    "en": "Monthly household income (EGP)",
-    "ar": "دخل الأسرة الشهري (جنيه)"
+    "en": "Monthly household income (SAR)",
+    "ar": "دخل الأسرة الشهري (ريال)"
   },
   "gov.slc_r_income_sources": {
     "en": "Income sources",
@@ -69521,10 +69521,6 @@
     "en": "Free seats",
     "ar": "مقاعد فاضية"
   },
-  "pkd_students_line": {
-    "en": "{n} students on this course's packages · {seats} seats taken",
-    "ar": "{n} طالب في باقات هذي الدورة · {seats} مقعد محجوز"
-  },
   "pkd_course_closed": {
     "en": "Booking is closed for this course: no student can book any of its packages.",
     "ar": "الحجز مقفل في هذي الدورة: ما يقدر أي طالب يحجز باقاتها."
@@ -69800,10 +69796,6 @@
   "pkd_paused_admin_note": {
     "en": "The admins paused this package: contact support to reopen it.",
     "ar": "الإدارة أوقفت هذي الباقة، تواصل مع الدعم عشان تنفتح من جديد."
-  },
-  "pkd_card_waitlisted": {
-    "en": "{n} on the waiting list",
-    "ar": "{n} في قائمة الانتظار"
   },
   "pkd_queue_position": {
     "en": "Number {n} in the queue",
@@ -70724,18 +70716,6 @@
   "pkd_r2_stat_accepted": {
     "en": "Not paid yet",
     "ar": "قبلتهم وما دفعوا"
-  },
-  "pkd_r2_accepted_unpaid": {
-    "en": "{n} accepted, not paid yet",
-    "ar": "{n} مقبول وما دفع للحين"
-  },
-  "pkd_r2_paying_line": {
-    "en": "{n} paying now",
-    "ar": "{n} يدفعون الحين"
-  },
-  "pkd_r2_blocked_line": {
-    "en": "{n} accepted but cannot pay now",
-    "ar": "{n} مقبول بس ما يقدر يدفع الحين"
   },
   "pkp_times_changed": {
     "en": "The teacher changed the times",

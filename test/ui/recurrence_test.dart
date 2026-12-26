@@ -67,7 +67,7 @@ void main() {
     test('a package rule says "for 8 sessions", and names the teacher zone elsewhere', () {
       final r = daily(skip: const [4, 5]).copyWith(count: 8);
       expect(describeRule(r, 'en', h24: true, sessions: true), 'Every day except Fri and Sat, 10:00 to 11:00, for 8 sessions');
-      expect(describeRule(r, 'ar', h24: true, sessions: true), 'كل يوم ما عدا الجمعة والسبت، من 10:00 إلى 11:00، لـ8 جلسات');
+      expect(describeRule(r, 'ar', h24: true, sessions: true), 'كل يوم ما عدا الجمعة والسبت، من 10:00 إلى 11:00، لـ8 حصص');
       final there = r.copyWith(tz: 'Asia/Riyadh');
       expect(describeRule(there, 'en', h24: true, sessions: true, withZone: true), contains('Saudi Arabia (Riyadh) time'));
       expect(describeRule(r, 'en', h24: true, sessions: true, withZone: true), isNot(contains(' time,')),

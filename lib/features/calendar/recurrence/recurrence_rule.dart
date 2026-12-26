@@ -286,7 +286,7 @@ List<String> _days(List<int> wire, String lang) {
 /// "Every day except Fri and Sat, 10:00 AM to 11:00 AM, until further notice". Times follow AppTime's 12h / 24h
 /// setting unless [h24] says; dates are AppTime wall dates.
 ///
-/// [sessions]: the count is a package's sessions ("for 8 sessions" / "لـ8 جلسات", D-1647) rather than "8 times".
+/// [sessions]: the count is a package's sessions ("for 8 sessions" / "لـ8 حصص", D-1647) rather than "8 times".
 /// [withZone]: the wall times are the rule's own `tz`; when it is not the reader's AppTime zone the sentence names
 /// it ("Egypt (Cairo) time"), so a student elsewhere does not read the teacher's clock as theirs.
 String describeRule(RecurrenceRule rule, String lang, {bool? h24, bool sessions = false, bool withZone = false}) {
@@ -339,7 +339,7 @@ String _describe(RecurrenceRule r, bool ar, bool? h24, {bool sessions = false, b
   if (r.count != null && r.count! > 0) {
     parts.add(sessions
         ? countText(r.count!,
-            ar1: 'لجلسة واحدة', ar2: 'لجلستين', arFew: 'لـ{n} جلسات', arMany: 'لـ{n} جلسة', en1: 'for 1 session', en: 'for {n} sessions')
+            ar1: 'لحصة وحدة', ar2: 'لحصتين', arFew: 'لـ{n} حصص', arMany: 'لـ{n} حصة', en1: 'for 1 session', en: 'for {n} sessions')
         : countText(r.count!,
             ar1: 'لمرة واحدة', ar2: 'لمرتين', arFew: 'لـ{n} مرات', arMany: 'لـ{n} مرة', en1: 'once', en: '{n} times'));
   }
