@@ -228,6 +228,11 @@ class PackageStateBox extends StatelessWidget {
             ),
           ]),
         ],
+        // the amount itself is on the phone's pay bar: only what it comes to per class
+        if (total == null && totalNote != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(totalNote!, style: AppType.meta(context).copyWith(color: c.textMedium)),
+        ],
         if (primary != null) ...[const SizedBox(height: AppSpace.md), primary!],
         if (link != null) ...[const SizedBox(height: AppSpace.xs), Align(alignment: AlignmentDirectional.centerStart, child: link!)],
       ]),

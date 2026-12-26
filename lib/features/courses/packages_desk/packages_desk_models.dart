@@ -192,8 +192,9 @@ class PkdCounts {
   /// the checkout included. A plain auto checkout is not an acceptance: it is [paying].
   int get acceptedUnpaid => approved + acceptedPaying.clamp(0, pendingPayment);
 
-  /// At the checkout without an acceptance (auto packages): «يدفعون الحين».
-  int get paying => pendingPayment - acceptedPaying.clamp(0, pendingPayment);
+  /// «يدفعون الحين»: the server's `paying` (pending_payment + offered: a seat is held for them until they pay), less
+  /// the checkouts that came from an acceptance, which [acceptedUnpaid] already counts.
+  int get paying => pendingPayment + offered - acceptedPaying.clamp(0, pendingPayment);
 
   /// Every live booking, exactly the server's `open` filter (package_desk.OPEN): waiting, accepted, paying, offered,
   /// paid, waitlisted. The server's own number wins when it sends one.
@@ -260,6 +261,8 @@ class PkdPackage {
     this.pausedByAdmin = false,
     this.hasSchedule,
     this.noSeatLimit = false,
+    this.keepsWaitlist = false,
+    this.reviewReason,
   });
 
   factory PkdPackage.fromJson(Map<String, dynamic> j) {
@@ -292,6 +295,9 @@ class PkdPackage {
       // D-3102: the row says whether a group has its weekly schedule (`has_schedule`, or the `schedule` itself)
       hasSchedule: j['has_schedule'] is bool ? j['has_schedule'] as bool : (j.containsKey('schedule') ? j['schedule'] is Map : null),
       noSeatLimit: j.containsKey('seats_total') && j['seats_total'] == null,
+      // an older server does not say it: someone already waiting means the package keeps a list
+      keepsWaitlist: j['keeps_waitlist'] is bool ? j['keeps_waitlist'] as bool : _int(_map(j['counts'])['waitlisted']) > 0,
+      reviewReason: _strOrNull(j['review_reason']),
     );
   }
 
@@ -314,6 +320,12 @@ class PkdPackage {
   /// The server said the package has no seat limit (`seats_total` null: a recorded package, open overbooking):
   /// its free seats are not a number.
   final bool noSeatLimit;
+
+  /// A full package still takes students, on its waiting list (the server's `keeps_waitlist`).
+  final bool keepsWaitlist;
+
+  /// Why the admins did not approve it (a `rejected` package only).
+  final String? reviewReason;
 
   /// A group students can see with no weekly schedule yet (D-3102): the desk nudges «حدّد مواعيد المجموعة».
   bool get needsSchedule => groupType == 'group' && hasSchedule == false && state != 'draft';
@@ -360,6 +372,8 @@ class PkdPackage {
         pausedByAdmin: pausedByAdmin,
         hasSchedule: hasSchedule,
         noSeatLimit: noSeatLimit,
+        keepsWaitlist: keepsWaitlist,
+        reviewReason: reviewReason,
       );
 }
 

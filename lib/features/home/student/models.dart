@@ -519,6 +519,9 @@ class CourseSummary with DiscountInfo {
   @override
   final double? discountPercentage;
 
+  /// Sold only through its packages ([finalPrice] = its cheapest open one); its booking switch.
+  final bool sellsByPackage, bookingClosed;
+
   const CourseSummary({
     required this.id,
     required this.name,
@@ -530,6 +533,8 @@ class CourseSummary with DiscountInfo {
     this.discountEndsAt,
     this.discountActive,
     this.discountPercentage,
+    this.sellsByPackage = false,
+    this.bookingClosed = false,
   });
 
   factory CourseSummary.fromJson(Map<String, dynamic> j) => CourseSummary(
@@ -545,6 +550,8 @@ class CourseSummary with DiscountInfo {
     discountActive: j['discount_active'] as bool? ?? false,
     discountPercentage: (j['discount_percentage'] as num?)?.toDouble() ?? 0.0,
     finalPrice: (j['final_price'] as num?)?.toDouble() ?? 0.0,
+    sellsByPackage: j['sells_by_package'] == true,
+    bookingClosed: j['booking_closed'] == true,
   );
 }
 

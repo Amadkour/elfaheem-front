@@ -40,9 +40,16 @@ String bkStatusLine(String status) => switch (status) {
     };
 
 class PackageBookingStatus extends StatelessWidget {
-  const PackageBookingStatus({super.key, required this.package});
+  const PackageBookingStatus({super.key, required this.package, this.saidStatus = false, this.saidAmount = false, this.saidNotPayable = false});
 
   final BkPackage package;
+
+  /// Under the package page's state box: what the box already says (where the booking stands, the amount to pay, why
+  /// it cannot be paid now) is not said a second time here.
+  final bool saidStatus, saidAmount, saidNotPayable;
+
+  /// False when the state box above said everything there is to say: the page draws no empty card.
+  bool showsAnything(BuildContext context) => _endedShows(package) || _rows(context).isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -70,8 +77,22 @@ class PackageBookingStatus extends StatelessWidget {
         ]),
       );
     }
-    final status = p.package.myEnrollment?.status ?? p.mine?.status ?? '';
-    if (!kBkStatusShown.contains(status)) return const SizedBox.shrink();
+    final rows = _rows(context);
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return AppCard(
+      key: ValueKey('pkb.status.$_status'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: rows),
+    );
+  }
+
+  String get _status => package.package.myEnrollment?.status ?? package.mine?.status ?? '';
+
+  List<Widget> _rows(BuildContext context) {
+    final p = package;
+    final c = context.colors;
+    final body = AppType.body(context).copyWith(color: c.textDark);
+    final status = _status;
+    if (!kBkStatusShown.contains(status)) return const [];
     // a fixed package (D-3101): the teacher's times are mine even before the server copied them into my booking
     final fixed = (p.offer?.isIndividual ?? false) && p.offer?.timeMode == 'fixed';
     final mineTimes = p.mine?.times ?? const <PackageTime>[];
@@ -81,7 +102,7 @@ class PackageBookingStatus extends StatelessWidget {
     final reason = status == 'declined' ? p.mine?.declineReason : null;
     final payBy = status == 'approved' ? p.mine?.payBy : null;
     final changed = (p.mine?.timesChanged ?? false) && status != 'declined' && times.isNotEmpty;
-    final due = (status == 'pending_payment' || status == 'offered') ? p.mine?.priceDue : null;
+    final due = !saidAmount && (status == 'pending_payment' || status == 'offered') ? p.mine?.priceDue : null;
     // my receipt: what this seat was paid and when (the payment's own amount, the same the parent and the teacher see)
     final paid = status == 'active' ? p.mine?.paidAmount : null;
     final paidAt = paid == null ? null : p.mine?.paidAt;
@@ -104,14 +125,13 @@ class PackageBookingStatus extends StatelessWidget {
             ),
           ]),
         );
-    return AppCard(
-      key: ValueKey('pkb.status.$status'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          Icon(icon, size: AppIconSize.md, color: tone),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(child: Text(bkStatusLine(status), style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
-        ]),
+    return [
+        if (!saidStatus)
+          Row(children: [
+            Icon(icon, size: AppIconSize.md, color: tone),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: Text(bkStatusLine(status), style: AppType.bodyStrong(context).copyWith(color: c.textDark))),
+          ]),
         if (payBy != null)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xs),
@@ -153,13 +173,12 @@ class PackageBookingStatus extends StatelessWidget {
             ]),
           ),
         // B1 #6: accepted, but the group filled up meanwhile: no payment now
-        if (p.notPayable && status == 'approved')
+        if (!saidNotPayable && p.notPayable && status == 'approved')
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xs),
             child: Text('pkb_not_payable'.tr, key: const ValueKey('pkb.status.not_payable'), style: AppType.meta(context).copyWith(color: c.warning)),
           ),
         if (p.mine?.byParent ?? false) row(Icons.family_restroom_rounded, 'pkb_by_parent'.tr, const SizedBox.shrink()),
-      ]),
-    );
+    ];
   }
 }

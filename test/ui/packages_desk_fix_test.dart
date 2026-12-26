@@ -113,7 +113,7 @@ void main() {
       expect(k.all, 55, reason: 'all = every status once');
       // F11 (round 2): a plain auto checkout is not an acceptance; the server names the accepted ones
       expect(k.acceptedUnpaid, 2);
-      expect(k.paying, 3);
+      expect(k.paying, 7, reason: 'pending_payment + offered, as the server');
       expect((k + k).offered, 8);
       expect((k + k).refundDue, 20);
     });

@@ -103,6 +103,21 @@ class PackageTime {
   String toString() => 'PackageTime($day $start${taken ? ' taken' : ''})';
 }
 
+/// Two of [times] overlap for classes of [minutes] (the server's rule, `package_times.overlaps`): they start closer than
+/// one class, the week wrapping from Sunday night to Monday.
+bool packageTimesOverlap(List<PackageTime> times, int minutes) {
+  if (minutes <= 0) return false;
+  const week = 7 * 1440;
+  int at(PackageTime t) => t.day * 1440 + t.minutes;
+  for (var i = 0; i < times.length; i++) {
+    for (var j = i + 1; j < times.length; j++) {
+      final gap = (at(times[i]) - at(times[j])).abs();
+      if (gap < minutes || week - gap < minutes) return true;
+    }
+  }
+  return false;
+}
+
 /// The weekdays in the order a week is read (0 = Monday on the wire): Sunday first in Arabic (the Saudi week),
 /// Monday first in English.
 List<int> packageWeekOrder([String? lang]) =>

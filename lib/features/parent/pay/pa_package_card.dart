@@ -19,7 +19,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
-import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packageScheduleText;
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show packageScheduleText, packageTakesText;
 
 import '../pa_kit.dart';
 import 'pa_packages_api.dart';
@@ -356,7 +356,9 @@ class PaOfferCard extends StatelessWidget {
           if (seats != null && !p.full)
             Flexible(
               child: Text(
-                countText(seats, ar1: 'مقعد واحد متبقٍ', ar2: 'مقعدان متبقيان', arFew: '{n} مقاعد متبقية', arMany: '{n} مقعدًا متبقيًا', en1: '1 seat left', en: '{n} seats left'),
+                p.shape.individual && seats > 0
+                    ? packageTakesText(seats)
+                    : countText(seats, ar1: 'مقعد واحد متبقٍ', ar2: 'مقعدان متبقيان', arFew: '{n} مقاعد متبقية', arMany: '{n} مقعدًا متبقيًا', en1: '1 seat left', en: '{n} seats left'),
                 textAlign: TextAlign.end,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

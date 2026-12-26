@@ -38,7 +38,7 @@ import 'package:flutter_education_app/features/teachers/booking/package_offer_re
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
-import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show UserText, packageScheduleText;
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show UserText, packageScheduleText, packageTakesText;
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -50,6 +50,9 @@ String pkbCount(int n, String prefix) => countText(n,
 
 /// «باقي ٣ مقاعد» on a package card.
 String pkbSeatsLeftText(int n) => pkbCount(n, 'pkb_seats_left');
+
+/// The free places of [p] as its cards say them: a group's seats, or how many students a one-to-one teacher still takes.
+String pkbPlacesText(TeacherPackage p, int left) => p.offer.isIndividual && left > 0 ? packageTakesText(left) : pkbSeatsLeftText(left);
 
 /// What the booking says when the course cannot be booked right now: null = it can.
 String? courseBookingNote(CourseModel c) {
@@ -448,7 +451,7 @@ class CoursePackageCard extends StatelessWidget {
             ? 'pkb_card_full'.tr
             : left == null
                 ? null
-                : pkbSeatsLeftText(left);
+                : pkbPlacesText(p, left);
     return AppCard(
       key: ValueKey('course.package.${p.id}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

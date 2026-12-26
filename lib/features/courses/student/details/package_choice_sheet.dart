@@ -46,7 +46,7 @@ class PackageChoiceRow {
       title: p.title,
       chips: [?bkTypeLabel(bk), ?place, ?mine],
       times: p.isRecorded ? null : bkTimesSummary(bk, schedule: bk.offer == null || bk.offer!.isGroup ? packageScheduleText(p.schedule, p.sessionsCount) : null),
-      seats: p.isRecorded || left == null ? null : pkbSeatsLeftText(left),
+      seats: p.isRecorded || left == null ? null : pkbPlacesText(p, left),
       price: packagePriceLabel(bk.shownPrice, p.currency),
     );
   }
