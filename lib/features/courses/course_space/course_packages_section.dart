@@ -365,7 +365,8 @@ class CoursePackagesView extends StatelessWidget {
       key: const ValueKey('course.packages'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (heading) ...[Text('pkr_packages_title'.tr, style: AppType.section(context)), AppSpace.gapSm],
+        // «اختر باقتك» only over packages to choose from: with none listed the note says it all
+        if (heading && items.isNotEmpty) ...[Text('pkr_packages_title'.tr, style: AppType.section(context)), AppSpace.gapSm],
         if (note != null && showNote) ...[
           Semantics(
             container: true,

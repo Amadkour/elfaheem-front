@@ -670,7 +670,8 @@ class _CoursePageState extends State<_CoursePage> {
         CoursePackagesSection(
           key: ValueKey('course.packages.$courseId'),
           courseId: courseId,
-          showNote: courseBookingNote(c) == null,
+          // a course sold by package says it in the price card (below): over the hero's foot a tinted note could not be read
+          showNote: courseBookingNote(c) == null && !c.sellsByPackage,
           reload: _packagesReload,
           onLoaded: (l) {
             if (mounted) setState(() => _packages = l);
@@ -1104,8 +1105,6 @@ class _CoursePageState extends State<_CoursePage> {
     }
 
     final notes = <Widget>[
-      // a visitor has no transfer to follow: no signed-in call from the guest page, no empty row under the price
-      if (!GuestState.active) status,
       if (entry != null) EntryExamCard(exam: entry, onAction: () => _openEnrollment(context, c)),
       // "Add to my library" (home v2): a student keeps the course / study subject on their bookcase before joining
       if (!GuestState.active)
@@ -1114,6 +1113,10 @@ class _CoursePageState extends State<_CoursePage> {
       if (mode == EnrollBarMode.pending || mode == EnrollBarMode.support) CourseAccessNote(mode: mode, access: c.access),
       // the course's own subscription stays one tap away when the subject is booked by month
       if (courseBookingNote(c) != null) CourseBookingRefusal(text: courseBookingNote(c)!),
+      // sold by package and nothing to book now («المعلم ما فتح الحجز», «كل المقاعد انحجزت»): said here, in the card,
+      // where the price and «اختر باقة» would have been
+      if (byPackage && courseBookingNote(c) == null && _packages != null && CoursePackagesView.noteFor(_packages!.list) != null)
+        CourseBookingRefusal(text: CoursePackagesView.noteFor(_packages!.list)!),
       if (bookable && canEnroll && !free && !c.sellsByPackage && courseBookingNote(c) == null)
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -1189,6 +1192,8 @@ class _CoursePageState extends State<_CoursePage> {
       primaryLabel: primary,
       onPrimary: onPrimary,
       notes: notes,
+      // a visitor has no transfer to follow: no signed-in call from the guest page, no empty row under the price
+      status: GuestState.active ? null : status,
       onPreview: reel == null ? null : () => _openPreview(reel, c.imageUrl.isNotEmpty ? c.imageUrl : null, title),
       includes: [
         'bk_inc_path'.tr,
