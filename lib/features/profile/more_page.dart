@@ -663,7 +663,7 @@ AppMoreBox? teacherProfileBox(BuildContext context, {required Future<void> Funct
 }
 
 /// «حجوزاتي» as a box of the first section: my package bookings, with the count that waits for my payment.
-AppMoreBox? studentBookingsBox({required Future<void> Function(Widget) push}) => packagesOff()
+AppMoreBox? studentBookingsBox(BuildContext context) => packagesOff()
     ? null
     : AppMoreBox(
         id: 'bookings',
@@ -671,7 +671,9 @@ AppMoreBox? studentBookingsBox({required Future<void> Function(Widget) push}) =>
         title: 'mbk_title'.tr,
         meta: 'learn_hint_my_bookings'.tr,
         badgeTab: AttentionTabs.packagesToPay,
-        onTap: () => push(deferredMyTeachersPage()),
+        // its own URL (AppRoutes `teachers.mine`): a reload reopens it
+        onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(settings: const RouteSettings(name: '/me/teachers'), builder: (_) => deferredMyTeachersPage())),
       );
 
 /// The student's grades and certificates as a box of the first section; null when switched off.

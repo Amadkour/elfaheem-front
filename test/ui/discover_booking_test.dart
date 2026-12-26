@@ -18,6 +18,7 @@ import 'package:flutter_education_app/features/home/student/home_screen.dart';
 import 'package:flutter_education_app/features/parent/parent_overview.dart';
 import 'package:flutter_education_app/features/parent/parent_overview_page.dart';
 import 'package:flutter_education_app/features/parent/pay/pa_book_page.dart';
+import 'package:flutter_education_app/features/profile/more_page.dart' show studentBookingsBox;
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/utils/web_entry_route.dart';
@@ -56,6 +57,13 @@ Future<void> _phone(WidgetTester t, Widget w, {Size size = const Size(390, 2400)
   addTearDown(t.view.reset);
   await t.pumpWidget(layoutHost(w, scale: 1));
   await t.pump(const Duration(milliseconds: 600));
+}
+
+class _Pushed extends NavigatorObserver {
+  final names = <String?>[];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => names.add(route.settings.name);
 }
 
 void main() {
@@ -170,6 +178,25 @@ void main() {
                 ));
       }
     });
+  });
+
+  testWidgets('«حجوزاتي» on the More page: a box with its own URL, gone with packages switched off', (t) async {
+    final seen = _Pushed();
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(
+      navigatorObservers: [seen],
+      home: Builder(builder: (c) {
+        ctx = c;
+        return const SizedBox();
+      }),
+    ));
+    final box = studentBookingsBox(ctx)!;
+    expect(box.title, 'حجوزاتي');
+    box.onTap(); // not pumped: the page itself (a deferred library, a request) is not this test's
+    expect(seen.names.last, '/me/teachers');
+    expect(AppRoutes.match(seen.names.last!)?.id, 'teachers.mine');
+    AppConfig.disableList = ['packages'];
+    expect(studentBookingsBox(ctx), isNull);
   });
 
   group('the parent home', () {
