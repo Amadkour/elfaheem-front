@@ -47,6 +47,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
+import 'package:flutter_education_app/core/home/home_booking.dart';
 import 'package:flutter_education_app/core/home/me_home.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_fold_head.dart';
@@ -307,6 +308,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             onOpenTodoItem: (x) => openAttentionItem(context, AttentionItem(x.raw)).then((_) => svc.refresh()),
                             onOpenTodo: () => showAttentionItems(context, AttentionTabs.home),
                             onOpenOrgs: () => showContextSwitcherSheet(context),
+                            onBooking: (b) => openHomeBooking(context, b).then((_) => svc.refresh()),
+                            onBookings: () => openMyBookings(context).then((_) => svc.refresh()),
                             // home v2: "Complete your profile" and "Plan your path" are small chips in this panel
                             nudges: studentNudgesOf(
                               home,
@@ -351,6 +354,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onOpenApplication: (x) => openHomeApplication(context, x, onClosed: svc.refresh),
                 // an ask of an organization (D-1400) → my ask page; the answer leaves the card on return
                 onOpenAsk: (x) => AppNavigator.openModule('student_ask', targetId: x.id, orgId: x.orgId).then((_) => svc.refresh()),
+                onOpenBookings: () => openMyBookings(context).then((_) => svc.refresh()),
                 // the search leads the discovery part below the day (the design's Explore carries it too)
                 feeds: KeyedSubtree(
                   key: _feedsKey,
@@ -630,6 +634,7 @@ class StudentHomeBody extends StatelessWidget {
     this.onOpenNotifications,
     this.onOpenApplication,
     this.onOpenAsk,
+    this.onOpenBookings,
     this.feeds,
     this.dayStore,
   });
@@ -654,6 +659,9 @@ class StudentHomeBody extends StatelessWidget {
 
   /// An ask of "Waiting for your answer" (`/me/home` asks[], D-1400) → the ask page.
   final ValueChanged<MeAskItem>? onOpenAsk;
+
+  /// My package bookings (the card of a student with a booking and no course yet).
+  final VoidCallback? onOpenBookings;
 
   /// Ads, organizations, other courses … (network widgets) — null in layout tests.
   final Widget? feeds;
@@ -786,6 +794,9 @@ class _Sections extends StatelessWidget {
     final inbox = !entryShown ? null : InboxEntry(counts: inboxCounts, unread: home.notificationsUnread, onTap: body.onOpenInbox, padding: EdgeInsets.zero);
 
     // ── no course yet: the invitation to browse (the continue card carries the courses otherwise)
+    // (a booking on its way is the truer thing to say, and the way to it)
+    final booked = home.packageBookings;
+    final toPay = booked.any((b) => b.needsMe);
     final courses = home.coursesProgress.isNotEmpty
         ? null
         : HomeSideCard(
@@ -794,13 +805,22 @@ class _Sections extends StatelessWidget {
             count: 0,
             actionLabel: 'sv_home_s_browse'.tr,
             onAction: () => body.onTab('my_courses'),
-            child: AppEmpty(
-              icon: Icons.auto_stories_rounded,
-              title: 'sv_home_s_no_courses'.tr,
-              message: 'sv_home_s_no_courses_hint'.tr,
-              actionLabel: 'sv_home_s_browse'.tr,
-              onAction: () => body.onTab('my_courses'),
-            ),
+            child: booked.isNotEmpty
+                ? AppEmpty(
+                    key: const ValueKey('home.booked'),
+                    icon: Icons.event_available_rounded,
+                    title: (toPay ? 'hbk_pay_title' : 'hbk_wait_title').tr,
+                    message: 'hbk_hint'.tr,
+                    actionLabel: 'mbk_title'.tr,
+                    onAction: body.onOpenBookings,
+                  )
+                : AppEmpty(
+                    icon: Icons.auto_stories_rounded,
+                    title: 'sv_home_s_no_courses'.tr,
+                    message: 'sv_home_s_no_courses_hint'.tr,
+                    actionLabel: 'sv_home_s_browse'.tr,
+                    onAction: () => body.onTab('my_courses'),
+                  ),
           );
     final j = homeJourney(home.journey);
     final asks = homeAsksOf(home.raw);
@@ -969,6 +989,16 @@ List<StudentNudge> studentNudgesOf(MeHome home, {VoidCallback? onStudy, VoidCall
         StudentNudge(id: 'path', icon: Icons.route_outlined, label: 'hv2_nudge_path'.tr, onTap: onInterests),
     ];
 
+/// A booking of the home: its package's page, with the payment (or the confirmation) started when that is the step.
+Future<void> openHomeBooking(BuildContext context, HomeBooking b) => Navigator.of(context).push<void>(MaterialPageRoute(
+    settings: RouteSettings(name: '/packages/${b.packageId}'),
+    builder: (_) => deferredPackagePage(b.packageId,
+        autoPay: b.step == HomeBookingStep.pay, autoJoin: b.step == HomeBookingStep.confirm)));
+
+/// «حجوزاتي»: my open bookings, then my teachers.
+Future<void> openMyBookings(BuildContext context) => Navigator.of(context)
+    .push<void>(MaterialPageRoute(settings: const RouteSettings(name: '/me/teachers'), builder: (_) => deferredMyTeachersPage()));
+
 /// The hero's two glass panels (v11 P5) from the /me/home payload: "Needs your attention" (the attention items; the
 /// count is every waiting thing plus the organizations', each counted once) and "Today" (one row per event, a free
 /// day is one line). [now] is UTC.
@@ -980,6 +1010,8 @@ Widget studentHeroPanelsOf(
   VoidCallback? onOpenTodo,
   VoidCallback? onOpenOrgs,
   List<StudentNudge> nudges = const [],
+  ValueChanged<HomeBooking>? onBooking,
+  VoidCallback? onBookings,
 }) {
   final todo = home.attentionCount(AttentionTabs.home);
 
@@ -994,6 +1026,9 @@ Widget studentHeroPanelsOf(
         onOpenAll: orgWaiting > 0 && todo == 0 ? onOpenOrgs : onOpenTodo,
         caughtUpLine: home.firstUpcoming == null ? null : homeFreeDaySummary('home_nothing_waiting'.tr, home.firstUpcoming),
         nudges: nudges,
+        bookings: home.packageBookings,
+        onBooking: onBooking,
+        onBookings: onBookings,
       ),
     ),
   );

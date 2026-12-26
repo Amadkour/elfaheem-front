@@ -216,7 +216,7 @@ class _TeachersTabState extends State<TeachersTab> {
 
   void _mine() => Navigator.of(context).push(MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/me/teachers'),
-        builder: (_) => MyTeachersPage(api: _api),
+        builder: (_) => MyTeachersPage(api: _api, fromTeachers: true),
       ));
 
   @override
@@ -593,13 +593,16 @@ String teacherKitSubject(String s) => switch (s) {
     };
 
 /// The price the teacher's packages start from: the server's `from_price` (of the asked subject, on a list card), else
-/// the cheapest published package of the profile. Null when neither says.
+/// the cheapest PAID published package of the profile (free only when every package is). Null when neither says.
 String? teacherFromLabel(TeacherProfile p, {bool word = true}) {
   var price = p.from.price;
   var currency = p.from.currency;
   if (price == null) {
     for (final k in p.packages) {
-      if (k.status == 'published' && (price == null || k.finalPrice < price)) {
+      if (k.status != 'published') continue;
+      // a paid price beats a free one whatever its amount: a free trial never makes the teacher read "free"
+      final better = price == null || (k.finalPrice > 0 && (price <= 0 || k.finalPrice < price));
+      if (better) {
         price = k.finalPrice;
         currency = k.currency;
       }
@@ -608,6 +611,13 @@ String? teacherFromLabel(TeacherProfile p, {bool word = true}) {
   if (price == null) return null;
   final label = packagePriceLabel(price, currency);
   return word && price > 0 ? '${t('من', 'From')} $label' : label;
+}
+
+/// A free package is open beside the paid ones: said on its own, next to the "from" price.
+bool teacherHasFreeTrial(TeacherProfile p) {
+  if (p.from.price != null) return p.from.freeTrial;
+  final open = [for (final k in p.packages) if (k.status == 'published') k.finalPrice];
+  return open.any((x) => x <= 0) && open.any((x) => x > 0);
 }
 
 /// A teacher in the list (Stu2Teachers): a card tinted in the first subject's colour, the initial on the solid
@@ -686,6 +696,10 @@ class TeacherListCard extends StatelessWidget {
             Flexible(child: Text(from, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700))),
           ],
         ]),
+        if (teacherHasFreeTrial(p)) ...[
+          const SizedBox(height: AppSpace.xxs),
+          AppInfoRow(Icons.card_giftcard_rounded, 'teacher_free_trial'.tr),
+        ],
         if (p.nextFree != null) ...[
           const SizedBox(height: AppSpace.xxs),
           // a bare start date (no schedule yet) has no time of day: midnight UTC would read as 2:00 AM (D-1656)
@@ -2018,7 +2032,13 @@ class PackageView extends StatelessWidget {
 // ── my teachers ─────────────────────────────────
 
 class MyTeachersPage extends StatefulWidget {
-  const MyTeachersPage({super.key, this.api, this.bookings});
+  const MyTeachersPage({super.key, this.api, this.bookings, this.asTab = false, this.fromTeachers = false});
+
+  /// A tab of the student home.
+  final bool asTab;
+
+  /// Opened from the teachers' list: "New teacher" is one Back away. Otherwise it opens the Teachers tab.
+  final bool fromTeachers;
 
   final TeachersApi? api;
 
@@ -2091,6 +2111,16 @@ class _MyTeachersPageState extends State<MyTeachersPage> {
     }
   }
 
+  void _browse() {
+    if (widget.fromTeachers) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    if (!widget.asTab) Navigator.of(context).popUntil((r) => r.isFirst);
+    AppNavigator.requestedTab.value = null;
+    AppNavigator.requestedTab.value = 'teachers';
+  }
+
   Future<void> _openBooking(PaChildBooking b, {bool pay = false}) async {
     final confirm = pay && myBookingStep(b) == MyBookingStep.confirm;
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -2117,7 +2147,9 @@ class _MyTeachersPageState extends State<MyTeachersPage> {
   @override
   Widget build(BuildContext context) => SdArea(area: AppArea.learn, child: BasePage(
         width: AppWidth.reading,
-        appBar: ScreenAppBar(title: t('معلميّ', 'My teachers')),
+        appBar: widget.asTab
+            ? ScreenAppBar(title: 'mbk_title'.tr, showBack: false, onRefresh: _load)
+            : ScreenAppBar(title: t('معلميّ', 'My teachers')),
         child: SafeArea(
           child: _items == null && _error == null
               ? const AppListSkeleton(items: 3)
@@ -2131,7 +2163,7 @@ class _MyTeachersPageState extends State<MyTeachersPage> {
                   onPayBooking: (b) => _openBooking(b, pay: true),
                   onCancelBooking: _cancelBooking,
                   onRefresh: _load,
-                  onBrowse: () => Navigator.of(context).maybePop(),
+                  onBrowse: _browse,
                   onTeacher: (m) => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => TeacherProfilePage(teacherId: m.teacher.userId, initial: m.teacher, api: _api),
                   )),

@@ -1,7 +1,8 @@
 // lib/design/master_detail/entity_viewer_actions.dart — the quick actions a viewer gets from what the server allowed
 // (D-290, phase 7).
 //
-//   entityViewerActions(context, ref, summary)   Open course (a learner's own: Continue learning) · Message
+//   entityViewerActions(context, ref, summary)   Open course (a learner's own: Continue learning; a course the
+//                                                learner is not in: its course page, to join) · Message
 //   showEntityMessageSheet(context, ref)         the quick message: to one student, delivered as a notification
 //   showEntityMessageManySheet(context, refs)    phase 8: the same note to a list's selected students (≤ 100)
 //
@@ -37,7 +38,7 @@ List<EntityPanelAction> entityViewerActions(BuildContext context, EntityRef ref,
         primary: true,
         onPressed: open,
       )
-    else if (s.kind == EntityKind.course && s.can.manage)
+    else if (s.kind == EntityKind.course && (s.can.manage || s.stats.containsKey('mine')))
       EntityPanelAction(
         key: const ValueKey('md.open_course'),
         icon: Icons.open_in_new_rounded,

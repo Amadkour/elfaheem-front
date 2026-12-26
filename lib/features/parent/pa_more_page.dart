@@ -15,6 +15,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/core/attention/attention_service.dart' show AttentionTabs;
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_language_switch.dart' show AppLanguageTile;
@@ -33,11 +34,13 @@ import 'package:flutter_education_app/features/profile/display/display_settings_
 import 'package:flutter_education_app/features/profile/legal/legal_links.dart' show legalSettingsGroup;
 import 'package:flutter_education_app/features/profile/profile_provider.dart';
 import 'package:flutter_education_app/features/profile/update_account_widget.dart';
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show packagesOff;
 import 'package:flutter_education_app/features/rag/app_assistant.dart' show AppAssistantOpenTile, AppAssistantBubbleTile;
 import 'package:flutter_education_app/utils/helpers.dart';
 
 import 'pa_child_pages.dart';
 import 'pa_kit.dart';
+import 'pay/pa_packages_page.dart' show PaPackagesPage;
 import 'parent_link_providers.dart';
 
 class ParentMorePage extends StatefulWidget {
@@ -151,6 +154,15 @@ class _ParentMorePageState extends State<ParentMorePage> {
           subtitle: 'pa_book_for_child_sub'.tr,
           onTap: widget.onBook,
         ),
+      if (!packagesOff())
+        _MoreShortcut(
+          key: const ValueKey('pa.more.bookings'),
+          icon: Icons.event_available_outlined,
+          tone: sky,
+          title: 'pkp_title'.tr,
+          subtitle: 'pa_bookings_sub'.tr,
+          onTap: _openBookings,
+        ),
       if (widget.onPayments != null)
         _MoreShortcut(
           key: const ValueKey('pa.more.pay'),
@@ -179,7 +191,9 @@ class _ParentMorePageState extends State<ParentMorePage> {
     );
   }
 
-  /// D-2326: link a child · book · payments as the grid's filled boxes (the old keys stay on them).
+  void _openBookings() => paPush<void>(context, const PaPackagesPage(), settings: const RouteSettings(name: '/parent/packages'));
+
+  /// D-2326: link a child · book · bookings · payments as the grid's filled boxes (the old keys stay on them).
   List<AppMoreBox> _leadBoxes(BuildContext context) {
     ParentLinkProvider? link;
     try {
@@ -213,6 +227,18 @@ class _ParentMorePageState extends State<ParentMorePage> {
           meta: 'pa_book_for_child_sub'.tr,
           filled: true,
           onTap: widget.onBook!,
+        ),
+      if (!packagesOff())
+        AppMoreBox(
+          id: 'bookings',
+          key: const ValueKey('pa.more.bookings'),
+          icon: Icons.event_available_outlined,
+          accent: AppAccent.sky,
+          title: 'pkp_title'.tr,
+          meta: 'pa_bookings_sub'.tr,
+          badgeTab: AttentionTabs.packagesToPay,
+          filled: true,
+          onTap: _openBookings,
         ),
       if (widget.onPayments != null)
         AppMoreBox(

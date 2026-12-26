@@ -71160,5 +71160,77 @@
   "su_dob_required": {
     "en": "Enter your date of birth",
     "ar": "حط تاريخ ميلادك"
+  },
+  "mbk_accepted_short": {
+    "en": "Accepted, payment left",
+    "ar": "وافق المعلم، باقي الدفع"
+  },
+  "mbk_confirm_short": {
+    "en": "Confirm",
+    "ar": "أكّد الحجز"
+  },
+  "hbk_blocked": {
+    "en": "Accepted, but payment is paused",
+    "ar": "وافق المعلم، والدفع موقوف الحين"
+  },
+  "hbk_pay_title": {
+    "en": "Your booking waits for your payment",
+    "ar": "حجزك ينتظر دفعك"
+  },
+  "hbk_wait_title": {
+    "en": "Your booking is on its way",
+    "ar": "حجزك في الطريق"
+  },
+  "hbk_hint": {
+    "en": "Once the seat is confirmed, your course shows here.",
+    "ar": "أول ما يتأكد مقعدك تطلع دورتك هنا."
+  },
+  "learn_hint_my_bookings": {
+    "en": "Your teachers' packages: status and payment",
+    "ar": "باقات معلميك: الحالة والدفع"
+  },
+  "teacher_free_trial": {
+    "en": "A free trial is available",
+    "ar": "فيه تجربة مجانية"
+  },
+  "pa_bk_pay_for": {
+    "en": "A booking waits for payment for {name}",
+    "ar": "حجز ينتظر الدفع لـ{name}"
+  },
+  "pa_bk_confirm_for": {
+    "en": "A booking waits for your confirmation for {name}",
+    "ar": "حجز ينتظر تأكيدك لـ{name}"
+  },
+  "pa_bk_blocked_for": {
+    "en": "{name}'s booking was accepted; payment is paused",
+    "ar": "انقبل حجز {name}، والدفع موقوف الحين"
+  },
+  "pa_bk_wait_for": {
+    "en": "{name}'s booking waits for the teacher",
+    "ar": "حجز {name} بانتظار المعلم"
+  },
+  "pa_bk_seat_for": {
+    "en": "{name} is on the waiting list",
+    "ar": "{name} في قائمة الانتظار"
+  },
+  "pa_bookings_sub": {
+    "en": "Your children's bookings and their payment",
+    "ar": "حجوزات أبنائك ودفعها"
+  },
+  "pa_book_by_package": {
+    "en": "This subject is booked by a teacher's package.",
+    "ar": "هالمادة حجزها بباقة المعلم."
+  },
+  "pa_book_by_packages": {
+    "en": "This subject is booked by a teacher's package: pick a course from «Teachers' packages».",
+    "ar": "هالمادة حجزها بباقات المعلمين: اختر الدورة من «باقات المعلمين»."
+  },
+  "pa_book_pick_package": {
+    "en": "Pick a package",
+    "ar": "اختر باقة"
+  },
+  "pa_book_free": {
+    "en": "Free",
+    "ar": "مجاني"
   }
 }

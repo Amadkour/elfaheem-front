@@ -21,6 +21,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/app_time.dart';
+import 'package:flutter_education_app/core/home/home_booking.dart';
 import 'package:flutter_education_app/design/app_badges.dart' show appInkOnFill;
 import 'package:flutter_education_app/design/app_tokens.dart';
 import 'package:flutter_education_app/design/kit_line_icons.dart';
@@ -82,7 +83,20 @@ class StudentHeroNeeds extends StatelessWidget {
     this.caughtUpLine,
     this.max = 3,
     this.nudges = const [],
+    this.bookings = const [],
+    this.onBooking,
+    this.onBookings,
   });
+
+  /// My open package bookings (D-3130): the ones to pay stand first, the ones the teacher answers after the to-dos.
+  final List<HomeBooking> bookings;
+  final ValueChanged<HomeBooking>? onBooking;
+
+  /// All my bookings; the head's link while no other to-do has a list of its own.
+  final VoidCallback? onBookings;
+
+  /// The most bookings the panel shows.
+  static const int maxBookings = 2;
 
   /// The small reminders under the rows; with nothing else waiting they stand alone (no "all caught up").
   final List<StudentNudge> nudges;
@@ -99,14 +113,18 @@ class StudentHeroNeeds extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final shown = items.take(max).toList();
+    final books = [...bookings.where((b) => b.needsMe), ...bookings.where((b) => !b.needsMe)].take(maxBookings).toList();
+    final shown = items.take(max - books.length).toList();
+    final all = count > 0 && onOpenAll != null;
     return HeroGlassPanel(
       title: 'home_needs_you'.tr,
-      count: count,
-      linkLabel: count > 0 && onOpenAll != null ? 'show_all'.tr : null,
-      onLink: onOpenAll,
+      count: count + bookings.where((b) => b.needsMe).length,
+      linkLabel: all ? 'show_all'.tr : (bookings.isNotEmpty && onBookings != null ? 'mbk_title'.tr : null),
+      onLink: all ? onOpenAll : onBookings,
       children: [
-        if (count <= 0 && shown.isEmpty && nudges.isNotEmpty)
+        for (final b in books)
+          if (b.needsMe) _bookingRow(context, b),
+        if (count <= 0 && shown.isEmpty && (nudges.isNotEmpty || books.isNotEmpty))
           ...const <Widget>[]
         else if (count <= 0 && shown.isEmpty)
           HeroGlassRow(
@@ -129,12 +147,35 @@ class StudentHeroNeeds extends StatelessWidget {
               sub: x.subtitle,
               onTap: onOpen == null ? null : () => onOpen!(x),
             ),
+        for (final b in books)
+          if (!b.needsMe) _bookingRow(context, b),
         if (nudges.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.xxs),
             child: Wrap(spacing: AppSpace.xs, children: [for (final (i, n) in nudges.indexed) _NudgeChip(nudge: n, index: i)]),
           ),
       ],
+    );
+  }
+
+  Widget _bookingRow(BuildContext context, HomeBooking b) {
+    final c = context.colors;
+    final state = switch (b.step) {
+      HomeBookingStep.pay || HomeBookingStep.confirm => 'mbk_accepted_short'.tr,
+      HomeBookingStep.blocked => 'hbk_blocked'.tr,
+      HomeBookingStep.waitTeacher => 'mbk_wait_teacher'.tr,
+      HomeBookingStep.waitSeat => 'pkp_st_waitlisted'.tr,
+    };
+    return HeroGlassRow(
+      key: ValueKey('home.booking.${b.enrollmentId}'),
+      leading: HeroGlassGlyph(
+          child: Icon(b.needsMe ? Icons.payments_outlined : Icons.hourglass_top_rounded, size: StuHome.todoGlyphIcon, color: c.onHero)),
+      title: b.name,
+      sub: [state, if (b.teacher.trim().isNotEmpty) b.teacher.trim()].join(' · '),
+      trailing: b.needsMe
+          ? HeroGlassTag(label: (b.step == HomeBookingStep.pay ? 'pkb_pay_now' : 'mbk_confirm_short').tr, action: true)
+          : null,
+      onTap: onBooking == null ? null : () => onBooking!(b),
     );
   }
 
@@ -434,7 +475,10 @@ class _NudgeChip extends StatelessWidget {
 }
 
 class HeroGlassTag extends StatelessWidget {
-  const HeroGlassTag({super.key, required this.label, this.live = false});
+  const HeroGlassTag({super.key, required this.label, this.live = false, this.action = false});
+
+  /// The row's one action ("Pay now"): the filled accent instead of glass.
+  final bool action;
 
   final String label;
   final bool live;
@@ -442,13 +486,14 @@ class HeroGlassTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final ink = action ? appInkOnFill(context, c.accent2) : c.onHero;
     return Container(
       height: StuHome.tagH,
       padding: const EdgeInsets.symmetric(horizontal: StuHome.tagPadH),
       decoration: BoxDecoration(
-        color: c.heroGlass,
+        color: action ? c.accent2 : c.heroGlass,
         borderRadius: BorderRadius.circular(StuHome.tagRadius),
-        border: Border.all(color: c.heroGlassBorder, width: AppBorder.hairline),
+        border: Border.all(color: action ? c.accent2 : c.heroGlassBorder, width: AppBorder.hairline),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (live) ...[
@@ -459,7 +504,7 @@ class HeroGlassTag extends StatelessWidget {
           ),
           const SizedBox(width: AppSpace.xxs),
         ],
-        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: c.onHero))),
+        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: StuHomeType.tag(context).copyWith(color: ink))),
       ]),
     );
   }

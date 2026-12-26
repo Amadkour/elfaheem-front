@@ -244,7 +244,16 @@ class _ParentBookPageState extends State<ParentBookPage> {
                       ]),
           );
     final subject = _catalog?.subjects.where((x) => x.id == _subject).firstOrNull;
-    final from = _fromPrice(_options);
+    // a subject only teachers' packages teach: its price and the way on are the packages', never the platform's offer
+    final fact = _facts?[_subject];
+    final byPackage = !packagesOff() && (fact?.packagesOnly ?? false);
+    final sold = _pkgCourses ?? const <PaPackageCourse>[];
+    final factPrice = fact?.fromPrice;
+    final from = !byPackage
+        ? _fromPrice(_options)
+        : factPrice == null
+            ? null
+            : paFmt('pa_from_price', {'p': moneyLabel(factPrice.round(), fact!.currency)});
     // Pa2Pay `.sum`: the picked child, the subject, "starts from", the offer, then the way on
     final summary = AppCard(
       title: 'pa2_book_summary'.tr,
@@ -269,13 +278,21 @@ class _ParentBookPageState extends State<ParentBookPage> {
         else ...[
           _SumRow(label: 'pa2_book_subject'.tr, value: subject.name),
           if (from != null) _SumRow(label: 'pa2_book_from'.tr, value: from, strong: true),
-          if (_optionsLoading) const AppListSkeleton(items: 1, padding: EdgeInsets.zero) else _offer(context, _options),
+          if (byPackage)
+            Text((sold.length == 1 ? 'pa_book_by_package' : 'pa_book_by_packages').tr, style: AppType.body(context))
+          else if (_optionsLoading)
+            const AppListSkeleton(items: 1, padding: EdgeInsets.zero)
+          else
+            _offer(context, _options),
         ],
-        AppButton.primary(
+        // several courses: the list beside / above is the way on, each opens its own packages
+        if (!byPackage || sold.length == 1) AppButton.primary(
           key: const ValueKey('pa.book.next'),
-          label: 'pa_book_next'.tr,
+          label: (byPackage ? 'pa_book_pick_package' : 'pa_book_next').tr,
           expand: true,
-          onPressed: row == null || gradeId == null || _subject == null || _options == null
+          onPressed: byPackage
+              ? () => _openPackages(sold.single, '${row?['name'] ?? ''}')
+              : row == null || gradeId == null || _subject == null || _options == null
               ? null
               : () => _book(childId: _child!, childName: '${row['name'] ?? ''}', gradeId: gradeId, grade: grade),
         ),
@@ -314,6 +331,9 @@ class _ParentBookPageState extends State<ParentBookPage> {
     );
   }
 
+  Future<void> _openPackages(PaPackageCourse c, String childName) => paPush<void>(
+      context, PaCoursePackagesPage(courseId: c.id, courseName: c.name, childId: _child!, childName: childName));
+
   /// The subject's courses sold by a teacher's package: each opens its packages for the picked child.
   Widget? _packagesCard(BuildContext context, Map<String, dynamic> row) {
     final list = _pkgCourses;
@@ -338,10 +358,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
                         if (c.fromPrice case final double p when p > 0) paFmt('pkp_from', {'p': paPackagePrice(p, c.currency)}),
                       ].join(' · '),
                       trailing: const Icon(Icons.chevron_right_rounded, size: AppIconSize.md),
-                      onTap: () => paPush<void>(
-                        context,
-                        PaCoursePackagesPage(courseId: c.id, courseName: c.name, childId: _child!, childName: childName),
-                      ),
+                      onTap: () => _openPackages(c, childName),
                     ),
                 ]),
     );
@@ -356,6 +373,8 @@ class _ParentBookPageState extends State<ParentBookPage> {
       tag = 'w3_book_none'.tr;
     } else if (f.fromPrice case final num p) {
       tag = paFmt('pa_from_price', {'p': moneyLabel(p.round(), f.currency)});
+    } else if (f.packages > 0) {
+      tag = 'pa_book_free'.tr; // every open package is free
     } else {
       tag = '';
     }
@@ -427,12 +446,20 @@ class _ParentBookPageState extends State<ParentBookPage> {
 
 /// A subject's card facts (GET /booking/subjects); a subject the answer does not list has no teacher now.
 class PaBookSubject {
-  const PaBookSubject({this.taken = false, this.teachers = 0, this.fromPrice, this.currency = ''});
+  const PaBookSubject({this.taken = false, this.teachers = 0, this.fromPrice, this.currency = '', this.platformTeachers, this.packages = 0});
 
   final bool taken;
   final int teachers;
   final num? fromPrice;
   final String currency;
+
+  /// Teachers of the platform's own flow alone (null: an older server, which counted only those), and the open
+  /// packages of the teachers' own courses.
+  final int? platformTeachers;
+  final int packages;
+
+  /// Taught now only through teachers' packages: the platform's offer and prices have nobody behind them.
+  bool get packagesOnly => packages > 0 && platformTeachers == 0;
 
   static Map<int, PaBookSubject>? listOf(Object? r) {
     if (r is! Map || r['items'] is! List) return null;
@@ -444,6 +471,8 @@ class PaBookSubject {
             teachers: (x['teachers'] as num?)?.toInt() ?? 0,
             fromPrice: x['from_price'] as num?,
             currency: '${x['currency'] ?? ''}',
+            platformTeachers: (x['platform_teachers'] as num?)?.toInt(),
+            packages: (x['packages'] as num?)?.toInt() ?? 0,
           ),
     };
   }

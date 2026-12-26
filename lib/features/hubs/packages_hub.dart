@@ -92,12 +92,13 @@ Map<String, dynamic> packageHubBody({int? areaId, bool clearArea = false, bool? 
       'show_phone': ?showPhone,
     };
 
-/// `GET /teachers` cards: the cheapest package ("from …"), and how many of the asked subject.
-typedef TeacherFromPrice = ({double? price, String currency, int? subjectPackages});
+/// `GET /teachers` cards: the cheapest PAID package ("from …"), whether a free one is open beside it, and how many
+/// packages of the asked subject.
+typedef TeacherFromPrice = ({double? price, String currency, int? subjectPackages, bool freeTrial});
 
 TeacherFromPrice teacherFromPrice(Object? card) {
   final m = hubMap(card);
-  return (price: hubDblN(m['from_price']), currency: hubStr(m['from_currency']), subjectPackages: hubIntN(m['subject_packages_count']));
+  return (price: hubDblN(m['from_price']), currency: hubStr(m['from_currency']), subjectPackages: hubIntN(m['subject_packages_count']), freeTrial: m['free_trial'] == true);
 }
 
 /// `POST /packages/{id}/contact`.

@@ -72,7 +72,7 @@ import 'package:flutter_education_app/features/rewards/rewards_models.dart' show
 import 'package:flutter_education_app/features/store/manage/store_manage_api.dart' show kStoreManageFeatureKey;
 import 'package:flutter_education_app/features/store/manage/store_manage_pages.dart' show StoreManagePage;
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' show TeacherHubPage;
-import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherOnboardingFeature, teacherOnboardingOff;
+import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kTeacherOnboardingFeature, packagesOff, teacherOnboardingOff;
 import 'package:flutter_education_app/features/ads/ads_pages.dart' show TeacherAdsPage;
 import 'package:flutter_education_app/features/courses/seats/seat_policy_page.dart' show SeatPolicyTile;
 import 'package:flutter_education_app/features/parent/student_link_code_screen.dart';
@@ -661,6 +661,18 @@ AppMoreBox? teacherProfileBox(BuildContext context, {required Future<void> Funct
     onTap: card.onTap,
   );
 }
+
+/// «حجوزاتي» as a box of the first section: my package bookings, with the count that waits for my payment.
+AppMoreBox? studentBookingsBox({required Future<void> Function(Widget) push}) => packagesOff()
+    ? null
+    : AppMoreBox(
+        id: 'bookings',
+        icon: Icons.event_available_outlined,
+        title: 'mbk_title'.tr,
+        meta: 'learn_hint_my_bookings'.tr,
+        badgeTab: AttentionTabs.packagesToPay,
+        onTap: () => push(deferredMyTeachersPage()),
+      );
 
 /// The student's grades and certificates as a box of the first section; null when switched off.
 AppMoreBox? studentGradesBox(BuildContext context, {required Future<void> Function(Widget) push}) {
