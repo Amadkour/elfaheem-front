@@ -1413,7 +1413,7 @@
   },
   "no_courses_yet": {
     "en": "No courses yet",
-    "ar": "ما فيه دورات للحين"
+    "ar": "لا توجد دورات بعد"
   },
   "add_course_first_hint": {
     "en": "Add a course first from My Courses tab",
@@ -10899,11 +10899,11 @@
   },
   "pl_code_hidden": {
     "en": "A code is active but is shown only once. Create a new one to see it.",
-    "ar": "يوجد كود فعّال لكنه يظهر مرة واحدة فقط. أنشئ كوداً جديداً لعرضه."
+    "ar": "فيه كود شغّال بس يطلع مرة وحدة. سوِّ كود جديد عشان تشوفه."
   },
   "pl_no_active_code": {
     "en": "No active code.",
-    "ar": "لا يوجد كود فعّال."
+    "ar": "ما فيه كود شغّال."
   },
   "pl_new_code": {
     "en": "New code",
@@ -10923,7 +10923,7 @@
   },
   "pl_no_parents": {
     "en": "No parent is linked yet.",
-    "ar": "لا يوجد ولي أمر مرتبط حتى الآن."
+    "ar": "ما فيه ولي أمر مرتبط إلى الآن."
   },
   "pl_unlink": {
     "en": "Unlink",
@@ -10951,7 +10951,7 @@
   },
   "pl_no_children": {
     "en": "No linked children yet.",
-    "ar": "لا يوجد أبناء مرتبطون بعد."
+    "ar": "ما فيه أبناء مرتبطين إلى الآن."
   },
   "pl_link_child": {
     "en": "Link a child",
@@ -11011,7 +11011,7 @@
   },
   "pl_submitted_pending": {
     "en": "Request sent — waiting for admin review",
-    "ar": "تم إرسال الطلب وهو بانتظار مراجعة المسؤول"
+    "ar": "أرسلنا الطلب، وهو ينتظر مراجعة المسؤول"
   },
   "pl_my_requests": {
     "en": "My requests",
@@ -11019,7 +11019,7 @@
   },
   "pl_no_requests": {
     "en": "No requests",
-    "ar": "لا توجد طلبات"
+    "ar": "ما فيه طلبات"
   },
   "pl_admin_note": {
     "en": "Note",
@@ -19538,8 +19538,8 @@
     "ar": "مباشر"
   },
   "course_list_recorded": {
-    "en": "Recorded",
-    "ar": "مسجّلة"
+    "en": "Recorded lessons",
+    "ar": "دروس مسجّلة"
   },
   "course_list_lessons_1": {
     "en": "1 session",
@@ -19567,7 +19567,7 @@
   },
   "course_list_more": {
     "en": "More options",
-    "ar": "خيارات أكثر"
+    "ar": "خيارات أخرى"
   },
   "course_list_new": {
     "en": "New course",
@@ -28435,7 +28435,7 @@
   },
   "sa_course_done": {
     "en": "Finished",
-    "ar": "خلّصتها"
+    "ar": "أنهيتها"
   },
   "sa_forgot_kicker": {
     "en": "No worries",
@@ -28627,19 +28627,19 @@
   },
   "sa_my_hero_none": {
     "en": "You finished all your courses",
-    "ar": "خلّصت كل دوراتك"
+    "ar": "أنهيت كل دوراتك"
   },
   "sa_my_progress_line": {
     "en": "{n}% done so far",
-    "ar": "خلّصت {n}٪ منها"
+    "ar": "أنهيت {n}٪ منها"
   },
   "sa_my_continue": {
     "en": "Continue the lesson",
-    "ar": "كمّل الدرس"
+    "ar": "تابع الدرس"
   },
   "sa_explore_kicker": {
     "en": "What do you want to learn today?",
-    "ar": "وش ودّك تتعلّم اليوم؟"
+    "ar": "ماذا تودّ أن تتعلّم اليوم؟"
   },
   "sa_explore_title": {
     "en": "Explore subjects",
@@ -30503,7 +30503,7 @@
   },
   "sd_link_sub": {
     "en": "They see your attendance and marks on their phone",
-    "ar": "يرى حضورك ودرجاتك من هاتفه"
+    "ar": "يشوف حضورك ودرجاتك من جواله"
   },
   "sd_link_give": {
     "en": "Give them this code",
@@ -30539,7 +30539,7 @@
   },
   "sd_link_unlink_ask": {
     "en": "Unlink? They will no longer see your attendance and marks.",
-    "ar": "هل تريد إلغاء الربط؟ لن يستطيع رؤية حضورك ودرجاتك بعدها."
+    "ar": "تبي تلغي الربط؟ ما راح يقدر يشوف حضورك ودرجاتك بعدها."
   },
   "sd_dl_sub": {
     "en": "Your lessons, without the internet",
@@ -32087,7 +32087,7 @@
   },
   "pa_join_child_hint": {
     "en": "No code? Write your child's name: we create the account for the grade you chose, link it to yours and give you a sign-in code to send them.",
-    "ar": "ليس لديك كود؟ اكتب اسم ابنك: ننشئ له حسابًا في الصف الذي اخترته، ونربطه بحسابك، ونعطيك كود دخول ترسله إليه."
+    "ar": "ما عندك كود؟ اكتب اسم ابنك: نسوّي له حساب في الصف اللي اخترته، ونربطه بحسابك، ونعطيك كود دخول ترسله له."
   },
   "pa_child_first_name": {
     "en": "Child's first name",
@@ -32111,11 +32111,11 @@
   },
   "pa_done_title": {
     "en": "Welcome",
-    "ar": "أهلًا بك"
+    "ar": "يا هلا فيك"
   },
   "pa_welcome_name": {
     "en": "Welcome, {name}",
-    "ar": "أهلًا بك يا {name}"
+    "ar": "يا هلا فيك يا {name}"
   },
   "pa_code_sub_new": {
     "en": "{name}'s account is ready and linked to yours. All that is left is signing in with the code.",
@@ -32131,11 +32131,11 @@
   },
   "pa_child_ready_sub": {
     "en": "We made the account and linked it to yours.",
-    "ar": "أنشأنا له حسابه وربطناه بحسابك."
+    "ar": "سوّينا له حسابه وربطناه بحسابك."
   },
   "pa_code_new_sub": {
     "en": "Send the new code; it works once.",
-    "ar": "أرسل الكود الجديد، يعمل مرة واحدة."
+    "ar": "أرسل الكود الجديد، يشتغل مرة وحدة."
   },
   "pa_linked": {
     "en": "Linked",
@@ -32147,7 +32147,7 @@
   },
   "pa_code_send_hint": {
     "en": "Send it to {name}: they use it to sign in the first time.",
-    "ar": "أرسله إلى {name}، ليدخل به من هاتفه أول مرة."
+    "ar": "أرسله لـ{name}، عشان يدخل به من جواله أول مرة."
   },
   "pa_copy": {
     "en": "Copy the code",
@@ -32159,7 +32159,7 @@
   },
   "pa_code_once": {
     "en": "The code works once and ends after {h} hours. You can make a new one from Children.",
-    "ar": "يعمل الكود مرة واحدة وينتهي بعد {h} ساعة. يمكنك إنشاء كود جديد من «الأبناء»."
+    "ar": "الكود يشتغل مرة وحدة وينتهي بعد {h} ساعة. تقدر تسوّي كود جديد من «الأبناء»."
   },
   "pa_send_whatsapp": {
     "en": "Send the code on WhatsApp",
@@ -32167,7 +32167,7 @@
   },
   "pa_go_today": {
     "en": "Go to Today",
-    "ar": "انتقل إلى صفحة اليوم"
+    "ar": "رح لصفحة اليوم"
   },
   "pa_signup_done": {
     "en": "Signed up",
@@ -32183,15 +32183,15 @@
   },
   "pa_code_active": {
     "en": "A code is active for {h} more hours",
-    "ar": "يوجد كود فعّال لمدة {h} ساعة"
+    "ar": "فيه كود شغّال لمدة {h} ساعة"
   },
   "pa_code_none": {
     "en": "No active code",
-    "ar": "لا يوجد كود فعّال"
+    "ar": "ما فيه كود شغّال"
   },
   "pa_code_block_hint": {
     "en": "You created {name}'s account. If they lost the code or forgot the password, make a new code.",
-    "ar": "أنت من أنشأ حساب {name}. إذا ضاع الكود أو نسي كلمة المرور، أنشئ كودًا جديدًا."
+    "ar": "أنت اللي أنشأت حساب {name}. إذا ضاع الكود أو نسي كلمة المرور، سوِّ كود جديد."
   },
   "pa_code_new": {
     "en": "New code",
@@ -32199,15 +32199,15 @@
   },
   "pa_add_child_title": {
     "en": "Create your child's account",
-    "ar": "أنشئ حسابًا لابنك"
+    "ar": "أنشئ حساب لابنك"
   },
   "pa_add_child_sub": {
     "en": "We link it to yours and give you a code they sign in with.",
-    "ar": "نربطه بحسابك ونعطيك كودًا يدخل به."
+    "ar": "نربطه بحسابك ونعطيك كود يدخل به."
   },
   "pa_boy_or_girl": {
     "en": "Son or daughter?",
-    "ar": "ابن أم بنت؟"
+    "ar": "ولد ولا بنت؟"
   },
   "pa_curriculum_country": {
     "en": "Which country's curriculum?",
@@ -32219,11 +32219,11 @@
   },
   "pa_how_study": {
     "en": "How do they study?",
-    "ar": "كيف يودّ أن يدرس؟"
+    "ar": "كيف ودّه يدرس؟"
   },
   "pa_add_child_note": {
     "en": "The account has no phone or e-mail; your child signs in with the code, then sets a password.",
-    "ar": "ليس للحساب هاتف ولا بريد إلكتروني؛ يدخل ابنك بالكود ثم يختار كلمة مرور."
+    "ar": "الحساب ما له جوال ولا بريد إلكتروني؛ ابنك يدخل بالكود وبعدها يختار كلمة مرور."
   },
   "pa_add_child_submit": {
     "en": "Create the account",
@@ -32263,7 +32263,7 @@
   },
   "pa_book_title": {
     "en": "Who is it for, and which subject?",
-    "ar": "لمن تودّ أن تحجز، وما المادة؟"
+    "ar": "لمين ودّك تحجز، ووش المادة؟"
   },
   "pa_book_sub": {
     "en": "Pick the child and the subject.",
@@ -32271,11 +32271,11 @@
   },
   "pa_book_who": {
     "en": "Who is it for?",
-    "ar": "لمن الحجز؟"
+    "ar": "الحجز لمين؟"
   },
   "pa_book_which": {
     "en": "Which subject?",
-    "ar": "ما المادة؟"
+    "ar": "وش المادة؟"
   },
   "pa_book_grade_subjects": {
     "en": "{grade} subjects",
@@ -32283,7 +32283,7 @@
   },
   "pa_book_no_subjects": {
     "en": "No subjects for this grade yet.",
-    "ar": "لا توجد مواد لهذا الصف حتى الآن."
+    "ar": "ما فيه مواد لهذا الصف إلى الآن."
   },
   "pa_book_offer": {
     "en": "What is offered",
@@ -32291,7 +32291,7 @@
   },
   "pa_book_no_offer": {
     "en": "Nothing to book in this subject yet.",
-    "ar": "لا يوجد حجز متاح في هذه المادة حتى الآن."
+    "ar": "ما فيه حجز متاح في هذي المادة إلى الآن."
   },
   "pa_from_price": {
     "en": "From {p} {c}",
@@ -32315,7 +32315,7 @@
   },
   "pa_book_next": {
     "en": "Continue the booking",
-    "ar": "تابع الحجز"
+    "ar": "كمّل الحجز"
   },
   "pa_book_soon": {
     "en": "Coming soon for parents",
@@ -32367,7 +32367,7 @@
   },
   "pa_pay_none": {
     "en": "No payments here",
-    "ar": "لا دفعات هنا"
+    "ar": "ما فيه دفعات هنا"
   },
   "pa_pay_none_sub": {
     "en": "Payments made from this account show here.",
@@ -32379,7 +32379,7 @@
   },
   "pa_pay_status_review": {
     "en": "In review",
-    "ar": "قيد المراجعة"
+    "ar": "تحت المراجعة"
   },
   "pa_pay_status_refunded": {
     "en": "Refunded",
@@ -32415,7 +32415,7 @@
   },
   "pa_receipt_note": {
     "en": "A tax invoice is not available for this payment yet.",
-    "ar": "الفاتورة الضريبية لهذه الدفعة غير متوفرة حتى الآن."
+    "ar": "الفاتورة الضريبية لهذي الدفعة مو متوفرة إلى الآن."
   },
   "pa_close": {
     "en": "Close",
@@ -32427,7 +32427,7 @@
   },
   "pa_link_title": {
     "en": "Type your child's code and you are linked",
-    "ar": "اكتب كود ابنك ليتم الربط"
+    "ar": "اكتب كود ابنك عشان نربطه بحسابك"
   },
   "pa_link_needs_review": {
     "en": "Needs review",
@@ -32447,15 +32447,15 @@
   },
   "pa_code_rules": {
     "en": "4 to 9 letters and digits. The code works once and only for a short time.",
-    "ar": "من ٤ إلى ٩ حروف وأرقام. يعمل الكود مرة واحدة ولوقت قصير."
+    "ar": "من ٤ إلى ٩ حروف وأرقام. الكود يشتغل مرة وحدة ولوقت قصير."
   },
   "pa_link_now": {
     "en": "Link now",
-    "ar": "اربط الآن"
+    "ar": "اربط الحين"
   },
   "pa_link_where": {
     "en": "Where does your child get the code?",
-    "ar": "من أين يحصل ابنك على الكود؟"
+    "ar": "من وين ياخذ ابنك الكود؟"
   },
   "pa_link_where_path": {
     "en": "Profile › Parent",
@@ -32487,7 +32487,7 @@
   },
   "pa_link_where_body": {
     "en": "Your child opens the app on their own account, goes to Profile › Parent and taps \"Make a code\". A new code cancels the one before it.",
-    "ar": "يفتح ابنك التطبيق من حسابه، ثم «الملف الشخصي › ولي الأمر» ويضغط «إنشاء كود». ويُلغي الكود الجديد ما قبله."
+    "ar": "ابنك يفتح التطبيق من حسابه، وبعدها «الملف الشخصي › ولي الأمر» ويضغط «إنشاء كود». والكود الجديد يلغي اللي قبله."
   },
   "pa_link_sent_on": {
     "en": "Sent {date}",
@@ -34127,7 +34127,7 @@
   },
   "sv_no_courses_in_section": {
     "en": "No courses in this section",
-    "ar": "ما فيه دورات في هذا القسم"
+    "ar": "لا توجد دورات في هذا القسم"
   },
   "sv_course_hero_private": {
     "en": "Private",
@@ -34151,11 +34151,11 @@
   },
   "sv_home_s_no_courses": {
     "en": "No courses yet",
-    "ar": "ما عندك دورات للحين"
+    "ar": "لا دورات بعد"
   },
   "sv_home_s_no_courses_hint": {
     "en": "Enroll in a course and it shows up here",
-    "ar": "اشترك في دورة وبتطلع لك هنا"
+    "ar": "اشترك في دورة وسيظهر هنا"
   },
   "sv_home_s_browse": {
     "en": "Browse courses",
@@ -34163,7 +34163,7 @@
   },
   "sv_home_s_done_courses": {
     "en": "Courses finished",
-    "ar": "دورات خلّصتها"
+    "ar": "دورات أنهيتها"
   },
   "sv_home_courses_all": {
     "en": "All courses ({n})",
@@ -34191,11 +34191,11 @@
   },
   "sv_course_list_empty": {
     "en": "No courses here yet",
-    "ar": "ما فيه دورات هنا للحين"
+    "ar": "لا توجد دورات هنا بعد"
   },
   "sv_course_list_not_found": {
     "en": "No courses match your search",
-    "ar": "ما لقينا دورات مطابقة"
+    "ar": "لا توجد دورات مطابقة"
   },
   "sv_course_pay_review_hint": {
     "en": "The course opens as soon as the payment is confirmed",
@@ -34263,7 +34263,7 @@
   },
   "pa_pay_none_filter": {
     "en": "No invoices with this filter",
-    "ar": "لا فواتير ضمن هذه التصفية"
+    "ar": "ما فيه فواتير بهذي التصفية"
   },
   "pa_pay_col_invoice": {
     "en": "Invoice",
@@ -34307,23 +34307,23 @@
   },
   "pa_pay_none_child": {
     "en": "Payments for this child's courses show here.",
-    "ar": "دفعات دورات هذا الابن تظهر هنا."
+    "ar": "دفعات دورات هذا الابن تطلع هنا."
   },
   "pa_pay_not_linked": {
     "en": "This child is no longer linked to your account",
-    "ar": "هذا الابن لم يعد مرتبطًا بحسابك"
+    "ar": "هذا الابن ما عاد مرتبط بحسابك"
   },
   "pa_pay_not_linked_sub": {
     "en": "Link the child again from Children to see the payments.",
-    "ar": "اربط الابن من جديد من صفحة الأبناء لترى دفعاته."
+    "ar": "اربط الابن من جديد من صفحة الأبناء عشان تشوف دفعاته."
   },
   "pa_pay_no_kids": {
     "en": "Link a child to see the payments",
-    "ar": "اربط ابنك لترى دفعاته"
+    "ar": "اربط ابنك عشان تشوف دفعاته"
   },
   "pa_pay_off": {
     "en": "Payments are switched off right now",
-    "ar": "المدفوعات متوقفة الآن"
+    "ar": "المدفوعات موقّفة الحين"
   },
   "pa_pay_more": {
     "en": "Show more",
@@ -34331,7 +34331,7 @@
   },
   "pa_pay_invoice_note": {
     "en": "Tap a paid payment to open its invoice and download it as a PDF.",
-    "ar": "اضغط على دفعة مدفوعة لتفتح فاتورتها وتنزّلها بصيغة PDF."
+    "ar": "اضغط على دفعة مدفوعة عشان تفتح فاتورتها وتنزّلها PDF."
   },
   "pa_invoice": {
     "en": "Invoice",
@@ -34387,15 +34387,15 @@
   },
   "pa_invoice_pdf_failed": {
     "en": "We couldn't make the PDF. Try again shortly.",
-    "ar": "تعذّر إعداد ملف PDF. جرّب بعد قليل."
+    "ar": "ما قدرنا نجهّز ملف PDF. جرّب بعد شوي."
   },
   "pa_invoice_not_ready": {
     "en": "The invoice is ready once the payment completes",
-    "ar": "تصبح الفاتورة جاهزة فور اكتمال الدفعة"
+    "ar": "الفاتورة تجهز أول ما تكتمل الدفعة"
   },
   "pa_invoice_not_ready_sub": {
     "en": "This payment is still in review or didn't go through.",
-    "ar": "هذه الدفعة ما زالت قيد المراجعة أو لم تتم."
+    "ar": "هذي الدفعة لسّا تحت المراجعة أو ما تمّت."
   },
   "sd_nick_chip": {
     "en": "My name in games",
@@ -35859,7 +35859,7 @@
   },
   "ow_pa_book_note": {
     "en": "The booking is in your child's name, and you pay for it.",
-    "ar": "الحجز باسم ابنك، وأنت من يدفع."
+    "ar": "الحجز باسم ابنك، وأنت اللي تدفع."
   },
   "ow_slot_mode": {
     "en": "Remote or in person",
@@ -39607,11 +39607,11 @@
   },
   "s7d_explore_cta_title": {
     "en": "Not sure where to start?",
-    "ar": "ما تدري من وين تبدأ؟"
+    "ar": "لا تدري من أين تبدأ؟"
   },
   "s7d_explore_cta_sub": {
     "en": "Tell us what interests you and we will lay out the way",
-    "ar": "علّمنا وش يهمّك، ونرتّب لك الطريق"
+    "ar": "أخبرنا بما يهمّك، ونرتّب لك الطريق"
   },
   "s7d_explore_cta_btn": {
     "en": "Build my path",
@@ -42407,15 +42407,15 @@
   },
   "sa_home_guest_sub": {
     "en": "Browse at your own pace and watch the first lesson of any course.",
-    "ar": "تصفّح براحتك، وشوف أول درس من أي دورة."
+    "ar": "تصفّح بحرّية، وشاهد الدرس الأول من أي دورة."
   },
   "sa_guest_promo_sub": {
     "en": "Keep your progress, favourites and timetable.",
     "ar": "لتحفظ تقدّمك ومفضّلتك وجدولك."
   },
   "sa_guest_courses": {
-    "en": "Latest courses",
-    "ar": "أحدث الدورات"
+    "en": "Courses for your grade",
+    "ar": "دورات لصفّك"
   },
   "sa_guest_all_courses": {
     "en": "All courses",
@@ -42855,19 +42855,19 @@
   },
   "s7r_my_going_1": {
     "en": "You have 1 course going",
-    "ar": "عندك دورة جارية"
+    "ar": "لديك دورة جارية"
   },
   "s7r_my_going_2": {
     "en": "You have 2 courses going",
-    "ar": "عندك دورتين جاريتين"
+    "ar": "لديك دورتان جاريتان"
   },
   "s7r_my_going_few": {
     "en": "You have {n} courses going",
-    "ar": "عندك {n} دورات جارية"
+    "ar": "لديك {n} دورات جارية"
   },
   "s7r_my_going_many": {
     "en": "You have {n} courses going",
-    "ar": "عندك {n} دورة جارية"
+    "ar": "لديك {n} دورة جارية"
   },
   "pa2_consent_notice": {
     "en": "{name} is under the legal age, and we need your consent so you can see their games, Quran and grammar.",
@@ -42911,7 +42911,7 @@
   },
   "pa2_book_pick": {
     "en": "Pick a child and a subject to see the booking summary.",
-    "ar": "اختر الابن والمادة لتظهر خلاصة الحجز."
+    "ar": "اختر الابن والمادة عشان يطلع لك ملخص الحجز."
   },
   "t7_tab_students": {
     "en": "Students",
@@ -43055,7 +43055,7 @@
   },
   "p5x_prompt_body": {
     "en": "Add your grade and your interests, and we will show you the courses and books for your grade and the next one.",
-    "ar": "أضف صفّك واهتماماتك، عشان نعرض لك الدورات والكتب اللي تناسب صفّك والصف اللي بعده."
+    "ar": "أضف صفّك الدراسي واهتماماتك، لنعرض لك الدورات والكتب المناسبة لصفّك وللصف الذي يليه."
   },
   "p5x_prompt_action": {
     "en": "Complete my study details",
@@ -45895,7 +45895,7 @@
   },
   "w3_book_none": {
     "en": "No teacher now",
-    "ar": "لا معلم متاح الآن"
+    "ar": "ما فيه معلم متاح الحين"
   },
   "pl_alert_title_subscription_ending": {
     "en": "Subscription ending",
@@ -50327,7 +50327,7 @@
   },
   "hv2_teachers_title": {
     "en": "Teachers who match your interests",
-    "ar": "معلمين يناسبون اهتماماتك"
+    "ar": "المعلمون الذين يناسبون اهتماماتك"
   },
   "hv2_explore_all": {
     "en": "All courses",
@@ -50355,7 +50355,7 @@
   },
   "hv2_teachers_none": {
     "en": "No teachers yet",
-    "ar": "ما فيه معلمين للحين"
+    "ar": "لا يوجد معلمون بعد"
   },
   "hv2_gs_title": {
     "en": "{grade} subjects",
