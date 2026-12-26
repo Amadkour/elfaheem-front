@@ -16,7 +16,6 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/parent/pay/pa_packages_api.dart' show PaChildBooking, paPayBlockedText;
-import 'package:flutter_education_app/features/teachers/booking/package_booking_status.dart' show bkPayByText;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show packagePriceLabel;
 
 Future<List<PaChildBooking>> fetchMyBookings({ApiClient? api}) async =>
@@ -81,20 +80,23 @@ class MyBookingTile extends StatelessWidget {
     final step = myBookingStep(b);
     final waitsForMe = step == MyBookingStep.pay || step == MyBookingStep.confirm;
     final (String label, AppTone tone, IconData icon) = switch (step) {
-      MyBookingStep.pay || MyBookingStep.confirm || MyBookingStep.blocked => b.status == 'offered'
-          ? ('mbk_offered'.tr, AppTone.info, Icons.event_seat_outlined)
-          : ('mbk_accepted'.tr, AppTone.info, Icons.thumb_up_alt_outlined),
+      // «المعلم وافق» only for a booking a teacher said yes to: a held seat may be a package that books directly
+      MyBookingStep.pay || MyBookingStep.confirm || MyBookingStep.blocked => switch (b.status) {
+          'offered' => ('mbk_offered'.tr, AppTone.info, Icons.event_seat_outlined),
+          'pending_payment' => ('mbk_held'.tr, AppTone.info, Icons.event_seat_outlined),
+          _ => ('mbk_accepted'.tr, AppTone.info, Icons.thumb_up_alt_outlined),
+        },
       MyBookingStep.waitTeacher => ('mbk_wait_teacher'.tr, AppTone.warning, Icons.hourglass_top_rounded),
       MyBookingStep.waitSeat => ('pkp_st_waitlisted'.tr, AppTone.warning, Icons.format_list_numbered_rounded),
       MyBookingStep.refund => ('mbk_refund'.tr, AppTone.neutral, Icons.undo_rounded),
     };
-    final deadline = waitsForMe ? b.payDeadline : null;
+    final deadline = waitsForMe ? b.payDeadlineText : null;
     final note = switch (step) {
       MyBookingStep.blocked => paPayBlockedText(b.payBlocked),
       MyBookingStep.waitTeacher => 'mbk_wait_teacher_note'.tr,
       MyBookingStep.waitSeat => b.position == null ? null : 'pkp_wait_position'.tr.replaceAll('{n}', appNumber(b.position!)),
       MyBookingStep.refund => 'pkp_st_refund_due'.tr,
-      _ => deadline == null ? null : (b.status == 'approved' ? bkPayByText(deadline) : 'pkp_pay_before'.tr.replaceAll('{when}', AppTime.dateTime(deadline))),
+      _ => deadline,
     };
     final urgent = deadline != null || step == MyBookingStep.blocked;
     final who = [b.teacherName, b.courseName].where((x) => x.isNotEmpty).join(' · ');

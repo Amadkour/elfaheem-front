@@ -29,6 +29,12 @@ bool _endedShows(BkPackage p) => p.ended != null && !kBkStatusShown.contains(p.p
 /// «ادفع قبل الأحد ١٢ يناير ٥:٠٠ م».
 String bkPayByText(DateTime utc) => 'pkb_pay_by'.tr.replaceAll('{when}', AppTime.dateTime(utc));
 
+/// Under the countdown of a seat held for my payment: what happens when it ends (the seat goes, a teacher's yes stays).
+String bkHoldBody(BkPackage? p) => switch (p?.mine?.approvalUntil) {
+      final DateTime until => 'pkb_hold_body_accepted'.tr.replaceAll('{until}', AppTime.dateTime(until)),
+      _ => 'u6_hold_body'.tr,
+    };
+
 /// The line of a status, for the block's head.
 String bkStatusLine(String status) => switch (status) {
       'requested' => 'pkb_st_requested'.tr,

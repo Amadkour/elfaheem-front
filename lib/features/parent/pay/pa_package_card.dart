@@ -214,7 +214,7 @@ class PaPackageCard extends StatelessWidget {
     final cancel = b.canCancel ? onCancel : null;
     final contact = b.contact;
     final edit = b.isOpen && b.contactEditable ? onEditContact : null;
-    final deadline = pay == null ? null : b.payDeadline;
+    final deadline = pay == null ? null : b.payDeadlineText;
     final by = b.bookedByLabel;
     final groupTimes = paBookedScheduleLine(b);
     return AppCard(
@@ -246,13 +246,7 @@ class PaPackageCard extends StatelessWidget {
         if (b.status == 'active' && b.nextSession != null)
           _Line(icon: Icons.event_rounded, text: paFmt('pkp_next_session', {'when': AppTime.dateTime(b.nextSession!)})),
         if (p.placeAddress != null) _Line(icon: Icons.place_outlined, text: p.placeAddress!),
-        if (deadline != null)
-          _Line(
-            icon: Icons.timer_outlined,
-            text: b.status == 'approved'
-                ? paFmt('pkp_pay_by_accept', {'when': AppTime.dateTime(deadline)})
-                : paFmt('pkp_pay_before', {'when': AppTime.dateTime(deadline)}),
-          ),
+        if (deadline != null) _Line(key: ValueKey('pkp.booking.${b.enrollmentId}.deadline'), icon: Icons.timer_outlined, text: deadline),
         if (b.status == 'waitlisted' && b.position != null)
           _Line(icon: Icons.format_list_numbered_rounded, text: paFmt('pkp_wait_position', {'n': appNumber(b.position!)})),
         if (by != null) _Line(icon: Icons.family_restroom_rounded, text: by),

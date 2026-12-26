@@ -583,7 +583,7 @@ class PackageBookingSheetView extends StatelessWidget {
         AppSpace.gapXs,
       ],
       AppSpace.gapXs,
-      Text(k.primaryIsRequest ? 'pkb_request_note'.tr : (pk.isFree ? 'pkb_free_note'.tr : 'pkb_pay_note'.tr), style: AppType.meta(context)),
+      Text(k.primaryIsRequest ? 'pkb_request_note'.tr : (pk.isFree ? 'pkb_free_note'.tr : bkPayNote(p)), key: const ValueKey('pkb.pay_note'), style: AppType.meta(context)),
       if (k.showsCoupon) ...[
         AppSpace.gapSm,
         coupon ?? CouponField(key: const ValueKey('pkb.coupon'), target: CouponTarget.package, targetId: pk.id, onChanged: k.setCoupon),
@@ -591,6 +591,12 @@ class PackageBookingSheetView extends StatelessWidget {
     ]);
   }
 }
+
+/// What happens to the seat while I pay; an accepted request also reads how long the teacher's yes stays valid.
+String bkPayNote(BkPackage p) => switch (p.mine?.payBy) {
+      final DateTime until => 'pkb_pay_note_accepted'.tr.replaceAll('{until}', AppTime.dateTime(until)),
+      _ => 'pkb_pay_note'.tr,
+    };
 
 /// The confirm step's «بياناتك»: the name and the phone the booking sends, who reads them, and «تعديل».
 class _MyDetailsRow extends StatelessWidget {
