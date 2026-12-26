@@ -55,6 +55,7 @@ class SubjectGuestSpace extends StatefulWidget {
     this.primaryLabel,
     this.onPrimary,
     this.notes = const [],
+    this.status,
     this.onPreview,
     this.includes = const [],
     this.extras = const [],
@@ -97,8 +98,11 @@ class SubjectGuestSpace extends StatefulWidget {
   final String? primaryLabel;
   final VoidCallback? onPrimary;
 
-  /// Above the buttons: the payment status, a refusal, a plan that ended.
+  /// Above the buttons: a refusal, a plan that ended, «أضف لمكتبتي».
   final List<Widget> notes;
+
+  /// The payment status (a transfer under review): it draws nothing most of the time, so it never counts as content.
+  final Widget? status;
 
   /// "شوف مقدمة المادة"; null hides it.
   final VoidCallback? onPreview;
@@ -300,15 +304,24 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
     final buy = !phone && w.primaryLabel != null && w.onPrimary != null
         ? AppButton.hot(label: w.primaryLabel!, trailingIcon: Icons.arrow_forward_rounded, size: AppButtonSize.lg, onPressed: w.onPrimary)
         : null;
+    final notes = [?w.status, ...w.notes];
     if (price == null && preview == null && buy == null) {
-      // only notes (the transfer-status banner, which draws nothing most of the time): never an empty white card
-      return w.notes.isEmpty ? const SizedBox.shrink() : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: w.notes);
+      // only the transfer status, which draws nothing most of the time: never an empty white card
+      if (w.notes.isEmpty) return w.status ?? const SizedBox.shrink();
+      // only notes (nothing to book now, a refusal): still a card. This is the first block over the hero's foot, and
+      // a tinted note drawn bare there could not be read
+      return AppCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, n) in w.notes.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.sm), n],
+          ?w.status,
+        ]),
+      );
     }
     return AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (phone) ...[
           ?price,
-          for (final n in w.notes) ...[const SizedBox(height: AppSpace.sm), n],
+          for (final n in notes) ...[const SizedBox(height: AppSpace.sm), n],
           if (preview != null) ...[const SizedBox(height: AppSpace.md), preview],
         ] else ...[
           Wrap(
@@ -321,7 +334,7 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
               Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [?buy, ?preview]),
             ],
           ),
-          for (final n in w.notes) ...[const SizedBox(height: AppSpace.sm), n],
+          for (final n in notes) ...[const SizedBox(height: AppSpace.sm), n],
         ],
       ]),
     );
@@ -415,25 +428,36 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm),
-          child: Row(children: [
-            if (w.price != null) ...[
-              Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                if (w.priceNote != null) Text(w.priceNote!, style: AppType.meta(context)),
-                Text(w.price!, style: AppType.figure(context).copyWith(color: c.textDark)),
-              ]),
-              const SizedBox(width: AppSpace.md),
-            ],
-            // the reference: the price at the start, the button hugging its label at the end
-            if (w.price != null) const Spacer(),
-            Flexible(
-              child: AppButton.hot(
-                label: w.primaryLabel!,
-                size: AppButtonSize.lg,
-                expand: w.price == null,
-                onPressed: w.onPrimary,
+          child: LayoutBuilder(builder: (context, box) {
+            final button = AppButton.hot(
+              key: const ValueKey('subject.guest.primary'),
+              label: w.primaryLabel!,
+              size: AppButtonSize.lg,
+              expand: w.price == null,
+              onPressed: w.onPrimary,
+            );
+            if (w.price == null) return button;
+            // the reference: the price at the start, the button hugging its label at the end. The button keeps its
+            // whole label (a spacer beside it used to take half the room, and a narrow phone read «اختر…»): the
+            // price gives way first, scaled down
+            return Row(children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    if (w.priceNote != null) Text(w.priceNote!, style: AppType.meta(context)),
+                    Text(w.price!, style: AppType.figure(context).copyWith(color: c.textDark)),
+                  ]),
+                ),
               ),
-            ),
-          ]),
+              const SizedBox(width: AppSpace.md),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: math.max(box.maxWidth / 2, box.maxWidth - AppSpace.md - AppSpace.xxxl)),
+                child: button,
+              ),
+            ]);
+          }),
         ),
       ),
     );

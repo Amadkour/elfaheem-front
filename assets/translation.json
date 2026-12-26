@@ -31475,7 +31475,7 @@
   },
   "bk_inc_bot": {
     "en": "The smart assistant answers your questions",
-    "ar": "المساعد الذكي يرد على أسئلتك"
+    "ar": "المساعد الذكي يجاوب على أسئلتك"
   },
   "bk_inc_notebook": {
     "en": "A notebook and exercises for every lesson",
@@ -31483,11 +31483,11 @@
   },
   "bk_inc_path": {
     "en": "A full path that follows the curriculum",
-    "ar": "مسار كامل يتماشى مع المنهج"
+    "ar": "مسار كامل ماشي مع المنهج"
   },
   "bk_inc_recorded": {
     "en": "Every live class is recorded so you can go back to it any time",
-    "ar": "تُسجَّل كل حصة مباشرة ويمكنك الرجوع إليها في أي وقت"
+    "ar": "كل حصة مباشرة تتسجّل وترجع لها أي وقت"
   },
   "bk_includes": {
     "en": "Includes",
@@ -31539,11 +31539,11 @@
   },
   "bk_path_guest": {
     "en": "What you will take in the subject",
-    "ar": "ماذا ستأخذ في المادة"
+    "ar": "وش بتاخذ في المادة"
   },
   "bk_path_guest_note": {
     "en": "Each step opens the next",
-    "ar": "كل خطوة تفتح التي تليها"
+    "ar": "كل خطوة تفتح اللي بعدها"
   },
   "bk_pay_now": {
     "en": "Pay now",
@@ -31555,7 +31555,7 @@
   },
   "bk_preview": {
     "en": "Watch the subject's intro",
-    "ar": "شاهد مقدمة المادة"
+    "ar": "شوف مقدمة المادة"
   },
   "bk_send": {
     "en": "Send",
@@ -45699,11 +45699,11 @@
   },
   "w3_fav_on": {
     "en": "Added to your favorites",
-    "ar": "انضاف للمفضلة"
+    "ar": "أُضيف إلى المفضلة"
   },
   "w3_fav_off": {
     "en": "Removed from your favorites",
-    "ar": "انشال من المفضلة"
+    "ar": "أُزيل من المفضلة"
   },
   "w3_students_taught": {
     "en": "Students taught",
@@ -51067,7 +51067,7 @@
   },
   "seat_tp_place": {
     "en": "Where do you teach in person?",
-    "ar": "وين تدرّس حضوري؟"
+    "ar": "أين تدرّس حضوريًا؟"
   },
   "seat_tp_place_hint": {
     "en": "City and district, for example: Al Narjis, Riyadh",
@@ -51079,11 +51079,11 @@
   },
   "seat_tp_address_hint": {
     "en": "Street, building, floor",
-    "ar": "الشارع والمبنى والدور"
+    "ar": "الشارع والمبنى والطابق"
   },
   "seat_tp_address_help": {
     "en": "Private: shown only to students whose request you accepted.",
-    "ar": "خاص: ما يشوفه إلا الطلاب اللي قبلت طلباتهم."
+    "ar": "خاص: يظهر فقط للطلاب الذين قبلتَ طلباتهم."
   },
   "hub_q_ms_short_repeat": {
     "en": "Repeat",

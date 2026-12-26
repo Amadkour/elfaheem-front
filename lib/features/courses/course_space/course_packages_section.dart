@@ -158,11 +158,19 @@ class CoursePackagesPage extends StatelessWidget {
   Widget build(BuildContext context) => BasePage(
         enableFooterWidget: false,
         appBar: AppHeader(title: _t('الباقات', 'Packages')),
+        // a reading column on a wide window: a package card never stretches across a desktop screen
         child: ListView(
           padding: const EdgeInsets.all(AppSpace.md),
           children: [
-            if (title.isNotEmpty) ...[UserText(title, style: AppType.section(context)), AppSpace.gapMd],
-            CoursePackagesSection(courseId: courseId, api: api, heading: false),
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: AppWidth.reading.max),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  if (title.isNotEmpty) ...[UserText(title, style: AppType.section(context)), AppSpace.gapMd],
+                  CoursePackagesSection(courseId: courseId, api: api, heading: false),
+                ]),
+              ),
+            ),
           ],
         ),
       );
@@ -171,7 +179,11 @@ class CoursePackagesPage extends StatelessWidget {
 /// The section: loads the course's packages once; draws nothing when there are none (and the course is not sold by
 /// package) or while the kill switch is off.
 class CoursePackagesSection extends StatefulWidget {
-  const CoursePackagesSection({super.key, required this.courseId, this.api, this.heading = true, this.showNote = true, this.onBook, this.onLoaded});
+  const CoursePackagesSection({super.key, required this.courseId, this.api, this.heading = true, this.showNote = true, this.onBook, this.onLoaded, this.reload});
+
+  /// Ticks when the page booked something outside this section («اختر باقة»): the list is read again, quietly, so a
+  /// card never keeps «احجز» for a package I have just asked for or paid.
+  final Listenable? reload;
 
   /// The list arrived (the course page's header price «من …», D-2955).
   final ValueChanged<BkCoursePackages>? onLoaded;
@@ -205,10 +217,25 @@ class _CoursePackagesSectionState extends State<CoursePackagesSection> {
   void initState() {
     super.initState();
     if (!packagesOff()) unawaited(_load());
+    widget.reload?.addListener(_reload);
+  }
+
+  void _reload() {
+    if (mounted && !packagesOff()) unawaited(_load(quiet: true));
+  }
+
+  @override
+  void didUpdateWidget(CoursePackagesSection old) {
+    super.didUpdateWidget(old);
+    if (old.reload != widget.reload) {
+      old.reload?.removeListener(_reload);
+      widget.reload?.addListener(_reload);
+    }
   }
 
   @override
   void dispose() {
+    widget.reload?.removeListener(_reload);
     _watch?.stop();
     super.dispose();
   }
@@ -338,7 +365,8 @@ class CoursePackagesView extends StatelessWidget {
       key: const ValueKey('course.packages'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (heading) ...[Text('pkr_packages_title'.tr, style: AppType.section(context)), AppSpace.gapSm],
+        // «اختر باقتك» only over packages to choose from: with none listed the note says it all
+        if (heading && items.isNotEmpty) ...[Text('pkr_packages_title'.tr, style: AppType.section(context)), AppSpace.gapSm],
         if (note != null && showNote) ...[
           Semantics(
             container: true,
@@ -355,9 +383,10 @@ class CoursePackagesView extends StatelessWidget {
           ),
           if (items.isNotEmpty) AppSpace.gapSm,
         ],
-        for (final p in items) ...[
+        // a gap between the cards only: the page spaces what follows the list
+        for (final (i, p) in items.indexed) ...[
+          if (i > 0) AppSpace.gapSm,
           CoursePackageCard(package: p, booking: offers[p.id], canBook: bookable(p, closed), closed: closed, onBook: onBook == null ? null : () => onBook!(p)),
-          AppSpace.gapSm,
         ],
       ],
     );

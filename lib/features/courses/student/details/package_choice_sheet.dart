@@ -34,10 +34,17 @@ class PackageChoiceRow {
   factory PackageChoiceRow.of(TeacherPackage p, BkPackage bk) {
     final place = bkPlaceText(bk) ?? (p.mode != null ? packageModeLabel(p.mode!) : null);
     final left = p.seatsLeft;
+    // a package I already asked for says so on its row (the same words as its card on the page)
+    final req = packageRequestState(p);
+    final mine = req == PackageRequestState.waiting
+        ? 'pkr_waiting_badge'.tr
+        : req == PackageRequestState.approved
+            ? 'pkr_status_approved'.tr
+            : null;
     return PackageChoiceRow(
       id: p.id,
       title: p.title,
-      chips: [?bkTypeLabel(bk), ?place],
+      chips: [?bkTypeLabel(bk), ?place, ?mine],
       times: p.isRecorded ? null : bkTimesSummary(bk, schedule: bk.offer == null || bk.offer!.isGroup ? packageScheduleText(p.schedule, p.sessionsCount) : null),
       seats: p.isRecorded || left == null ? null : pkbSeatsLeftText(left),
       price: packagePriceLabel(bk.shownPrice, p.currency),
