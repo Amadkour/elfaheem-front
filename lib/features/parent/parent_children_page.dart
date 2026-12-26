@@ -108,6 +108,7 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
     final hero = PaHero(
       kicker: 'pa_my_kids'.tr,
       title: countText(all.length,
+          ar0: 'ما فيه أبناء مرتبطين بحسابك', en0: 'No children linked to your account',
           ar1: 'ابن واحد مرتبط بحسابك', ar2: 'اثنين من أبنائك مرتبطين بحسابك', arFew: '{n} أبناء مرتبطين بحسابك', arMany: '{n} ابن مرتبطين بحسابك',
           en1: '1 child linked to your account', en: '{n} children linked to your account'),
       subtitle: waiting.isEmpty ? 'pa_kids_sub'.tr : paFmt('pa_kids_waiting', {'name': waiting.first}),

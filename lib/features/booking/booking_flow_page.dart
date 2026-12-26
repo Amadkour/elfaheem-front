@@ -744,6 +744,10 @@ class _Location extends StatelessWidget {
   }
 }
 
+/// "الحصة 50 دقيقة": the minutes of one class, the noun after its count.
+String _classMinutesText(int n) => countText(n,
+    ar1: 'الحصة دقيقة وحدة', ar2: 'الحصة دقيقتين', arFew: 'الحصة {n} دقائق', arMany: 'الحصة {n} دقيقة', en1: '1 minute a class', en: '{n} minutes a class');
+
 // ── 2 · مع مجموعة ولا فردي؟ ──────────────────────────────────────────────────
 
 class _KindStep extends StatelessWidget {
@@ -756,8 +760,7 @@ class _KindStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final kit = context.colors.kit;
     final o = c.options!;
-    final minutes = countText(o.classMinutes,
-        ar1: 'الحصة دقيقة وحدة', ar2: 'الحصة دقيقتين', arFew: 'الحصة {n} دقائق', arMany: 'الحصة {n} دقيقة', en1: '1 minute a class', en: '{n} minutes a class');
+    final minutes = _classMinutesText(o.classMinutes);
     String? price(String kind) {
       final p = c.mode == null ? null : o.price(kind, c.mode!);
       return p == null ? null : bkMoney(p, o.currency);
@@ -1199,7 +1202,7 @@ class _DoneStepState extends State<_DoneStep> {
     final meta = [
       c.kind == 'group' ? bkGroupName(groupLabel) : 'bk_kind_individual_short'.tr,
       place,
-      bkFill('bk_class_minutes', {'n': appDigits('${c.classMinutes}')}),
+      _classMinutesText(c.classMinutes),
     ].join(bkComma);
     final ticket = BkTicket(
       label: proposal ? 'bk_your_times'.tr : 'bk_first_class'.tr,
