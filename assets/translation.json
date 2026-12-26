@@ -17227,7 +17227,7 @@
   },
   "home_next": {
     "en": "Next up",
-    "ar": "التالي"
+    "ar": "الجاي"
   },
   "home_until": {
     "en": "Until",
@@ -17311,7 +17311,7 @@
   },
   "home_t_requests_hint": {
     "en": "Students waiting for approval",
-    "ar": "طلاب بانتظار الموافقة"
+    "ar": "طلاب ينتظرون موافقتك"
   },
   "home_no_sessions_today": {
     "en": "No sessions today",
@@ -17355,11 +17355,11 @@
   },
   "home_s_start_learning_hint": {
     "en": "Pick your first course",
-    "ar": "اختر دورتك الأولى"
+    "ar": "اختر أول دورة لك"
   },
   "home_s_continue": {
     "en": "Continue learning",
-    "ar": "تابع التعلم"
+    "ar": "كمّل تعلّمك"
   },
   "home_s_free_today": {
     "en": "Your day is free",
@@ -17371,11 +17371,11 @@
   },
   "home_org_waiting": {
     "en": "Waiting in your organizations",
-    "ar": "بانتظارك في مؤسساتك"
+    "ar": "تنتظرك في مؤسساتك"
   },
   "home_org_waiting_hint": {
     "en": "Open the organization to see it",
-    "ar": "افتح المؤسسة لتراه"
+    "ar": "افتح المؤسسة وشوفها"
   },
   "home_downloads": {
     "en": "Downloads",
@@ -17431,7 +17431,7 @@
   },
   "home_admin_waiting": {
     "en": "items wait for your decision",
-    "ar": "عناصر بانتظار قرارك"
+    "ar": "أشياء تنتظر قرارك"
   },
   "home_admin_clear": {
     "en": "Nothing waits for your decision",
@@ -18391,11 +18391,11 @@
   },
   "home_t_payout_pending": {
     "en": "Payout pending",
-    "ar": "مستحقات قيد الصرف"
+    "ar": "مستحقات في الطريق"
   },
   "home_t_payout_pending_hint": {
     "en": "Waiting to be paid out",
-    "ar": "بانتظار التحويل"
+    "ar": "تنتظر التحويل"
   },
   "home_t_payout_none": {
     "en": "Nothing waiting to be paid out",
@@ -18527,7 +18527,7 @@
   },
   "home_s_unread_hint": {
     "en": "Tap to read them",
-    "ar": "اضغط لقراءتها"
+    "ar": "اضغط واقراها"
   },
   "home_this_week": {
     "en": "This week",
@@ -18539,7 +18539,7 @@
   },
   "home_continue_learning": {
     "en": "Continue learning",
-    "ar": "واصل التعلّم"
+    "ar": "كمّل تعلّمك"
   },
   "home_next_on": {
     "en": "Next: {t} · {d}",
@@ -18567,7 +18567,7 @@
   },
   "home_next_lecture": {
     "en": "Next: {n}",
-    "ar": "التالي: {n}"
+    "ar": "الجاي: {n}"
   },
   "admin_home_ai_title": {
     "en": "AI assistant",
@@ -19067,7 +19067,7 @@
   },
   "home_show_all": {
     "en": "Show all ({n})",
-    "ar": "عرض الكل ({n})"
+    "ar": "شوف الكل ({n})"
   },
   "home_show_less": {
     "en": "Show less",
@@ -26643,7 +26643,7 @@
   },
   "home_t_day_ahead": {
     "en": "Still ahead",
-    "ar": "الجاية"
+    "ar": "جاية"
   },
   "profile_edit_short": {
     "en": "Edit profile",
@@ -26783,7 +26783,7 @@
   },
   "home_up_next": {
     "en": "Up next",
-    "ar": "التالي لك"
+    "ar": "الجاي لك"
   },
   "home_tasks": {
     "en": "Your tasks",
@@ -33187,7 +33187,7 @@
   },
   "t1_hm_inbox_sub": {
     "en": "What needs your reply or decision comes first, notifications after. We count only what needs action.",
-    "ar": "ما يحتاج منك ردًّا أو قرارًا أولًا، والإشعارات بعده. نعدّ لك ما يحتاج إلى عمل فقط."
+    "ar": "اللي يحتاج منك رد أو قرار يجي أول، وبعده الإشعارات. نعدّ لك بس اللي يحتاج منك شغل."
   },
   "t1_hm_age_today": {
     "en": "Today",
@@ -33203,11 +33203,11 @@
   },
   "t1_hm_transfers_sub": {
     "en": "Parents transferred the course fee and uploaded the receipt. Check the amount and the reference; the moment you accept, the course opens for the student.",
-    "ar": "حوّل أولياء أمور رسوم الدورة ورفعوا الإيصال. تحقّق من المبلغ ورقم المرجع، وفور قبولك يُفتح محتوى الدورة للطالب."
+    "ar": "أولياء الأمور حوّلوا رسوم الدورة ورفعوا الإيصال. تأكّد من المبلغ ورقم المرجع، وأول ما تقبل ينفتح محتوى الدورة للطالب."
   },
   "t1_hm_tr_waiting": {
     "en": "Waiting for your review",
-    "ar": "تحويلات بانتظار المراجعة"
+    "ar": "تحويلات تنتظر المراجعة"
   },
   "t1_hm_tr_total": {
     "en": "Total of transfers",
@@ -33219,7 +33219,7 @@
   },
   "t1_hm_meet_now": {
     "en": "Meet now",
-    "ar": "ابدأ الاجتماع الآن"
+    "ar": "ابدأ الاجتماع الحين"
   },
   "t1_hm_links_search": {
     "en": "Search by meeting or course",
@@ -33255,7 +33255,7 @@
   },
   "t1_hm_upcoming": {
     "en": "Your upcoming sessions",
-    "ar": "حصصك القادمة"
+    "ar": "حصصك الجاية"
   },
   "t1_hm_go_live": {
     "en": "Go live",
@@ -33299,7 +33299,7 @@
   },
   "t1_hm_payout_due": {
     "en": "Payout pending {n}",
-    "ar": "مستحقات قيد الصرف {n}"
+    "ar": "مستحقات في الطريق {n}"
   },
   "t1_hm_step1": {
     "en": "Complete your teacher profile",
@@ -62042,8 +62042,8 @@
     "ar": "يسري من"
   },
   "gov.pw_egyptian": {
-    "en": "Egyptian product",
-    "ar": "منتج مصري"
+    "en": "National product",
+    "ar": "منتج وطني"
   },
   "gov.pw_ext_decision_date": {
     "en": "Outside decision date",
