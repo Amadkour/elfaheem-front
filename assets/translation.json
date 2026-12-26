@@ -1413,7 +1413,7 @@
   },
   "no_courses_yet": {
     "en": "No courses yet",
-    "ar": "لا توجد دورات بعد"
+    "ar": "ما فيه دورات للحين"
   },
   "add_course_first_hint": {
     "en": "Add a course first from My Courses tab",
@@ -5551,7 +5551,7 @@
   },
   "loading_payment_page": {
     "en": "Loading payment page…",
-    "ar": "نحمّل صفحة الدفع…"
+    "ar": "جارٍ تحميل صفحة الدفع…"
   },
   "card_details_title": {
     "en": "Card details",
@@ -19538,8 +19538,8 @@
     "ar": "مباشر"
   },
   "course_list_recorded": {
-    "en": "Recorded lessons",
-    "ar": "دروس مسجّلة"
+    "en": "Recorded",
+    "ar": "مسجّلة"
   },
   "course_list_lessons_1": {
     "en": "1 session",
@@ -19567,7 +19567,7 @@
   },
   "course_list_more": {
     "en": "More options",
-    "ar": "خيارات أخرى"
+    "ar": "خيارات أكثر"
   },
   "course_list_new": {
     "en": "New course",
@@ -28435,7 +28435,7 @@
   },
   "sa_course_done": {
     "en": "Finished",
-    "ar": "أنهيتها"
+    "ar": "خلّصتها"
   },
   "sa_forgot_kicker": {
     "en": "No worries",
@@ -28627,19 +28627,19 @@
   },
   "sa_my_hero_none": {
     "en": "You finished all your courses",
-    "ar": "أنهيت كل دوراتك"
+    "ar": "خلّصت كل دوراتك"
   },
   "sa_my_progress_line": {
     "en": "{n}% done so far",
-    "ar": "أنهيت {n}٪ منها"
+    "ar": "خلّصت {n}٪ منها"
   },
   "sa_my_continue": {
     "en": "Continue the lesson",
-    "ar": "تابع الدرس"
+    "ar": "كمّل الدرس"
   },
   "sa_explore_kicker": {
     "en": "What do you want to learn today?",
-    "ar": "ماذا تودّ أن تتعلّم اليوم؟"
+    "ar": "وش ودّك تتعلّم اليوم؟"
   },
   "sa_explore_title": {
     "en": "Explore subjects",
@@ -34127,7 +34127,7 @@
   },
   "sv_no_courses_in_section": {
     "en": "No courses in this section",
-    "ar": "لا توجد دورات في هذا القسم"
+    "ar": "ما فيه دورات في هذا القسم"
   },
   "sv_course_hero_private": {
     "en": "Private",
@@ -34151,11 +34151,11 @@
   },
   "sv_home_s_no_courses": {
     "en": "No courses yet",
-    "ar": "لا دورات بعد"
+    "ar": "ما عندك دورات للحين"
   },
   "sv_home_s_no_courses_hint": {
     "en": "Enroll in a course and it shows up here",
-    "ar": "اشترك في دورة وسيظهر هنا"
+    "ar": "اشترك في دورة وبتطلع لك هنا"
   },
   "sv_home_s_browse": {
     "en": "Browse courses",
@@ -34163,7 +34163,7 @@
   },
   "sv_home_s_done_courses": {
     "en": "Courses finished",
-    "ar": "دورات أنهيتها"
+    "ar": "دورات خلّصتها"
   },
   "sv_home_courses_all": {
     "en": "All courses ({n})",
@@ -34191,11 +34191,11 @@
   },
   "sv_course_list_empty": {
     "en": "No courses here yet",
-    "ar": "لا توجد دورات هنا بعد"
+    "ar": "ما فيه دورات هنا للحين"
   },
   "sv_course_list_not_found": {
     "en": "No courses match your search",
-    "ar": "لا توجد دورات مطابقة"
+    "ar": "ما لقينا دورات مطابقة"
   },
   "sv_course_pay_review_hint": {
     "en": "The course opens as soon as the payment is confirmed",
@@ -39607,11 +39607,11 @@
   },
   "s7d_explore_cta_title": {
     "en": "Not sure where to start?",
-    "ar": "لا تدري من أين تبدأ؟"
+    "ar": "ما تدري من وين تبدأ؟"
   },
   "s7d_explore_cta_sub": {
     "en": "Tell us what interests you and we will lay out the way",
-    "ar": "أخبرنا بما يهمّك، ونرتّب لك الطريق"
+    "ar": "علّمنا وش يهمّك، ونرتّب لك الطريق"
   },
   "s7d_explore_cta_btn": {
     "en": "Build my path",
@@ -42407,15 +42407,15 @@
   },
   "sa_home_guest_sub": {
     "en": "Browse at your own pace and watch the first lesson of any course.",
-    "ar": "تصفّح بحرّية، وشاهد الدرس الأول من أي دورة."
+    "ar": "تصفّح براحتك، وشوف أول درس من أي دورة."
   },
   "sa_guest_promo_sub": {
     "en": "Keep your progress, favourites and timetable.",
     "ar": "لتحفظ تقدّمك ومفضّلتك وجدولك."
   },
   "sa_guest_courses": {
-    "en": "Courses for your grade",
-    "ar": "دورات لصفّك"
+    "en": "Latest courses",
+    "ar": "أحدث الدورات"
   },
   "sa_guest_all_courses": {
     "en": "All courses",
@@ -42855,19 +42855,19 @@
   },
   "s7r_my_going_1": {
     "en": "You have 1 course going",
-    "ar": "لديك دورة جارية"
+    "ar": "عندك دورة جارية"
   },
   "s7r_my_going_2": {
     "en": "You have 2 courses going",
-    "ar": "لديك دورتان جاريتان"
+    "ar": "عندك دورتين جاريتين"
   },
   "s7r_my_going_few": {
     "en": "You have {n} courses going",
-    "ar": "لديك {n} دورات جارية"
+    "ar": "عندك {n} دورات جارية"
   },
   "s7r_my_going_many": {
     "en": "You have {n} courses going",
-    "ar": "لديك {n} دورة جارية"
+    "ar": "عندك {n} دورة جارية"
   },
   "pa2_consent_notice": {
     "en": "{name} is under the legal age, and we need your consent so you can see their games, Quran and grammar.",
@@ -43055,7 +43055,7 @@
   },
   "p5x_prompt_body": {
     "en": "Add your grade and your interests, and we will show you the courses and books for your grade and the next one.",
-    "ar": "أضف صفّك الدراسي واهتماماتك، لنعرض لك الدورات والكتب المناسبة لصفّك وللصف الذي يليه."
+    "ar": "أضف صفّك واهتماماتك، عشان نعرض لك الدورات والكتب اللي تناسب صفّك والصف اللي بعده."
   },
   "p5x_prompt_action": {
     "en": "Complete my study details",
@@ -47351,27 +47351,27 @@
   },
   "u6_hold_body": {
     "en": "Finish paying before the time runs out to keep the seat. After that it goes to someone else.",
-    "ar": "كمّل الدفع قبل ما يخلص الوقت عشان يثبت مقعدك. إذا خلص الوقت يروح المقعد لغيرك."
+    "ar": "أكمل الدفع قبل انتهاء الوقت ليثبت مقعدك. إن انتهى الوقت ذهب المقعد لغيرك."
   },
   "u6_hold_wait": {
     "en": "We are waiting for the bank to confirm. If you have paid, do not pay again: your seat appears here once it is confirmed.",
-    "ar": "ننتظر تأكيد الدفع من البنك. إذا دفعت لا تدفع مرة ثانية: اشتراكك يظهر هنا أول ما يوصل التأكيد."
+    "ar": "ننتظر تأكيد الدفع من البنك. إن كنت قد دفعت فلا تدفع مرة أخرى: سيظهر اشتراكك هنا فور التأكيد."
   },
   "u6_hold_unpaid": {
     "en": "I have not paid yet, pay now",
-    "ar": "ما دفعت للحين، كمّل الدفع"
+    "ar": "لم أدفع بعد، أكمل الدفع"
   },
   "u6_hold_check": {
     "en": "Check the payment",
-    "ar": "تأكد من الدفع"
+    "ar": "تحقق من الدفع"
   },
   "u6_retry_title": {
     "en": "The payment did not go through",
-    "ar": "ما تمّت عملية الدفع"
+    "ar": "لم تكتمل عملية الدفع"
   },
   "u6_retry_body": {
     "en": "The bank declined the card, so the seat was released. Try again or use another card while a seat is free.",
-    "ar": "البنك رفض البطاقة، وانلغى حجز المقعد. جرّب مرة ثانية أو استخدم بطاقة ثانية ما دام فيه مقعد."
+    "ar": "رفض البنك البطاقة، فأُلغي حجز المقعد. جرّب مرة أخرى أو استخدم بطاقة أخرى ما دام هناك مقعد متاح."
   },
   "u6_retry_action": {
     "en": "Try again",
@@ -47387,11 +47387,11 @@
   },
   "u6_refund_body": {
     "en": "It arrived after your hold ran out and the seats were full. Our team is reviewing it to return the full amount. Do not pay again; we will notify you.",
-    "ar": "وصلت بعد ما خلصت مهلة الحجز والمقاعد اكتملت. فريقنا يراجعها الحين عشان نرجّع لك المبلغ كامل. لا تدفع مرة ثانية، وبيوصلك إشعار."
+    "ar": "وصلت بعد انتهاء مهلة الحجز وقد اكتملت المقاعد. يراجعها فريقنا الآن ليردّ إليك المبلغ كاملاً. لا تدفع مرة أخرى، وسنرسل لك إشعاراً."
   },
   "u6_refund_free_body": {
     "en": "It arrived after your hold ran out, and a seat is free now. Take it with the money you paid; you will not pay again.",
-    "ar": "وصلت بعد ما خلصت مهلة الحجز، والحين فضى مقعد. احجزه بالمبلغ اللي دفعته، وما راح تدفع مرة ثانية."
+    "ar": "وصلت بعد انتهاء مهلة الحجز، ثم توفر مقعد الآن. احجزه بالمبلغ الذي دفعته، ولن تدفع مرة أخرى."
   },
   "u6_refund_take": {
     "en": "Take the seat with my payment",
@@ -47399,15 +47399,15 @@
   },
   "u6_limit_title": {
     "en": "Booking is paused for now",
-    "ar": "الحجز موقف مؤقتاً"
+    "ar": "توقف الحجز مؤقتاً"
   },
   "u6_limit_body": {
     "en": "You held a seat in this package several times without paying. You were not charged, and you can book again when the wait is over.",
-    "ar": "حجزت مقعد في هالباقة أكثر من مرة وما كمّلت الدفع. ما انخصم منك شي، وتقدر تحجز مرة ثانية بعد ما تخلص المهلة."
+    "ar": "حجزت مقعداً في هذه الباقة عدة مرات دون إتمام الدفع. لم يُخصم منك شيء، ويمكنك الحجز مرة أخرى بعد انتهاء المهلة."
   },
   "u6_limit_count": {
     "en": "You can book again in",
-    "ar": "تقدر تحجز بعد"
+    "ar": "يمكنك الحجز بعد"
   },
   "u6_review_chip": {
     "en": "Under review",
@@ -47419,7 +47419,7 @@
   },
   "u6_no_checkout": {
     "en": "Your seat is held, but the payment page did not open. You were not charged: press pay again.",
-    "ar": "انحجز مقعدك، بس ما انفتحت صفحة الدفع. ما انخصم منك شي: اضغط ادفع مرة ثانية."
+    "ar": "حُجز مقعدك، لكن تعذّر فتح صفحة الدفع. لم يُخصم منك شيء: اضغط الدفع مرة أخرى."
   },
   "u6_place": {
     "en": "Place",
@@ -50327,7 +50327,7 @@
   },
   "hv2_teachers_title": {
     "en": "Teachers who match your interests",
-    "ar": "المعلمون الذين يناسبون اهتماماتك"
+    "ar": "معلمين يناسبون اهتماماتك"
   },
   "hv2_explore_all": {
     "en": "All courses",
@@ -50355,7 +50355,7 @@
   },
   "hv2_teachers_none": {
     "en": "No teachers yet",
-    "ar": "لا يوجد معلمون بعد"
+    "ar": "ما فيه معلمين للحين"
   },
   "hv2_gs_title": {
     "en": "{grade} subjects",
@@ -71092,5 +71092,9 @@
   "pkb_pay_left": {
     "en": "You did not finish paying. Your seat stays held until the time runs out.",
     "ar": "ما كمّلت الدفع. مقعدك محجوز لك لين تنتهي المهلة."
+  },
+  "price_seal_from": {
+    "en": "from",
+    "ar": "من"
   }
 }

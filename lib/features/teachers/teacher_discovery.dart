@@ -529,7 +529,7 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
         keyPrefix: 'teachers.f.pmax',
         values: const ['300', '600', 'any'],
         selected: (v) => v == 'any' ? _f.priceMax == null : _f.priceMax == double.parse(v),
-        labelOf: (v) => v == 'any' ? t('أي سعر', 'Any price') : t('حتى ${appDigits(v)} ج.م', 'Up to $v EGP'),
+        labelOf: (v) => v == 'any' ? t('أي سعر', 'Any price') : t('حتى ${appDigits(v)} ر.س', 'Up to SAR $v'),
         onTap: (v) => setState(() => _f = _f.copyWith(priceMax: v == 'any' ? null : double.parse(v))),
       ),
       const SizedBox(height: AppSpace.md),

@@ -82,10 +82,10 @@ extension AppCurrencyX on AppCurrency {
       ? 'free'.tr
       : '${price.toStringAsFixed(price.truncateToDouble() == price ? 0 : 2)} $symbol';
 
-  /// The currency a new price starts in: the platform market's (the server's `default_country`).
-  static AppCurrency get market => AppCurrency.values.firstWhere(
-        (c) => c.code == AppMarket.currencyCode,
-    orElse: () => AppCurrency.egp,
+  /// A missing / unknown code reads as the Saudi riyal (Alfaheem's currency), never another country's.
+  static AppCurrency fromCode(String? code) => AppCurrency.values.firstWhere(
+        (c) => c.code == (code ?? '').trim().toUpperCase(),
+    orElse: () => AppCurrency.sar,
   );
 
   /// A row that came without a currency (or with one the app does not know) reads in the market's.
@@ -524,7 +524,7 @@ class CourseSummary with DiscountInfo {
     required this.name,
     this.imageUrl = '',
     this.price = 0,
-    this.currency = AppCurrency.egp,
+    this.currency = AppCurrency.sar,
     this.averageRating = 0,
     required this.finalPrice,
     this.discountEndsAt,
@@ -636,7 +636,7 @@ class CourseModel with DiscountInfo {
     required this.imageUrl,
     required this.price,
     required this.type,
-    this.currency = AppCurrency.egp,
+    this.currency = AppCurrency.sar,
     this.status = CourseStatus.inProgress,
     this.category,
     this.studentsCount,
@@ -682,7 +682,7 @@ class CourseModel with DiscountInfo {
     imageUrl: cat.imageUrl,
     price: cat.price,
     type: 'recorded',
-    currency: AppCurrency.egp,
+    currency: AppCurrency.sar,
     status: CourseStatus.inProgress,
     certificates: [],
     tools: [],

@@ -961,6 +961,18 @@ class CourseCoverChip extends StatelessWidget {
         icon: live ? null : Icons.play_arrow_rounded,
       );
 
+  /// How a course sold by package is taught: «حضوري» · «عن بُعد» · «عن بُعد وحضوري» ([mode] = `delivery_mode`). Such a
+  /// course has no recorded lessons to promise, so its card never reads "Recorded lessons".
+  factory CourseCoverChip.delivery(BuildContext context, {required String mode}) => CourseCoverChip(
+        label: switch (mode) {
+          'in_person' => 'sa_guest_chip_person'.tr,
+          'both' => 'sa_guest_delivery_both'.tr,
+          _ => 'sa_guest_chip_online'.tr,
+        },
+        // both: the two words need the chip's whole width (it ellipsizes beside the corner mark), so no icon
+        icon: mode == 'both' ? null : (mode == 'in_person' ? Icons.place_outlined : Icons.videocam_outlined),
+      );
+
   /// Draft / published status chip.
   factory CourseCoverChip.status(BuildContext context, {required bool published}) => CourseCoverChip(
         label: published ? 'status_published'.tr : 'status_draft'.tr,
@@ -1075,9 +1087,13 @@ class CourseProgressFooter extends StatelessWidget {
 
 /// A price ("EGP 450", "Free"), with the original struck through and the saving when a discount runs.
 class CoursePriceFooter extends StatelessWidget {
-  const CoursePriceFooter({super.key, required this.price, this.free = false, this.original, this.offPercent, this.period});
+  const CoursePriceFooter(
+      {super.key, required this.price, this.free = false, this.muted = false, this.original, this.offPercent, this.period});
 
   final String price;
+
+  /// Not a price but a state («الحجز مقفل», «الحجز ما انفتح للحين»): quiet ink, never the price's colour.
+  final bool muted;
 
   /// "/ month", small after the price ([coursePeriodLabel]).
   final String? period;
@@ -1097,7 +1113,7 @@ class CoursePriceFooter extends StatelessWidget {
                 TextSpan(text: ' $period', style: AppType.meta(context).copyWith(height: 1.2, color: c.textMedium, fontWeight: FontWeight.w400)),
             ]),
             style: AppType.bodyStrong(context).copyWith(
-                color: free ? c.success : coursePrimaryInk(context),
+                color: muted ? c.textMedium : (free ? c.success : coursePrimaryInk(context)),
                 height: 1.2,
                 fontFeatures: const [FontFeature.tabularFigures()])),
         if (original != null)
