@@ -71,10 +71,10 @@ class WorldCountries extends ChangeNotifier {
 
   List<WorldCountry> get countries => _list;
 
-  /// The platform's default country (the picker's first choice); Saudi Arabia until the server said which (and
-  /// offline), so the field never opens on another country's code.
-  WorldCountry get initial =>
-      _list.firstWhere((c) => c.code == (_defaultCode ?? 'SA'), orElse: () => _list.firstWhere((c) => c.featured, orElse: () => _list.first));
+  /// The platform's default country (the picker's first choice).
+  /// Before the list has loaded (a slow line, offline) it is Saudi Arabia, never the short list's first entry.
+  WorldCountry get initial => _list.firstWhere((c) => c.code == (_defaultCode ?? 'SA'),
+      orElse: () => _list.firstWhere((c) => c.featured, orElse: () => _list.first));
 
   static List<WorldCountry> _fallback() => [
         for (final k in kPhoneCountries)
@@ -270,7 +270,7 @@ class _WorldPhoneFieldState extends State<WorldPhoneField> {
           validator: _validate,
           style: authFieldText(context).copyWith(letterSpacing: .6),
           cursorColor: c.primary,
-          decoration: authInputDecoration(context, hint: 'sa_phone_hint'.tr).copyWith(
+          decoration: authInputDecoration(context, hint: _country.dial == '+966' ? '5X XXX XXXX' : 'sa_phone_hint'.tr).copyWith(
             prefixIcon: code,
             prefixIconConstraints: const BoxConstraints(minHeight: AppTouch.min),
           ),
