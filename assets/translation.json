@@ -1413,7 +1413,7 @@
   },
   "no_courses_yet": {
     "en": "No courses yet",
-    "ar": "لا توجد دورات بعد"
+    "ar": "ما فيه دورات للحين"
   },
   "add_course_first_hint": {
     "en": "Add a course first from My Courses tab",
@@ -3951,7 +3951,7 @@
   },
   "enter_course_title_first": {
     "en": "Enter a course title first",
-    "ar": "أدخل عنوان الدورة أولاً"
+    "ar": "اكتب عنوان الدورة أول"
   },
   "my_earnings_title": {
     "en": "My Earnings",
@@ -5551,7 +5551,7 @@
   },
   "loading_payment_page": {
     "en": "Loading payment page…",
-    "ar": "جارٍ تحميل صفحة الدفع…"
+    "ar": "نحمّل صفحة الدفع…"
   },
   "card_details_title": {
     "en": "Card details",
@@ -8863,7 +8863,7 @@
   },
   "qw_no_sessions": {
     "en": "No sessions in the coming week",
-    "ar": "لا توجد مواعيد خلال الأسبوع القادم"
+    "ar": "ما فيه مواعيد خلال الأسبوع الجاي"
   },
   "teacher_exams_hub": {
     "en": "Exams",
@@ -8879,7 +8879,7 @@
   },
   "cf_title_required": {
     "en": "Enter at least one title (Arabic or English)",
-    "ar": "أدخل عنواناً واحداً على الأقل (عربي أو إنجليزي)"
+    "ar": "اكتب عنوان الدورة"
   },
   "cf_title_en": {
     "en": "Course title (English)",
@@ -17283,7 +17283,7 @@
   },
   "home_t_attendance": {
     "en": "Attendance not taken",
-    "ar": "حضور لم يُسجَّل"
+    "ar": "حضور ما تسجّل"
   },
   "home_t_attendance_hint": {
     "en": "Past sessions with no attendance",
@@ -17291,7 +17291,7 @@
   },
   "home_t_grading": {
     "en": "Waiting for grades",
-    "ar": "بانتظار التصحيح"
+    "ar": "تنتظر التصحيح"
   },
   "home_t_grading_hint": {
     "en": "Submissions not graded yet",
@@ -17315,7 +17315,7 @@
   },
   "home_no_sessions_today": {
     "en": "No sessions today",
-    "ar": "لا جلسات اليوم"
+    "ar": "ما فيه حصص اليوم"
   },
   "home_no_sessions_today_hint": {
     "en": "A good day to prepare material or add a session",
@@ -18871,7 +18871,7 @@
   },
   "assistant_entry_sub": {
     "en": "Ask how to do anything in the app",
-    "ar": "اسأل كيف تنجز أي شيء في التطبيق"
+    "ar": "اسأله كيف تسوّي أي شي"
   },
   "assistant_bubble_show": {
     "en": "Floating assistant button",
@@ -19087,15 +19087,15 @@
   },
   "home_sum_sessions_one": {
     "en": "1 session today",
-    "ar": "جلسة واحدة اليوم"
+    "ar": "حصة وحدة اليوم"
   },
   "home_sum_sessions": {
     "en": "{n} sessions today",
-    "ar": "{n} جلسات اليوم"
+    "ar": "{n} حصص اليوم"
   },
   "home_sum_free": {
     "en": "Nothing scheduled today",
-    "ar": "لا شيء في جدول اليوم"
+    "ar": "ما فيه شي في جدول اليوم"
   },
   "home_sum_todo": {
     "en": "{n} to do",
@@ -19119,7 +19119,7 @@
   },
   "home_sum_live": {
     "en": "{n} live now",
-    "ar": "{n} مباشر الآن"
+    "ar": "{n} مباشر الحين"
   },
   "home_sum_next": {
     "en": "next at {t}",
@@ -19127,7 +19127,7 @@
   },
   "home_sum_clear": {
     "en": "all caught up",
-    "ar": "لا شيء ينتظرك"
+    "ar": "ما فيه شي ينتظرك"
   },
   "home_earlier_today": {
     "en": "Earlier today",
@@ -19538,8 +19538,8 @@
     "ar": "مباشر"
   },
   "course_list_recorded": {
-    "en": "Recorded lessons",
-    "ar": "دروس مسجّلة"
+    "en": "Recorded",
+    "ar": "مسجّلة"
   },
   "course_list_lessons_1": {
     "en": "1 session",
@@ -19567,7 +19567,7 @@
   },
   "course_list_more": {
     "en": "More options",
-    "ar": "خيارات أخرى"
+    "ar": "خيارات أكثر"
   },
   "course_list_new": {
     "en": "New course",
@@ -25267,11 +25267,11 @@
   },
   "todo_p_medium": {
     "en": "Soon",
-    "ar": "قريبًا"
+    "ar": "قريب"
   },
   "todo_p_low": {
     "en": "When you can",
-    "ar": "حين تتفرغ"
+    "ar": "إذا فضيت"
   },
   "todo_do_grade": {
     "en": "Grade",
@@ -25315,7 +25315,7 @@
   },
   "todo_do_plan": {
     "en": "Schedule a lesson",
-    "ar": "جدول درسًا"
+    "ar": "جدول درس"
   },
   "todo_do_open": {
     "en": "Open",
@@ -25327,15 +25327,15 @@
   },
   "todo_r_scores": {
     "en": "low or falling scores",
-    "ar": "درجات منخفضة أو تتراجع"
+    "ar": "درجاته منخفضة أو تنزل"
   },
   "todo_r_inactive": {
     "en": "inactive for 2 weeks",
-    "ar": "بلا نشاط منذ أسبوعين"
+    "ar": "ما له نشاط من أسبوعين"
   },
   "todo_returned": {
     "en": "Back: its reason changed",
-    "ar": "عادت: تغيّر سببها"
+    "ar": "رجعت: تغيّر سببها"
   },
   "todo_restore": {
     "en": "Restore",
@@ -25347,11 +25347,11 @@
   },
   "todo_snoozed_until": {
     "en": "Snoozed until {d}",
-    "ar": "مؤجلة حتى {d}"
+    "ar": "مؤجلة إلى {d}"
   },
   "todo_marked_done": {
     "en": "Marked done",
-    "ar": "أنجزتها"
+    "ar": "خلّصتها"
   },
   "todo_dismissed": {
     "en": "Dismissed",
@@ -25367,7 +25367,7 @@
   },
   "todo_snooze_1": {
     "en": "Snooze until tomorrow",
-    "ar": "أجّل إلى الغد"
+    "ar": "أجّل لبكرة"
   },
   "todo_snooze_3": {
     "en": "Snooze 3 days",
@@ -25375,7 +25375,7 @@
   },
   "todo_snooze_7": {
     "en": "Snooze a week",
-    "ar": "أجّل أسبوعًا"
+    "ar": "أجّل أسبوع"
   },
   "todo_dismiss": {
     "en": "Dismiss",
@@ -25383,15 +25383,15 @@
   },
   "todo_toast_done": {
     "en": "Marked done — it comes back only if something new happens",
-    "ar": "تم — لن تعود إلا إذا جدّ جديد"
+    "ar": "تم — ما ترجع إلا إذا صار شي جديد"
   },
   "todo_toast_dismissed": {
     "en": "Dismissed — it comes back only if its reason changes",
-    "ar": "تم التجاهل — تعود فقط إذا تغيّر سببها"
+    "ar": "تجاهلناها — ترجع بس إذا تغيّر سببها"
   },
   "todo_toast_snoozed": {
     "en": "Snoozed",
-    "ar": "تم التأجيل"
+    "ar": "تأجّلت"
   },
   "todo_undo": {
     "en": "Undo",
@@ -25399,7 +25399,7 @@
   },
   "todo_cannot_open": {
     "en": "This app version can't open that yet",
-    "ar": "لا يفتح هذا الإصدار من التطبيق هذه المهمة بعد"
+    "ar": "هالنسخة من التطبيق ما تفتح هالمهمة، حدّث التطبيق"
   },
   "todo_all": {
     "en": "All",
@@ -25427,23 +25427,23 @@
   },
   "todo_all_clear": {
     "en": "You're all caught up",
-    "ar": "لا شيء ينتظرك"
+    "ar": "ما فيه شي ينتظرك"
   },
   "todo_all_clear_hint": {
     "en": "This list fills by itself from your courses, students and schedule when something needs you.",
-    "ar": "تمتلئ هذه القائمة وحدها من دوراتك وطلابك وجدولك عندما يحتاجك شيء."
+    "ar": "هالقائمة تتعبّى لحالها من دوراتك وطلابك وجدولك إذا فيه شي يحتاجك."
   },
   "todo_all_clear_short": {
     "en": "Nothing waits for you",
-    "ar": "لا شيء ينتظرك"
+    "ar": "ما فيه شي ينتظرك"
   },
   "todo_filter_empty": {
     "en": "Nothing here with this filter",
-    "ar": "لا شيء بهذه التصفية"
+    "ar": "ما فيه شي بهالتصفية"
   },
   "todo_off": {
     "en": "The to-do list is switched off",
-    "ar": "قائمة المهام متوقفة حالياً"
+    "ar": "قائمة المهام موقّفة حالياً"
   },
   "todo_hidden_n": {
     "en": "Done, snoozed and dismissed ({n})",
@@ -25451,7 +25451,7 @@
   },
   "todo_how": {
     "en": "Built automatically from grading, attendance, recordings, your students' activity and scores, and your calendar. A done or dismissed item returns only when its reason changes.",
-    "ar": "تُبنى تلقائيًا من التصحيح والحضور والتسجيلات ونشاط طلابك ودرجاتهم وتقويمك. المهمة المنجزة أو المتجاهلة تعود فقط إذا تغيّر سببها."
+    "ar": "تنبني تلقائي من التصحيح والحضور والتسجيلات ونشاط طلابك ودرجاتهم وتقويمك. المهمة اللي خلّصتها أو تجاهلتها ترجع بس إذا تغيّر سببها."
   },
   "pp_status_on_track": {
     "en": "On track",
@@ -26755,11 +26755,11 @@
   },
   "home_caught_up": {
     "en": "You're all caught up",
-    "ar": "لا شيء ينتظرك"
+    "ar": "ما فيه شي ينتظرك"
   },
   "home_caught_up_hint": {
     "en": "New work will show up here.",
-    "ar": "سيظهر هنا كل ما يحتاجك."
+    "ar": "هنا يطلع لك كل شي يحتاجك."
   },
   "home_nothing_waiting": {
     "en": "Nothing waiting",
@@ -28435,7 +28435,7 @@
   },
   "sa_course_done": {
     "en": "Finished",
-    "ar": "أنهيتها"
+    "ar": "خلّصتها"
   },
   "sa_forgot_kicker": {
     "en": "No worries",
@@ -28627,19 +28627,19 @@
   },
   "sa_my_hero_none": {
     "en": "You finished all your courses",
-    "ar": "أنهيت كل دوراتك"
+    "ar": "خلّصت كل دوراتك"
   },
   "sa_my_progress_line": {
     "en": "{n}% done so far",
-    "ar": "أنهيت {n}٪ منها"
+    "ar": "خلّصت {n}٪ منها"
   },
   "sa_my_continue": {
     "en": "Continue the lesson",
-    "ar": "تابع الدرس"
+    "ar": "كمّل الدرس"
   },
   "sa_explore_kicker": {
     "en": "What do you want to learn today?",
-    "ar": "ماذا تودّ أن تتعلّم اليوم؟"
+    "ar": "وش ودّك تتعلّم اليوم؟"
   },
   "sa_explore_title": {
     "en": "Explore subjects",
@@ -30975,7 +30975,7 @@
   },
   "bk_back_to_slots": {
     "en": "Back to the free times",
-    "ar": "العودة إلى المواعيد المتاحة"
+    "ar": "ارجع للمواعيد المتاحة"
   },
   "bk_book_subject": {
     "en": "Book {subject}",
@@ -31035,11 +31035,11 @@
   },
   "bk_done_proposal": {
     "en": "We got your times, and we fix the time within {h} hours.",
-    "ar": "استلمنا أوقاتك، وسنثبّت الموعد خلال {h} ساعة."
+    "ar": "وصلتنا أوقاتك، وبنثبّت الموعد خلال {h} ساعة."
   },
   "bk_done_title": {
     "en": "Done, your booking is confirmed",
-    "ar": "تم تأكيد حجزك"
+    "ar": "تأكّد حجزك"
   },
   "bk_edit": {
     "en": "Edit",
@@ -31063,11 +31063,11 @@
   },
   "bk_fixed_times": {
     "en": "The times stay the same all term.",
-    "ar": "المواعيد ثابتة طوال الفصل."
+    "ar": "المواعيد ثابتة طول الفصل."
   },
   "bk_fixed_times_at": {
     "en": "At {place}, and the times stay the same all term.",
-    "ar": "في {place}، والمواعيد ثابتة طوال الفصل."
+    "ar": "في {place}، والمواعيد ثابتة طول الفصل."
   },
   "bk_gender_boy": {
     "en": "Boy",
@@ -31079,7 +31079,7 @@
   },
   "bk_gender_q": {
     "en": "Are you a boy or a girl?",
-    "ar": "هل أنت طالب أم طالبة؟"
+    "ar": "أنت طالب ولا طالبة؟"
   },
   "bk_group": {
     "en": "Group",
@@ -31091,7 +31091,7 @@
   },
   "bk_how_q": {
     "en": "How do you want to study?",
-    "ar": "كيف تودّ أن تدرس؟"
+    "ar": "كيف تبي تدرس؟"
   },
   "bk_in_person_at": {
     "en": "In person, {place}",
@@ -31099,11 +31099,11 @@
   },
   "bk_in_person_unavailable": {
     "en": "In-person classes are not available in your city yet.",
-    "ar": "الحضوري غير متاح في مدينتك الآن."
+    "ar": "الحضوري مو متاح في مدينتك للحين."
   },
   "bk_kicker": {
     "en": "You are booking",
-    "ar": "تحجز الآن"
+    "ar": "تحجز الحين"
   },
   "bk_kicker_done": {
     "en": "You joined",
@@ -31119,7 +31119,7 @@
   },
   "bk_kind_group_text": {
     "en": "{min} to {max} boys or girls from your grade, at fixed times our team sets.",
-    "ar": "من {min} إلى {max} طلاب أو طالبات من صفك نفسه، بمواعيد ثابتة يحددها فريقنا."
+    "ar": "من {min} إلى {max} طلاب أو طالبات من نفس صفك، بمواعيد ثابتة يحددها فريقنا."
   },
   "bk_kind_individual": {
     "en": "One to one with the teacher",
@@ -31131,11 +31131,11 @@
   },
   "bk_kind_individual_text": {
     "en": "Taught at your pace, and you pick your times from the teacher's free times.",
-    "ar": "الشرح على قدر حاجتك، وتختار مواعيدك من الأوقات المتاحة عند المعلم."
+    "ar": "الشرح على قدّ حاجتك، وتختار مواعيدك من الأوقات المتاحة عند المعلم."
   },
   "bk_kind_q": {
     "en": "A group or one to one?",
-    "ar": "مع مجموعة أم فردي؟"
+    "ar": "مع مجموعة ولا فردي؟"
   },
   "bk_mode_in_person": {
     "en": "In person",
@@ -31143,7 +31143,7 @@
   },
   "bk_mode_in_person_text": {
     "en": "Face to face with the teacher.",
-    "ar": "يكون وجهًا لوجه مع المعلم أو المعلمة."
+    "ar": "وجهاً لوجه مع المعلم أو المعلمة."
   },
   "bk_mode_remote": {
     "en": "Remote",
@@ -31151,7 +31151,7 @@
   },
   "bk_mode_remote_text": {
     "en": "Taught live, and the lesson is saved for you to go back to.",
-    "ar": "شرح مباشر يُحفظ لتعود إليه."
+    "ar": "شرح مباشر ينحفظ لك عشان ترجع له."
   },
   "bk_monthly": {
     "en": "Monthly amount",
@@ -31163,19 +31163,19 @@
   },
   "bk_no_groups": {
     "en": "No group open right now",
-    "ar": "لا توجد مجموعة متاحة الآن"
+    "ar": "ما فيه مجموعة متاحة الحين"
   },
   "bk_no_groups_text": {
     "en": "We tell you as soon as a new group opens.",
-    "ar": "سنُعلمك فور فتح مجموعة جديدة."
+    "ar": "بنبلّغك أول ما تنفتح مجموعة جديدة."
   },
   "bk_no_slots": {
     "en": "No free times right now",
-    "ar": "لا توجد أوقات متاحة الآن"
+    "ar": "ما فيه أوقات متاحة الحين"
   },
   "bk_not_yet": {
     "en": "Not chosen yet",
-    "ar": "لم تختر بعد"
+    "ar": "ما اخترت للحين"
   },
   "bk_one_group": {
     "en": "This is the group's time",
@@ -31183,7 +31183,7 @@
   },
   "bk_one_group_text": {
     "en": "Your seat is held until you confirm.",
-    "ar": "مكانك محجوز لك حتى تؤكد."
+    "ar": "مكانك محجوز لك إلى أن تأكّد."
   },
   "bk_open_subject": {
     "en": "Open the subject",
@@ -31195,15 +31195,15 @@
   },
   "bk_other_time": {
     "en": "The time doesn't suit you? Tell me about another time",
-    "ar": "الموعد لا يناسبك؟ نبّهني بموعد آخر"
+    "ar": "الموعد ما يناسبك؟ نبّهني بموعد ثاني"
   },
   "bk_other_time_done": {
     "en": "Done, we tell you as soon as we open another time",
-    "ar": "تم، سننبّهك فور فتح موعد آخر"
+    "ar": "تم، بننبّهك أول ما نفتح موعد ثاني"
   },
   "bk_pay_after_fix": {
     "en": "We fix your time within {h} hours, then you pay.",
-    "ar": "سنثبّت لك الموعد خلال {h} ساعة، ثم تدفع."
+    "ar": "بنثبّت لك الموعد خلال {h} ساعة، وبعدها تدفع."
   },
   "bk_pay_method": {
     "en": "Payment method",
@@ -31211,15 +31211,15 @@
   },
   "bk_pay_none": {
     "en": "Card payment is not available right now.",
-    "ar": "الدفع بالبطاقة غير متاح الآن."
+    "ar": "الدفع بالبطاقة مو متاح الحين."
   },
   "bk_pay_not_yet": {
     "en": "The payment has not arrived yet. Your seat stays held for a while.",
-    "ar": "لم يصل الدفع بعد. مكانك محجوز لك لوقت قصير."
+    "ar": "الدفع ما وصل للحين. مكانك محجوز لك لوقت قصير."
   },
   "bk_pay_safe": {
     "en": "Your payment is safe, and the receipt reaches your phone",
-    "ar": "دفعك آمن، ويصلك الإيصال على الهاتف"
+    "ar": "دفعك آمن، والإيصال يوصلك على الجوال"
   },
   "bk_per_month": {
     "en": "a month",
@@ -31255,7 +31255,7 @@
   },
   "bk_perk_receipt": {
     "en": "The payment receipt reached your phone",
-    "ar": "وصل إيصال الدفع إلى هاتفك"
+    "ar": "إيصال الدفع وصل على جوالك"
   },
   "bk_perk_reminder": {
     "en": "We remind you an hour before",
@@ -31271,7 +31271,7 @@
   },
   "bk_pick_times_hint": {
     "en": "Pick the times that suit you",
-    "ar": "اختر الأوقات التي تناسبك"
+    "ar": "اختر الأوقات اللي تناسبك"
   },
   "bk_picked": {
     "en": "You chose",
@@ -31279,15 +31279,15 @@
   },
   "bk_propose_link": {
     "en": "No time suits you? Suggest your times",
-    "ar": "لا يوجد وقت يناسبك؟ اقترح أوقاتك"
+    "ar": "ما فيه وقت يناسبك؟ اقترح أوقاتك"
   },
   "bk_propose_q": {
     "en": "Which times suit you?",
-    "ar": "ما الأوقات التي تناسبك؟"
+    "ar": "وش الأوقات اللي تناسبك؟"
   },
   "bk_propose_text": {
     "en": "Pick the days and the time of day, and we fix the time within {h} hours.",
-    "ar": "اختر الأيام والفترة، وسنثبّت لك الموعد خلال {h} ساعة."
+    "ar": "اختر الأيام والفترة، وبنثبّت لك الموعد خلال {h} ساعة."
   },
   "bk_review": {
     "en": "Check your booking",
@@ -31315,15 +31315,15 @@
   },
   "bk_seats_full_notify": {
     "en": "Full, tell me when a seat frees up",
-    "ar": "مكتملة، نبّهني عند توفّر مقعد"
+    "ar": "مكتملة، نبّهني لو توفّر مقعد"
   },
   "bk_seats_notified": {
     "en": "Done, we tell you as soon as a seat frees up",
-    "ar": "تم، سننبّهك فور توفّر مقعد"
+    "ar": "تم، بننبّهك أول ما يتوفّر مقعد"
   },
   "bk_seats_open": {
     "en": "Seats open",
-    "ar": "توجد مقاعد"
+    "ar": "فيه مقاعد"
   },
   "bk_send_times": {
     "en": "Send my times",
@@ -31331,23 +31331,23 @@
   },
   "bk_signin_google": {
     "en": "Continue with Google",
-    "ar": "المتابعة بحساب جوجل"
+    "ar": "كمّل بحساب جوجل"
   },
   "bk_signin_or_phone": {
     "en": "or with your phone number",
-    "ar": "أو برقم هاتفك"
+    "ar": "أو برقم جوالك"
   },
   "bk_signin_phone": {
     "en": "Continue with your phone number",
-    "ar": "المتابعة برقم هاتفك"
+    "ar": "كمّل برقم جوالك"
   },
   "bk_signin_text": {
     "en": "Your booking is kept until you finish.",
-    "ar": "حجزك محفوظ حتى تكمل."
+    "ar": "حجزك محفوظ إلى أن تكمّل."
   },
   "bk_signin_title": {
     "en": "Sign in so we can confirm your booking",
-    "ar": "سجّل دخولك لنثبّت حجزك"
+    "ar": "سجّل دخولك عشان نثبّت حجزك"
   },
   "bk_starts": {
     "en": "Starts {date}",
@@ -31387,7 +31387,7 @@
   },
   "bk_where_q": {
     "en": "Where are you?",
-    "ar": "أين موقعك؟"
+    "ar": "وين موقعك؟"
   },
   "bk_your_times": {
     "en": "Your suggested times",
@@ -31399,11 +31399,11 @@
   },
   "bk_book_note": {
     "en": "Every lesson comes with a notebook and exercises",
-    "ar": "مع كل درس كشكول وتمارين"
+    "ar": "مع كل درس دفتر وتمارين"
   },
   "bk_bot_chip_example": {
     "en": "Give me another example",
-    "ar": "أعطني مثالًا آخر"
+    "ar": "عطني مثال ثاني"
   },
   "bk_bot_chip_quiz": {
     "en": "Test me with a question",
@@ -31415,7 +31415,7 @@
   },
   "bk_bot_failed": {
     "en": "No answer this time. Ask again in a moment.",
-    "ar": "تعذّرت الإجابة هذه المرة. اسأل مرة أخرى بعد قليل."
+    "ar": "ما قدرنا نجاوب هالمرة. اسأل مرة ثانية بعد شوي."
   },
   "bk_bot_head": {
     "en": "Your helper in {subject}",
@@ -31427,15 +31427,15 @@
   },
   "bk_bot_locked": {
     "en": "The assistant is locked in this subject right now.",
-    "ar": "المساعد غير متاح في هذه المادة الآن."
+    "ar": "المساعد مو متاح في هالمادة الحين."
   },
   "bk_bot_locked_hint": {
     "en": "The assistant is locked right now",
-    "ar": "المساعد غير متاح الآن"
+    "ar": "المساعد مو متاح الحين"
   },
   "bk_bot_locked_text": {
     "en": "We tell you as soon as it is on.",
-    "ar": "سنُعلمك فور تشغيله."
+    "ar": "بنبلّغك أول ما يشتغل."
   },
   "bk_bot_sub": {
     "en": "Explains, gives you examples, and tests you",
@@ -31451,7 +31451,7 @@
   },
   "bk_cal_empty_day": {
     "en": "You have no classes this day.",
-    "ar": "ليس لديك حصص في هذا اليوم."
+    "ar": "ما عندك حصص في هاليوم."
   },
   "bk_cal_next": {
     "en": "Next month",
@@ -31459,7 +31459,7 @@
   },
   "bk_cal_others": {
     "en": "Show the other subjects' classes",
-    "ar": "اعرض حصص المواد الأخرى"
+    "ar": "اعرض حصص المواد الثانية"
   },
   "bk_cal_prev": {
     "en": "Previous month",
@@ -31475,19 +31475,19 @@
   },
   "bk_inc_bot": {
     "en": "The smart assistant answers your questions",
-    "ar": "المساعد الذكي يرد على أسئلتك"
+    "ar": "المساعد الذكي يجاوب على أسئلتك"
   },
   "bk_inc_notebook": {
     "en": "A notebook and exercises for every lesson",
-    "ar": "كشكول وتمارين لكل درس"
+    "ar": "دفتر وتمارين لكل درس"
   },
   "bk_inc_path": {
     "en": "A full path that follows the curriculum",
-    "ar": "مسار كامل يتماشى مع المنهج"
+    "ar": "مسار كامل ماشي مع المنهج"
   },
   "bk_inc_recorded": {
     "en": "Every live class is recorded so you can go back to it any time",
-    "ar": "تُسجَّل كل حصة مباشرة ويمكنك الرجوع إليها في أي وقت"
+    "ar": "كل حصة مباشرة تتسجّل وترجع لها أي وقت"
   },
   "bk_includes": {
     "en": "Includes",
@@ -31523,7 +31523,7 @@
   },
   "bk_mine_proposed": {
     "en": "We got your times, and we fix the time soon",
-    "ar": "استلمنا أوقاتك، وسنثبّت الموعد قريبًا"
+    "ar": "وصلتنا أوقاتك، وبنثبّت الموعد قريب"
   },
   "bk_mine_scheduled": {
     "en": "We fixed your time. Pay before {time}",
@@ -31535,27 +31535,27 @@
   },
   "bk_opens_before": {
     "en": "Opens ten minutes before the class",
-    "ar": "يُفتح قبل الحصة بعشر دقائق"
+    "ar": "ينفتح قبل الحصة بعشر دقايق"
   },
   "bk_path_guest": {
     "en": "What you will take in the subject",
-    "ar": "ماذا ستأخذ في المادة"
+    "ar": "وش بتاخذ في المادة"
   },
   "bk_path_guest_note": {
     "en": "Each step opens the next",
-    "ar": "كل خطوة تفتح التي تليها"
+    "ar": "كل خطوة تفتح اللي بعدها"
   },
   "bk_pay_now": {
     "en": "Pay now",
-    "ar": "ادفع الآن"
+    "ar": "ادفع الحين"
   },
   "bk_pay_now_price": {
     "en": "Pay {price} now",
-    "ar": "ادفع {price} الآن"
+    "ar": "ادفع {price} الحين"
   },
   "bk_preview": {
     "en": "Watch the subject's intro",
-    "ar": "شاهد مقدمة المادة"
+    "ar": "شوف مقدمة المادة"
   },
   "bk_send": {
     "en": "Send",
@@ -31575,7 +31575,7 @@
   },
   "bk_welcome": {
     "en": "Welcome to {subject}, your booking is confirmed",
-    "ar": "أهلًا بك في {subject}، تم تأكيد حجزك"
+    "ar": "هلا بك في {subject}، تأكّد حجزك"
   },
   "pa_all": {
     "en": "All",
@@ -33199,7 +33199,7 @@
   },
   "t1_hm_todo_sub": {
     "en": "Built automatically from grading, attendance, recordings and requests. Tap a priority to filter by it.",
-    "ar": "تُبنى تلقائيًا من التصحيح والحضور والتسجيلات والطلبات. اضغط أي أولوية للتصفية بها."
+    "ar": "تنبني تلقائي من التصحيح والحضور والتسجيلات والطلبات. اضغط على أي أولوية عشان تصفّي بها."
   },
   "t1_hm_transfers_sub": {
     "en": "Parents transferred the course fee and uploaded the receipt. Check the amount and the reference; the moment you accept, the course opens for the student.",
@@ -33215,7 +33215,7 @@
   },
   "t1_hm_links_sub": {
     "en": "Every room you can open: live first, then upcoming by day, and the last 7 days.",
-    "ar": "كل غرفة يمكنك فتحها: المباشرة أولًا، ثم القادمة حسب اليوم، وآخر ٧ أيام."
+    "ar": "كل غرفة تقدر تفتحها: المباشرة أول، وبعدها الجاية حسب اليوم، وآخر ٧ أيام."
   },
   "t1_hm_meet_now": {
     "en": "Meet now",
@@ -33227,27 +33227,27 @@
   },
   "t1_hm_h_live_last": {
     "en": "{c} is live now",
-    "ar": "حصة {c} جارية الآن"
+    "ar": "حصة {c} شغّالة الحين"
   },
   "t1_hm_h_first": {
     "en": "Welcome to {app}, let's get your first course ready",
-    "ar": "أهلًا بك في {app}، لنجهّز أول دورة لك"
+    "ar": "حيّاك الله في {app}، خلّنا نجهّز أول دورة لك"
   },
   "t1_hm_h_first_sub": {
     "en": "Three simple steps and you are ready to welcome your students.",
-    "ar": "ثلاث خطوات بسيطة وتصبح مستعدًا لاستقبال طلابك."
+    "ar": "ثلاث خطوات بسيطة وتصير جاهز تستقبل طلابك."
   },
   "t1_hm_h_calm": {
     "en": "A quiet day, no sessions today",
-    "ar": "يومك هادئ، لا حصص لديك اليوم"
+    "ar": "يومك هادي، ما عندك حصص اليوم"
   },
   "t1_hm_h_calm_sub": {
     "en": "Nothing is waiting for you. Your next session is {when}.",
-    "ar": "لا شيء ينتظرك. أول حصة قادمة {when}."
+    "ar": "ما فيه شي ينتظرك. أول حصة جاية {when}."
   },
   "t1_hm_h_calm_sub_none": {
     "en": "Nothing is waiting for you.",
-    "ar": "لا شيء ينتظرك."
+    "ar": "ما فيه شي ينتظرك."
   },
   "t1_hm_earnings_month": {
     "en": "Earnings this month",
@@ -33267,31 +33267,31 @@
   },
   "t1_hm_live_now": {
     "en": "A meeting is live now",
-    "ar": "اجتماع مباشر الآن"
+    "ar": "اجتماع مباشر الحين"
   },
   "t1_hm_live_invited": {
     "en": "A meeting is live now, {name} invited you",
-    "ar": "اجتماع مباشر الآن، دعاك {name}"
+    "ar": "اجتماع مباشر الحين، دعاك {name}"
   },
   "t1_hm_join_now": {
     "en": "Join now",
-    "ar": "انضم الآن"
+    "ar": "انضم الحين"
   },
   "t1_hm_calm_done": {
     "en": "All done, well done",
-    "ar": "أنجزت كل شيء، شكرًا لك"
+    "ar": "خلّصت كل شي، يعطيك العافية"
   },
   "t1_hm_calm_done_sub": {
     "en": "No grading, no missing attendance, no requests waiting. {next}",
-    "ar": "لا تصحيح ولا حضور ناقص ولا طلبات تنتظرك. {next}"
+    "ar": "ما فيه تصحيح ولا حضور ناقص ولا طلبات تنتظرك. {next}"
   },
   "t1_hm_checked_attendance": {
     "en": "Attendance not logged",
-    "ar": "حضور لم يُسجَّل"
+    "ar": "حضور ما تسجّل"
   },
   "t1_hm_checked_grading": {
     "en": "Awaiting grading",
-    "ar": "بانتظار التصحيح"
+    "ar": "تنتظر التصحيح"
   },
   "t1_hm_checked_requests": {
     "en": "Join requests",
@@ -33307,31 +33307,31 @@
   },
   "t1_hm_step1_sub": {
     "en": "A short bio and your documents so we can verify your account",
-    "ar": "نبذة ومستنداتك لنوثّق حسابك"
+    "ar": "نبذة عنك ومستنداتك عشان نوثّق حسابك"
   },
   "t1_hm_step2": {
     "en": "Create a course",
     "ar": "أنشئ دورة"
   },
   "t1_hm_step2_sub": {
-    "en": "Title, price and schedule in one place",
-    "ar": "العنوان والسعر والمواعيد في مكان واحد"
+    "en": "A few simple steps, and you can keep it as a draft",
+    "ar": "خطوات بسيطة، وتقدر تحفظها كمسودة"
   },
   "t1_hm_step3": {
-    "en": "Add your first session and publish",
-    "ar": "أضف أول حصة وانشر"
+    "en": "Add a package and publish",
+    "ar": "ضيف باقة وانشر"
   },
   "t1_hm_step3_sub": {
-    "en": "and start receiving enrollments",
-    "ar": "وابدأ استقبال الاشتراكات"
+    "en": "Set the price and the times, then start receiving students",
+    "ar": "حدّد السعر والمواعيد وابدأ تستقبل طلابك"
   },
   "t1_hm_h_first_plain": {
     "en": "Welcome, let's get your first course ready",
-    "ar": "أهلًا بك، لنجهّز أول دورة لك"
+    "ar": "حيّاك الله، خلّنا نجهّز أول دورة لك"
   },
   "t1_hm_no_classes_today": {
     "en": "No classes today",
-    "ar": "لا حصص لديك اليوم"
+    "ar": "ما عندك حصص اليوم"
   },
   "t1_hm_first_course": {
     "en": "Create your first course",
@@ -33339,7 +33339,7 @@
   },
   "t1_hm_first_course_sub": {
     "en": "Your courses and students show here. Start from a draft and publish it when it's ready; students only see it once you publish.",
-    "ar": "هنا سترى دوراتك وطلابها. يمكنك أن تبدأ بمسودة وتنشرها حين تجهز، ولن يراها الطلاب حتى تنشرها."
+    "ar": "هنا تشوف دوراتك وطلابها. تقدر تبدأ بمسودة وتنشرها إذا جهزت، وما يشوفها الطلاب إلا بعد النشر."
   },
   "t1_hm_open_course": {
     "en": "Open the course",
@@ -33355,7 +33355,7 @@
   },
   "t1_hm_tasks_note": {
     "en": "Built for you from grading, attendance, recordings and requests; a task leaves as soon as you finish it.",
-    "ar": "تُبنى تلقائيًا من التصحيح والحضور والتسجيلات والطلبات، وتختفي المهمة فور إنجازها."
+    "ar": "تنبني تلقائي من التصحيح والحضور والتسجيلات والطلبات، والمهمة تختفي أول ما تخلّصها."
   },
   "t1_hm_today": {
     "en": "Today's classes",
@@ -33591,7 +33591,7 @@
   },
   "t1_wz_cover_hint": {
     "en": "A landscape 16:9 picture; you can crop it after picking.",
-    "ar": "صورة أفقية ١٦:٩، يمكنك قصّها بعد اختيارها."
+    "ar": "صورة بالعرض ١٦:٩، وتقدر تقصّها بعد ما تختارها."
   },
   "t1_wz_basics": {
     "en": "Basic information",
@@ -33599,7 +33599,7 @@
   },
   "t1_wz_title_hint": {
     "en": "Write at least one title.",
-    "ar": "اكتب عنوانًا واحدًا على الأقل."
+    "ar": "اكتب عنوان واحد على الأقل."
   },
   "t1_wz_plans": {
     "en": "Subscription plans",
@@ -33659,11 +33659,11 @@
   },
   "t1_wz_public_sub": {
     "en": "Shown to everyone in the catalogue",
-    "ar": "تظهر للكل في الكتالوج"
+    "ar": "تطلع للكل في قائمة الدورات"
   },
   "t1_wz_private_sub": {
     "en": "Opens only with the code; right for a school or a set group",
-    "ar": "لا تُفتح إلا بالكود، وهي مناسبة لمدرسة أو مجموعة محددة"
+    "ar": "ما تنفتح إلا بالكود، وتناسب مدرسة أو مجموعة محددة"
   },
   "t1_wz_code": {
     "en": "Entry code",
@@ -33671,7 +33671,7 @@
   },
   "t1_wz_code_sub": {
     "en": "6 digits. Leave it empty and we create one for you.",
-    "ar": "٦ أرقام. إن تركته فارغًا ننشئه تلقائيًا."
+    "ar": "٦ أرقام. إذا تركته فاضي نسوّيه لك تلقائي."
   },
   "t1_wz_hours": {
     "en": "Expected hours",
@@ -33679,7 +33679,7 @@
   },
   "t1_wz_hours_q": {
     "en": "How many hours should a student need to finish the course?",
-    "ar": "كم ساعة تتوقع أن يحتاج الطالب لإنهاء الدورة؟"
+    "ar": "كم ساعة تتوقع يحتاج الطالب عشان يخلّص الدورة؟"
   },
   "t1_wz_weekly": {
     "en": "Weekly schedule",
@@ -33779,7 +33779,7 @@
   },
   "t1_wz_none": {
     "en": "Not set yet",
-    "ar": "لم يُضبط بعد"
+    "ar": "ما انضبط للحين"
   },
   "t1_wz_for": {
     "en": "for",
@@ -34127,7 +34127,7 @@
   },
   "sv_no_courses_in_section": {
     "en": "No courses in this section",
-    "ar": "لا توجد دورات في هذا القسم"
+    "ar": "ما فيه دورات في هذا القسم"
   },
   "sv_course_hero_private": {
     "en": "Private",
@@ -34151,11 +34151,11 @@
   },
   "sv_home_s_no_courses": {
     "en": "No courses yet",
-    "ar": "لا دورات بعد"
+    "ar": "ما عندك دورات للحين"
   },
   "sv_home_s_no_courses_hint": {
     "en": "Enroll in a course and it shows up here",
-    "ar": "اشترك في دورة وسيظهر هنا"
+    "ar": "اشترك في دورة وبتطلع لك هنا"
   },
   "sv_home_s_browse": {
     "en": "Browse courses",
@@ -34163,7 +34163,7 @@
   },
   "sv_home_s_done_courses": {
     "en": "Courses finished",
-    "ar": "دورات أنهيتها"
+    "ar": "دورات خلّصتها"
   },
   "sv_home_courses_all": {
     "en": "All courses ({n})",
@@ -34191,11 +34191,11 @@
   },
   "sv_course_list_empty": {
     "en": "No courses here yet",
-    "ar": "لا توجد دورات هنا بعد"
+    "ar": "ما فيه دورات هنا للحين"
   },
   "sv_course_list_not_found": {
     "en": "No courses match your search",
-    "ar": "لا توجد دورات مطابقة"
+    "ar": "ما لقينا دورات مطابقة"
   },
   "sv_course_pay_review_hint": {
     "en": "The course opens as soon as the payment is confirmed",
@@ -35387,23 +35387,23 @@
   },
   "ow_mat_title": {
     "en": "Add materials to the class",
-    "ar": "أضف مواد للحصة"
+    "ar": "ضيف مواد للحصة"
   },
   "ow_mat_hero": {
     "en": "Give your students what they need",
-    "ar": "جهّز لطلابك ما يحتاجونه"
+    "ar": "جهّز لطلابك اللي يحتاجونه"
   },
   "ow_mat_hero_sub": {
     "en": "Pick the class, then add files, recordings, links or a note",
-    "ar": "اختر الحصة، ثم أضف ملفات أو تسجيلات أو روابط أو ملاحظة"
+    "ar": "اختر الحصة، وبعدها ضيف ملفات أو تسجيلات أو روابط أو ملاحظة"
   },
   "ow_mat_no_courses": {
     "en": "No courses yet",
-    "ar": "لا توجد دورات بعد"
+    "ar": "ما عندك دورات للحين"
   },
   "ow_mat_no_courses_hint": {
     "en": "Create a course first, then add its classes' materials here",
-    "ar": "أنشئ دورة أولًا، ثم أضف مواد حصصها هنا"
+    "ar": "أنشئ دورة أول، وبعدها ضيف مواد حصصها هنا"
   },
   "ow_mat_pick": {
     "en": "Which class?",
@@ -35419,11 +35419,11 @@
   },
   "ow_mat_no_classes": {
     "en": "This course has no classes yet",
-    "ar": "لا توجد حصص في هذه الدورة بعد"
+    "ar": "ما فيه حصص في هالدورة للحين"
   },
   "ow_mat_add": {
     "en": "Add",
-    "ar": "أضف"
+    "ar": "ضيف"
   },
   "ow_mat_file": {
     "en": "File",
@@ -35443,7 +35443,7 @@
   },
   "ow_mat_uploading": {
     "en": "Uploading",
-    "ar": "جارٍ الرفع"
+    "ar": "نرفع الحين"
   },
   "ow_mat_attached": {
     "en": "In this class",
@@ -35451,31 +35451,31 @@
   },
   "ow_mat_empty": {
     "en": "Nothing attached yet",
-    "ar": "لا توجد مواد بعد"
+    "ar": "ما فيه مواد للحين"
   },
   "ow_mat_empty_hint": {
     "en": "What you add appears here for your students",
-    "ar": "ما تضيفه يظهر هنا لطلابك"
+    "ar": "اللي تضيفه يطلع هنا لطلابك"
   },
   "ow_mat_remove": {
     "en": "Remove",
-    "ar": "إزالة"
+    "ar": "شيل"
   },
   "ow_mat_remove_q": {
     "en": "Remove \"{name}\" from the class?",
-    "ar": "إزالة «{name}» من الحصة؟"
+    "ar": "تشيل «{name}» من الحصة؟"
   },
   "ow_mat_removed": {
     "en": "Removed",
-    "ar": "تمت الإزالة"
+    "ar": "انشالت"
   },
   "ow_mat_failed": {
     "en": "That didn't work, try again",
-    "ar": "لم تنجح العملية، حاول مرة أخرى"
+    "ar": "ما نجحت العملية، حاول مرة ثانية"
   },
   "ow_mat_added": {
     "en": "Added to the class",
-    "ar": "أُضيفت إلى الحصة"
+    "ar": "انضافت للحصة"
   },
   "ow_mat_note_title": {
     "en": "Title",
@@ -39071,7 +39071,7 @@
   },
   "t1_wz_preview": {
     "en": "How a student sees it",
-    "ar": "هكذا يراها الطالب"
+    "ar": "كذا يشوفها الطالب"
   },
   "t1_wz_private_tag": {
     "en": "Private",
@@ -39091,7 +39091,7 @@
   },
   "t1_wz_ready_note": {
     "en": "Students don't see the course until you publish it. You can save it as a draft and come back any time.",
-    "ar": "لن يرى الطلاب الدورة حتى تنشرها. يمكنك حفظها مسودة والعودة إليها في أي وقت."
+    "ar": "الطلاب ما يشوفون الدورة لين تنشرها. تقدر تحفظها مسودة وترجع لها أي وقت."
   },
   "t1_wz_rd_cover": {
     "en": "Cover picture",
@@ -39131,19 +39131,19 @@
   },
   "t1_wz_draft_short": {
     "en": "Draft",
-    "ar": "مسودة"
+    "ar": "حفظ مسودة"
   },
   "t1_wz_save_draft": {
     "en": "Save as a draft",
-    "ar": "حفظ في المسودة"
+    "ar": "احفظها مسودة"
   },
   "t1_wz_or_draft": {
     "en": "or save it as a draft",
     "ar": "أو احفظها مسودة"
   },
   "t1_wz_hero_sub_edit2": {
-    "en": "Every setting of the course in one place. A change to the times here reaches the students' schedules at once.",
-    "ar": "كل إعدادات الدورة في مكان واحد. يصل تعديل المواعيد هنا إلى جداول الطلاب مباشرة."
+    "en": "Everything about your course in one place. Change what you need, then save.",
+    "ar": "كل إعدادات دورتك في مكان واحد. عدّل اللي تبي واحفظ."
   },
   "t1_wz_optional_word": {
     "en": "optional",
@@ -39223,7 +39223,7 @@
   },
   "t1_wz_price_seen": {
     "en": "How a student sees the price",
-    "ar": "هكذا يرى الطالب السعر"
+    "ar": "كذا يشوف الطالب السعر"
   },
   "t1_wz_no_price": {
     "en": "No price yet",
@@ -39271,7 +39271,7 @@
   },
   "t1_wz_pub_on_sub": {
     "en": "Turn it off and it is kept as a draft; students don't see it until you publish it.",
-    "ar": "إن أغلقتها تُحفظ مسودة، ولن يراها الطلاب حتى تنشرها."
+    "ar": "إذا قفلتها تنحفظ مسودة، والطلاب ما يشوفونها لين تنشرها."
   },
   "t1_wz_pub_off": {
     "en": "Publishing: a draft",
@@ -39279,7 +39279,7 @@
   },
   "t1_wz_pub_off_sub": {
     "en": "Only you see it. Turn it on to show it to students.",
-    "ar": "لا يراها أحد غيرك. شغّلها لتظهر للطلاب."
+    "ar": "ما يشوفها أحد غيرك. شغّلها عشان تطلع للطلاب."
   },
   "t1_wz_level_words": {
     "en": "Level and keywords",
@@ -39291,7 +39291,7 @@
   },
   "t1_wz_words_hint": {
     "en": "They help us suggest your course to the right students.",
-    "ar": "تساعدنا على اقتراح دورتك على الطلاب المناسبين."
+    "ar": "تساعدنا نقترح دورتك على الطلاب المناسبين."
   },
   "t1_wz_path": {
     "en": "Path",
@@ -39299,7 +39299,7 @@
   },
   "t1_wz_path_note": {
     "en": "The courses after this one and the prerequisites are set in the Path tab of the course page.",
-    "ar": "تُحدَّد الدورات اللاحقة والمتطلبات من تبويب «المسار» في صفحة الدورة."
+    "ar": "الدورات اللي بعدها والمتطلبات تحددها من تبويب «المسار» في صفحة الدورة."
   },
   "t1_wz_path_edit": {
     "en": "Edit the path",
@@ -39607,11 +39607,11 @@
   },
   "s7d_explore_cta_title": {
     "en": "Not sure where to start?",
-    "ar": "لا تدري من أين تبدأ؟"
+    "ar": "ما تدري من وين تبدأ؟"
   },
   "s7d_explore_cta_sub": {
     "en": "Tell us what interests you and we will lay out the way",
-    "ar": "أخبرنا بما يهمّك، ونرتّب لك الطريق"
+    "ar": "علّمنا وش يهمّك، ونرتّب لك الطريق"
   },
   "s7d_explore_cta_btn": {
     "en": "Build my path",
@@ -42399,7 +42399,7 @@
   },
   "t1_hm_earnings_hint": {
     "en": "Your courses' earnings show here",
-    "ar": "تظهر هنا أرباح دوراتك"
+    "ar": "هنا تطلع أرباح دوراتك"
   },
   "sb_subj_browsing": {
     "en": "Browsing the subject",
@@ -42407,15 +42407,15 @@
   },
   "sa_home_guest_sub": {
     "en": "Browse at your own pace and watch the first lesson of any course.",
-    "ar": "تصفّح بحرّية، وشاهد الدرس الأول من أي دورة."
+    "ar": "تصفّح براحتك، وشوف أول درس من أي دورة."
   },
   "sa_guest_promo_sub": {
     "en": "Keep your progress, favourites and timetable.",
     "ar": "لتحفظ تقدّمك ومفضّلتك وجدولك."
   },
   "sa_guest_courses": {
-    "en": "Courses for your grade",
-    "ar": "دورات لصفّك"
+    "en": "Latest courses",
+    "ar": "أحدث الدورات"
   },
   "sa_guest_all_courses": {
     "en": "All courses",
@@ -42855,19 +42855,19 @@
   },
   "s7r_my_going_1": {
     "en": "You have 1 course going",
-    "ar": "لديك دورة جارية"
+    "ar": "عندك دورة جارية"
   },
   "s7r_my_going_2": {
     "en": "You have 2 courses going",
-    "ar": "لديك دورتان جاريتان"
+    "ar": "عندك دورتين جاريتين"
   },
   "s7r_my_going_few": {
     "en": "You have {n} courses going",
-    "ar": "لديك {n} دورات جارية"
+    "ar": "عندك {n} دورات جارية"
   },
   "s7r_my_going_many": {
     "en": "You have {n} courses going",
-    "ar": "لديك {n} دورة جارية"
+    "ar": "عندك {n} دورة جارية"
   },
   "pa2_consent_notice": {
     "en": "{name} is under the legal age, and we need your consent so you can see their games, Quran and grammar.",
@@ -43055,7 +43055,7 @@
   },
   "p5x_prompt_body": {
     "en": "Add your grade and your interests, and we will show you the courses and books for your grade and the next one.",
-    "ar": "أضف صفّك الدراسي واهتماماتك، لنعرض لك الدورات والكتب المناسبة لصفّك وللصف الذي يليه."
+    "ar": "أضف صفّك واهتماماتك، عشان نعرض لك الدورات والكتب اللي تناسب صفّك والصف اللي بعده."
   },
   "p5x_prompt_action": {
     "en": "Complete my study details",
@@ -45699,11 +45699,11 @@
   },
   "w3_fav_on": {
     "en": "Added to your favorites",
-    "ar": "أُضيف إلى المفضلة"
+    "ar": "انضاف للمفضلة"
   },
   "w3_fav_off": {
     "en": "Removed from your favorites",
-    "ar": "أُزيل من المفضلة"
+    "ar": "انشال من المفضلة"
   },
   "w3_students_taught": {
     "en": "Students taught",
@@ -45919,11 +45919,11 @@
   },
   "w3_tp_pending_sub": {
     "en": "We are reviewing your documents. You can prepare your course as a draft until you are approved.",
-    "ar": "نراجع مستنداتك الآن، ويمكنك تجهيز دورتك كمسودة حتى يصلك القبول."
+    "ar": "نراجع مستنداتك الحين، وتقدر تجهّز دورتك كمسودة لين يوصلك القبول."
   },
   "w3_tp_rejected_sub": {
     "en": "Your profile was not approved. Open it to see the reason, then send it again.",
-    "ar": "لم يُقبل ملفك. افتحه لمعرفة السبب ثم أرسله من جديد."
+    "ar": "ما انقبل ملفك. افتحه عشان تعرف السبب وأرسله من جديد."
   },
   "w3_tp_open": {
     "en": "Open my teacher profile",
@@ -47255,7 +47255,7 @@
   },
   "nh_band_middle": {
     "en": "Middle school",
-    "ar": "الإعدادية"
+    "ar": "المتوسطة"
   },
   "nh_band_middle_eg": {
     "en": "Preparatory school",
@@ -47351,27 +47351,27 @@
   },
   "u6_hold_body": {
     "en": "Finish paying before the time runs out to keep the seat. After that it goes to someone else.",
-    "ar": "أكمل الدفع قبل انتهاء الوقت ليثبت مقعدك. إن انتهى الوقت ذهب المقعد لغيرك."
+    "ar": "كمّل الدفع قبل ما يخلص الوقت عشان يثبت مقعدك. إذا خلص الوقت يروح المقعد لغيرك."
   },
   "u6_hold_wait": {
     "en": "We are waiting for the bank to confirm. If you have paid, do not pay again: your seat appears here once it is confirmed.",
-    "ar": "ننتظر تأكيد الدفع من البنك. إن كنت قد دفعت فلا تدفع مرة أخرى: سيظهر اشتراكك هنا فور التأكيد."
+    "ar": "ننتظر تأكيد الدفع من البنك. إذا دفعت لا تدفع مرة ثانية: اشتراكك يظهر هنا أول ما يوصل التأكيد."
   },
   "u6_hold_unpaid": {
     "en": "I have not paid yet, pay now",
-    "ar": "لم أدفع بعد، أكمل الدفع"
+    "ar": "ما دفعت للحين، كمّل الدفع"
   },
   "u6_hold_check": {
     "en": "Check the payment",
-    "ar": "تحقق من الدفع"
+    "ar": "تأكد من الدفع"
   },
   "u6_retry_title": {
     "en": "The payment did not go through",
-    "ar": "لم تكتمل عملية الدفع"
+    "ar": "ما تمّت عملية الدفع"
   },
   "u6_retry_body": {
     "en": "The bank declined the card, so the seat was released. Try again or use another card while a seat is free.",
-    "ar": "رفض البنك البطاقة، فأُلغي حجز المقعد. جرّب مرة أخرى أو استخدم بطاقة أخرى ما دام هناك مقعد متاح."
+    "ar": "البنك رفض البطاقة، وانلغى حجز المقعد. جرّب مرة ثانية أو استخدم بطاقة ثانية ما دام فيه مقعد."
   },
   "u6_retry_action": {
     "en": "Try again",
@@ -47387,11 +47387,11 @@
   },
   "u6_refund_body": {
     "en": "It arrived after your hold ran out and the seats were full. Our team is reviewing it to return the full amount. Do not pay again; we will notify you.",
-    "ar": "وصلت بعد انتهاء مهلة الحجز وقد اكتملت المقاعد. يراجعها فريقنا الآن ليردّ إليك المبلغ كاملاً. لا تدفع مرة أخرى، وسنرسل لك إشعاراً."
+    "ar": "وصلت بعد ما خلصت مهلة الحجز والمقاعد اكتملت. فريقنا يراجعها الحين عشان نرجّع لك المبلغ كامل. لا تدفع مرة ثانية، وبيوصلك إشعار."
   },
   "u6_refund_free_body": {
     "en": "It arrived after your hold ran out, and a seat is free now. Take it with the money you paid; you will not pay again.",
-    "ar": "وصلت بعد انتهاء مهلة الحجز، ثم توفر مقعد الآن. احجزه بالمبلغ الذي دفعته، ولن تدفع مرة أخرى."
+    "ar": "وصلت بعد ما خلصت مهلة الحجز، والحين فضى مقعد. احجزه بالمبلغ اللي دفعته، وما راح تدفع مرة ثانية."
   },
   "u6_refund_take": {
     "en": "Take the seat with my payment",
@@ -47399,15 +47399,15 @@
   },
   "u6_limit_title": {
     "en": "Booking is paused for now",
-    "ar": "توقف الحجز مؤقتاً"
+    "ar": "الحجز موقف مؤقتاً"
   },
   "u6_limit_body": {
     "en": "You held a seat in this package several times without paying. You were not charged, and you can book again when the wait is over.",
-    "ar": "حجزت مقعداً في هذه الباقة عدة مرات دون إتمام الدفع. لم يُخصم منك شيء، ويمكنك الحجز مرة أخرى بعد انتهاء المهلة."
+    "ar": "حجزت مقعد في هالباقة أكثر من مرة وما كمّلت الدفع. ما انخصم منك شي، وتقدر تحجز مرة ثانية بعد ما تخلص المهلة."
   },
   "u6_limit_count": {
     "en": "You can book again in",
-    "ar": "يمكنك الحجز بعد"
+    "ar": "تقدر تحجز بعد"
   },
   "u6_review_chip": {
     "en": "Under review",
@@ -47419,7 +47419,7 @@
   },
   "u6_no_checkout": {
     "en": "Your seat is held, but the payment page did not open. You were not charged: press pay again.",
-    "ar": "حُجز مقعدك، لكن تعذّر فتح صفحة الدفع. لم يُخصم منك شيء: اضغط الدفع مرة أخرى."
+    "ar": "انحجز مقعدك، بس ما انفتحت صفحة الدفع. ما انخصم منك شي: اضغط ادفع مرة ثانية."
   },
   "u6_place": {
     "en": "Place",
@@ -47439,7 +47439,7 @@
   },
   "u6_agree_body": {
     "en": "Agree the place and the time with the teacher before you book.",
-    "ar": "اتفق مع المعلم على المكان والموعد قبل أن تحجز."
+    "ar": "اتفق مع المعلم على المكان والموعد قبل ما تحجز."
   },
   "u6_agree_body_mine": {
     "en": "Agree the place and the time with your teacher.",
@@ -47447,7 +47447,7 @@
   },
   "u6_agree_phone": {
     "en": "The teacher shares a phone number on this package.",
-    "ar": "يشارك المعلم رقم هاتفه في هذه الباقة."
+    "ar": "المعلم حاط رقمه في هالباقة."
   },
   "u6_agree_action": {
     "en": "Agree with the teacher",
@@ -47583,15 +47583,15 @@
   },
   "u6_wz_phone": {
     "en": "Show my phone number",
-    "ar": "أظهر رقم هاتفي"
+    "ar": "أظهر رقم جوالي"
   },
   "u6_wz_phone_open": {
     "en": "Every signed-in student who presses \"Agree with the teacher\" on this package sees it, even before booking. It is not in search or on your profile, and it is the number on your account.",
-    "ar": "يراه كل طالب مسجل في المنصة يضغط «اتفق مع المعلم» في هذه الباقة، حتى قبل أن يحجز. لا يظهر في البحث ولا في ملفك، ونستخدم الرقم المسجل في حسابك."
+    "ar": "يشوفه كل طالب مسجّل في المنصة يضغط «اتفق مع المعلم» في هالباقة، حتى قبل ما يحجز. ما يظهر في البحث ولا في ملفك، ونستخدم الرقم المسجّل في حسابك."
   },
   "u6_wz_phone_seat": {
     "en": "Only a student who holds a seat in this package sees it. It is not in search or on your profile, and it is the number on your account.",
-    "ar": "يراه فقط الطالب الذي حجز مقعداً في هذه الباقة. لا يظهر في البحث ولا في ملفك، ونستخدم الرقم المسجل في حسابك."
+    "ar": "يشوفه بس الطالب اللي حجز مقعد في هالباقة. ما يظهر في البحث ولا في ملفك، ونستخدم الرقم المسجّل في حسابك."
   },
   "u6_wz_phone_on": {
     "en": "Your phone is shown on this package",
@@ -50327,7 +50327,7 @@
   },
   "hv2_teachers_title": {
     "en": "Teachers who match your interests",
-    "ar": "المعلمون الذين يناسبون اهتماماتك"
+    "ar": "معلمين يناسبون اهتماماتك"
   },
   "hv2_explore_all": {
     "en": "All courses",
@@ -50355,7 +50355,7 @@
   },
   "hv2_teachers_none": {
     "en": "No teachers yet",
-    "ar": "لا يوجد معلمون بعد"
+    "ar": "ما فيه معلمين للحين"
   },
   "hv2_gs_title": {
     "en": "{grade} subjects",
@@ -50851,7 +50851,7 @@
   },
   "seat_cap_no_limit": {
     "en": "No limit",
-    "ar": "بلا حد"
+    "ar": "بدون حد"
   },
   "seat_cap_online_help": {
     "en": "Leave it empty for no limit.",
@@ -50987,11 +50987,11 @@
   },
   "seat_inbox_sub": {
     "en": "Students asking to join your courses, remote or in person",
-    "ar": "طلاب يطلبون الانضمام إلى دوراتك عن بعد أو حضوريًا"
+    "ar": "طلاب يبون ينضمون لدوراتك عن بعد أو حضوري"
   },
   "seat_inbox_waiting": {
-    "en": "Waiting",
-    "ar": "قيد الانتظار"
+    "en": "Waiting for you",
+    "ar": "تنتظر ردّك"
   },
   "seat_inbox_accepted_tab": {
     "en": "Accepted",
@@ -51003,19 +51003,19 @@
   },
   "seat_inbox_no_courses": {
     "en": "No course takes seat requests yet",
-    "ar": "لا توجد دورة تستقبل طلبات المقاعد بعد"
+    "ar": "ما عندك دورة تستقبل طلبات مقاعد للحين"
   },
   "seat_inbox_no_courses_sub": {
     "en": "Switch on \"Students join by request\" in a course's form to receive requests here.",
-    "ar": "فعِّل «الانضمام بطلب يقبله المعلم» في نموذج الدورة لتصلك الطلبات هنا."
+    "ar": "فعّل «الانضمام بطلب يقبله المعلم» في نموذج الدورة عشان توصلك الطلبات هنا."
   },
   "seat_inbox_empty": {
     "en": "No request is waiting for you",
-    "ar": "لا توجد طلبات بانتظارك"
+    "ar": "ما فيه طلبات تنتظرك"
   },
   "seat_inbox_empty_accepted": {
     "en": "No accepted request here yet",
-    "ar": "لا توجد طلبات مقبولة هنا بعد"
+    "ar": "ما فيه طلبات مقبولة هنا للحين"
   },
   "seat_inbox_student": {
     "en": "Student",
@@ -51027,47 +51027,47 @@
   },
   "seat_accept": {
     "en": "Accept",
-    "ar": "قبول"
+    "ar": "اقبل"
   },
   "seat_decline": {
     "en": "Decline",
-    "ar": "اعتذار"
+    "ar": "اعتذر"
   },
   "seat_release": {
     "en": "Release the seat",
-    "ar": "إلغاء المقعد"
+    "ar": "ألغِ المقعد"
   },
   "seat_decline_title": {
     "en": "Decline the request",
-    "ar": "الاعتذار عن الطلب"
+    "ar": "تعتذر عن الطلب"
   },
   "seat_release_title": {
     "en": "Release this seat",
-    "ar": "إلغاء هذا المقعد"
+    "ar": "تلغي هالمقعد"
   },
   "seat_reason_label": {
     "en": "Reason (optional)",
     "ar": "السبب (اختياري)"
   },
   "seat_reason_hint": {
-    "en": "The student will read it",
-    "ar": "سيقرؤه الطالب"
+    "en": "A short reason: the student will read it",
+    "ar": "اكتب السبب بكلمتين، والطالب يشوفه"
   },
   "seat_inbox_accepted": {
     "en": "The student was accepted and told",
-    "ar": "قُبل الطالب وأُبلغ بذلك"
+    "ar": "قبلت الطالب وبلّغناه"
   },
   "seat_inbox_declined": {
     "en": "The request was declined",
-    "ar": "اعتُذر عن الطلب"
+    "ar": "اعتذرت عن الطلب"
   },
   "seat_inbox_released": {
     "en": "The seat is free again",
-    "ar": "أصبح المقعد متاحًا من جديد"
+    "ar": "صار المقعد فاضي من جديد"
   },
   "seat_tp_place": {
     "en": "Where do you teach in person?",
-    "ar": "أين تدرّس حضوريًا؟"
+    "ar": "وين تدرّس حضوري؟"
   },
   "seat_tp_place_hint": {
     "en": "City and district, for example: Al Narjis, Riyadh",
@@ -51079,11 +51079,11 @@
   },
   "seat_tp_address_hint": {
     "en": "Street, building, floor",
-    "ar": "الشارع والمبنى والطابق"
+    "ar": "الشارع والمبنى والدور"
   },
   "seat_tp_address_help": {
     "en": "Private: shown only to students whose request you accepted.",
-    "ar": "خاص: يظهر فقط للطلاب الذين قبلتَ طلباتهم."
+    "ar": "خاص: ما يشوفه إلا الطلاب اللي قبلت طلباتهم."
   },
   "hub_q_ms_short_repeat": {
     "en": "Repeat",
@@ -51491,11 +51491,11 @@
   },
   "th_wz_more": {
     "en": "More options",
-    "ar": "خيارات إضافية"
+    "ar": "خيارات أكثر"
   },
   "th_wz_more_hint": {
-    "en": "Privacy, weekly times and extras. Leave them for now and come back any time.",
-    "ar": "الخصوصية والمواعيد والإضافات؛ تقدر تخليها الحين وترجع لها متى ما بغيت."
+    "en": "Privacy and extras; leave them for now and come back any time.",
+    "ar": "الخصوصية والإضافات؛ تقدر تخليها الحين وترجع لها متى ما بغيت."
   },
   "price_seal_was": {
     "en": "was",
@@ -68487,7 +68487,7 @@
   },
   "gc_link_phone_state_unknown_line": {
     "en": "The grades still arrive here as the phone sends them.",
-    "ar": "الدرجات لسّا توصل هنا كل ما أرسلها الجوال."
+    "ar": "الدرجات باقي توصل هنا كل ما أرسلها الجوال."
   },
   "gc_link_this_computer_is_offline": {
     "en": "This computer is offline. The grades are kept and appear when the connection is back.",
@@ -68798,8 +68798,8 @@
     "ar": "قبول الطلبات"
   },
   "bkr_policy_entry_sub": {
-    "en": "Approve each booking yourself, or accept it automatically",
-    "ar": "توافق على كل حجز بنفسك أو ينقبل تلقائي"
+    "en": "Your approval, or automatic",
+    "ar": "بموافقتك أو قبول تلقائي"
   },
   "bkr_policy_sub": {
     "en": "For each way you teach, choose whether a student's request waits for your approval or is accepted at once and goes straight to payment.",
@@ -68875,7 +68875,7 @@
   },
   "pkr_pay_now": {
     "en": "Pay now",
-    "ar": "ادفع الآن"
+    "ar": "ادفع الحين"
   },
   "pkr_declined_title": {
     "en": "The teacher could not accept your request",
@@ -68943,7 +68943,7 @@
   },
   "pkr_status_declined": {
     "en": "Declined",
-    "ar": "مرفوض"
+    "ar": "معتذر عنه"
   },
   "pkr_accepted_done": {
     "en": "Request accepted: the student is told to pay",
@@ -68963,7 +68963,7 @@
   },
   "pkr_none": {
     "en": "No packages are open for booking right now",
-    "ar": "ما فيه باقات متاحة للحجز حاليًا"
+    "ar": "ما فيه باقات متاحة للحجز الحين"
   },
   "pko_type_q": {
     "en": "One-to-one or group?",
@@ -69075,7 +69075,7 @@
   },
   "pko_times_group_sub": {
     "en": "Leave it empty to announce the times later",
-    "ar": "اتركها فاضية إذا بتعلن المواعيد بعدين"
+    "ar": "اتركها فاضية لو بتعلن المواعيد بعدين"
   },
   "pko_times_q": {
     "en": "Session times",
@@ -69299,7 +69299,7 @@
   },
   "pkb_details_hint": {
     "en": "The teacher sees these to contact you about the booking.",
-    "ar": "المعلم يشوف بياناتك حتى يتواصل معك بخصوص الحجز."
+    "ar": "المعلم يشوف بياناتك عشان يتواصل معك بخصوص الحجز."
   },
   "pkb_details_home": {
     "en": "The classes are at your home: the teacher needs your address.",
@@ -69339,11 +69339,11 @@
   },
   "pkb_no_slots": {
     "en": "The teacher has not added available times yet.",
-    "ar": "المعلم ما أضاف أوقات متاحة إلى الآن."
+    "ar": "المعلم ما أضاف أوقات متاحة للحين."
   },
   "pkb_not_open": {
     "en": "The teacher has not opened booking yet",
-    "ar": "المعلم ما فتح الحجز إلى الآن"
+    "ar": "المعلم ما فتح الحجز للحين"
   },
   "pkb_pay_note": {
     "en": "Your seat is held for 30 minutes while you pay.",
@@ -69479,7 +69479,7 @@
   },
   "pkb_times_proposed": {
     "en": "The times you proposed",
-    "ar": "الأوقات التي اقترحتها"
+    "ar": "الأوقات اللي اقترحتها"
   },
   "pkb_times_slots": {
     "en": "You pick {n} of the available times",
@@ -69646,8 +69646,8 @@
     "ar": "كل الباقات"
   },
   "pkd_filter_open": {
-    "en": "All open",
-    "ar": "الكل المفتوح"
+    "en": "Current bookings",
+    "ar": "الحجوزات الحالية"
   },
   "pkd_filter_requested": {
     "en": "New requests",
@@ -69659,7 +69659,7 @@
   },
   "pkd_filter_paying": {
     "en": "Paying now",
-    "ar": "يدفع الآن"
+    "ar": "يدفع الحين"
   },
   "pkd_filter_active": {
     "en": "Paid",
@@ -69759,7 +69759,7 @@
   },
   "pkd_times_proposed": {
     "en": "Chosen times",
-    "ar": "المواعيد التي اختارها"
+    "ar": "المواعيد اللي اختارها"
   },
   "pkd_reason": {
     "en": "Reason",
@@ -69767,7 +69767,7 @@
   },
   "pkd_hold_until": {
     "en": "Paying now: the seat is held until {time}",
-    "ar": "يدفع الآن: المقعد محجوز له إلى {time}"
+    "ar": "يدفع الحين: المقعد محجوز له لين {time}"
   },
   "pkd_approved_on": {
     "en": "Accepted on {date}, not paid yet",
@@ -69887,7 +69887,7 @@
   },
   "pkp_hero_empty": {
     "en": "No bookings with a teacher yet",
-    "ar": "ما فيه حجوزات مع معلم إلى الآن"
+    "ar": "ما فيه حجوزات مع معلم للحين"
   },
   "pkp_hero_to_pay": {
     "en": "{n} waiting for your payment",
@@ -70075,7 +70075,7 @@
   },
   "pkp_no_packages": {
     "en": "No package is open for booking in this course now",
-    "ar": "ما فيه باقة متاحة للحجز في هذي الدورة حاليًا"
+    "ar": "ما فيه باقة متاحة للحجز في هالدورة الحين"
   },
   "pkp_book": {
     "en": "Book",
@@ -70175,11 +70175,11 @@
   },
   "pkp_contact_phone": {
     "en": "Mobile number",
-    "ar": "رقم الهاتف"
+    "ar": "رقم الجوال"
   },
   "pkp_contact_phone_err": {
     "en": "Write a valid mobile number",
-    "ar": "اكتب رقم هاتف صحيح"
+    "ar": "اكتب رقم جوال صحيح"
   },
   "pkp_contact_address": {
     "en": "Home address",
@@ -70187,7 +70187,7 @@
   },
   "pkp_contact_address_err": {
     "en": "Write the address so the teacher can reach you",
-    "ar": "اكتب العنوان حتى يوصلك المعلم"
+    "ar": "اكتب العنوان عشان يوصلك المعلم"
   },
   "pkp_sum_child": {
     "en": "Child",
@@ -70231,7 +70231,7 @@
   },
   "pkp_book_no_courses": {
     "en": "No teacher offers packages for this subject yet",
-    "ar": "ما فيه معلم يقدم باقات لهذي المادة إلى الآن"
+    "ar": "ما فيه معلم يقدم باقات لهالمادة للحين"
   },
   "pkp_open_bookings": {
     "en": "Open the bookings",
@@ -70287,11 +70287,11 @@
   },
   "pkb_booking_closed_body": {
     "en": "Booking in this course is closed for now.",
-    "ar": "الحجز في هالدورة مقفل حالياً."
+    "ar": "الحجز في هالدورة مقفل الحين."
   },
   "pkb_err_course_closed": {
     "en": "Booking in this course is closed right now",
-    "ar": "الحجز في هالدورة مقفل حالياً"
+    "ar": "الحجز في هالدورة مقفل الحين"
   },
   "pkb_err_times_locked": {
     "en": "Your times are fixed once accepted and can't change now.",
@@ -70379,15 +70379,15 @@
   },
   "pkb_leave_paid_body": {
     "en": "If you leave, your seat goes to someone else and the payment is not refunded automatically: contact support for a refund.",
-    "ar": "إذا طلعت يروح مقعدك لغيرك، والمبلغ ما يرجع تلقائياً: للاسترداد كلّم الدعم."
+    "ar": "لو طلعت يروح مقعدك لغيرك، والمبلغ ما يرجع تلقائياً: للاسترداد كلّم الدعم."
   },
   "pkb_leave_body": {
     "en": "If you leave, your seat goes to the first one waiting.",
-    "ar": "إذا طلعت يروح مقعدك لأول واحد ينتظر."
+    "ar": "لو طلعت يروح مقعدك لأول واحد ينتظر."
   },
   "pkb_leave_wait_body": {
     "en": "If you leave, you lose your place in the queue.",
-    "ar": "إذا طلعت يروح دورك في الانتظار."
+    "ar": "لو طلعت يروح دورك في الانتظار."
   },
   "pkb_leave_stay": {
     "en": "Stay in the package",
@@ -70722,7 +70722,7 @@
     "ar": "راسل الطالب"
   },
   "pkd_r2_stat_accepted": {
-    "en": "Accepted, not paid",
+    "en": "Not paid yet",
     "ar": "قبلتهم وما دفعوا"
   },
   "pkd_r2_accepted_unpaid": {
@@ -70767,7 +70767,7 @@
   },
   "w27t_times_q": {
     "en": "Who sets the times?",
-    "ar": "مين يحدد المواعيد؟"
+    "ar": "من يحدد المواعيد؟"
   },
   "w27t_tm_fixed": {
     "en": "I set the times",
@@ -70810,8 +70810,8 @@
     "ar": "أضف موعد واحد على الأقل"
   },
   "w27t_err_fixed_max": {
-    "en": "7 times a week at most",
-    "ar": "7 مواعيد في الأسبوع بالكثير"
+    "en": "Seven times a week at most",
+    "ar": "سبعة مواعيد في الأسبوع بالكثير"
   },
   "w27t_err_schedule": {
     "en": "Set the group's weekly times before you open the package",
