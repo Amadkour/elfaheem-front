@@ -233,8 +233,9 @@ class _PackageSlotsEditorState extends State<PackageSlotsEditor> {
             ? 'pko_slots_none'.tr
             : 'pko_slots_count'.tr.replaceAll('{n}', appNumber(n)).replaceAll('{m}', appNumber(m));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      for (var day = 0; day < 7; day++) ...[
-        if (day > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),
+      // the week as it is read: Sunday first in Arabic
+      for (final (i, day) in packageWeekOrder().indexed) ...[
+        if (i > 0) Divider(height: AppSpace.md, thickness: AppBorder.hairline, color: c.kit.line),
         Wrap(
           key: ValueKey('package.slots.day.$day'),
           spacing: AppSpace.xs,

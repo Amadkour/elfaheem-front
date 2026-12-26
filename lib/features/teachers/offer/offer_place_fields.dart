@@ -53,18 +53,23 @@ class PackagePlaceQuestion extends StatelessWidget {
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Opacity(
           opacity: locked ? kPackageLockedOpacity : 1,
-          child: TeaGrid(min: 180, columns: 3, children: [
-            for (final p in choices)
-              TeaOption(
-                // the agreed option keeps its older key (tests and the help tour point at it)
-                key: ValueKey('package.place.${p == 'agreed' ? 'agree' : p}'),
-                icon: _icon(p),
-                title: 'pko_place_$p'.tr,
-                hint: 'pko_place_${p}_sub'.tr,
-                selected: value == p,
-                onTap: locked ? () {} : () => onChanged(p),
-              ),
-          ]),
+          child: LayoutBuilder(builder: (context, box) {
+            // a phone stacks them: the glyph sits beside the words there (a third of the height)
+            final stacked = box.maxWidth < 180 * 2 + AppSpace.sm;
+            return TeaGrid(min: 180, columns: 3, children: [
+              for (final p in choices)
+                TeaOption(
+                  // the agreed option keeps its older key (tests and the help tour point at it)
+                  key: ValueKey('package.place.${p == 'agreed' ? 'agree' : p}'),
+                  icon: _icon(p),
+                  title: 'pko_place_$p'.tr,
+                  hint: 'pko_place_${p}_sub'.tr,
+                  inline: stacked,
+                  selected: value == p,
+                  onTap: locked ? () {} : () => onChanged(p),
+                ),
+            ]);
+          }),
         ),
         if (note != null) ...[
           const SizedBox(height: AppSpace.xs),

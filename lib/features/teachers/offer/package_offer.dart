@@ -103,8 +103,21 @@ class PackageTime {
   String toString() => 'PackageTime($day $start${taken ? ' taken' : ''})';
 }
 
-/// [l] sorted by day, then start (a new list).
-List<PackageTime> sortPackageTimes(Iterable<PackageTime> l) => [...l]..sort((a, b) => a.day != b.day ? a.day - b.day : a.minutes - b.minutes);
+/// The weekdays in the order a week is read (0 = Monday on the wire): Sunday first in Arabic (the Saudi week),
+/// Monday first in English.
+List<int> packageWeekOrder([String? lang]) =>
+    (lang ?? AppConfig.lang) == 'ar' ? const [6, 0, 1, 2, 3, 4, 5] : const [0, 1, 2, 3, 4, 5, 6];
+
+/// [l] as a week is read ([packageWeekOrder]), then by start (a new list): what every screen lists.
+List<PackageTime> packageTimesInWeekOrder(Iterable<PackageTime> l, [String? lang]) {
+  final order = packageWeekOrder(lang);
+  return [...l]..sort((a, b) => a.day != b.day ? order.indexOf(a.day) - order.indexOf(b.day) : a.minutes - b.minutes);
+}
+
+/// [l] sorted by day as the week is read, then start (a new list). Every list of times goes through it — the
+/// teacher's form, the student's picker and summary, the parent's page — so all of them read Sunday first in
+/// Arabic. The server keeps no order of its own.
+List<PackageTime> sortPackageTimes(Iterable<PackageTime> l) => packageTimesInWeekOrder(l);
 
 /// What a package offers. Every field may be null on a recorded package (no type, place or times).
 class PackageOffer {

@@ -406,7 +406,9 @@ void main() {
   group('F13 only really locked fields fade', () {
     testWidgets('locked shape: sessions and minutes fade, the weeks and the currency stay normal', (t) async {
       final d = _centre();
-      await t.pumpWidget(layoutHost(PackageWizardForm(draft: d, course: _course, locked: true, package: _pkg(offer: {'group_type': 'group', 'locked': true}), recurrenceSlot: packageRecurrencePlaceholder, onSave: () {})));
+      // the weeks and the currency are under «خيارات أكثر»
+      await t.pumpWidget(layoutHost(PackageWizardForm(
+          draft: d, course: _course, locked: true, moreOpen: true, package: _pkg(offer: {'group_type': 'group', 'locked': true}), recurrenceSlot: packageRecurrencePlaceholder, onSave: () {})));
       await t.pump();
       expect(_fade(t, 'package.sessions'), lessThan(1));
       expect(_fade(t, 'package.minutes'), lessThan(1));
@@ -419,7 +421,7 @@ void main() {
       final d = _centre();
       final p = _pkg(offer: {'group_type': 'group', 'locked': ['sessions_count', 'currency']});
       await t.pumpWidget(layoutHost(PackageWizardForm(
-          draft: d, course: _course, locked: true, package: p, lockedFields: p.offer.lockedFields, recurrenceSlot: packageRecurrencePlaceholder, onSave: () {})));
+          draft: d, course: _course, locked: true, moreOpen: true, package: p, lockedFields: p.offer.lockedFields, recurrenceSlot: packageRecurrencePlaceholder, onSave: () {})));
       await t.pump();
       expect(_fade(t, 'package.currency'), lessThan(1));
       expect(find.text('pko_r2_currency_locked'.tr, skipOffstage: false), findsOneWidget);

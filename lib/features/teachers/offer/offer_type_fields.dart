@@ -9,6 +9,9 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart' show kPackageLockedOpacity;
 
+/// The narrowest an option card of the offer questions stands beside another.
+const double kPackageOptionMin = 200;
+
 /// One student in each session or a group. [locked] (students joined): drawn faded, taps do nothing.
 class PackageTypeQuestion extends StatelessWidget {
   const PackageTypeQuestion({super.key, required this.value, required this.onChanged, this.locked = false, this.error});
@@ -22,11 +25,13 @@ class PackageTypeQuestion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    Widget option(String k, IconData icon) => TeaOption(
+    // a phone stacks them: the glyph sits beside the words there, so the two take half the height
+    Widget option(String k, IconData icon, bool inline) => TeaOption(
           key: ValueKey('package.type.$k'),
           icon: icon,
           title: 'pko_type_$k'.tr,
           hint: 'pko_type_${k}_sub'.tr,
+          inline: inline,
           selected: value == k,
           onTap: locked ? () {} : () => onChanged(k),
         );
@@ -35,10 +40,13 @@ class PackageTypeQuestion extends StatelessWidget {
       Opacity(
         opacity: locked ? kPackageLockedOpacity : 1,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          TeaGrid(min: 200, children: [
-            option('individual', Icons.person_outline_rounded),
-            option('group', Icons.groups_outlined),
-          ]),
+          LayoutBuilder(builder: (context, box) {
+            final stacked = box.maxWidth < kPackageOptionMin * 2 + AppSpace.sm;
+            return TeaGrid(min: kPackageOptionMin, children: [
+              option('individual', Icons.person_outline_rounded, stacked),
+              option('group', Icons.groups_outlined, stacked),
+            ]);
+          }),
           if (error != null)
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.xxs),

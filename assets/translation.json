@@ -36579,5 +36579,18 @@
   "w27b_desk_group_times": {"en": "Attends at the group's fixed times", "ar": "يحضر بمواعيد المجموعة الثابتة"},
   "w27s_choose_title": {"en": "Choose your package", "ar": "اختر باقتك"},
   "w27s_choose_sub": {"en": "Tap a package to book it.", "ar": "اضغط على الباقة المناسبة لك وابدأ الحجز."},
-  "w27s_package_gone": {"en": "This package isn't available now. Choose another one.", "ar": "الباقة غير متاحة الحين، اختر باقة ثانية"}
+  "w27s_package_gone": {"en": "This package isn't available now. Choose another one.", "ar": "الباقة غير متاحة الحين، اختر باقة ثانية"},
+  "tof_title_hint": {"en": "e.g. Maths foundation, 8 sessions", "ar": "مثال: تأسيس رياضيات ثالث متوسط، 8 حصص"},
+  "tof_sessions": {"en": "Sessions", "ar": "عدد الحصص"},
+  "tof_minutes": {"en": "Minutes each", "ar": "مدة الحصة (دقيقة)"},
+  "tof_locked_numbers": {"en": "Students have joined: the sessions and their length no longer change.", "ar": "انضم طلاب: عدد الحصص ومدتها ما تتغير."},
+  "tof_price": {"en": "Price ({cur})", "ar": "السعر ({cur})"},
+  "tof_price_help": {"en": "Type 0 for a free package", "ar": "اكتب 0 إذا الباقة مجانية"},
+  "tof_more_length": {"en": "Length and start", "ar": "المدة والبداية"},
+  "tof_weeks": {"en": "Weeks (optional)", "ar": "عدد الأسابيع (اختياري)"},
+  "tof_more_price": {"en": "Price and a full package", "ar": "السعر والاكتمال"},
+  "tof_more": {"en": "More options", "ar": "خيارات أكثر"},
+  "tof_hero_sub": {"en": "A package is a number of sessions with a price and seats; students book it from the course page.", "ar": "الباقة عدد حصص بسعر ومقاعد، يحجزها الطالب من صفحة الدورة."},
+  "tof_saved": {"en": "The package is saved", "ar": "انحفظت الباقة"},
+  "tof_created": {"en": "The package is created", "ar": "انضافت الباقة"}
 }

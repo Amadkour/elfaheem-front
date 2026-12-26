@@ -26,7 +26,11 @@
 // where (offer/offer_place_fields: the centre with its address prefilled from the profile, the student's home for
 // one-to-one, or by agreement), and the times (a group's fixed schedule = the recurrence slot; one-to-one = the
 // teacher's listed times or by agreement, plus the weekly number: offer/offer_times_editor), then the essentials and
-// «أوافق على كل طالب قبل الدفع». A course package is never pre-reviewed (D-2930): its one button is «احفظ وافتح
+// «أوافق على كل طالب قبل الدفع». fx1228: the essentials are the name, the sessions and their minutes, the price in the
+// package's currency and the seats; the optional weeks and the currency moved under «خيارات أكثر»; Save with a
+// problem scrolls to the first marked block ([packageFirstErrorBlock]) and opens the folded options when it is
+// inside; on a phone the type and place options stack with the glyph beside the words; the week is read Sunday
+// first in Arabic ([packageWeekOrder]). A course package is never pre-reviewed (D-2930): its one button is «احفظ وافتح
 // الحجز», and the review wording and panels stay only for an old package with no course.
 library;
 
@@ -39,6 +43,7 @@ import 'package:flutter_education_app/design/app_image_cropper.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/hubs/packages_hub.dart' show packagesPhoneOff;
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX;
 import 'package:flutter_education_app/design/app_icons.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/map_picker/app_map_picker.dart' show showAppMapPicker;
@@ -179,6 +184,44 @@ void applyPackageMode(PackageDraft d, CourseBrief c, String? mode) {
   // D-2933: a taught package is one-to-one or a group (a home visit is one-to-one); recorded has no type
   if (mode != null && mode != 'recorded') d.groupType ??= d.place == 'home' ? 'individual' : 'group';
   d.seats = PackageSeatRule.usesSeats(mode) ? (d.seats ?? PackageSeatRule.defaultSeats(mode, d.place, groupType: d.kind)) : null;
+}
+
+/// The currencies the form offers, the riyal first.
+List<String> packageCurrencyChoices() => [
+      for (final c in const ['SAR', 'USD', 'EGP'])
+        if (kPackageCurrencies.contains(c)) c,
+      for (final c in kPackageCurrencies)
+        if (!const ['SAR', 'USD', 'EGP'].contains(c)) c,
+    ];
+
+/// The fields of the package form in the order they are drawn, each with its block: course · mode · type · place ·
+/// times · title · numbers · price · seats; anything else is inside «خيارات أكثر» (more).
+const List<(String, String)> kPackageErrorOrder = [
+  ('course', 'course'),
+  ('mode', 'mode'),
+  ('group_type', 'type'),
+  ('place', 'place'),
+  ('location', 'place'),
+  ('area', 'place'),
+  ('time_mode', 'times'),
+  ('weekly_sessions', 'times'),
+  ('time_slots', 'times'),
+  ('schedule', 'times'),
+  ('title', 'title'),
+  ('sessions_count', 'numbers'),
+  ('session_minutes', 'numbers'),
+  ('price', 'price'),
+  ('max_students', 'seats'),
+  ('approval', 'seats'),
+];
+
+/// The block of the first problem in [errs], in the form's order (null = no problem).
+String? packageFirstErrorBlock(Map<String, String> errs) {
+  if (errs.isEmpty) return null;
+  for (final (field, block) in kPackageErrorOrder) {
+    if (errs.containsKey(field)) return block;
+  }
+  return 'more';
 }
 
 /// The form's block of a server field (422 `bad_value {field}`, 400 `package_locked {fields}`).
@@ -377,7 +420,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
         _d.coverName = null;
         _d.coverUrl = p.pendingCoverUrl ?? p.coverUrl;
       }
-      var done = _editing ? t('حُفظت الباقة', 'The package is saved') : t('أُنشئت الباقة', 'The package is created');
+      var done = (_editing ? 'tof_saved' : 'tof_created').tr;
       if (p.isLinked) {
         // D-2930: a course package is published at once, never reviewed first
         if (!_editing && p.isOpenNow) done = 'pko_saved_open'.tr;
@@ -653,6 +696,8 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   void didUpdateWidget(covariant PackageWizardForm old) {
     super.didUpdateWidget(old);
     if (old.defaultCenter != widget.defaultCenter) _adoptDefaultCenter();
+    // the server refused a field: show it
+    if (widget.errors.isNotEmpty && !identical(old.errors, widget.errors)) _showFirstError(widget.errors);
   }
 
   bool get _atCenter => _d.mode == 'in_person' && _d.place == 'center';
@@ -667,10 +712,33 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     final e = packageFormErrors(_d, today: widget.today, locked: widget.locked, booked: widget.booked);
     if (e.isNotEmpty) {
       setState(() => _errs = e);
+      _showFirstError(e);
       return;
     }
     widget.onSave();
   }
+
+  /// The form's blocks a problem scrolls to (a long form on a phone: the marked field is often above the button).
+  final Map<String, GlobalKey> _anchors = {
+    for (final k in const ['course', 'mode', 'type', 'place', 'times', 'title', 'numbers', 'price', 'seats', 'more']) k: GlobalKey(debugLabel: 'package.anchor.$k'),
+  };
+
+  /// A problem inside the folded options opened them.
+  bool _moreForced = false;
+
+  /// Brings the first problem (in the form's order) into view, opening «خيارات أكثر» when it is inside.
+  void _showFirstError(Map<String, String> errs) {
+    final anchor = packageFirstErrorBlock(errs);
+    if (anchor == null) return;
+    if (anchor == 'more' && !_moreForced) setState(() => _moreForced = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _anchors[anchor]?.currentContext;
+      if (!mounted || ctx == null || !ctx.mounted) return;
+      Scrollable.ensureVisible(ctx, alignment: 0.08, duration: AppMotion.of(context).base, curve: AppMotion.curve);
+    });
+  }
+
+  Widget _anchor(String k, Widget child) => KeyedSubtree(key: _anchors[k], child: child);
 
   Future<void> _pickDate() async {
     final now = widget.today ?? DateTime.now();
@@ -752,7 +820,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         )
       else
         TeaLabeled(
-          t('كيف تُدرَّس هذي الباقة؟', 'How is this package taught?'),
+          t('كيف تدرّس هالباقة؟', 'How is this package taught?'),
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             TeaGrid(min: 150, columns: 3, children: [
               for (final m in modes)
@@ -799,21 +867,26 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     if (placeLocked && _d.place == 'home' && !choices.contains('home')) choices.insert(choices.length - 1, 'home');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       _gap(),
-      PackageTypeQuestion(value: kind, locked: _isLocked('group_type'), error: _all['group_type'], onChanged: (k) => _set(() => _setType(course, k))),
+      _anchor('type', PackageTypeQuestion(value: kind, locked: _isLocked('group_type'), error: _all['group_type'], onChanged: (k) => _set(() => _setType(course, k)))),
       if (_d.mode == 'in_person') ...[
         _gap(),
-        PackagePlaceQuestion(
-          choices: choices,
-          value: _d.place,
-          locked: placeLocked,
-          error: _all['place'],
-          onChanged: (p) => _set(() => _setPlace(p)),
+        _anchor(
+          'place',
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            PackagePlaceQuestion(
+              choices: choices,
+              value: _d.place,
+              locked: placeLocked,
+              error: _all['place'],
+              onChanged: (p) => _set(() => _setPlace(p)),
+            ),
+            if (_atCenter) ...[_gap(), _centerFields(context)],
+            if (_d.place == 'home' && widget.areas != null) ...[_gap(), _areaField()],
+          ]),
         ),
-        if (_atCenter) ...[_gap(), _centerFields(context)],
-        if (_d.place == 'home' && widget.areas != null) ...[_gap(), _areaField()],
       ],
       _gap(),
-      _timesQuestion(context),
+      _anchor('times', _timesQuestion(context)),
     ]);
   }
 
@@ -879,11 +952,13 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           ],
           if (schedLocked) ...[
             const SizedBox(height: AppSpace.xs),
-            Text(t('انضم طلاب لهذي الباقة: الجدول وتاريخ البدء ما يتغيران.', 'Students have joined: the schedule and the start date no longer change.'),
+            Text(t('انضم طلاب لهالباقة: الجدول وتاريخ البداية ما يتغيرون.', 'Students have joined: the schedule and the start date no longer change.'),
                 style: AppType.meta(context).copyWith(color: c.textMedium)),
           ],
           _err(context, 'schedule'),
         ]),
+        // an open group needs its weekly times (D-3102); a closed draft may wait
+        required: _d.open && !schedLocked,
       );
     }
     final mode = _d.effectiveTimeMode ?? 'slots';
@@ -941,26 +1016,30 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
 
   Widget _essentials(BuildContext context) {
     final seatsUsed = PackageSeatRule.usesSeats(_d.mode);
+    final cur = AppCurrencyX.fromCode(_d.currency);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppField(
-        key: const ValueKey('package.title'),
-        controller: _title,
-        label: t('اسم الباقة', 'Package name'),
-        hint: t('مثال: 8 جلسات لإتقان التجويد', 'e.g. 8 sessions to master tajweed'),
-        required: true,
-        maxLength: 200,
-        errorText: _all['title'],
-        onChanged: (v) => _set(() => _d.title = v),
+      _anchor(
+        'title',
+        AppField(
+          key: const ValueKey('package.title'),
+          controller: _title,
+          label: t('اسم الباقة', 'Package name'),
+          hint: 'tof_title_hint'.tr,
+          required: true,
+          maxLength: 200,
+          errorText: _all['title'],
+          onChanged: (v) => _set(() => _d.title = v),
+        ),
       ),
       _gap(),
-      // only the really locked numbers fade (D-2941): the weeks stay editable
-      TeaGrid(min: 150, columns: 3, gap: AppSpace.md, children: [
+      // only the really locked numbers fade (D-2941); the optional weeks are under «خيارات أكثر»
+      _anchor('numbers', TeaGrid(min: 150, columns: 2, gap: AppSpace.md, children: [
         _dim(
           _isLocked('sessions_count'),
           AppNumberField(
             key: const ValueKey('package.sessions'),
             initialValue: _d.sessionsCount,
-            label: t('عدد الجلسات', 'Sessions'),
+            label: 'tof_sessions'.tr,
             min: 1,
             max: 200,
             required: true,
@@ -977,7 +1056,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           AppNumberField(
             key: const ValueKey('package.minutes'),
             initialValue: _d.sessionMinutes,
-            label: t('دقائق الجلسة', 'Minutes each'),
+            label: 'tof_minutes'.tr,
             min: 15,
             max: 240,
             step: 15,
@@ -990,47 +1069,30 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             }),
           ),
         ),
-        AppNumberField(
-          key: const ValueKey('package.weeks'),
-          initialValue: _d.durationWeeks,
-          label: t('أسابيع (اختياري)', 'Weeks (optional)'),
-          min: kPackageMinWeeks,
-          max: kPackageMaxWeeks,
-          helper: _all['duration_weeks'],
-          onChanged: (v) => _set(() => _d.durationWeeks = v?.toInt()),
-        ),
-      ]),
+      ])),
       if (_isLocked('sessions_count') || _isLocked('session_minutes')) ...[
         const SizedBox(height: AppSpace.xs),
-        Text(t('انضم طلاب: عدد الجلسات ومدتها لا يتغيران.', 'Students have joined: the sessions and their length no longer change.'),
-            key: const ValueKey('package.locked.note'), style: AppType.meta(context).copyWith(color: context.colors.textMedium)),
+        Text('tof_locked_numbers'.tr, key: const ValueKey('package.locked.note'), style: AppType.meta(context).copyWith(color: context.colors.textMedium)),
       ],
       _gap(),
-      TeaGrid(min: 170, columns: 2, gap: AppSpace.md, children: [
+      // the price in the package's currency (the course's; another one is under «خيارات أكثر»)
+      _anchor(
+        'price',
         AppNumberField(
           key: const ValueKey('package.price'),
           initialValue: _d.price,
-          label: t('السعر (0 = مجانية)', 'Price (0 = free)'),
+          label: 'tof_price'.tr.replaceAll('{cur}', AppConfig.lang == 'ar' ? cur.symbol : cur.code),
           min: 0,
           max: 1000000,
+          step: 10,
           decimals: 2,
-          helper: _all['price'],
+          helper: _all['price'] ?? 'tof_price_help'.tr,
           onChanged: (v) => _set(() => _d.price = (v ?? 0).toDouble()),
         ),
-        // the currency is locked once the server says so (paid students, its `offer.locked` list)
-        _dim(
-          _isLocked('currency'),
-          AppDropdown<String>(
-            key: const ValueKey('package.currency'),
-            decoration: InputDecoration(labelText: t('العملة', 'Currency'), helperText: _isLocked('currency') ? 'pko_r2_currency_locked'.tr : null),
-            value: kPackageCurrencies.contains(_d.currency) ? _d.currency : kPackageCurrencies.first,
-            items: [for (final cur in kPackageCurrencies) DropdownMenuItem(value: cur, child: Text(cur, overflow: TextOverflow.ellipsis))],
-            onChanged: _isLocked('currency') ? null : (v) => _set(() => _d.currency = v ?? 'EGP'),
-          ),
-        ),
-      ]),
+      ),
       if (_d.mode != null) ...[
         _gap(),
+        SizedBox(key: _anchors['seats']),
         // D-3101: imposed times hold one student; another student at other times is another package
         if (_d.isIndividualFixed)
           Row(key: const ValueKey('package.seats.fixed'), children: [
@@ -1104,15 +1166,15 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Semantics(
         image: true,
-        label: has ? t('غلاف الباقة', 'The package cover') : t('لا غلاف بعد', 'No cover yet'),
+        label: has ? t('غلاف الباقة', 'The package cover') : t('ما فيه غلاف للحين', 'No cover yet'),
         child: PackageCoverImage(key: const ValueKey('package.cover.preview'), url: _d.coverUrl, bytes: _d.coverBytes, subject: _d.subject),
       ),
       const SizedBox(height: AppSpace.xs),
       Text(
         _d.coverBytes != null
-            ? t('صورة جديدة: تُرفع عند الحفظ.', 'A new image: it is uploaded when you save.')
+            ? t('صورة جديدة: تنرفع وقت الحفظ.', 'A new image: it is uploaded when you save.')
             : waiting
-                ? t('هذا الغلاف بانتظار موافقة الإدارة؛ يرى الطلاب الغلاف المعتمد حتى ذلك الحين.',
+                ? t('هالغلاف ينتظر موافقة الإدارة، والطلاب يشوفون الغلاف المعتمد لين توافق.',
                     'This cover waits for approval; students see the approved cover until then.')
                 : t('صورة عريضة (16:9) بصيغة JPG أو PNG أو WEBP، حتى 5 ميجابايت.', 'A wide image (16:9), JPG, PNG or WEBP, up to 5 MB.'),
         style: AppType.meta(context).copyWith(color: waiting ? c.warning : c.textMedium),
@@ -1168,7 +1230,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         key: const ValueKey('package.description'),
         controller: _desc,
         label: t('الوصف', 'Description'),
-        hint: t('وش يصير في الجلسات ولمن تناسب', 'What happens in the sessions and who it suits'),
+        hint: t('وش يصير في الحصص ولمن تناسب', 'What happens in the sessions and who it suits'),
         maxLines: 4,
         maxLength: 4000,
         errorText: _all['description'],
@@ -1202,7 +1264,17 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       PackageOutlineEditor(key: const ValueKey('package.outline'), outline: _d.outline, onChanged: () => _set(() {})),
       _err(context, 'outline'),
       _gap(),
-      label(t('الموعد', 'Timing')),
+      label('tof_more_length'.tr),
+      AppNumberField(
+        key: const ValueKey('package.weeks'),
+        initialValue: _d.durationWeeks,
+        label: 'tof_weeks'.tr,
+        min: kPackageMinWeeks,
+        max: kPackageMaxWeeks,
+        helper: _all['duration_weeks'],
+        onChanged: (v) => _set(() => _d.durationWeeks = v?.toInt()),
+      ),
+      const SizedBox(height: AppSpace.sm),
       TeaPick(
         key: const ValueKey('package.start'),
         label: t('تبدأ', 'Starts'),
@@ -1226,7 +1298,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         ),
       ],
       _gap(),
-      label(t('الخصم والاكتمال', 'Discount and a full package')),
+      label('tof_more_price'.tr),
       AppNumberField(
         key: const ValueKey('package.discount'),
         initialValue: _d.discountPercent,
@@ -1236,6 +1308,21 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         step: 5,
         helper: _all['discount_percent'],
         onChanged: (v) => _set(() => _d.discountPercent = (v ?? 0).toInt()),
+      ),
+      const SizedBox(height: AppSpace.sm),
+      // the course's currency unless the teacher picks another; locked once the server says so (paid students)
+      _dim(
+        _isLocked('currency'),
+        AppDropdown<String>(
+          key: const ValueKey('package.currency'),
+          decoration: InputDecoration(labelText: t('العملة', 'Currency'), helperText: _isLocked('currency') ? 'pko_r2_currency_locked'.tr : null),
+          value: kPackageCurrencies.contains(_d.currency) ? _d.currency : 'SAR',
+          items: [
+            for (final cur in packageCurrencyChoices())
+              DropdownMenuItem(value: cur, child: Text('${AppCurrencyX.fromCode(cur).label} ($cur)', overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: _isLocked('currency') ? null : (v) => _set(() => _d.currency = v ?? _d.currency),
+        ),
       ),
       // D-2937: a one-to-one package has no waiting list (its seats and times say when it is full)
       if (_d.mode != 'recorded' && !_d.isIndividual) ...[
@@ -1271,7 +1358,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     final hero = TeaHero(
       kicker: widget.package == null ? t('باقة جديدة', 'New package') : t('تعديل الباقة', 'Edit the package'),
       title: widget.course == null ? t('باقة لدورتك', 'A package for your course') : widget.course!.name,
-      subtitle: t('الباقة عدد جلسات بسعر ومقاعد، يحجزها الطالب من صفحة الدورة.', 'A package is a number of sessions with a price and seats; students book it from the course page.'),
+      subtitle: 'tof_hero_sub'.tr,
     );
     final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       // only an old package with no course is reviewed (D-2930)
@@ -1282,24 +1369,25 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         ],
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _courseQuestion(context),
+          _anchor('course', _courseQuestion(context)),
           if (widget.course != null) ...[
             _gap(),
-            _modeQuestion(context),
+            _anchor('mode', _modeQuestion(context)),
             _offerQuestions(context, widget.course!),
             _gap(),
             _essentials(context),
             _gap(),
+            SizedBox(key: _anchors['more']),
             AppExpandCard(
               key: const ValueKey('package.more'),
               card: false,
-              expanded: widget.moreOpen,
+              expanded: widget.moreOpen || _moreForced,
               header: Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
                 child: Row(children: [
                   Icon(Icons.tune_rounded, size: AppIconSize.md, color: c.textMedium),
                   const SizedBox(width: AppSpace.xs),
-                  Expanded(child: Text(t('خيارات إضافية', 'More options'), style: AppType.section(context))),
+                  Expanded(child: Text('tof_more'.tr, style: AppType.section(context))),
                 ]),
               ),
               child: Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: _more(context)),
@@ -1418,13 +1506,13 @@ class _PackageOutlineEditorState extends State<PackageOutlineEditor> {
           AppIconButton(
             key: ValueKey('package.outline.up.$i'),
             icon: Icons.arrow_upward_rounded,
-            tooltip: t('حرّك الجزء لأعلى', 'Move the part up'),
+            tooltip: t('حرّك الجزء لفوق', 'Move the part up'),
             onPressed: i == 0 ? null : () => _move(i, i - 1),
           ),
           AppIconButton(
             key: ValueKey('package.outline.down.$i'),
             icon: Icons.arrow_downward_rounded,
-            tooltip: t('حرّك الجزء لأسفل', 'Move the part down'),
+            tooltip: t('حرّك الجزء لتحت', 'Move the part down'),
             onPressed: i == _o.length - 1 ? null : () => _move(i, i + 1),
           ),
           AppIconButton(
@@ -1481,7 +1569,7 @@ class _PackageOutlineEditorState extends State<PackageOutlineEditor> {
           child: AppButton.ghost(
             key: ValueKey('package.outline.add_point.$i'),
             label: part.points.length >= kPackageOutlineMaxPoints
-                ? t('بلغ الجزء $kPackageOutlineMaxPoints نقطة', 'The part has $kPackageOutlineMaxPoints points')
+                ? t('وصل الجزء $kPackageOutlineMaxPoints نقطة', 'The part has $kPackageOutlineMaxPoints points')
                 : t('أضف نقطة', 'Add a point'),
             icon: Icons.add_rounded,
             size: AppButtonSize.sm,
@@ -1504,12 +1592,12 @@ class _PackageOutlineEditorState extends State<PackageOutlineEditor> {
       Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
         AppButton.secondary(
           key: const ValueKey('package.outline.add_part'),
-          label: t('أضف جزءاً', 'Add a part'),
+          label: t('أضف جزء', 'Add a part'),
           icon: Icons.playlist_add_rounded,
           onPressed: full ? null : _addPart,
         ),
         Text(
-          t('${_o.length} من $kPackageOutlineMaxParts جزءاً', '${_o.length} of $kPackageOutlineMaxParts parts'),
+          t('${_o.length} من $kPackageOutlineMaxParts جزء', '${_o.length} of $kPackageOutlineMaxParts parts'),
           style: AppType.meta(context).copyWith(color: c.textMedium),
         ),
       ]),
@@ -1599,12 +1687,12 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
 
   Future<void> _close(TeacherPackage p) async {
     final ok = await appConfirm(context,
-        message: t('إغلاق "${p.title}"؟ لا ينضم إليها أحد بعد ذلك، ويبقى المشتركون.',
+        message: t('تقفل "${p.title}"؟ ما أحد ينضم لها بعدها، والمشتركين يبقون.',
             'Close "${p.title}"? Nobody can join after this; the students in it stay.'),
         danger: true,
         confirmLabel: t('أغلق', 'Close'));
     if (ok != true || !mounted) return;
-    await _run(p, () => _api.setPackageStatus(p.id, 'closed'), t('أُغلقت الباقة', 'The package is closed'));
+    await _run(p, () => _api.setPackageStatus(p.id, 'closed'), t('انقفلت الباقة', 'The package is closed'));
   }
 
   @override
@@ -1614,8 +1702,8 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
     if (l.isEmpty) {
       final empty = AppEmpty(
         icon: Icons.inventory_2_outlined,
-        title: t('لا باقات بعد', 'No packages yet'),
-        message: t('أنشئ باقتك الأولى: عدد جلسات بسعر ومقاعد.', 'Create your first package: a number of sessions with a price and seats.'),
+        title: t('ما فيه باقات للحين', 'No packages yet'),
+        message: t('أنشئ باقتك الأولى: عدد حصص بسعر ومقاعد.', 'Create your first package: a number of sessions with a price and seats.'),
         actionLabel: t('باقة جديدة', 'New package'),
         onAction: () => _open(),
       );
@@ -1652,8 +1740,8 @@ class _MyPackagesSectionState extends State<MyPackagesSection> {
             package: p,
             busy: _busy == p.id,
             onEdit: () => _open(p),
-            onDuplicate: () => _run(p, () => _api.duplicatePackage(p.id), t('أُنشئت نسخة مسودة', 'A draft copy was made')),
-            onSubmit: () => _run(p, () => _api.submitPackage(p.id), t('أُرسلت الباقة للمراجعة', 'The package was sent for review')),
+            onDuplicate: () => _run(p, () => _api.duplicatePackage(p.id), t('سوّينا لك نسخة مسودة', 'A draft copy was made')),
+            onSubmit: () => _run(p, () => _api.submitPackage(p.id), t('انرسلت الباقة للمراجعة', 'The package was sent for review')),
             reviewOn: !packagesReviewOff(),
             onStatus: (s) => _run(p, () => _api.setPackageStatus(p.id, s), packageStatusLabel(s)),
             onClose: () => _close(p),
@@ -1866,8 +1954,8 @@ class _SeatsBar extends StatelessWidget {
 String packageEnrollmentStatusLabel(String s) => switch (s) {
       'active' => t('مشترك', 'Active'),
       'waitlisted' => t('في الانتظار', 'Waiting'),
-      'pending_payment' => t('بانتظار الدفع', 'Waiting for payment'),
-      'offered' => t('عُرض عليه مقعد', 'Offered a seat'),
+      'pending_payment' => t('ينتظر الدفع', 'Waiting for payment'),
+      'offered' => t('انعرض عليه مقعد', 'Offered a seat'),
       'expired' => t('انتهت المهلة', 'Expired'),
       'cancelled' => t('انسحب', 'Left'),
       'refund_due' => 'u6_roster_refund'.tr,
@@ -1936,7 +2024,7 @@ class _PackageRosterListState extends State<PackageRosterList> {
           if (s.hasError) return AppErrorState(message: teachersErrorText(s.error!));
           final l = s.data ?? const [];
           if (l.isEmpty) {
-            return AppEmpty(icon: Icons.groups_rounded, title: t('لم ينضم أحد بعد', 'Nobody has joined yet'));
+            return AppEmpty(icon: Icons.groups_rounded, title: t('ما انضم أحد للحين', 'Nobody has joined yet'));
           }
           final c = context.colors;
           return Column(mainAxisSize: MainAxisSize.min, children: [
