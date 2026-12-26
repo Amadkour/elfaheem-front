@@ -107,7 +107,10 @@ class _ParentChildrenPageState extends State<ParentChildrenPage> {
 
     final hero = PaHero(
       kicker: 'pa_my_kids'.tr,
-      title: paFmt('pa_kids_linked', {'n': appDigits('${all.length}')}),
+      title: countText(all.length,
+          ar0: 'ما فيه أبناء مرتبطين بحسابك', en0: 'No children linked to your account',
+          ar1: 'ابن واحد مرتبط بحسابك', ar2: 'اثنين من أبنائك مرتبطين بحسابك', arFew: '{n} أبناء مرتبطين بحسابك', arMany: '{n} ابن مرتبطين بحسابك',
+          en1: '1 child linked to your account', en: '{n} children linked to your account'),
       subtitle: waiting.isEmpty ? 'pa_kids_sub'.tr : paFmt('pa_kids_waiting', {'name': waiting.first}),
       stats: [
         AppHeroStat(label: 'pa_courses'.tr, value: profiles.isEmpty ? '—' : appDigits('$courses')),
@@ -171,7 +174,7 @@ class ParentChildCard extends StatelessWidget {
     final courses = pr == null
         ? null
         : countText(pr.courses.length,
-            ar0: 'لا دورات', ar1: 'دورة واحدة', ar2: 'دورتان', arFew: '{n} دورات', arMany: '{n} دورة',
+            ar0: 'ما فيه دورات', ar1: 'دورة وحدة', ar2: 'دورتين', arFew: '{n} دورات', arMany: '{n} دورة',
             en0: 'no courses', en1: '1 course', en: '{n} courses');
     // Pa2 `.kid`: the child's colour as a band on top, the child's tint fading into the card
     final card = AppCard(
@@ -225,9 +228,12 @@ class ParentChildCard extends StatelessWidget {
                 Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xxs, children: [
                   if (courses != null) AppStatusBadge(label: courses, tone: AppTone.info),
                   if (attention > 0)
-                    AppStatusBadge(label: paFmt('pa_attention_courses', {'n': appDigits('$attention')}), tone: AppTone.warning),
+                    AppStatusBadge(label: countText(attention,
+                        ar1: 'دورة وحدة تحتاج متابعة', ar2: 'دورتين تحتاج متابعة', arFew: '{n} دورات تحتاج متابعة', arMany: '{n} دورة تحتاج متابعة',
+                        en1: '1 course needs attention', en: '{n} courses need attention'), tone: AppTone.warning),
                   if (unreadAlerts > 0)
-                    AppStatusBadge(label: paFmt('pa_new_alerts_n', {'n': appDigits('$unreadAlerts')}), tone: AppTone.danger),
+                    AppStatusBadge(label: countText(unreadAlerts,
+                        ar1: 'تنبيه واحد جديد', ar2: 'تنبيهين جديدة', arFew: '{n} تنبيهات جديدة', arMany: '{n} تنبيه جديد', en1: '1 new alert', en: '{n} new alerts'), tone: AppTone.danger),
                 ]),
               ],
               // Pa2 `.pa-link`: withdrawing the consent is a plain underlined line at the foot of the card

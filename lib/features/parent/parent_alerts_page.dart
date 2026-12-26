@@ -71,7 +71,7 @@ String _ago(dynamic iso) {
   if (diff.inMinutes < 60) return 'pl_just_now'.tr;
   if (diff.inHours < 24) return countText(diff.inHours, ar1: 'قبل ساعة', ar2: 'قبل ساعتين', arFew: 'قبل {n} ساعات', arMany: 'قبل {n} ساعة', en1: '1 hour ago', en: '{n} hours ago');
   if (diff.inDays == 1) return 'pl_yesterday'.tr;
-  return countText(diff.inDays, ar1: 'قبل يوم', ar2: 'قبل يومين', arFew: 'قبل {n} أيام', arMany: 'قبل {n} يومًا', en1: '1 day ago', en: '{n} days ago');
+  return countText(diff.inDays, ar1: 'قبل يوم', ar2: 'قبل يومين', arFew: 'قبل {n} أيام', arMany: 'قبل {n} يوم', en1: '1 day ago', en: '{n} days ago');
 }
 
 class ParentAlertsPage extends StatefulWidget {

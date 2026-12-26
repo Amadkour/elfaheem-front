@@ -126,7 +126,7 @@ class PaTimeline extends StatelessWidget {
     return [
       AppTime.date(e.at, pattern: 'EEEE d MMMM'),
       if (min > 0)
-        countText(min, ar1: 'دقيقة واحدة', ar2: 'دقيقتان', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes'),
+        countText(min, ar1: 'دقيقة وحدة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 minute', en: '{n} minutes'),
       if (tags && e.marks != null && e.total != null)
         paFmt('pa_n_of_m', {'n': appNumber(e.marks!, decimals: 1), 'm': appNumber(e.total!, decimals: 1)}),
     ].join(paT('، ', ', '));
@@ -140,8 +140,8 @@ class PaTimeline extends StatelessWidget {
       case PaEventKind.missed:
         return AppStatusBadge(label: paT('غياب', 'Absent'), tone: AppTone.danger);
       case PaEventKind.homework:
-        if (e.onTime == false) return AppStatusBadge(label: paT('سُلِّم متأخرًا', 'Handed in late'), tone: AppTone.warning);
-        return AppStatusBadge(label: paT('مُسلَّم', 'Handed in'), tone: AppTone.success);
+        if (e.onTime == false) return AppStatusBadge(label: paT('تسلّم متأخر', 'Handed in late'), tone: AppTone.warning);
+        return AppStatusBadge(label: paT('تسلّم', 'Handed in'), tone: AppTone.success);
       case PaEventKind.exam:
         final p = e.percent;
         if (p == null) return null;

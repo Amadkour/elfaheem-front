@@ -24,7 +24,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
-import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
 import 'package:flutter_education_app/utils/live_events.dart' show LiveEvents;
 import 'package:flutter_education_app/core/plural.dart';
@@ -439,7 +438,7 @@ class CoursePackageCard extends StatelessWidget {
       if (place != null) place else if (p.mode == 'in_person' && p.place != null) packagePlaceLabel(p.place!, forStudent: true),
       ?times,
       pkbCount(p.sessionsCount, 'pkb_n_sessions'),
-      'pkb_n_minutes'.tr.replaceAll('{n}', appNumber(p.sessionMinutes)),
+      countText(p.sessionMinutes, ar1: 'دقيقة وحدة', ar2: 'دقيقتين', arFew: '{n} دقائق', arMany: '{n} دقيقة', en1: '1 min', en: '{n} min'),
       if (p.durationWeeks != null) pkbCount(p.durationWeeks!, 'pkb_n_weeks'),
     ].join(' · ');
     final seats = p.isRecorded

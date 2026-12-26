@@ -387,8 +387,8 @@ class TeachersBrowseView extends StatelessWidget {
       final narrowed = filters.count > 0 || filters.q.isNotEmpty;
       body = AppEmpty(
         icon: Icons.person_search_outlined,
-        title: t('لا معلمين بهذه الشروط', 'No teachers match'),
-        message: t('خفّف التصفية أو جرّب مادة أخرى.', 'Loosen the filters or try another subject.'),
+        title: t('ما فيه معلمين بهالشروط', 'No teachers match'),
+        message: t('خفّف التصفية أو جرّب مادة ثانية.', 'Loosen the filters or try another subject.'),
         actionLabel: narrowed ? t('امسح التصفية', 'Clear the filters') : t('معلميّ', 'My teachers'),
         onAction: narrowed ? () => onFilters(TeacherFilters.none) : onMine,
       );
@@ -492,7 +492,7 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
     final genders = [null, ...kTeacherGenders];
     // Stu2Teachers `sheet=filter`: who teaches (a segmented control), how, the price ceiling, the rating, available now
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      AppFieldLabel(t('مَن يدرّسك؟', 'Who teaches you?')),
+      AppFieldLabel(t('مين يدرّسك؟', 'Who teaches you?')),
       AppTabs(
         key: const ValueKey('teachers.f.gender'),
         expand: true,
@@ -538,14 +538,14 @@ class _TeacherFiltersFormState extends State<TeacherFiltersForm> {
         keyPrefix: 'teachers.f.rating',
         values: const ['4', '4.5'],
         selected: (v) => _f.minRating == double.parse(v),
-        labelOf: (v) => t('${appDigits(v)} فأكثر', '$v and up'),
+        labelOf: (v) => t('${appDigits(v)} وأكثر', '$v and up'),
         onTap: (v) => setState(() => _f = _f.copyWith(minRating: _f.minRating == double.parse(v) ? null : double.parse(v))),
       ),
       const SizedBox(height: AppSpace.sm),
       AppSwitchTile(
         key: const ValueKey('teachers.f.available'),
-        title: t('متاح الآن', 'Available now'),
-        subtitle: t('له باقة بمقعد فارغ أو قائمة انتظار مفتوحة', 'Has a package with a free seat or an open waiting list'),
+        title: t('متاح الحين', 'Available now'),
+        subtitle: t('عنده باقة فيها مقعد فاضي أو قائمة انتظار مفتوحة', 'Has a package with a free seat or an open waiting list'),
         icon: Icons.event_available_rounded,
         value: _f.available,
         onChanged: (v) => setState(() => _f = _f.copyWith(available: v)),
@@ -880,7 +880,7 @@ class TeacherProfileView extends StatelessWidget {
               ? AppEmpty(
                   icon: Icons.event_busy_rounded,
                   title: t('ما فيه باقات مفتوحة الحين', 'No packages open now'),
-                  message: t('ارجع بعدين: المعلم يفتح باقات جديدة.', 'Come back later: the teacher opens new packages.'),
+                  message: teacherG(p.gender, 'ارجع بعدين: المعلم يفتح باقات جديدة.', 'ارجع بعدين: المعلمة تفتح باقات جديدة.', 'Come back later: the teacher opens new packages.'),
                   actionLabel: onRefresh == null ? null : t('حدّث', 'Refresh'),
                   onAction: onRefresh == null ? null : () => onRefresh!(),
                 )
@@ -908,7 +908,7 @@ class TeacherProfileView extends StatelessWidget {
                 : Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: AppStatusBadge(
-                    label: t('${appDigits(p.rating!.toStringAsFixed(1))} من ${appDigits('${p.reviewsCount}')} تقييم',
+                    label: t('${appDigits(p.rating!.toStringAsFixed(1))} من ${reviewsText(p.reviewsCount)}',
                         '${p.rating!.toStringAsFixed(1)} from ${p.reviewsCount} reviews'),
                     tone: AppTone.gold,
                     icon: Icons.star_rounded,
@@ -996,7 +996,7 @@ class TeacherProfileView extends StatelessWidget {
           title: group ? t('مع مجموعة طلاب', 'With a group') : teacherG(teacher.gender, 'فردي معه', 'فردي معها', 'One to one'),
           line: group
               ? 'tp28_group_line'.tr.replaceFirst('{n}', countText(low.maxStudents, ar1: 'طالب واحد', ar2: 'طالبين', arFew: '{n} طلاب', arMany: '{n} طالب', en1: '1 student', en: '{n} students'))
-              : t('الشرح على مستواك، وتختار مواعيدك.', 'At your own pace, at times you choose.'),
+              : t('الشرح على مستواك، وأنت تختار مواعيدك.', 'At your own pace, at times you choose.'),
           price: packagePriceLabel(low.finalPrice / low.sessionsCount, low.currency),
           priceNote: low.isFree ? '' : t('للحصة', 'per class'),
           tag: t('الحصة ${minutesText(low.sessionMinutes)}', '${minutesText(low.sessionMinutes)} a class'),
@@ -1022,7 +1022,7 @@ class TeacherProfileView extends StatelessWidget {
     return TeacherPackageRow(
       key: ValueKey('package.card.${pk.id}'),
       sessions: appDigits('${pk.sessionsCount}'),
-      sessionsWord: countText(pk.sessionsCount, ar1: 'حصة', ar2: 'حصتان', arFew: 'حصص', arMany: 'حصة', en1: 'class', en: 'classes'),
+      sessionsWord: countText(pk.sessionsCount, ar1: 'حصة', ar2: 'حصتين', arFew: 'حصص', arMany: 'حصة', en1: 'class', en: 'classes'),
       title: pk.title,
       meta: [minutesText(pk.sessionMinutes), packageHowLabel(pk, forStudent: true)].join(' · '),
       seatsTaken: packageSeatsShown(pk),
@@ -1279,9 +1279,9 @@ class _PackagePageState extends State<PackagePage> {
         showAppNotice(r.waitlisted
             // a free package has nothing to pay: no payment words at all (D-1657)
             ? (p.isFree
-                ? t('انضممت لقائمة الانتظار$pos. سنخبرك عندما يتوفر مقعد.', 'You joined the waiting list$pos. We will tell you when a seat frees.')
-                : t('انضممت لقائمة الانتظار$pos. لن تدفع إلا إذا عُرض عليك مقعد.', 'You joined the waiting list$pos. You only pay if a seat is offered.'))
-            : t('انضممت إلى الباقة', 'You joined the package'));
+                ? t('دخلت قائمة الانتظار$pos. بنبلّغك أول ما يتوفّر مقعد.', 'You joined the waiting list$pos. We will tell you when a seat frees.')
+                : t('دخلت قائمة الانتظار$pos. ما تدفع إلا إذا جاك مقعد.', 'You joined the waiting list$pos. You only pay if a seat is offered.'))
+            : t('تم، انضميت للباقة', 'You joined the package'));
         await _load();
       }
     } catch (e) {
@@ -1351,9 +1351,9 @@ class _PackagePageState extends State<PackagePage> {
     } else if (r.status == 'pending_payment') {
       showAppNotice('u6_no_checkout'.tr, error: true);
     } else if (r.waitlisted) {
-      showAppNotice(t('انضممت لقائمة الانتظار', 'You joined the waiting list'));
+      showAppNotice(t('دخلت قائمة الانتظار', 'You joined the waiting list'));
     } else {
-      showAppNotice(t('انضممت إلى الباقة', 'You joined the package'));
+      showAppNotice(t('تم، انضميت للباقة', 'You joined the package'));
     }
     await _load();
   }
@@ -1469,7 +1469,7 @@ class _PackagePageState extends State<PackagePage> {
     setState(() => _busy = true);
     try {
       await _api.leave(p.id);
-      showAppNotice(t('غادرت الباقة', 'You left the package'));
+      showAppNotice(t('طلعت من الباقة', 'You left the package'));
       await _load();
     } catch (e) {
       showAppNotice(teachersErrorText(e), error: true);
@@ -1542,7 +1542,7 @@ class _PackageJoinSheetState extends State<PackageJoinSheet> {
     // a seat held for me is mine to pay for although the package is full
     final queue = packageJoinState(p) == PackageJoinState.joinWaitlist;
     return AppSheetContent(
-      title: t('الانضمام إلى الباقة', 'Join the package'),
+      title: t('الانضمام للباقة', 'Join the package'),
       icon: Icons.groups_rounded,
       children: [
         Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.bodyStrong(context)),
@@ -1556,7 +1556,7 @@ class _PackageJoinSheetState extends State<PackageJoinSheet> {
         ),
         if (queue) ...[
           AppSpace.gapXs,
-          Text(t('الباقة ممتلئة: تُحفظ القسيمة وتُستخدم حين يُعرض عليك مقعد.', 'The package is full: the coupon is kept and used when a seat is offered.'),
+          Text(t('الباقة ممتلئة: نحفظ لك القسيمة وتنحسب لك أول ما يجيك مقعد.', 'The package is full: the coupon is kept and used when a seat is offered.'),
               style: AppType.meta(context)),
         ],
         AppSpace.gapMd,
@@ -1570,7 +1570,7 @@ class _PackageJoinSheetState extends State<PackageJoinSheet> {
         AppSpace.gapLg,
         AppButton.primary(
           key: const ValueKey('package.join.go'),
-          label: queue ? t('انضم لقائمة الانتظار', 'Join the waiting list') : t('انضم وادفع', 'Join and pay'),
+          label: queue ? t('ادخل قائمة الانتظار', 'Join the waiting list') : t('انضم وادفع', 'Join and pay'),
           icon: queue ? Icons.hourglass_top_rounded : Icons.lock_rounded,
           expand: true,
           onPressed: () => Navigator.of(context).pop(PackageJoinChoice(q?.coupon.code)),
@@ -1600,7 +1600,7 @@ List<(String, String, String)> packageClassRows(TeacherPackage p) {
     ));
   }
   final more = p.sessionsCount - out.length;
-  if (out.isNotEmpty && more > 0) out.add(('…', appDigits(t('ثم ${sessionsText(more)} في المواعيد نفسها', 'then ${sessionsText(more)} at the same times')), ''));
+  if (out.isNotEmpty && more > 0) out.add(('…', appDigits(t('وبعدها ${sessionsText(more)} في نفس المواعيد', 'then ${sessionsText(more)} at the same times')), ''));
   return out;
 }
 
@@ -1768,7 +1768,7 @@ class PackageView extends StatelessWidget {
       scheduleTitle: p.isRecorded ? null : t('المواعيد', 'Schedule'),
       // the teacher set the times (a group's schedule, an individual `fixed`, D-3101): the student picks nothing
       scheduleNote: p.schedule != null
-          ? t('ثابتة طوال الباقة', 'Fixed for the whole package')
+          ? t('ثابتة طول الباقة', 'Fixed for the whole package')
           : (bk != null && !p.isRecorded && bkImposedTimes(bk)?.announced == false ? 'w27b_teacher_set_times'.tr : null),
       classes: p.isRecorded ? const [] : classes,
       schedule: p.isRecorded || classes.isNotEmpty
@@ -1776,7 +1776,7 @@ class PackageView extends StatelessWidget {
           : packageScheduleText(p.schedule, p.sessionsCount) ??
               // an individual package: how its times are set (picked from the teacher's times, or proposed)
               (bk == null ? null : bkTimesSummary(bk)) ??
-              t('المواعيد يتفق عليها المعلم مع الطلاب', 'The teacher agrees the times with the students'),
+              t('المعلم يتفق مع الطلاب على المواعيد', 'The teacher agrees the times with the students'),
     );
 
     // ── the state box: ONE state, ONE button
@@ -1935,7 +1935,7 @@ class PackageView extends StatelessWidget {
               if (contact != null) ...[const SizedBox(height: AppSpace.md), contact],
             ]);
       final joinOffBanner = joinOff && !mine
-          ? AppBanner(icon: Icons.lock_outline_rounded, color: c.warning, text: t('الانضمام للباقات متوقف الآن من إدارة المنصة.', 'Joining packages is switched off by the platform right now.'))
+          ? AppBanner(icon: Icons.lock_outline_rounded, color: c.warning, text: t('الانضمام للباقات موقّف الحين من إدارة المنصة.', 'Joining packages is switched off by the platform right now.'))
           : null;
       final Widget facts = AppCard(
         child: wide
@@ -2055,15 +2055,15 @@ class MyTeachersView extends StatelessWidget {
     final next = [for (final m in items) ?m.nextSession]..sort();
     final hero = AppHero(
       title: t('معلميّ', 'My teachers'),
-      subtitle: t('الذين تدرس معهم الآن', 'The teachers you study with now'),
+      subtitle: t('اللي تدرس معهم الحين', 'The teachers you study with now'),
       headAction: onBrowse == null
           ? null
           : AppChip(key: const ValueKey('myteachers.browse'), label: t('ابحث عن معلم جديد', 'Find a new teacher'), icon: Icons.person_search_outlined, onHero: true, onTap: onBrowse),
       stats: items.isEmpty
           ? const []
           : [
-              AppHeroStat(value: appDigits('${items.length}'), label: t('معلمون', 'Teachers')),
-              AppHeroStat(value: appDigits('$packages'), label: t('باقات فعّالة', 'Active packages')),
+              AppHeroStat(value: appDigits('${items.length}'), label: t('معلمين', 'Teachers')),
+              AppHeroStat(value: appDigits('$packages'), label: t('باقات شغّالة', 'Active packages')),
               if (next.isNotEmpty) AppHeroStat(value: AppTime.date(next.first, pattern: 'EEE'), label: t('أقرب حصة', 'Next class')),
             ],
     );
@@ -2072,8 +2072,8 @@ class MyTeachersView extends StatelessWidget {
         AppCard(
           child: AppEmpty(
             icon: Icons.school_outlined,
-            title: t('لا معلمين بعد', 'No teachers yet'),
-            message: t('انضم لباقة معلم لتجده هنا مع موعد جلستك القادمة.', 'Join a teacher\'s package to find them here with your next session.'),
+            title: t('ما عندك معلمين للحين', 'No teachers yet'),
+            message: t('انضم لباقة معلم وتلقاه هنا مع موعد حصتك الجاية.', 'Join a teacher\'s package to find them here with your next session.'),
             actionLabel: t('تصفح المعلمين', 'Browse teachers'),
             onAction: onBrowse,
           ),
@@ -2091,11 +2091,11 @@ class MyTeachersView extends StatelessWidget {
               subject: teachersJoin(m.teacher.taughtNames),
               tone: k.subject(teacherKitSubject(m.teacher.subjects.isEmpty ? '' : m.teacher.subjects.first)).tone,
               packageTitle: m.activePackages.isEmpty
-                  ? t('بلا باقة فعّالة', 'No active package')
+                  ? t('ما فيه باقة شغّالة', 'No active package')
                   : '${m.activePackages.first.title}${m.activePackages.length > 1 ? ' +${appDigits('${m.activePackages.length - 1}')}' : ''}',
               nextText: m.nextSession == null
-                  ? t('لا حصة قادمة محددة', 'No next class set')
-                  : '${t('الحصة القادمة', 'Next class')}: ${appDigits('${AppTime.date(m.nextSession!, pattern: 'EEEE')} ${AppTime.time(m.nextSession!)}')}',
+                  ? t('ما فيه حصة جاية محددة', 'No next class set')
+                  : '${t('الحصة الجاية', 'Next class')}: ${appDigits('${AppTime.date(m.nextSession!, pattern: 'EEEE')} ${AppTime.time(m.nextSession!)}')}',
               usedText: m.sessionsTotal > 0 ? t('${appDigits('${m.sessionsDone}')} من ${appDigits(sessionsText(m.sessionsTotal))}', '${m.sessionsDone} of ${sessionsText(m.sessionsTotal)}') : null,
               progress: m.sessionsTotal > 0 ? m.sessionsDone / m.sessionsTotal : null,
               messageLabel: t('راسل', 'Message'),

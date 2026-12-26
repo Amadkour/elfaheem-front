@@ -139,9 +139,9 @@ void main() {
     TeacherPackage pk(int id, String status) => TeacherPackage.fromJson(_package(id, status: status));
     AppConfig.lang = 'ar';
     expect(packagesFlowSummary(const []), 'ما فيه باقات للحين');
-    expect(packagesFlowSummary([pk(1, 'published')]), 'باقة واحدة · واحدة مفتوحة');
-    expect(packagesFlowSummary([pk(1, 'published'), pk(2, 'draft')]), 'باقتان · واحدة مفتوحة');
-    expect(packagesFlowSummary([pk(1, 'draft')]), 'باقة واحدة · ما فيها باقة مفتوحة');
+    expect(packagesFlowSummary([pk(1, 'published')]), 'باقة وحدة · وحدة مفتوحة');
+    expect(packagesFlowSummary([pk(1, 'published'), pk(2, 'draft')]), 'باقتين · وحدة مفتوحة');
+    expect(packagesFlowSummary([pk(1, 'draft')]), 'باقة وحدة · ما فيها باقة مفتوحة');
     AppConfig.lang = 'en';
     expect(packagesFlowSummary([pk(1, 'published'), pk(2, 'published')]), '2 packages · 2 open');
   });

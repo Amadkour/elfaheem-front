@@ -73,7 +73,7 @@ class ParentConsentBody extends StatelessWidget {
                   Checkbox(
                     value: accepted,
                     activeColor: set.a,
-                    semanticLabel: _t('أوافق على الإقرار أعلاه', 'I agree to the statement above'),
+                    semanticLabel: _t('أوافق على الإقرار اللي فوق', 'I agree to the statement above'),
                     onChanged: (v) => onChanged(v ?? false),
                   ),
                   Expanded(child: Text(_t('أقرّ وأوافق', 'I confirm and agree'), style: AppType.row(context).copyWith(fontWeight: FontWeight.w700))),
@@ -287,7 +287,7 @@ class _ParentConsentRequiredState extends State<ParentConsentRequired> {
     try {
       await grantParentConsent(widget.studentId, api: widget.api);
       if (!mounted) return;
-      showAppNotice(_t('سُجّلت موافقتك', 'Your consent was recorded'));
+      showAppNotice(_t('سجّلنا موافقتك', 'Your consent was recorded'));
       widget.onGranted();
     } catch (e) {
       showAppNotice(apiErrorText(ApiException.from(e)), error: true);
@@ -307,14 +307,14 @@ Future<bool> revokeParentConsentFlow(BuildContext context, int studentId, String
   try {
     final v = await client.get('/api/v1/parent/children/$studentId/consent');
     if (v is! Map || v['granted'] != true) {
-      showAppNotice(_t('لا توجد موافقة مسجّلة منك لهذا الطالب', 'You have no recorded consent for this student'));
+      showAppNotice(_t('ما فيه موافقة مسجّلة منك لهذا الطالب', 'You have no recorded consent for this student'));
       return false;
     }
     if (!context.mounted) return false;
     final ok = await showAppSheet<bool>(context, (_) => paRole(ParentRevokeSheet(childName: childName)), mode: _place(context)) == true;
     if (!ok) return false;
     await client.delete('/api/v1/parent/children/$studentId/consent');
-    showAppNotice(_t('سُحبت موافقتك', 'Your consent was revoked'));
+    showAppNotice(_t('سحبنا موافقتك', 'Your consent was revoked'));
     return true;
   } catch (e) {
     showAppNotice(apiErrorText(ApiException.from(e)), error: true);

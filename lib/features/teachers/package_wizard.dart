@@ -34,7 +34,6 @@
 // الحجز», and the review wording and panels stay only for an old package with no course.
 library;
 
-import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -114,9 +113,9 @@ Widget packageRecurrencePlaceholder(BuildContext context, Map<String, dynamic>? 
       Expanded(
         child: Text(
           rule == null
-              ? t('التكرار الأسبوعي يُضبط قريباً من هنا. حتى ذلك الحين تتفق على المواعيد مع طلابك.',
+              ? t('قريب تضبط التكرار الأسبوعي من هنا. ولين ذاك الوقت اتفق على المواعيد مع طلابك.',
                   'A weekly repeat is set here soon. Until then you agree the times with your students.')
-              : t('للباقة جدول محفوظ.', 'The package has a saved schedule.'),
+              : t('الباقة لها جدول محفوظ.', 'The package has a saved schedule.'),
           style: AppType.body(context).copyWith(color: c.textMedium),
         ),
       ),
@@ -160,7 +159,7 @@ PackageSaveAction packageSaveAction(TeacherPackage? p, {required bool reviewOn})
 String packageSaveActionLabel(PackageSaveAction a, {bool resubmit = false}) => switch (a) {
       PackageSaveAction.publish => t('احفظ وانشر', 'Save and publish'),
       PackageSaveAction.save => t('احفظ', 'Save'),
-      PackageSaveAction.submit => resubmit ? t('احفظ وأعد الإرسال للمراجعة', 'Save and resubmit for review') : t('احفظ وأرسل للمراجعة', 'Save and send for review'),
+      PackageSaveAction.submit => resubmit ? t('احفظ وأرسلها للمراجعة من جديد', 'Save and resubmit for review') : t('احفظ وأرسل للمراجعة', 'Save and send for review'),
       PackageSaveAction.saveForApproval => t('احفظ التعديلات للموافقة', 'Save the changes for approval'),
     };
 
@@ -1153,7 +1152,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             }),
           )
         else
-          Text(t('الباقة المسجّلة بلا مقاعد: ينضم لها اللي يبي.', 'A recorded package has no seats: anyone can join.'),
+          Text(t('الباقة المسجّلة ما لها مقاعد: ينضم لها اللي يبي.', 'A recorded package has no seats: anyone can join.'),
               key: const ValueKey('package.noseats'), style: AppType.meta(context).copyWith(color: context.colors.textMedium)),
       ],
       _gap(),
@@ -1223,7 +1222,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         if (_d.coverBytes != null)
           AppButton.ghost(
             key: const ValueKey('package.cover.undo'),
-            label: t('تراجع عن الصورة الجديدة', 'Undo the new image'),
+            label: t('ارجع عن الصورة الجديدة', 'Undo the new image'),
             icon: DirIcons.undo,
             onPressed: () => _set(() {
               _d.coverBytes = null;
@@ -1859,7 +1858,7 @@ class MyPackageCard extends StatelessWidget {
           AppSpace.gapSm,
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              UserText(block: false, p.title.isEmpty ? t('بلا عنوان', 'Untitled') : p.title,
+              UserText(block: false, p.title.isEmpty ? t('بدون عنوان', 'Untitled') : p.title,
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.row(context).copyWith(color: c.textDark, fontWeight: FontWeight.w700)),
               Text(
                   [

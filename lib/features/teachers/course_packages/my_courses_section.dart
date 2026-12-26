@@ -27,11 +27,11 @@ import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
 
 String packagesCountText(int total, int open) {
-  final all = countText(total, ar1: 'باقة واحدة', ar2: 'باقتان', arFew: '$total باقات', arMany: '$total باقة', en1: '1 package', en: '$total packages', ar0: 'لا باقات', en0: 'No packages');
+  final all = countText(total, ar1: 'باقة وحدة', ar2: 'باقتين', arFew: '$total باقات', arMany: '$total باقة', en1: '1 package', en: '$total packages', ar0: 'ما فيه باقات', en0: 'No packages');
   if (total == 0) return all;
   final o = open == 0
-      ? _t('لا مفتوحة', 'none open')
-      : countText(open, ar1: 'واحدة مفتوحة', ar2: 'مفتوحتان', arFew: '$open مفتوحة', arMany: '$open مفتوحة', en1: '1 open', en: '$open open');
+      ? _t('ما فيه مفتوحة', 'none open')
+      : countText(open, ar1: 'وحدة مفتوحة', ar2: 'ثنتين مفتوحة', arFew: '$open مفتوحة', arMany: '$open مفتوحة', en1: '1 open', en: '$open open');
   return '$all · $o';
 }
 
@@ -128,12 +128,12 @@ class MyCoursesSectionState extends State<MyCoursesSection> {
       if (!undo) {
         showAppNotice(
           price != null
-              ? _t('حُفظ السعر', 'Price saved')
+              ? _t('انحفظ السعر', 'Price saved')
               : seats != null
-                  ? _t('حُفظ عدد المقاعد', 'Seats saved')
+                  ? _t('انحفظ عدد المقاعد', 'Seats saved')
                   : (open ?? true)
-                      ? _t('فُتح الحجز في الباقة', 'The package is open')
-                      : _t('أُغلق الحجز في الباقة', 'The package is closed'),
+                      ? _t('انفتح الحجز في الباقة', 'The package is open')
+                      : _t('انقفل الحجز في الباقة', 'The package is closed'),
           actionLabel: _t('تراجع', 'Undo'),
           onAction: () {
             final fresh = _find(c.course.id);
@@ -167,7 +167,7 @@ class MyCoursesSectionState extends State<MyCoursesSection> {
       final cur = _find(c.course.id);
       if (cur != null) _replace(cur.copyWith(course: cur.course.withBooking(r.bookingClosed, state: r.state)));
       showAppNotice(
-        r.bookingClosed ? _t('أُغلق الحجز في الدورة', 'Booking is closed for the course') : _t('فُتح الحجز في الدورة', 'Booking is open for the course'),
+        r.bookingClosed ? _t('انقفل الحجز في الدورة', 'Booking is closed for the course') : _t('انفتح الحجز في الدورة', 'Booking is open for the course'),
         actionLabel: _t('تراجع', 'Undo'),
         onAction: () {
           final fresh = _find(c.course.id);
@@ -199,14 +199,14 @@ class MyCoursesSectionState extends State<MyCoursesSection> {
   }
 
   Future<void> _delete(CourseWithPackages c, TeacherPackage p) async {
-    if (!await appConfirm(context, message: _t('حذف الباقة «${p.title}» نهائياً؟', 'Delete the package «${p.title}» for good?'), danger: true, confirmLabel: _t('احذف', 'Delete')) || !mounted) return;
+    if (!await appConfirm(context, message: _t('تحذف الباقة «${p.title}» نهائيًا؟', 'Delete the package «${p.title}» for good?'), danger: true, confirmLabel: _t('احذف', 'Delete')) || !mounted) return;
     setState(() => _busy.add(p.id));
     try {
       await _api.deletePackage(p.id);
       if (!mounted) return;
       final cur = _find(c.course.id);
       if (cur != null) _replace(cur.withoutPackage(p.id));
-      showAppNotice(_t('حُذفت الباقة', 'Package deleted'));
+      showAppNotice(_t('انحذفت الباقة', 'Package deleted'));
     } catch (e) {
       if (mounted) showAppNotice(teachersErrorText(e), error: true);
     } finally {
@@ -378,7 +378,7 @@ class CourseWithPackagesCard extends StatelessWidget {
           AppSpace.gapSm,
           if (draft)
             Row(children: [
-            Expanded(child: Text(_t('الدورة مسودة: لا تظهر للطلاب بعد.', 'The course is a draft: students do not see it yet.'), style: AppType.label(context))),
+            Expanded(child: Text(_t('الدورة مسودة: ما تظهر للطلاب للحين.', 'The course is a draft: students do not see it yet.'), style: AppType.label(context))),
             AppSpace.gapSm,
             AppButton.hot(key: ValueKey('mycourses.continue.${course.id}'), label: _t('أكمل المسودة', 'Continue the draft'), icon: Icons.edit_note_rounded, size: AppButtonSize.sm, onPressed: onEditCourse == null ? null : () async => onEditCourse!()),
           ])

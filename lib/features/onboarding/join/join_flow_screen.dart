@@ -235,7 +235,7 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
   Future<void> _linkChild() async {
     final code = _childCode.text.trim();
     if (code.length < 4) {
-      showAppNotice(_t('أدخل كود ابنك أو ابنتك أولًا', "Enter your child's code first"), error: true);
+      showAppNotice(_t('اكتب كود ابنك أو بنتك أول', "Enter your child's code first"), error: true);
       setState(() => _step = JoinStep.contact);
       return;
     }
@@ -249,7 +249,7 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (r == null) {
-      if (p.lastErrorCode != 'consent_required') showAppNotice(p.errorMessage ?? _t('تعذّر الربط', 'Could not link'), error: true);
+      if (p.lastErrorCode != 'consent_required') showAppNotice(p.errorMessage ?? _t('ما قدرنا نربطه', 'Could not link'), error: true);
       return;
     }
     if (r['status'] == 'approved') {
@@ -271,8 +271,8 @@ class _JoinFlowScreenState extends State<JoinFlowScreen> {
     _phone.clear();
     _persist();
     showAppNotice(r['status'] == 'approved'
-        ? _t('تم ربط ابنك بحسابك', 'Your child is linked to your account')
-        : _t('أُرسل الطلب وينتظر المراجعة', 'Request sent, waiting for review'));
+        ? _t('ربطنا ابنك بحسابك', 'Your child is linked to your account')
+        : _t('انرسل الطلب وينتظر المراجعة', 'Request sent, waiting for review'));
   }
 
   @override

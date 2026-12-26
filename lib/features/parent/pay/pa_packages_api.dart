@@ -113,7 +113,7 @@ class PaPackageShape {
         // the weekly count is an individual's choice; a group's schedule line already says its days
         if (weeklySessions case final int w when w > 0 && individual)
           countText(w,
-              ar1: 'حصة أسبوعيًا', ar2: 'حصتان أسبوعيًا', arFew: '{n} حصص أسبوعيًا', arMany: '{n} حصة أسبوعيًا', en1: '1 session a week', en: '{n} sessions a week')
+              ar1: 'حصة بالأسبوع', ar2: 'حصتين بالأسبوع', arFew: '{n} حصص بالأسبوع', arMany: '{n} حصة بالأسبوع', en1: '1 session a week', en: '{n} sessions a week')
         else if (timeMode == 'fixed')
           'pkp_times_fixed'.tr,
       ];

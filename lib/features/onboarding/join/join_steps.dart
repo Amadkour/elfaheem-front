@@ -52,7 +52,7 @@ String joinRoleName(String role) => switch (role) {
 String joinDeliveryName(String? d) => switch (d) {
       'online' => _t('عن بعد', 'Remote'),
       'in_person' => _t('حضوري في مركز', 'In person, at a centre'),
-      _ => _t('أيهما', 'Either'),
+      _ => _t('أي وحدة منهم', 'Either'),
     };
 
 /// A large selectable card: an icon well, a title and one line, a check when chosen. 48 px+ target.
@@ -251,8 +251,8 @@ class JoinFlowView extends StatelessWidget {
       backgroundColor: c.background,
       body: AuthLayout(
         kicker: _t('بداية موفّقة', 'Start right'),
-        heroSubtitle: _t('ثلاثة أسئلة سريعة فقط.', 'Just three quick questions.'),
-        heroTitle: _t('نرتّب لك كل شيء من أول يوم', 'We set everything up from day one'),
+        heroSubtitle: _t('ثلاث أسئلة سريعة بس.', 'Just three quick questions.'),
+        heroTitle: _t('نرتّب لك كل شي من أول يوم', 'We set everything up from day one'),
         squiggle: _t('أول يوم', 'day one'),
         title: title,
         subtitle: subtitle,
@@ -284,7 +284,7 @@ class JoinFlowView extends StatelessWidget {
               const SizedBox(height: AppSpace.xxs),
               LinkRow(
                 key: const ValueKey('join.login'),
-                message: _t('لديك حساب بالفعل؟', 'Have an account?'),
+                message: _t('عندك حساب؟', 'Have an account?'),
                 linkText: _t('سجّل الدخول', 'Sign in'),
                 onTap: onLogin!,
               ),
@@ -298,7 +298,7 @@ class JoinFlowView extends StatelessWidget {
   // ── The parent's frame (Pa2Gate) ──────────────────────────────────────────
 
   static List<String> gateSteps() => [
-        _t('من أنت', 'Who you are'),
+        _t('مين أنت', 'Who you are'),
         _t('الدولة والصف', 'Country, grade'),
         _t('طريقة الدراسة', 'How'),
         _t('بياناتك', 'Your details'),
@@ -313,32 +313,32 @@ class JoinFlowView extends StatelessWidget {
     final stepOf = _t('الخطوة ${appDigits('${at + 1}')} من ${appDigits('$n')}', 'Step ${at + 1} of $n');
     final (title, line) = switch (step) {
       JoinStep.role => (
-          _t('نجهّز لك كل شيء على مقاسك', 'We set everything up for you'),
-          _t('أربع خطوات قصيرة، ثم نعرض لك المواد المناسبة لصف ابنك.', "Four short steps, then the subjects of your child's grade."),
+          _t('نجهّز لك كل شي على مقاسك', 'We set everything up for you'),
+          _t('أربع خطوات قصيرة، وبعدها نعرض لك المواد المناسبة لصف ابنك.', "Four short steps, then the subjects of your child's grade."),
         ),
       JoinStep.levels => (
           _t('نعرض لك مواد صفه بالضبط', "Exactly your child's subjects"),
-          _t('تختلف المناهج والمعلمون حسب الدولة والصف.', 'The curriculum and the teachers depend on the country and the grade.'),
+          _t('المناهج والمعلمين يختلفون حسب الدولة والصف.', 'The curriculum and the teachers depend on the country and the grade.'),
         ),
       JoinStep.delivery => (
-          _t('عن بعد أم حضوريًا؟', 'Remote or in person?'),
-          _t('يمكنك تغيير ذلك لكل مادة عند الحجز.', 'You can change this for each subject when you book.'),
+          _t('عن بعد أو حضوري؟', 'Remote or in person?'),
+          _t('تقدر تغيّرها لكل مادة وقت الحجز.', 'You can change this for each subject when you book.'),
         ),
       JoinStep.contact => (
           _t('آخر خطوة: بياناتك', 'Last step: your details'),
-          _t('وإن كان معك كود ابنك، نربطه بحسابك الآن.', "If you have your child's code, we link them now."),
+          _t('وإذا معك كود ابنك، نربطه بحسابك الحين.', "If you have your child's code, we link them now."),
         ),
       JoinStep.confirm => (
-          first.isEmpty ? _t('أهلًا بك', 'Welcome') : _t('أهلًا بك يا $first', 'Welcome, $first'),
+          first.isEmpty ? _t('هلا بك', 'Welcome') : _t('هلا بك يا $first', 'Welcome, $first'),
           linked != null
-              ? _t('حسابك جاهز، وهذه المواد المناسبة لصف $kid.', "Your account is ready, and here are the subjects for $kid's grade.")
-              : _t('راجع اختياراتك، ثم تصفّح المواد المناسبة.', 'Check your choices, then browse the right subjects.'),
+              ? _t('حسابك جاهز، وهذي المواد المناسبة لصف $kid.', "Your account is ready, and here are the subjects for $kid's grade.")
+              : _t('راجع اختياراتك، وبعدها تصفّح المواد المناسبة.', 'Check your choices, then browse the right subjects.'),
         ),
     };
     return Scaffold(
       backgroundColor: context.colors.background,
       body: AuthGateLayout(
-        barTitle: done ? _t('اكتملت الخطوات', 'All done') : joinRoleName('parent'),
+        barTitle: done ? _t('خلصت الخطوات', 'All done') : joinRoleName('parent'),
         barLine: done ? null : '$stepOf${_t(': ', ': ')}${steps[at.clamp(0, n - 1)]}',
         kicker: done ? _t('تمّ', 'Done') : stepOf,
         title: title,
@@ -356,7 +356,7 @@ class JoinFlowView extends StatelessWidget {
             ? null
             : LinkRow(
                 key: const ValueKey('join.login'),
-                message: _t('لديك حساب بالفعل؟', 'Have an account?'),
+                message: _t('عندك حساب؟', 'Have an account?'),
                 linkText: _t('سجّل الدخول', 'Sign in'),
                 onTap: onLogin!,
               ),
@@ -376,7 +376,7 @@ class JoinFlowView extends StatelessWidget {
                 backKey: const ValueKey('join.back'),
                 nextKey: const ValueKey('join.next'),
                 onBack: onBack,
-                nextLabel: step == JoinStep.contact ? _t('أكمل التسجيل', 'Finish') : _t('التالي', 'Next'),
+                nextLabel: step == JoinStep.contact ? _t('كمّل التسجيل', 'Finish') : _t('التالي', 'Next'),
                 onNext: canNext ? onNext : null,
                 middle: step == JoinStep.contact && onSkip != null
                     ? AuthLink(key: const ValueKey('join.skip'), label: _t('تخطَّ', 'Skip'), onTap: onSkip!)
@@ -392,7 +392,7 @@ class JoinFlowView extends StatelessWidget {
   Widget _gateTitle(BuildContext context, String text) => Semantics(header: true, child: Text(text, style: gateSection(context)));
 
   List<Widget> _gateRole(BuildContext context, bool wide) => [
-        _gateTitle(context, _t('من أنت؟', 'Who are you?')),
+        _gateTitle(context, _t('مين أنت؟', 'Who are you?')),
         AppSpace.gapMd,
         GateTiles(columns: wide ? 2 : 1, children: [
           for (final r in _roles(context))
@@ -407,16 +407,16 @@ class JoinFlowView extends StatelessWidget {
           _countryBody(context),
           AppSpace.gapMd,
         ],
-        _gateTitle(context, _t('في أي صف ابنك أو ابنتك؟', "Your child's stage and grade")),
+        _gateTitle(context, _t('في أي صف ابنك أو بنتك؟', "Your child's stage and grade")),
         AppSpace.gapMd,
         _levelsBody(context),
         AppSpace.gapMd,
-        Text(_t('لديك أكثر من ابن؟ يمكنك إضافة الباقين بعد التسجيل من «ربط ابن».', 'More than one child? Add the others after you sign up, from "Link a child".'),
+        Text(_t('عندك أكثر من ابن؟ تقدر تضيف الباقين بعد التسجيل من «ربط ابن».', 'More than one child? Add the others after you sign up, from "Link a child".'),
             style: AppType.meta(context).copyWith(height: 1.7)),
       ];
 
   List<Widget> _gateDelivery(BuildContext context, bool wide) => [
-        _gateTitle(context, _t('كيف يفضّل ابنك الدراسة؟', 'How does your child want to learn?')),
+        _gateTitle(context, _t('كيف ودّه ابنك يدرس؟', 'How does your child want to learn?')),
         AppSpace.gapMd,
         GateTiles(columns: wide ? 3 : 1, children: [
           for (final (d, icon, sub, tone) in _ways(context))
@@ -431,7 +431,7 @@ class JoinFlowView extends StatelessWidget {
         ]),
         if (draft.delivery != 'online') ...[
           AppSpace.gapMd,
-          _gateTitle(context, _t('أين تسكنون؟', 'Where do you live?')),
+          _gateTitle(context, _t('وين تسكنون؟', 'Where do you live?')),
           AppSpace.gapSm,
           _areaBody(),
         ],
@@ -457,7 +457,7 @@ class JoinFlowView extends StatelessWidget {
               AppIconBox(icon: Icons.link_rounded, size: AppIconButton.heroSize, tone: set.tone),
               AppSpace.gapSm,
               Flexible(
-                child: Text(_t('كود ابنك أو ابنتك', "Your child's code"),
+                child: Text(_t('كود ابنك أو بنتك', "Your child's code"),
                     style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700)),
               ),
               AppSpace.gapXs,
@@ -491,7 +491,7 @@ class JoinFlowView extends StatelessWidget {
             ),
             AppSpace.gapXs,
             Text(
-                _t('تجده في تطبيق الطالب: الملف الشخصي ‹ ولي الأمر. إذا كتبته ربطناه بحسابك مباشرة.',
+                _t('تلقاه في تطبيق الطالب: الملف الشخصي ‹ ولي الأمر. إذا كتبته نربطه بحسابك على طول.',
                     "In the student's app: Profile › Parent. Enter it and we link them right away."),
                 style: AppType.meta(context).copyWith(height: 1.7)),
           ]),
@@ -515,21 +515,21 @@ class JoinFlowView extends StatelessWidget {
       return [
         GateDoneHead(
           title: _t('حسابك جاهز', 'Your account is ready'),
-          subtitle: _t('ربطنا $first بحسابك. يمكنك الآن المتابعة والحجز.', '$first is linked to your account. You can follow and book now.'),
+          subtitle: _t('ربطنا $first بحسابك. الحين تقدر تتابع وتحجز.', '$first is linked to your account. You can follow and book now.'),
         ),
         GateChildRow(avatar: kid.avatar, name: kid.name, grade: kid.grade, tag: _t('تم الربط', 'Linked')),
         AppSpace.gapMd,
         GateActions(children: [
           browse,
           if (onToday != null)
-            AuthGhostButton(key: const ValueKey('join.today'), accent: true, label: _t('اذهب إلى صفحة اليوم', 'Go to Today'), onPressed: onToday),
+            AuthGhostButton(key: const ValueKey('join.today'), accent: true, label: _t('رح لصفحة اليوم', 'Go to Today'), onPressed: onToday),
         ]),
       ];
     }
     return [
       GateDoneHead(
-        title: _t('كل شيء جاهز', 'All set'),
-        subtitle: _t('يمكنك تعديل أي اختيار من القلم بجانبه.', 'Change any answer with the pencil beside it.'),
+        title: _t('كل شي جاهز', 'All set'),
+        subtitle: _t('تقدر تعدّل أي اختيار من القلم اللي جنبه.', 'Change any answer with the pencil beside it.'),
       ),
       _summary(context),
       AppSpace.gapMd,
@@ -548,7 +548,7 @@ class JoinFlowView extends StatelessWidget {
         browse,
         if (onSecondary != null)
           AuthGhostButton(
-              key: const ValueKey('join.secondary'), accent: true, label: _t('أنشئ حسابًا', 'Create an account'), onPressed: busy ? null : onSecondary),
+              key: const ValueKey('join.secondary'), accent: true, label: _t('أنشئ حساب', 'Create an account'), onPressed: busy ? null : onSecondary),
       ]),
     ];
   }
@@ -562,34 +562,34 @@ class JoinFlowView extends StatelessWidget {
     final d = draft;
     return switch (step) {
       JoinStep.role => (
-          _t('أهلًا بك! من أنت؟', 'Welcome! Who are you?'),
+          _t('هلا بك! مين أنت؟', 'Welcome! Who are you?'),
           '',
         ),
       JoinStep.levels => d.isTeacher
           ? (
-              _t('ماذا تدرّس؟', 'What do you teach?'),
-              _t('اختر المراحل، أو صفوفًا بعينها منها.', 'Pick the stages, or particular grades in them.'),
+              _t('وش تدرّس؟', 'What do you teach?'),
+              _t('اختر المراحل، أو صفوف محددة منها.', 'Pick the stages, or particular grades in them.'),
             )
           : d.isParent
               ? (
-                  _t('في أي صف ابنك أو ابنتك؟', "Your child's stage and grade"),
-                  _t('نعرض الدورات المناسبة لهذا الصف.', 'We show the courses for that grade.'),
+                  _t('في أي صف ابنك أو بنتك؟', "Your child's stage and grade"),
+                  _t('نعرض لك الدورات المناسبة لهذا الصف.', 'We show the courses for that grade.'),
                 )
               : (
                   _t('في أي صف أنت؟', 'Your stage and grade'),
-                  _t('نعرض الدورات المناسبة لصفّك.', 'We show the courses for your grade.'),
+                  _t('نعرض لك الدورات المناسبة لصفّك.', 'We show the courses for your grade.'),
                 ),
       JoinStep.delivery => (
-          d.isTeacher ? _t('كيف تدرّس؟', 'How do you teach?') : _t('كيف تفضّل الدراسة؟', 'How do you want to learn?'),
-          _t('يمكنك تغيير ذلك لاحقًا من الفلاتر.', 'You can change this later in the filters.'),
+          d.isTeacher ? _t('كيف تدرّس؟', 'How do you teach?') : _t('كيف تبي تدرس؟', 'How do you want to learn?'),
+          _t('تقدر تغيّرها بعدين من الفلاتر.', 'You can change this later in the filters.'),
         ),
       JoinStep.contact => (
-          _t('كيف نناديك؟', 'What should we call you?'),
-          _t('اختياري: نملأ بها حسابك عند إنشائه.', 'Optional: we fill your account with it when you create it.'),
+          _t('وش نناديك؟', 'What should we call you?'),
+          _t('اختياري: نعبّي بها حسابك وقت ما تنشئه.', 'Optional: we fill your account with it when you create it.'),
         ),
       JoinStep.confirm => (
-          _t('كل شيء جاهز', 'All set'),
-          _t('راجع اختياراتك، ويمكنك تعديل أي منها.', 'Check your choices; you can change any of them.'),
+          _t('كل شي جاهز', 'All set'),
+          _t('راجع اختياراتك، وتقدر تعدّل أي شي منها.', 'Check your choices; you can change any of them.'),
         ),
     };
   }
@@ -615,7 +615,7 @@ class JoinFlowView extends StatelessWidget {
     return [
       ('student', Icons.school_outlined, joinRoleName('student'), _t('مع مجموعات الطلاب', 'With the boys\' groups'), kit.primaryTone),
       ('student_f', Icons.school_outlined, _t('طالبة', 'Student (female)'), _t('مع مجموعات الطالبات', 'With the girls\' groups'), kit.hotTone),
-      ('parent', Icons.people_outline_rounded, joinRoleName('parent'), _t('أتابع ابني أو ابنتي', 'I follow my child'), kit.ok),
+      ('parent', Icons.people_outline_rounded, joinRoleName('parent'), _t('أتابع ابني أو بنتي', 'I follow my child'), kit.ok),
       ('teacher', Icons.edit_outlined, joinRoleName('teacher'), _t('أدرّس وأنشر دوراتي', 'I teach and publish my courses'), kit.partnerTone),
     ];
   }
@@ -647,7 +647,7 @@ class JoinFlowView extends StatelessWidget {
 
   Widget _countryBody(BuildContext context) {
     if (countries.isEmpty) {
-      return Text(_t('سنستخدم دولتك الافتراضية.', 'We use your default country.'), style: AppType.meta(context));
+      return Text(_t('بنستخدم دولتك الافتراضية.', 'We use your default country.'), style: AppType.meta(context));
     }
     return Wrap(
       spacing: AppSpace.xs,
@@ -722,7 +722,7 @@ class JoinFlowView extends StatelessWidget {
     return [
       ('online', Icons.videocam_outlined, _t('مباشر أو مسجّل، من أي مكان', 'Live or recorded, from anywhere'), kit.primaryTone),
       ('in_person', Icons.location_on_outlined, _t('في مركز قريب منك', 'At a centre near you'), kit.hotTone),
-      (null, Icons.all_inclusive_rounded, _t('أرني كل شيء', 'Show me everything'), kit.ok),
+      (null, Icons.all_inclusive_rounded, _t('ورّني كل شي', 'Show me everything'), kit.ok),
     ];
   }
 
@@ -760,7 +760,7 @@ class JoinFlowView extends StatelessWidget {
             AppSpace.gapLg,
             Semantics(
               header: true,
-              child: Text(draft.isTeacher ? _t('كيف تدرّس؟', 'How do you teach?') : _t('كيف تفضّل الدراسة؟', 'How do you want to learn?'),
+              child: Text(draft.isTeacher ? _t('كيف تدرّس؟', 'How do you teach?') : _t('كيف تبي تدرس؟', 'How do you want to learn?'),
                   style: AppType.section(context)),
             ),
             AppSpace.gapSm,
@@ -796,7 +796,7 @@ class JoinFlowView extends StatelessWidget {
         WorldPhoneField(
           fieldKey: const ValueKey('join.phone'),
           controller: phone,
-          label: _t('رقم الهاتف', 'Phone number'),
+          label: _t('رقم الجوال', 'Phone number'),
         ),
       );
 
@@ -808,8 +808,8 @@ class JoinFlowView extends StatelessWidget {
           AppField(
             key: const ValueKey('join.child_code'),
             controller: childCode,
-            label: _t('كود ابنك أو ابنتك (اختياري)', "Your child's code (optional)"),
-            helper: _t('تجده في تطبيق الطالب: الملف الشخصي ‹ ولي الأمر.', "In the student's app: Profile › Parent."),
+            label: _t('كود ابنك أو بنتك (اختياري)', "Your child's code (optional)"),
+            helper: _t('تلقاه في تطبيق الطالب: الملف الشخصي ‹ ولي الأمر.', "In the student's app: Profile › Parent."),
             icon: Icons.link_rounded,
             ltr: true,
           ),
@@ -860,7 +860,7 @@ class JoinFlowView extends StatelessWidget {
       ),
       (draft.isParent ? JoinStep.delivery : JoinStep.levels, Icons.laptop_chromebook_rounded, _t('طريقة الدراسة', 'How'), joinDeliveryName(draft.delivery)),
       if (draft.delivery != 'online') (draft.isParent ? JoinStep.delivery : JoinStep.levels, Icons.location_on_outlined, _t('المنطقة', 'Area'), _areaText()),
-      (JoinStep.contact, Icons.person_outline_rounded, _t('الاسم والهاتف', 'Name and phone'), contact.isEmpty ? '—' : contact),
+      (JoinStep.contact, Icons.person_outline_rounded, _t('الاسم والجوال', 'Name and phone'), contact.isEmpty ? '—' : contact),
     ];
     final c = context.colors;
     return AppCard(
@@ -888,7 +888,7 @@ class JoinFlowView extends StatelessWidget {
           : _t('اعرض الدورات المناسبة', 'Show my courses');
       final secondaryLabel = draft.isTeacher
           ? _t('تصفّح الدورات', 'Browse courses')
-          : _t('أنشئ حسابًا', 'Create an account');
+          : _t('أنشئ حساب', 'Create an account');
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         _primaryRow(
           at,

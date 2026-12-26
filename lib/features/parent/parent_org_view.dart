@@ -468,18 +468,18 @@ class ParentOrgBody extends StatelessWidget {
           child: view.today.isEmpty
               ? _Note(
                   icon: Icons.wb_sunny_outlined,
-                  title: t('لا حصص اليوم', 'No sessions today'),
-                  message: t('إن كان لدى $name حصص هذا الأسبوع فستجدها أدناه', 'Any sessions $name has this week are listed below'))
+                  title: t('ما فيه حصص اليوم', 'No sessions today'),
+                  message: t('إذا عند $name حصص هالأسبوع بتلقاها تحت', 'Any sessions $name has this week are listed below'))
               : _SessionList(view.today),
         ),
         AppSpace.gapLg,
         AppSection(
-          title: t('الأيام السبعة القادمة', 'Next 7 days'),
+          title: t('السبع أيام الجاية', 'Next 7 days'),
           child: days.isEmpty
               ? _Note(
                   icon: Icons.event_busy_rounded,
-                  title: t('لا حصص قادمة', 'No upcoming sessions'),
-                  message: t('يظهر الجدول هنا بعد أن تنشره المؤسسة', 'The timetable appears here once the organization publishes it'))
+                  title: t('ما فيه حصص جاية', 'No upcoming sessions'),
+                  message: t('يطلع الجدول هنا بعد ما تنشره المؤسسة', 'The timetable appears here once the organization publishes it'))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   for (final (day, sessions) in days) ...[
                     Padding(
@@ -496,8 +496,8 @@ class ParentOrgBody extends StatelessWidget {
           child: view.announcements.isEmpty
               ? _Note(
                   icon: Icons.campaign_outlined,
-                  title: t('لا إعلانات', 'No announcements'),
-                  message: t('إعلانات المؤسسة الموجهة لـ $name تظهر هنا', 'Announcements the organization sends to $name appear here'))
+                  title: t('ما فيه إعلانات', 'No announcements'),
+                  message: t('إعلانات المؤسسة الموجهة لـ $name تطلع هنا', 'Announcements the organization sends to $name appear here'))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final a in view.announcements) _AnnouncementRow(a)]),
         ),
         AppSpace.gapLg,
@@ -506,8 +506,8 @@ class ParentOrgBody extends StatelessWidget {
           child: view.grades.isEmpty
               ? _Note(
                   icon: Icons.grade_outlined,
-                  title: t('لا درجات منشورة', 'No published grades'),
-                  message: t('تظهر الدرجات هنا بعد أن تنشرها المؤسسة (قد لا تستخدم هذه المؤسسة نظام الدرجات)',
+                  title: t('ما فيه درجات منشورة', 'No published grades'),
+                  message: t('تطلع الدرجات هنا بعد ما تنشرها المؤسسة (ممكن هالمؤسسة ما تستخدم نظام الدرجات)',
                       'Grades appear here once the organization publishes them (this organization may not use grades)'))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final g in view.grades) _GradeRow(g)]),
         ),
@@ -517,8 +517,8 @@ class ParentOrgBody extends StatelessWidget {
           child: view.attendance == null || view.attendance!.total == 0
               ? _Note(
                   icon: Icons.fact_check_outlined,
-                  title: t('لا سجل حضور بعد', 'No attendance recorded yet'),
-                  message: t('ملخص الحضور يظهر بعد تسجيله في الحصص', 'The summary appears once attendance is taken in sessions'))
+                  title: t('ما فيه سجل حضور للحين', 'No attendance recorded yet'),
+                  message: t('ملخص الحضور يطلع بعد ما يتسجّل في الحصص', 'The summary appears once attendance is taken in sessions'))
               : _AttendanceRow(view.attendance!),
         ),
       ],
@@ -583,7 +583,7 @@ class _SessionRow extends StatelessWidget {
       tags: [
         if (s.courseId != null) _courseChip(s.courseId!, s.courseName.isEmpty ? s.heading : s.courseName),
         if (s.status == ParentSessionStatus.changed) AppStatusBadge(label: t('تغيّرت', 'Changed'), tone: AppTone.warning, dense: true),
-        if (cancelled) AppStatusBadge(label: t('أُلغيت', 'Cancelled'), tone: AppTone.danger, dense: true),
+        if (cancelled) AppStatusBadge(label: t('انلغت', 'Cancelled'), tone: AppTone.danger, dense: true),
         if (s.online) AppStatusBadge(label: t('عن بعد', 'Online'), tone: AppTone.info, icon: Icons.videocam_outlined, dense: true),
       ],
     );

@@ -363,7 +363,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
     return [
       if (f != null && f.teachers > 0)
         Text(
-          countText(f.teachers, ar1: 'معلم واحد', ar2: 'معلمان', arFew: '{n} معلمين', arMany: '{n} معلمًا', en1: '1 teacher', en: '{n} teachers'),
+          countText(f.teachers, ar1: 'معلم واحد', ar2: 'معلمين', arFew: '{n} معلمين', arMany: '{n} معلم', en1: '1 teacher', en: '{n} teachers'),
           style: AppType.meta(context),
         ),
       if (tag.isNotEmpty) ...[

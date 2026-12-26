@@ -175,7 +175,7 @@ TeacherSpaceSpec<PersonRow> teacherStudentsSpec(int teacherId) {
 Widget _mark(BuildContext context, GradeRow g) {
   final kit = context.colors.kit;
   final p = g.percentage;
-  if (p == null) return TeaTag(g.held ? 'md_p7_grade_held'.tr : t('لم تُصحَّح', 'Not graded'));
+  if (p == null) return TeaTag(g.held ? 'md_p7_grade_held'.tr : t('ما تصحّحت', 'Not graded'));
   return TeaTag(appPercent(p.round()), tone: g.passed == false || p < 50 ? kit.error : (p < 75 ? kit.warn : kit.ok));
 }
 
@@ -592,8 +592,8 @@ class _TeacherSpaceViewState<T> extends State<TeacherSpaceView<T>> {
       if (_query.search.isEmpty && _query.filter.isEmpty) return AppEmpty(icon: _c.empty.icon, title: _c.empty.title, message: _c.empty.message);
       return AppEmpty(
         icon: Icons.search_off_rounded,
-        title: t('لا نتائج', 'No results'),
-        actionLabel: t('أزل البحث والتصفية', 'Clear the search and filter'),
+        title: t('ما فيه نتائج', 'No results'),
+        actionLabel: t('امسح البحث والتصفية', 'Clear the search and filter'),
         onAction: () {
           _search.clear();
           _change(_query.copyWith(search: '', filter: const {}));
@@ -605,7 +605,7 @@ class _TeacherSpaceViewState<T> extends State<TeacherSpaceView<T>> {
       for (final r in d.items) _rowOf(context, r, wide: wide),
       AppSpace.gapSm,
       TeacherPager(
-        text: t('يُعرض ${appNumber(d.items.length)} من ${appNumber(d.total)}', 'Showing ${d.items.length} of ${d.total}'),
+        text: t('نعرض ${appNumber(d.items.length)} من ${appNumber(d.total)}', 'Showing ${d.items.length} of ${d.total}'),
         page: _query.page,
         pages: (d.total / TeacherSpaceView.pageSize).ceil(),
         onPage: (p) => _load(page: p),
@@ -757,7 +757,7 @@ class TeacherPager extends StatelessWidget {
       line,
       Row(mainAxisSize: MainAxisSize.min, children: [
         _cell(context,
-            label: t('الصفحة السابقة', 'Previous page'),
+            label: t('الصفحة اللي قبل', 'Previous page'),
             onTap: page > 1 ? () => onPage(page - 1) : null,
             child: Icon(Icons.chevron_left_rounded, size: AppIconSize.md, color: c.textDark)),
         for (var n = from; n <= pages && n < from + 3; n++)
@@ -769,7 +769,7 @@ class TeacherPager extends StatelessWidget {
                   textScaler: TextScaler.noScaling,
                   style: AppType.label(context).copyWith(color: n == page ? c.onHero : c.textDark, fontWeight: FontWeight.w700))),
         _cell(context,
-            label: t('الصفحة التالية', 'Next page'),
+            label: t('الصفحة اللي بعد', 'Next page'),
             onTap: page < pages ? () => onPage(page + 1) : null,
             child: Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textDark)),
       ]),

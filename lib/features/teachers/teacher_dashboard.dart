@@ -145,7 +145,7 @@ class _TeacherDashboardPageState extends State<TeacherDashboardPage> {
       hero: TeaHero(
         kicker: t('لوحة باقاتي', 'My packages dashboard'),
         title: t('باقاتك وطلابك وأرباحك', 'Your packages, students and earnings'),
-        subtitle: t('حالة مراجعة كل باقة ومقاعدها وما ربحته منها في مكان واحد.',
+        subtitle: t('حالة مراجعة كل باقة ومقاعدها واللي ربحته منها في مكان واحد.',
             "Each package's review, seats and what it earned, in one place."),
       ),
       children: [
@@ -202,8 +202,8 @@ class TeacherDashboardBody extends StatelessWidget {
         key: const ValueKey('teacher.dashboard.empty'),
         child: AppEmpty(
           icon: Icons.inventory_2_outlined,
-          title: t('لا باقات بعد', 'No packages yet'),
-          message: t('أنشئ باقتك الأولى وأرسلها للمراجعة: تظهر هنا مع طلابها وأرباحها.',
+          title: t('ما فيه باقات للحين', 'No packages yet'),
+          message: t('أنشئ باقتك الأولى وأرسلها للمراجعة، وتطلع لك هنا مع طلابها وأرباحها.',
               'Create your first package and send it for review: it shows here with its students and earnings.'),
           actionLabel: onNew == null ? null : t('باقة جديدة', 'New package'),
           onAction: onNew,
@@ -226,7 +226,7 @@ class TeacherDashboardBody extends StatelessWidget {
                 : null,
           ),
           AppKpiCard(
-            label: multi ? '${t('لم تُصرف بعد', 'Not paid out yet')} · ${row.currency}' : t('لم تُصرف بعد', 'Not paid out yet'),
+            label: multi ? '${t('ما انصرفت للحين', 'Not paid out yet')} · ${row.currency}' : t('ما انصرفت للحين', 'Not paid out yet'),
             value: packageMoneyText(row.pending, row.currency),
             icon: Icons.hourglass_bottom_rounded,
           ),
@@ -252,7 +252,7 @@ class TeacherDashboardBody extends StatelessWidget {
             labels: [for (final r in d.byPackage) r.title],
             series: [
               AppChartSeries(t('الأرباح', 'Earned'), [for (final r in d.byPackage) r.total]),
-              AppChartSeries(t('لم تُصرف بعد', 'Not paid out yet'), [for (final r in d.byPackage) r.pending]),
+              AppChartSeries(t('ما انصرفت للحين', 'Not paid out yet'), [for (final r in d.byPackage) r.pending]),
             ],
           ),
         ),
@@ -305,7 +305,7 @@ class TeacherDashboardCard extends StatelessWidget {
     final e = item.earnings;
     final title = UserText(
       block: false,
-      p.title.isEmpty ? t('بلا عنوان', 'Untitled') : p.title,
+      p.title.isEmpty ? t('بدون عنوان', 'Untitled') : p.title,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: AppType.section(context).copyWith(color: c.textDark),
@@ -366,7 +366,7 @@ class TeacherDashboardCard extends StatelessWidget {
           Text(
             [
               '${t('الأرباح', 'Earned')}: ${packageMoneyText(e.total, p.currency)}',
-              if (e.pending > 0) '${t('لم تُصرف', 'Not paid out')}: ${packageMoneyText(e.pending, p.currency)}',
+              if (e.pending > 0) '${t('ما انصرفت', 'Not paid out')}: ${packageMoneyText(e.pending, p.currency)}',
               paidSeatsText(e.paidSeats),
             ].join(' · '),
             key: ValueKey('teacher.dashboard.earnings.${p.id}'),

@@ -22,13 +22,13 @@ import 'package:flutter_education_app/features/courses/seats/seat_models.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_students_logic.dart' show agoText;
 
 String _seatsLeft(int n) => countText(n,
-    ar1: 'مقعد واحد متاح', ar2: 'مقعدان متاحان', arFew: '{n} مقاعد متاحة', arMany: '{n} مقعدًا متاحًا', en1: '1 seat left', en: '{n} seats left');
+    ar1: 'باقي مقعد واحد', ar2: 'باقي مقعدين', arFew: 'باقي {n} مقاعد', arMany: 'باقي {n} مقعد', en1: '1 seat left', en: '{n} seats left');
 
 String _waiting(int n) => countText(n,
-    ar1: 'طلب واحد ينتظر', ar2: 'طلبان ينتظران', arFew: '{n} طلبات تنتظر', arMany: '{n} طلبًا ينتظر', en1: '1 request waiting', en: '{n} requests waiting');
+    ar1: 'طلب واحد ينتظر', ar2: 'طلبين تنتظر', arFew: '{n} طلبات تنتظر', arMany: '{n} طلب ينتظر', en1: '1 request waiting', en: '{n} requests waiting');
 
 String _acceptedText(int n) => countText(n,
-    ar1: 'طالب واحد مقبول', ar2: 'طالبان مقبولان', arFew: '{n} طلاب مقبولون', arMany: '{n} طالبًا مقبولًا', en1: '1 student accepted', en: '{n} students accepted');
+    ar1: 'طالب واحد مقبول', ar2: 'طالبين مقبولين', arFew: '{n} طلاب مقبولين', arMany: '{n} طالب مقبول', en1: '1 student accepted', en: '{n} students accepted');
 
 class SeatInboxController extends ChangeNotifier {
   SeatInboxController({SeatsApi? api, this.courseId}) : _api = api ?? SeatsApi();

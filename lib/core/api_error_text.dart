@@ -9,6 +9,7 @@ import '../config/app_config.dart';
 import 'api_client.dart';
 import 'app_time.dart';
 import 'course_access.dart';
+import 'plural.dart';
 import '../features/courses/projects/prj_texts.dart' show courseProjectErrorText;
 
 String _t(String ar, String en) => AppConfig.lang == 'ar' ? ar : en;
@@ -157,14 +158,14 @@ String? hubErrorText(String? code, [Map<String, dynamic> d = const {}]) => switc
       'nahw_bad_kind' => _t('نوع التمرين غير معروف', 'This exercise kind is not known'),
       'nahw_key_taken' => _t('هذا الرمز مستخدم من قبل. اختر رمزاً آخر.', 'This key is already used. Choose another one.'),
       // packages
-      'enrol_first' => _t('احجز مقعدك أولاً، ثم يمكنك مراسلة المعلم.', 'Book your seat first, then you can message the teacher.'),
-      'booking_only' => _t('هذه المجموعة تُحجز من صفحة الحجز', 'This group is booked from the booking page'),
-      'group_full' => _t('حُجز آخر مقعد قبل قليل. اختر موعداً آخر أو اطلب إشعارك عند توفر مقعد.',
+      'enrol_first' => _t('احجز مقعدك أول، وبعدها تقدر تراسل المعلم.', 'Book your seat first, then you can message the teacher.'),
+      'booking_only' => _t('هذي المجموعة تنحجز من صفحة الحجز', 'This group is booked from the booking page'),
+      'group_full' => _t('آخر مقعد انحجز قبل شوي. اختر موعد ثاني أو اطلب ننبّهك إذا توفّر مقعد.',
           'The last seat was just taken. Choose another time, or ask to be told when a seat is free.'),
       'bad_value' => switch (d['field']) {
           'location' => _t('حدّد مكان الدرس: اكتب العنوان أو اختر المنطقة أو اتفق عليه مع الطالب', 'Set the place: write it, choose an area, or arrange it with the student'),
           'area_id' => _t('اختر منطقة من القائمة', 'Choose an area from the list'),
-          'show_phone' => _t('أضف رقم هاتفك إلى حسابك أولاً', 'Add your phone number to your account first'),
+          'show_phone' => _t('أضف رقم جوالك لحسابك أول', 'Add your phone number to your account first'),
           _ => null,
         },
       // the private choice (`consent_required` without a version is a parent's consent, apiErrorText)
@@ -272,12 +273,12 @@ String apiErrorText(ApiException e) {
     // booking a Quran program (D-1347): every enrol path and checkout can answer these two
     case 'quran_gender_rule':
       return d['reason'] == 'gender_unknown'
-          ? _t('هذا البرنامج يشترط أن يكون المعلم من نفس جنس الطالب. أضف الجنس في ملفك الدراسي ثم احجز.',
+          ? _t('هذا البرنامج يشترط إن المعلم يكون من نفس جنس الطالب. أضف الجنس في ملفك الدراسي وبعدها احجز.',
               'This program needs a teacher of the student\'s gender. Add your gender in your study profile, then book.')
-          : _t('هذا البرنامج يشترط أن يكون المعلم من نفس جنس الطالب. اختر معلماً آخر.',
+          : _t('هذا البرنامج يشترط إن المعلم يكون من نفس جنس الطالب. اختر معلم ثاني.',
               'This program needs a teacher of the student\'s gender. Choose another teacher.');
     case 'quran_teacher_unverified':
-      return _t('لم تتحقق المنصة من هذا المعلم بعد، فلا يمكن الحجز معه الآن.',
+      return _t('المنصة ما تحققت من هذا المعلم للحين، فما تقدر تحجز معه الحين.',
           'The platform has not verified this teacher yet, so booking is not open now.');
     // Learning Hub v2 teachers and packages (D-1620 .., CONTRACT.md §1 / §2)
     case 'no_profile':
@@ -322,16 +323,16 @@ String apiErrorText(ApiException e) {
     case 'bad_accept':
       return _t('أنواع الملفات المسموحة: PDF و JPG و PNG و WEBP', 'The allowed file kinds are PDF, JPG, PNG and WEBP');
     case 'not_approved':
-      return _t('تُفتح الباقات بعد اعتماد ملفك كمعلم من المنصة.', 'Packages open once the platform approves your teacher profile.');
+      return _t('الباقات تنفتح بعد ما تعتمد المنصة ملفك كمعلم.', 'Packages open once the platform approves your teacher profile.');
     case 'course_full':
       return d['paid'] == true
-          ? _t('وصل مبلغك بعد اكتمال مقاعد الدورة. سيراجع فريقنا طلبك لحجز مقعد لك أو إعادة المبلغ.',
+          ? _t('وصل مبلغك بعد ما اكتملت مقاعد الدورة. فريقنا بيراجع طلبك ويحجز لك مقعد أو يرجّع لك المبلغ.',
               'Your payment arrived after the course filled up. Our team will give you a seat or refund you.')
-          : _t('اكتملت مقاعد هذه الدورة', 'This course is full');
+          : _t('اكتملت مقاعد هذي الدورة', 'This course is full');
     case 'package_full':
       // a request to a package that filled meanwhile (D-2939): nothing was sent
       if (d['request'] == true || d['requested'] == true || d['stage'] == 'request') return 'pkb_err_full_request'.tr;
-      return _t('اكتملت مقاعد هذه الباقة', 'This package is full');
+      return _t('اكتملت مقاعد هذي الباقة', 'This package is full');
     case 'times_locked': // the weekly times of a booking that is accepted or paid can't change any more
       return 'pkb_err_times_locked'.tr;
     case 'paused_by_admin': // the platform paused this package: nothing new is booked or paid
@@ -339,16 +340,16 @@ String apiErrorText(ApiException e) {
     // seats by request (server 0227, lib/features/courses/seats/)
     case 'seat_mode_full':
       return switch (d['mode']) {
-        'in_person' => _t('اكتملت المقاعد الحضورية في هذه الدورة', 'The in-person seats of this course are full'),
-        'home' => _t('اكتملت مقاعد الزيارات المنزلية في هذه الدورة', 'The home-visit seats of this course are full'),
-        _ => _t('اكتملت مقاعد الدراسة عن بعد في هذه الدورة', 'The remote seats of this course are full'),
+        'in_person' => _t('اكتملت المقاعد الحضورية في هذي الدورة', 'The in-person seats of this course are full'),
+        'home' => _t('اكتملت مقاعد الزيارات المنزلية في هذي الدورة', 'The home-visit seats of this course are full'),
+        _ => _t('اكتملت مقاعد الدراسة عن بعد في هذي الدورة', 'The remote seats of this course are full'),
       };
     case 'contact_required': // a home visit needs the student's details (name, phone, address)
-      return _t('أدخل الاسم ورقم الهاتف والعنوان ليتمكن المعلم من زيارتك', 'Enter your name, phone and address so the teacher can visit you');
+      return _t('اكتب الاسم ورقم الجوال والعنوان عشان يقدر المعلم يزورك', 'Enter your name, phone and address so the teacher can visit you');
     case 'contact_invalid':
       return d['field'] == 'phone'
-          ? _t('رقم الهاتف غير صالح', 'The phone number is not valid')
-          : _t('بيانات التواصل غير صالحة. راجع المنطقة والعنوان.', 'The contact details are not valid. Check the area and the address.');
+          ? _t('رقم الجوال مو صحيح', 'The phone number is not valid')
+          : _t('بيانات التواصل مو صحيحة. راجع المنطقة والعنوان.', 'The contact details are not valid. Check the area and the address.');
     case 'contact_not_needed':
       return _t('هذا الحجز مو زيارة منزلية، فما فيه بيانات تتعدّل', 'This booking is not a home visit, so there are no details to edit');
     case 'outside_area': // a home package covers one area (D-2480)
@@ -356,42 +357,42 @@ String apiErrorText(ApiException e) {
     case 'in_person_place_required':
       return _t('اختر مكان اللقاء الحضوري: المركز أو المنزل', 'Choose where the in-person class happens: the centre or the home');
     case 'in_person_place_invalid':
-      return _t('مكان اللقاء الحضوري غير صالح', 'The in-person place is not valid');
+      return _t('مكان اللقاء الحضوري مو صحيح', 'The in-person place is not valid');
     case 'price_invalid':
-      return _t('السعر غير صالح. أدخل رقمًا لا يقل عن صفر.', 'The price is not valid. Enter a number of zero or more.');
+      return _t('السعر مو صحيح. اكتب رقم ما يقل عن صفر.', 'The price is not valid. Enter a number of zero or more.');
     case 'seat_request_required':
-      return _t('الانضمام إلى هذه الدورة يكون بطلب يقبله المعلم أولاً. أرسل طلبك من صفحة الدورة.',
+      return _t('الانضمام لهذي الدورة يكون بطلب يقبله المعلم أول. أرسل طلبك من صفحة الدورة.',
           'This course is joined by a request the teacher accepts first. Send yours from the course page.');
     case 'seat_request_exists':
-      return _t('لديك طلب قائم لهذه الدورة', 'You already have a request for this course');
+      return _t('عندك طلب قائم لهذي الدورة', 'You already have a request for this course');
     case 'seat_request_closed':
-      return _t('تغيّرت حالة هذا الطلب. حُدّثت القائمة.', 'This request was already answered. The list was refreshed.');
+      return _t('حالة هذا الطلب تغيّرت. حدّثنا القائمة.', 'This request was already answered. The list was refreshed.');
     case 'seat_request_not_found':
-      return _t('الطلب غير موجود', 'The request was not found');
+      return _t('الطلب مو موجود', 'The request was not found');
     case 'seat_requests_off':
-      return _t('هذه الدورة لا تستقبل طلبات مقاعد', 'This course takes no seat requests');
+      return _t('هذي الدورة ما تستقبل طلبات مقاعد', 'This course takes no seat requests');
     case 'seat_mode_not_offered':
-      return _t('هذه الطريقة غير متاحة في هذه الدورة', 'This course does not offer that way of attending');
+      return _t('هذي الطريقة مو متاحة في هذي الدورة', 'This course does not offer that way of attending');
     case 'capacity_below_accepted':
       final n = int.tryParse('${d['accepted'] ?? ''}');
       return n == null
-          ? _t('لا يمكن أن يقلّ عدد المقاعد عن عدد الطلاب المقبولين', 'The seats cannot go below the students already accepted')
-          : _t('قبلتَ $n من الطلاب بالفعل، ولا يمكن أن يقلّ عدد المقاعد عن ذلك',
+          ? _t('ما يصير عدد المقاعد يقل عن عدد الطلاب المقبولين', 'The seats cannot go below the students already accepted')
+          : _t('قبلت $n من الطلاب، وما يصير عدد المقاعد يقل عن كذا',
               'You already accepted $n students; the seats cannot go below that');
     case 'capacity_in_person_required':
       return _t('حدّد عدد المقاعد الحضورية', 'Set the number of in-person seats');
     case 'capacity_invalid':
-      return _t('عدد المقاعد يجب أن يكون رقماً موجباً', 'The number of seats must be a positive number');
+      return _t('عدد المقاعد لازم يكون أكبر من صفر', 'The number of seats must be a positive number');
     case 'seat_already_enrolled':
-      return _t('أنت منضم إلى هذه الدورة بالفعل', 'You are already in this course');
+      return _t('أنت منضم لهذي الدورة من قبل', 'You are already in this course');
     case 'seat_hold_limit':
-      return _t('حجزت مقعداً في هذه الباقة عدة مرات دون إتمام الدفع. لم يُخصم منك شيء، ويمكنك الحجز مرة أخرى بعد انتهاء المهلة.',
+      return _t('حجزت مقعد في هذي الباقة كم مرة بدون ما تكمّل الدفع. ما انخصم منك شي، وتقدر تحجز مرة ثانية بعد ما تخلص المهلة.',
           'You held a seat in this package several times without paying. You were not charged, and you can book again when the wait is over.');
     case 'package_locked':
-      return _t('انضم طلاب لهذه الباقة، فلا يتغير عدد الجلسات ولا الجدول ولا تاريخ البدء.',
+      return _t('فيه طلاب انضموا لهذي الباقة، فما يتغير عدد الحصص ولا الجدول ولا تاريخ البدء.',
           'Students have joined this package, so the sessions, the schedule and the start date can no longer change.');
     case 'package_closed':
-      return _t('أُغلقت هذه الباقة', 'This package is closed');
+      return _t('انقفلت هذي الباقة', 'This package is closed');
     // courses -> packages
     case 'course_required':
       return _t('اختر الدورة اللي تتبعها الباقة', 'Choose the course this package belongs to');
@@ -405,9 +406,11 @@ String apiErrorText(ApiException e) {
       final n = int.tryParse('${d['booked'] ?? ''}');
       return n == null
           ? _t('ما ينزل عدد المقاعد عن عدد المحجوز', 'The seats cannot go below the number booked')
-          : _t('المحجوز $n مقعد، فما ينزل العدد عنه', '$n seats are booked, so the number cannot go below that');
+          : countText(n,
+              ar1: 'فيه مقعد واحد محجوز، فما ينزل العدد عنه', ar2: 'فيه مقعدين محجوزة، فما ينزل العدد عنها', arFew: 'فيه {n} مقاعد محجوزة، فما ينزل العدد عنها', arMany: 'فيه {n} مقعد محجوز، فما ينزل العدد عنها',
+              en1: '1 seat is booked, so the number cannot go below that', en: '{n} seats are booked, so the number cannot go below that');
     case 'seats_not_used':
-      return _t('الباقة المسجّلة بلا مقاعد', 'A recorded package has no seats');
+      return _t('الباقة المسجّلة ما لها مقاعد', 'A recorded package has no seats');
     case 'course_closed':
       // the enrol path (a student / parent booking: the server names the course) says booking is closed; the "reopen
       // it first" words are the teacher's, on their own package form only
@@ -421,18 +424,20 @@ String apiErrorText(ApiException e) {
       final n = int.tryParse('${d['packages'] ?? ''}');
       return n == null
           ? _t('باقات مفتوحة تستخدم طريقة التدريس هذي', 'Open packages use this way of teaching')
-          : _t('$n باقة تستخدم طريقة التدريس هذي', '$n packages use this way of teaching');
+          : countText(n,
+              ar1: 'باقة وحدة تستخدم طريقة التدريس هذي', ar2: 'باقتين تستخدم طريقة التدريس هذي', arFew: '{n} باقات تستخدم طريقة التدريس هذي', arMany: '{n} باقة تستخدم طريقة التدريس هذي',
+              en1: '1 package uses this way of teaching', en: '{n} packages use this way of teaching');
     // V5 T4: the package review, the cover and the specialties
     case 'review_required':
-      return _t('أرسل الباقة للمراجعة أولاً، وتُنشر بعد موافقة الإدارة', 'Send the package for review first; it is published once approved');
+      return _t('أرسل الباقة للمراجعة أول، وتنشر بعد موافقة الإدارة', 'Send the package for review first; it is published once approved');
     case 'teacher_not_approved':
-      return _t('يلزم اعتماد ملفك كمعلم قبل إرسال الباقة للمراجعة', 'Your teacher profile must be approved before you send a package for review');
+      return _t('لازم ينعتمد ملفك كمعلم قبل ما ترسل الباقة للمراجعة', 'Your teacher profile must be approved before you send a package for review');
     case 'specialty_not_verified':
-      return _t('هذه المادة ليست من تخصصاتك المعتمدة بعد — اختر تخصصاً معتمداً', 'This subject is not one of your verified specialties yet — choose a verified one');
+      return _t('هذي المادة مو من تخصصاتك المعتمدة للحين. اختر تخصص معتمد', 'This subject is not one of your verified specialties yet — choose a verified one');
     case 'already_pending':
-      return _t('الباقة بانتظار المراجعة بالفعل', 'The package is already waiting for review');
+      return _t('الباقة تنتظر المراجعة من قبل', 'The package is already waiting for review');
     case 'already_approved':
-      return _t('الباقة معتمدة بالفعل — تعديلاتها تنتظر الموافقة تلقائياً', 'The package is already approved — its changes wait for approval by themselves');
+      return _t('الباقة معتمدة من قبل، وتعديلاتها تنتظر الموافقة تلقائيًا', 'The package is already approved — its changes wait for approval by themselves');
     case 'bad_file':
       final mb = int.tryParse('${d['max_mb'] ?? ''}');
       final kinds = d['accept'] is List ? (d['accept'] as List).map((x) => '$x'.toUpperCase()).join(', ') : '';
@@ -440,7 +445,7 @@ String apiErrorText(ApiException e) {
       return _t('ارفع ملف ${kinds.isEmpty ? '' : '$kinds '}${mb == null ? '' : 'حتى $mb ميجابايت'}'.trim(),
           'Upload a ${kinds.isEmpty ? '' : '$kinds '}file${mb == null ? '' : ' of $mb MB at most'}');
     case 'already_enrolled':
-      return _t('أنت مشترك في هذه الباقة بالفعل', 'You are already in this package');
+      return _t('أنت مشترك في هذي الباقة من قبل', 'You are already in this package');
     // Learning Hub v2 final review (D-1646): the rest of the teachers / packages / games / self-learning / series codes
     case 'teacher_only':
       return _t('هذه الصفحة للمعلمين فقط', 'This page is for teachers only');
@@ -454,7 +459,7 @@ String apiErrorText(ApiException e) {
       return _t('اكتب السبب أولاً', 'Write the reason first');
     // V5: the package changed after the super admin opened it (`review_submitted_at` no longer matches)
     case 'changed_since_review':
-      return _t('عدّل المعلم هذه الباقة بعد أن فتحتها — أعد التحميل', 'The teacher changed this package since you opened it — reload');
+      return _t('المعلم عدّل هذي الباقة بعد ما فتحتها. حدّث الصفحة', 'The teacher changed this package since you opened it — reload');
     case 'not_enrolled':
       return _t('لست مسجلاً هنا', 'You are not enrolled here');
     case 'card_unavailable':
@@ -532,7 +537,7 @@ String apiErrorText(ApiException e) {
     case 'WEAK_PASSWORD':
       return _t('كلمة المرور ضعيفة — 8 أحرف على الأقل', 'The password is too weak — at least 8 characters');
     case 'PHONE_TAKEN':
-      return _t('رقم الهاتف مستخدم بحساب آخر', 'This phone number is already used by another account');
+      return _t('رقم الجوال مستخدم في حساب ثاني', 'This phone number is already used by another account');
     // the super admin's accounts and message tests, and a complaint's hand-over (2026-12)
     case 'email_not_configured':
       return _t('إرسال البريد غير مُعدّ على الخادم', 'E-mail sending is not set up on the server');
@@ -561,9 +566,9 @@ String apiErrorText(ApiException e) {
     case 'LOGIN_EMAIL_ONLY':
       return _t('سجّل الدخول بالبريد الإلكتروني', 'Please sign in with your e-mail');
     case 'LOGIN_PHONE_ONLY':
-      return _t('سجّل الدخول برقم الهاتف', 'Please sign in with your phone number');
+      return _t('سجّل الدخول برقم الجوال', 'Please sign in with your phone number');
     case 'LOGIN_USERNAME_DISABLED':
-      return _t('الدخول باسم المستخدم غير متاح حالياً — استخدم بريدك أو رقم هاتفك',
+      return _t('الدخول باسم المستخدم مو متاح الحين. استخدم بريدك أو رقم جوالك',
           'Signing in with a username is off right now — use your e-mail or phone');
     case 'USERNAME_TAKEN':
       return _t('اسم المستخدم محجوز لشخص آخر — جرّب أحد الاقتراحات', 'That username is taken — try one of the suggestions');
