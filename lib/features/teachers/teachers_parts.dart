@@ -38,14 +38,20 @@ String seatsLeftText(int n) => countText(n,
     en1: '1 seat left',
     en: '{n} seats left');
 
-/// The seats of a package for a learner: "3 seats left" when the server says the number, "" when it does not.
+/// One-to-one packages have students, not seats in a class: «يستقبل ٥ طلاب» = how many more the teacher still takes.
+String packageTakesText(int n) => countText(n,
+    ar1: 'pkb_takes_1'.tr, ar2: 'pkb_takes_2'.tr, arFew: 'pkb_takes_few'.tr, arMany: 'pkb_takes_many'.tr, en1: 'pkb_takes_1'.tr, en: 'pkb_takes_many'.tr);
+
+/// The seats of a package for a learner: "3 seats left" ("takes 3 more students" for a one-to-one package) when the server says the number, "" when it does not.
 String packageSeatsText(TeacherPackage p) => p.isRecorded
     ? ''
     : p.isClosedFull
     ? 'u6_full'.tr
     : p.seatsLeft == null || p.seatsLeft! <= 0
         ? ''
-        : seatsLeftText(p.seatsLeft!);
+        : p.offer.isIndividual
+            ? packageTakesText(p.seatsLeft!)
+            : seatsLeftText(p.seatsLeft!);
 
 /// The taken seats for the seat squares, from the free seats the server says (never `seats_taken`, which only the owner
 /// gets, F18); null = draw no squares. A seat is drawn taken only when fewer than [TeacherPackage.maxStudents] remain

@@ -36,6 +36,7 @@ import 'package:flutter_education_app/features/teachers/course_packages/course_p
 import 'package:flutter_education_app/features/teachers/package_wizard.dart' show openPackageForm;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show packagePriceLabel;
+import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show UserText;
 import 'package:flutter_education_app/utils/live_events.dart';
 
 class PackagesDeskController extends ChangeNotifier {
@@ -457,6 +458,11 @@ class PkdPackageCard extends StatelessWidget {
               const SizedBox(width: AppSpace.xs),
               AppIconButton(key: ValueKey('pkd.edit.${p.id}'), icon: Icons.edit_outlined, tooltip: 'pkd_edit'.tr, busy: busy, onPressed: busy ? null : onEdit),
             ]),
+            if (state == 'rejected' && p.reviewReason != null) ...[
+              const SizedBox(height: AppSpace.xs),
+              UserText('${'pkd_reason'.tr}: ${p.reviewReason}',
+                  key: ValueKey('pkd.package.${p.id}.review_reason'), style: AppType.meta(context).copyWith(color: c.textDark)),
+            ],
             if (chips.isNotEmpty) ...[
               const SizedBox(height: AppSpace.sm),
               Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
@@ -512,7 +518,14 @@ class PkdPackageCard extends StatelessWidget {
                 child: Text(
                     p.pausedByAdmin
                         ? 'pkd_paused_admin_note'.tr
-                        : (open ? (inReview ? 'w28d_in_review_note'.tr : 'pkd_booking_open'.tr) : 'pkd_booking_closed'.tr),
+                        : !open
+                            ? 'pkd_booking_closed'.tr
+                            : inReview
+                                ? 'w28d_in_review_note'.tr
+                                // full: who comes now waits in the list, or cannot book until a place frees
+                                : state == 'full'
+                                    ? (p.keepsWaitlist ? 'pkd_full_waitlist' : 'pkd_full_closed').tr
+                                    : 'pkd_booking_open'.tr,
                     key: ValueKey('pkd.package.${p.id}.switch_text'), style: AppType.meta(context)),
               ),
               ExcludeSemantics(child: Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textMedium)),

@@ -119,6 +119,13 @@ RmState? _state(dynamic v) => switch (v) {
   _ => null,
 };
 
+/// The price of a course sold by package on a small row: «من ٣٠٠ ر.س», or its booking state when there is none to name.
+String packageCoursePriceLabel(AppCurrency currency, double finalPrice, {bool bookingClosed = false}) => bookingClosed
+    ? 'pkb_row_closed'.tr
+    : finalPrice <= 0
+        ? 'pkb_row_not_open'.tr
+        : 'pkb_from'.tr.replaceAll('{price}', coursePriceLabel(currency, finalPrice));
+
 class RmCourse {
   const RmCourse({
     required this.id,
@@ -180,9 +187,7 @@ class RmCourse {
   /// ر.س» or its booking state.
   String get priceLabel {
     if (!sellsByPackage) return priceFree ? 'free'.tr : coursePriceLabel(currency, finalPrice);
-    if (bookingClosed) return 'pkb_row_closed'.tr;
-    if (finalPrice <= 0) return 'pkb_row_not_open'.tr;
-    return 'pkb_from'.tr.replaceAll('{price}', coursePriceLabel(currency, finalPrice));
+    return packageCoursePriceLabel(currency, finalPrice, bookingClosed: bookingClosed);
   }
 
   factory RmCourse.fromJson(Map<String, dynamic> m) => RmCourse(

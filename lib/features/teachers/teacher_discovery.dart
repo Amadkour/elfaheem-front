@@ -1783,6 +1783,8 @@ class PackageView extends StatelessWidget {
     final canAct = packageJoinActionable(state) && !joinOff && state != PackageJoinState.waitlisted && !waiting;
     final payable = !limited && !asking && !waiting && (state == PackageJoinState.pay || state == PackageJoinState.retryPayment || state == PackageJoinState.pendingPayment || state == PackageJoinState.offered) && !p.isFree;
     final String primaryLabel = asking ? (askAgain ? 'pkr_ask_again' : 'pkr_ask').tr : switch (state) {
+      // the amount stands beside the button (the box's total, the phone's bar): the button does not repeat it
+      PackageJoinState.pay || PackageJoinState.pendingPayment || PackageJoinState.offered when payable => 'pkb_pay_now'.tr,
       PackageJoinState.pay || PackageJoinState.pendingPayment || PackageJoinState.offered => 'pkb_pv_confirm_pay'.tr.replaceAll('{price}', price),
       PackageJoinState.join => 'pkb_join_join'.tr,
       PackageJoinState.joinWaitlist => 'pkb_join_waitlist'.tr,
@@ -1916,7 +1918,8 @@ class PackageView extends StatelessWidget {
         countUntil: counting ? until : null,
         countLabel: limited ? 'u6_limit_count'.tr : counting ? (state == PackageJoinState.offered ? 'pkb_pv_keep_it' : 'pkb_pv_finish_within').tr : null,
         onCountDone: onRefresh,
-        total: payable || asking ? price : null,
+        // a phone's pay bar already says the amount
+        total: asking || (payable && !bar) ? price : null,
         totalNote: payable && p.sessionsCount > 1 ? 'pkb_pv_per_class'.tr.replaceAll('{price}', packagePriceLabel((due ?? p.finalPrice) / p.sessionsCount, p.currency)) : null,
         primary: bar ? null : primary,
         link: payAgain == null ? leave : Wrap(spacing: AppSpace.xs, children: [payAgain, ?leave]),
@@ -1925,7 +1928,24 @@ class PackageView extends StatelessWidget {
       final address = onAddress != null && seated && p.asksAddress && p.myEnrollment?.status != 'waitlisted'
           ? PackageAddressBox(contact: p.myEnrollment?.contact, onEdit: onAddress!, busy: busy)
           : null;
-      final status = booking != null && bkStatusShows(booking!) ? PackageBookingStatus(package: booking!) : null;
+      // the box says where the booking stands only when its headline is that booking's own; about anything else (a
+      // limit, a paused package, a closed course, a full package, a failed payment) the status line stays
+      final boxSaysStatus = !limited && !shut && !(paused && !mine) &&
+          (waiting ||
+              req == PackageRequestState.declined ||
+              (approvedReq && state == PackageJoinState.pay) ||
+              state == PackageJoinState.pendingPayment ||
+              state == PackageJoinState.offered ||
+              state == PackageJoinState.active);
+      final block = booking != null && bkStatusShows(booking!)
+          ? PackageBookingStatus(
+              package: booking!,
+              saidStatus: boxSaysStatus,
+              saidAmount: payable,
+              saidNotPayable: notPayable,
+            )
+          : null;
+      final status = block != null && block.showsAnything(context) ? block : null;
       final side = contact == null && address == null && status == null
           ? stateBox
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [

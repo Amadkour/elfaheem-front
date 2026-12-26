@@ -50,7 +50,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/map_picker/app_map_picker.dart' show showAppMapPicker;
 import 'package:flutter_education_app/design/app_depth.dart' show AppExpandCard;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart' show RecurrencePicker;
-import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule;
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule, kRecurringFeatureKey;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredCourseForm;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
@@ -699,21 +699,46 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   void initState() {
     super.initState();
     _adoptDefaultCenter();
+    _proposeWeekly();
   }
 
   @override
   void didUpdateWidget(covariant PackageWizardForm old) {
     super.didUpdateWidget(old);
     if (old.defaultCenter != widget.defaultCenter) _adoptDefaultCenter();
+    _proposeWeekly(); // the page set the course's mode
     // the server refused a field: show it
     if (widget.errors.isNotEmpty && !identical(old.errors, widget.errors)) _showFirstError(widget.errors);
   }
+
+  /// The weekly schedule was proposed once: «لا يتكرر» picked after that stays as the teacher left it.
+  bool _weeklyProposed = false;
+
+  /// A new group starts on a weekly schedule (its start date's weekday at 5 PM, [_pickerSlot]'s defaults) instead of
+  /// «لا يتكرر», which no open group may be saved with (D-3102). Never while the picker is not drawn (its kill switch,
+  /// another slot): the teacher must see what he saves.
+  void _proposeWeekly() {
+    if (_weeklyProposed || widget.package != null || widget.recurrenceSlot != null || _d.kind != 'group') return;
+    if (AppConfig.disableList.contains(kRecurringFeatureKey)) return;
+    _weeklyProposed = true;
+    if (_d.schedule != null) return;
+    final now = widget.today ?? DateTime.now();
+    var start = _pickerStart(_d.startDate ?? now);
+    // today's 5 PM has passed: the first class is tomorrow, never one already gone
+    if (_d.startDate == null && !start.isAfter(now)) start = DateTime(start.year, start.month, start.day + 1, start.hour);
+    final rule = RecurrenceRule.from(start, end: start.add(Duration(minutes: _d.sessionMinutes > 0 ? _d.sessionMinutes : 60)));
+    _d.startDate = rule.startDate;
+    _d.schedule = packageScheduleSynced(rule.toJson(), sessionsCount: _d.sessionsCount, sessionMinutes: _d.sessionMinutes);
+  }
+
+  DateTime _pickerStart(DateTime day) => DateTime(day.year, day.month, day.day, 17);
 
   bool get _atCenter => _d.mode == 'in_person' && _d.place == 'center';
 
   void _set(VoidCallback f) => setState(() {
         f();
         _adoptDefaultCenter();
+        _proposeWeekly();
         if (_errs.isNotEmpty) _errs = packageFormErrors(_d, today: widget.today, locked: widget.locked, booked: widget.booked);
       });
 
@@ -1236,8 +1261,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   /// The shared Repeat section (D-1570). Its first date is the package's start date, and picking a first date in
   /// it moves the start date with it, so the two never disagree. Locked (someone joined): drawn disabled.
   Widget _pickerSlot(BuildContext context, Map<String, dynamic>? rule, ValueChanged<Map<String, dynamic>?> onChanged) {
-    final s = _d.startDate ?? DateTime.now();
-    final start = DateTime(s.year, s.month, s.day, 17);
+    final start = _pickerStart(_d.startDate ?? DateTime.now());
     return RecurrencePicker(
       rule: RecurrenceRule.fromJson(rule),
       start: start,
@@ -2098,6 +2122,10 @@ class _PackageRosterListState extends State<PackageRosterList> {
                     if (r.status == 'declined' && (r.declineReason ?? '').isNotEmpty)
                       Text('${'pkd_reason'.tr}: ${r.declineReason}',
                           key: ValueKey('roster.${r.studentId}.reason'), maxLines: 3, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textDark)),
+                    // the weekly times the student chose or proposed (what the teacher accepts)
+                    if ((r.times ?? const []).isNotEmpty)
+                      Text('${'pkb_sum_times'.tr}: ${packageTimesListText(r.times!)}',
+                          key: ValueKey('roster.${r.studentId}.times'), style: AppType.meta(context).copyWith(color: c.textDark)),
                     // a home package: the visit address, or a line saying the student has not entered it yet
                     if (r.place == 'home' && r.contact == null)
                       Text('ip_no_address_yet'.tr, key: ValueKey('roster.${r.studentId}.no_address'), style: AppType.meta(context).copyWith(color: c.textMedium)),

@@ -351,7 +351,9 @@ class _PickRow extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpace.xs),
                     Text(
-                      coursePriceLabel(course.currency, course.finalPrice),
+                      course.sellsByPackage
+                          ? packageCoursePriceLabel(course.currency, course.finalPrice, bookingClosed: course.bookingClosed)
+                          : coursePriceLabel(course.currency, course.finalPrice),
                       style: AppType.meta(context).copyWith(fontWeight: FontWeight.w500),
                     ),
                     Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight),

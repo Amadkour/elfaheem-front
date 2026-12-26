@@ -547,7 +547,7 @@ void main() {
     test('accepted-not-paid = approved + the checkouts from an acceptance; plain checkouts are paying', () {
       final k = PkdCounts.fromJson({'approved': 2, 'pending_payment': 3, 'pending_payment_accepted': 1, 'offered': 4, 'approved_blocked': 1});
       expect(k.acceptedUnpaid, 3);
-      expect(k.paying, 2);
+      expect(k.paying, 6, reason: 'the server counts offered as paying: 3 + 4 - 1 accepted');
       expect(k.approvedBlocked, 1);
       final old = PkdCounts.fromJson({'approved': 2, 'pending_payment': 3});
       expect((old.acceptedUnpaid, old.paying), (2, 3), reason: 'an older server: checkouts are not acceptances');

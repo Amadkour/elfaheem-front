@@ -276,6 +276,10 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
       if (d.timeSlots.length > kPackageMaxSlots) e['time_slots'] = 'pko_slots_max'.tr;
     }
   }
+  // the server's own check (422 bad_value time_slots), said before Save: a whole class between two listed times
+  if (d.isIndividual && d.effectiveTimeMode != 'agreed' && !e.containsKey('time_slots') && packageTimesOverlap(d.timeSlots, d.sessionMinutes)) {
+    e['time_slots'] = 'pko_slots_overlap'.tr;
+  }
   // D-3102: a group opened to students needs its weekly schedule (a closed draft may wait). A package students
   // already joined is left alone: its schedule is set once from the form when it has none, never required.
   if (d.kind == 'group' && d.open && !locked && RecurrenceRule.fromJson(d.schedule) == null) {

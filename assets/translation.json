@@ -69761,6 +69761,34 @@
     "en": "Reason",
     "ar": "السبب"
   },
+  "pkd_full_waitlist": {
+    "en": "Full · new students join the waiting list",
+    "ar": "مكتملة · الجديد يدخل قائمة الانتظار"
+  },
+  "pkd_full_closed": {
+    "en": "Full · booking is closed until a place frees",
+    "ar": "مكتملة · الحجز مقفل لين يفضى مكان"
+  },
+  "pkb_takes_1": {
+    "en": "Takes 1 more student",
+    "ar": "يستقبل طالب واحد"
+  },
+  "pkb_takes_2": {
+    "en": "Takes {n} more students",
+    "ar": "يستقبل طالبين"
+  },
+  "pkb_takes_few": {
+    "en": "Takes {n} more students",
+    "ar": "يستقبل {n} طلاب"
+  },
+  "pkb_takes_many": {
+    "en": "Takes {n} more students",
+    "ar": "يستقبل {n} طالب"
+  },
+  "pko_slots_overlap": {
+    "en": "Two times overlap: leave a whole class between them",
+    "ar": "فيه موعدين متداخلين: خلّ بين كل موعد والثاني مدة الحصة"
+  },
   "pkd_hold_until": {
     "en": "Paying now: the seat is held until {time}",
     "ar": "يدفع الحين: المقعد محجوز له لين {time}"
