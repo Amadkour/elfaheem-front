@@ -36579,5 +36579,14 @@
   "w27b_desk_group_times": {"en": "Attends at the group's fixed times", "ar": "يحضر بمواعيد المجموعة الثابتة"},
   "w27s_choose_title": {"en": "Choose your package", "ar": "اختر باقتك"},
   "w27s_choose_sub": {"en": "Tap a package to book it.", "ar": "اضغط على الباقة المناسبة لك وابدأ الحجز."},
-  "w27s_package_gone": {"en": "This package isn't available now. Choose another one.", "ar": "الباقة غير متاحة الحين، اختر باقة ثانية"}
+  "w27s_package_gone": {"en": "This package isn't available now. Choose another one.", "ar": "الباقة غير متاحة الحين، اختر باقة ثانية"},
+  "tp28_docs_intro_plain": {"en": "Upload a document that shows your qualification. Only the platform's reviewers see it.", "ar": "ارفع مستند يثبت مؤهلك. ما يشوفه إلا إدارة المنصة."},
+  "tp28_docs_own": {"en": "Your certificate or qualification (required)", "ar": "شهادتك أو مؤهلك (مطلوب)"},
+  "tp28_docs_own_hint": {"en": "At least one: a university certificate, a teaching licence or an ijazah. An image or a PDF up to 10 MB.", "ar": "واحد على الأقل: شهادة جامعية أو رخصة مهنية أو إجازة. صورة أو PDF لين 10 ميجابايت."},
+  "tp28_docs_other_hint": {"en": "An extra certificate or ijazah: an image or a PDF up to 10 MB.", "ar": "شهادة أو إجازة إضافية: صورة أو PDF لين 10 ميجابايت."},
+  "tp28_docs_upload_own": {"en": "Upload your certificate", "ar": "ارفع شهادتك"},
+  "tp28_review_place": {"en": "In-person place", "ar": "مكان الحضوري"},
+  "tp28_group_line": {"en": "Up to {n}, at fixed times.", "ar": "لين {n}، بمواعيد ثابتة."},
+  "tp28_address_add": {"en": "Add the address", "ar": "ضيف العنوان"},
+  "tp28_address_change": {"en": "Change the address", "ar": "غيّر العنوان"}
 }
