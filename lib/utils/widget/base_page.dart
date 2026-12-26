@@ -56,10 +56,14 @@ class BasePage extends StatelessWidget {
   /// tabs, stacked pages), and every FloatingActionButton is a Hero. Duplicate
   /// hero tags throw "multiple heroes share the same tag", so FABs are excluded
   /// from hero transitions here instead of relying on unique tags per page.
-  Widget? _buildFab() {
+  ///
+  /// Under the phone shell's floating bar (extendBody) the Scaffold puts the button at the screen's bottom edge, behind
+  /// the bar (it reads viewPadding, the bar's room is in padding only): the room is added here (QA29 D9).
+  Widget? _buildFab(BuildContext context) {
     final fab = floatingActionButton;
     if (fab == null) return null;
-    return HeroMode(enabled: false, child: fab);
+    final room = PageUnderFloatingBar.of(context) ? MediaQuery.paddingOf(context).bottom : 0.0;
+    return HeroMode(enabled: false, child: room > 0 ? Padding(padding: EdgeInsets.only(bottom: room), child: fab) : fab);
   }
 
   @override
@@ -118,7 +122,7 @@ class BasePage extends StatelessWidget {
     Widget w = Scaffold(
       appBar: headerOutside ? null : appBar,
       backgroundColor:bg,
-      floatingActionButton: _buildFab(), // was: floatingActionButton
+      floatingActionButton: _buildFab(context), // was: floatingActionButton
       bottomNavigationBar: bottomNavigationBar,
       extendBody: extendBody,
       body: Directionality(

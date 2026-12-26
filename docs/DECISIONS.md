@@ -7043,3 +7043,16 @@ my schedule. (12) The join words, the package page's state lines and the card's 
 translation files). (13) A new package and a course without a currency are in riyals. (14) A course card sold by
 package reads «من …», «فيه باقة مجانية» when the cheapest open package is free (the list does not say whether all are),
 and «الحجز ما انفتح للحين» / «الحجز مقفل» when nothing is open, never a stale price or a plain «مجاني».
+
+**D-3300 – D-3305, the chrome round (QA29 D8, D9, D17, D18, D30, D33).** D-3300: the floating assistant never rests on a
+control. Once the page is still the host hit-tests what lies under the face (`appAssistantControlAt`, at most every
+400 ms and only after a frame), moves it to the nearest free height of its side (`appAssistantFreeY`) or off the screen,
+and has no face on forms, wizards and pages with a pinned action bar (`Form`, two text fields, `AssistantQuiet`). So no
+page needs extra bottom padding for it. A wide tappable card taller than two faces is a surface, not a control. D-3301:
+under the phone shell's floating bar `BasePage` lifts its floating button by the bar's room. D-3302: the teacher's hero
+line counts the same `/me/home` `today[]` as «مواعيد اليوم» (package lessons included), the weekly schedule only for an
+older server. D-3303: `courseKindLabel` is the one label of a course: a study subject, then a plain course when it is
+sold by package or taught in person, then live / recorded. D-3304: sign-up asks the mobile number (+966) on its first
+screen; it stays optional unless the policy verifies by phone, and the e-mail stays because the server's `gmail` is
+required and gets the code. One way to verify is not asked. D-3305: every way out of the course wizard that leaves a
+server draft says «حفظنا مسودتك» and drops a "Published" filter that would hide it.

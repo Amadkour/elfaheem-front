@@ -17,6 +17,10 @@
 //     or touch and its two colours move slowly (all of it stops under Reduce motion);
 //   • drag it to any height of either side — it snaps to the nearer side, above the role's bottom tab bar and the
 //     strip where pages keep their primary buttons, below the app bar ([appAssistantSnap]);
+//   • it never rests on something the person can press (QA29 D8): once the page is still the host probes what lies
+//     under the face; a button, a switch, a field or a menu there moves the face to the nearest free height of the same
+//     side ([appAssistantFreeY]), and with none it leaves the screen until the page changes. Forms and wizards
+//     ([appAssistantPageIsQuiet]: a Form, two text fields, or an [AssistantQuiet] action bar) have no face at all;
 //   • drag it onto the "×" target that appears at the bottom, or long-press / right-click it → "Hide button": it is
 //     gone, a one-time notice says the assistant stays in Settings;
 //   • every role's settings / More page has "App assistant" (opens the pop-up directly) and the switch "Floating
@@ -29,12 +33,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/design/app_shell_nav.dart' show AppShellNav;
+import 'package:flutter_education_app/design/assistant_quiet.dart' show AssistantQuiet;
 import 'package:flutter_education_app/design/chrome_button.dart' show ChromeIconButton;
 import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/guest/guest_state.dart';
@@ -74,6 +79,9 @@ const appAssistantTuckedPeek = AppSpace.sm + appAssistantBubbleSize / 2;
 
 /// How long after a scroll stops the tab comes back.
 const appAssistantReturnDelay = Duration(milliseconds: 900);
+
+/// How long the page must be still (and the shortest time between two looks) before what is under the face is probed.
+const appAssistantProbeEvery = Duration(milliseconds: 400);
 
 class AppAssistant {
   AppAssistant._();
@@ -172,6 +180,81 @@ double appAssistantDockX(Size screen, EdgeInsets padding, {required bool left, b
   return left
       ? padding.left - (tucked ? hide : 0)
       : screen.width - padding.right - appAssistantTabWidth + (tucked ? hide : 0);
+}
+
+/// The probe's rows: this far apart, over the face and [_probeMargin] around it.
+const _probeStep = 16.0;
+const _probeMargin = 4.0;
+
+/// Where the face may rest: [restY] when nothing pressable is under it there, else the nearest free height inside
+/// [band], else null (no room: the face leaves the screen). [rowClear] answers for one horizontal line across the face.
+double? appAssistantFreeY(double restY, (double, double) band, bool Function(double y) rowClear, {double size = appAssistantBubbleSize}) {
+  final (minY, maxY) = band;
+  final rows = ((size + 2 * _probeMargin) / _probeStep).ceil();
+  final known = <int, bool>{};
+  bool clear(int k) => known[k] ??= rowClear(restY - _probeMargin + k * _probeStep);
+  bool fits(int j) {
+    for (var k = j; k <= j + rows; k++) {
+      if (!clear(k)) return false;
+    }
+    return true;
+  }
+
+  if (fits(0)) return restY;
+  final most = ((maxY - minY) / _probeStep).ceil();
+  for (var j = 1; j <= most; j++) {
+    for (final d in [-j, j]) {
+      final y = restY + d * _probeStep;
+      if (y >= minY && y <= maxY && fits(d)) return y;
+    }
+  }
+  return null;
+}
+
+/// True when a tap at [at] of [page] lands on a control: a button, a link, a switch, a field, a small tappable row.
+/// A wide card or a whole page that takes taps is a surface, not a control: the rest of it stays free to press.
+bool appAssistantControlAt(RenderBox page, Offset at) {
+  final hit = BoxHitTestResult();
+  page.hitTest(hit, position: at);
+  for (final e in hit.path) {
+    final o = e.target;
+    if (o is RenderEditable) return true;
+    final bool tappable;
+    if (o is RenderSemanticsGestureHandler) {
+      tappable = o.onTap != null || o.onLongPress != null;
+    } else if (o is RenderSemanticsAnnotations) {
+      final p = o.properties;
+      tappable = p.onTap != null || p.button == true || p.link == true || p.slider == true || p.textField == true || p.toggled != null || p.checked != null;
+    } else {
+      continue;
+    }
+    if (!tappable) continue;
+    final size = (o as RenderBox).size;
+    final surface = size.width > page.size.width * .6 && size.height > appAssistantBubbleSize * 2;
+    if (!surface) return true;
+  }
+  return false;
+}
+
+/// True when the page on screen under [root] is one to fill in, where the face has no place: a [Form], two or more text
+/// fields, or a bar of actions pinned at the bottom ([AssistantQuiet]). Hidden tabs and the pages under the top one
+/// are not looked at.
+bool appAssistantPageIsQuiet(Element root) {
+  var fields = 0;
+  var quiet = false;
+  void visit(Element e) {
+    if (quiet) return;
+    final w = e.widget;
+    if (w is Form || w is AssistantQuiet || (w is EditableText && ++fields >= 2)) {
+      quiet = true;
+      return;
+    }
+    if ((w is Offstage && w.offstage) || (w is Visibility && !w.visible) || (w is TickerMode && !w.enabled)) return;
+    e.visitChildElements(visit);
+  }
+
+  root.visitChildElements(visit);
+  return quiet;
 }
 
 /// The bubble's remembered place, independent of the window size: a side and where it sits in the band (0 = top).
@@ -316,6 +399,15 @@ class _AppAssistantHostState extends State<AppAssistantHost> {
   bool _wasOpen = false; // the pop-up was open at the last build (a new open checks the chat it shows, N6)
   final _panelNav = GlobalKey<NavigatorState>();
 
+  // what lies under the face (D8): where it may rest now; null = nowhere, or not looked at yet (the face waits off
+  // screen, so it never flashes over a button)
+  final _page = GlobalKey();
+  double? _freeY;
+  Route<dynamic>? _probedRoute;
+  bool _showing = false;
+  bool _watching = false;
+  Timer? _probeTimer;
+
   /// The organization the chat follows, as of the last build. The pop-up's Navigator builds its one route once, so
   /// its page must read this field, never a value captured when the route was made: that kept the first scope after
   /// an Organization / Individual switch until the panel was rebuilt (and then jumped to another scope's chat).
@@ -369,10 +461,17 @@ class _AppAssistantHostState extends State<AppAssistantHost> {
         if (!bubble) {
           _drag = null;
           _menu = false;
+          _freeY = null;
         }
+        if (!identical(route, _probedRoute)) {
+          _probedRoute = route;
+          _freeY = null; // another page: look again before the face comes back
+        }
+        _showing = bubble;
+        if (bubble) _watchFrames();
         if (open && AppAssistant.draft.value != null && !_draftScheduled) _takeDraft(org);
         return Stack(fit: StackFit.expand, children: [
-          NotificationListener<ScrollNotification>(onNotification: _onScroll, child: widget.child),
+          NotificationListener<ScrollNotification>(key: _page, onNotification: _onScroll, child: widget.child),
           if (allowed && _everOpened) _panel(context, open),
           // N2: the tab, the bubble, its menu and the hide target take no keyboard focus. They leave the tree in the
           // very frame a tap opens the pop-up; on the web the browser then hands the focus back to the view, whose
@@ -394,7 +493,55 @@ class _AppAssistantHostState extends State<AppAssistantHost> {
   @override
   void dispose() {
     _tuckTimer?.cancel();
+    _probeTimer?.cancel();
     super.dispose();
+  }
+
+  /// Any frame may have moved something under the face: look again after it, at most every [appAssistantProbeEvery].
+  /// A still page draws no frames and costs nothing.
+  void _watchFrames() {
+    if (_watching) return;
+    _watching = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _watching = false;
+      if (!mounted || !_showing) return;
+      _watchFrames();
+      _probeTimer ??= Timer(appAssistantProbeEvery, () {
+        _probeTimer = null;
+        if (mounted && _showing) _probe();
+      });
+    });
+  }
+
+  void _probe() {
+    if (_drag != null || _menu || _scrollTuck) return;
+    final page = _page.currentContext;
+    final box = page?.findRenderObject();
+    if (page == null || box is! RenderBox || !box.hasSize) return;
+    final g = _geometry(context);
+    double? y;
+    if (!appAssistantPageIsQuiet(page as Element)) {
+      final x = appAssistantDockX(g.size, g.pad, left: g.left) + (g.left ? AppSpace.sm : 0);
+      final xs = [x - _probeMargin, x + appAssistantBubbleSize / 2, x + appAssistantBubbleSize + _probeMargin];
+      y = appAssistantFreeY(g.rest.dy, g.band, (y) => !xs.any((x) => appAssistantControlAt(box, Offset(x, y))));
+    }
+    if (y != _freeY) setState(() => _freeY = y);
+  }
+
+  /// Where the face rests on this window: its size, the edges it keeps from, the band, the side and the place.
+  ({Size size, EdgeInsets pad, double bar, double topClear, (double, double) band, Offset rest, bool left}) _geometry(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final bar = AppShellNav.bottomBarHeight();
+    // the role shell's sidebar / rail (start side) and its 64 px top bar count as edges: never over them
+    final side = AppShellNav.sideChromeWidth();
+    final pad = mq.padding + EdgeInsets.only(left: rtl ? 0 : side, right: rtl ? side : 0);
+    final topClear = side > 0 ? 64.0 : kToolbarHeight;
+    final band = appAssistantBand(mq.size, pad, bottomBar: bar, topClear: topClear, bottomClear: appAssistantBottomClear);
+    // default: the end side, docked (see the header)
+    final spot = AppAssistantPrefs.instance.spot ?? AppAssistantSpot.fallback(rtl: rtl, wide: mq.size.width >= 700);
+    final rest = spot.toOffset(mq.size, pad, band);
+    return (size: mq.size, pad: pad, bar: bar, topClear: topClear, band: band, rest: rest, left: rest.dx + appAssistantBubbleSize / 2 < mq.size.width / 2);
   }
 
   /// A user's vertical scroll anywhere under the host tucks the tab away; it comes back a moment after the scroll
@@ -418,27 +565,22 @@ class _AppAssistantHostState extends State<AppAssistantHost> {
     if (!_scrollTuck) return;
     _tuckTimer?.cancel();
     _tuckTimer = Timer(appAssistantReturnDelay, () {
-      if (mounted && _scrollTuck) setState(() => _scrollTuck = false);
+      if (!mounted || !_scrollTuck) return;
+      setState(() => _scrollTuck = false);
+      if (_showing) _probe(); // other things lie under it now: it comes back where it may rest
     });
   }
 
   List<Widget> _bubbleLayer(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final bar = AppShellNav.bottomBarHeight();
-    // the role shell's sidebar / rail (start side) and its 64 px top bar count as edges: never over them
-    final side = AppShellNav.sideChromeWidth();
-    final pad = mq.padding + EdgeInsets.only(left: rtl ? 0 : side, right: rtl ? side : 0);
-    final topClear = side > 0 ? 64.0 : kToolbarHeight;
-    final band = appAssistantBand(mq.size, pad, bottomBar: bar, topClear: topClear, bottomClear: appAssistantBottomClear);
-    // default: the end side, docked (see the header)
-    final spot = AppAssistantPrefs.instance.spot ?? AppAssistantSpot.fallback(rtl: rtl, wide: mq.size.width >= 700);
-    final rest = spot.toOffset(mq.size, pad, band);
+    final (size: _, :pad, :bar, :topClear, :band, :rest, left: dockLeft) = _geometry(context);
     final docked = _drag == null;
     final tucked = docked && _scrollTuck && !_menu;
-    final dockLeft = rest.dx + appAssistantBubbleSize / 2 < mq.size.width / 2;
-    final dock = Offset(appAssistantDockX(mq.size, pad, left: dockLeft, tucked: tucked),
-        rest.dy - (appAssistantTabHeight - appAssistantBubbleSize) / 2);
+    // no free place under it (or not looked at yet): wholly off the screen, its shadow too
+    final away = docked && !_menu && _freeY == null;
+    final dock = away
+        ? Offset(dockLeft ? -appAssistantTabWidth - AppSpace.lg : mq.size.width + AppSpace.lg, rest.dy)
+        : Offset(appAssistantDockX(mq.size, pad, left: dockLeft, tucked: tucked), _freeY ?? rest.dy);
     final pos = _drag ?? dock;
     final target = appAssistantDismissCenter(mq.size, mq.padding, bottomBar: bar);
     const half = appAssistantBubbleSize / 2;
@@ -456,7 +598,10 @@ class _AppAssistantHostState extends State<AppAssistantHost> {
       }
       final snapped = appAssistantSnap(d, mq.size, pad, bottomBar: bar, topClear: topClear, bottomClear: appAssistantBottomClear);
       AppAssistantPrefs.instance.setSpot(AppAssistantSpot.fromOffset(snapped, mq.size, band));
-      setState(() => _drag = null);
+      setState(() {
+        _drag = null;
+        _freeY = snapped.dy; // where the person put it; the next look moves it off a control
+      });
     }
 
     return [
@@ -479,12 +624,17 @@ class _AppAssistantHostState extends State<AppAssistantHost> {
         left: pos.dx,
         top: pos.dy,
         child: IgnorePointer(
-          ignoring: tucked,
+          ignoring: tucked || away,
+          child: ExcludeSemantics(
+          excluding: away,
+          child: TickerMode(
+          enabled: !away,
           child: GestureDetector(
           onPanStart: (_) => setState(() {
             _menu = false;
             _scrollTuck = false;
             _drag = Offset(rest.dx, pos.dy);
+            _freeY = pos.dy;
           }),
           onPanUpdate: (d) => setState(() => _drag = (_drag ?? pos) + d.delta),
           onPanEnd: (_) => drop(),
@@ -506,6 +656,8 @@ class _AppAssistantHostState extends State<AppAssistantHost> {
                   duration: AppMotion.of(context).fast,
                   child: AppAssistantBubble(onTap: () => AppAssistant.openPanel()),
                 ),
+          ),
+          ),
           ),
         ),
       ),

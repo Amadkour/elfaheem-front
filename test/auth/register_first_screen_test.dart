@@ -1,5 +1,4 @@
-// The sign-up form's first screen asks only what the server requires (UserRegisterStep1: name, e-mail, password; a phone
-// when the verification needs one; a date of birth when the study step's settings require it). The rest is under
+// The sign-up form's first screen asks what the server requires (UserRegisterStep1: name, e-mail, password; a date of birth when the study step's settings require it) and the mobile number, the main identity in Saudi Arabia (QA29 D18). The rest is under
 // "More details (optional)". A sign-up without a date of birth goes through and sends none.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
@@ -9,6 +8,7 @@ import 'package:flutter_education_app/config/storage_service.dart';
 import 'package:flutter_education_app/features/auth/auth_widgets.dart';
 import 'package:flutter_education_app/features/auth/register_screen.dart';
 import 'package:flutter_education_app/features/auth/signup_photo.dart';
+import 'package:flutter_education_app/features/auth/verify_way.dart' show VerifyWayPicker;
 import 'package:flutter_education_app/features/auth/world_phone_field.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -64,21 +64,32 @@ void main() {
   }
 
   for (final role in ['student', 'parent', 'teacher']) {
-    testWidgets('$role, verified by e-mail: name, e-mail and password; the rest is folded', (t) async {
+    testWidgets('$role, verified by e-mail: name, mobile, e-mail and password; the rest is folded, one way to verify is no question', (t) async {
       await show(t, role);
       expect(find.byType(IconPasswordField), findsOneWidget);
-      expect(find.byType(WorldPhoneField), findsNothing);
+      expect(find.byType(WorldPhoneField), findsOneWidget);
+      expect(find.text('+966'), findsOneWidget);
+      expect(t.getTopLeft(find.byType(WorldPhoneField)).dy, lessThan(t.getTopLeft(find.byType(IconPasswordField)).dy));
       expect(find.byType(AuthDateField), findsNothing);
       expect(find.byType(SignupPhotoField), findsNothing);
       await t.tap(find.byKey(const ValueKey('register.more')));
       await t.pump(const Duration(milliseconds: 600));
       expect(find.byType(WorldPhoneField), findsOneWidget);
+      expect(find.byType(VerifyWayPicker), findsNothing);
       expect(find.byType(AuthDateField), findsOneWidget);
       expect(find.byType(SignupPhotoField), role == 'teacher' ? findsNothing : findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pump(const Duration(seconds: 2)); // the opened fields' own calls
     });
   }
+
+  testWidgets('two ways to verify: the choice is asked', (t) async {
+    await show(t, 'student', ways: ['email', 'whatsapp']);
+    await t.tap(find.byKey(const ValueKey('register.more')));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.byType(VerifyWayPicker), findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+  });
 
   testWidgets('a phone way first: the phone is on the first screen', (t) async {
     await show(t, 'student', ways: ['whatsapp']);
@@ -103,10 +114,11 @@ void main() {
     await show(t, 'teacher');
     final fields = find.byType(TextFormField);
     await t.enterText(fields.at(0), 'Fahad Alqahtani');
-    await t.enterText(fields.at(1), 'fahad@example.com');
-    await t.enterText(fields.at(2), 'Secret1234');
+    await t.enterText(fields.at(1), '512345678');
+    await t.enterText(fields.at(2), 'fahad@example.com');
+    await t.enterText(fields.at(3), 'Secret1234');
     await t.pump(const Duration(milliseconds: 600));
-    await t.enterText(find.byType(TextFormField).at(3), 'Secret1234');
+    await t.enterText(find.byType(TextFormField).at(4), 'Secret1234');
     await t.pump();
     await t.tap(find.byType(Checkbox));
     for (var i = 0; i < 12; i++) {
@@ -122,6 +134,7 @@ void main() {
     }
     expect(sent, isA<Map>());
     expect((sent as Map)['name'], 'Fahad Alqahtani');
+    expect((sent as Map)['phone'], '+966512345678');
     expect((sent as Map).containsKey('dob'), isFalse);
     await t.pump(const Duration(seconds: 6));
   });

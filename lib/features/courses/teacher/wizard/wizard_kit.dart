@@ -9,6 +9,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/assistant_quiet.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
 
@@ -638,7 +639,7 @@ class WzBand extends StatelessWidget {
       Semantics(
         label: wizardStepLine(step),
         excludeSemantics: true,
-        child: AppProgressBar(value: (step.index + 1).toDouble(), max: CourseWizardStep.values.length.toDouble(), height: AppSpace.xs, color: c.onHero),
+        child: AppProgressBar(value: (step.index + 1).toDouble(), max: CourseWizardStep.values.length.toDouble(), height: AppSpace.xs, color: c.onHero, track: c.onHero.withValues(alpha: 0.24)),
       ),
     ]);
   }
@@ -655,7 +656,7 @@ class WzBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final bottom = MediaQuery.of(context).padding.bottom;
-    return Container(
+    return AssistantQuiet(child: Container(
       padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm + bottom),
       decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
       child: Center(
@@ -667,7 +668,7 @@ class WzBar extends StatelessWidget {
           ]),
         ),
       ),
-    );
+    ));
   }
 }
 

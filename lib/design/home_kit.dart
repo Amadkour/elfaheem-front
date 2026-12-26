@@ -2128,11 +2128,12 @@ class _LiveCard extends StatelessWidget {
 /// needs fewer cards. [nextAt] is a display time (through AppTime). [othersWaiting]: something the to-do count
 /// does not hold still waits (unread notifications, an organization's request, a payout) — then the line never
 /// says "all caught up" next to a "Needs you" strip (M6). Pure.
-String homeDaySummary({required int sessions, int live = 0, int todo = 0, String? nextAt, bool othersWaiting = false}) {
+/// [sessionsText]: the day's count in other words ("2 appointments today").
+String homeDaySummary({required int sessions, String? sessionsText, int live = 0, int todo = 0, String? nextAt, bool othersWaiting = false}) {
   final parts = <String>[
-    sessions == 0
+    sessionsText ?? (sessions == 0
         ? 'home_sum_free'.tr
-        : (sessions == 1 ? 'home_sum_sessions_one'.tr : 'home_sum_sessions'.tr.replaceAll('{n}', appDigits('$sessions'))),
+        : (sessions == 1 ? 'home_sum_sessions_one'.tr : 'home_sum_sessions'.tr.replaceAll('{n}', appDigits('$sessions')))),
     if (live > 0) 'home_sum_live'.tr.replaceAll('{n}', appDigits('$live')),
     if (live == 0 && nextAt != null && nextAt.isNotEmpty) 'home_sum_next'.tr.replaceAll('{t}', nextAt),
     if (todo > 0) 'home_sum_todo'.tr.replaceAll('{n}', appDigits('$todo')) else if (!othersWaiting) 'home_sum_clear'.tr,

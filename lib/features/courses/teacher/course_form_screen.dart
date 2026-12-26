@@ -99,6 +99,16 @@ class _CourseFormInnerState extends State<_CourseFormInner>
   bool _pkLoading = false, _leaving = false, _pkBusy = false;
   final _pkApi = TeachersApi();
 
+  /// What was kept has been said (or the course was published): nothing more to say when the page closes.
+  bool _saidKept = false;
+
+  /// The notice of a kept draft, and the list shows it: a "Published" filter would hide it (QA29 D33).
+  void _sayDraftKept(TeacherCoursesProvider list) {
+    _saidKept = true;
+    if (list.activeFilter == TeacherCourseStatus.published) list.setFilter(TeacherCourseStatus.all);
+    showAppNotice(_t('حفظنا مسودتك. تلقاها في دوراتك تحت «مسودات».', 'We saved your draft. Find it in My courses under Drafts.'));
+  }
+
   /// The course's Path editor, from the form (edit mode, personal course).
   Future<void> _openPathEditor() async {
     final id = widget.course!.id;
@@ -113,9 +123,12 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     }
   }
 
+  TeacherCoursesProvider? _list;
+
   @override
   void initState() {
     super.initState();
+    _list = context.read<TeacherCoursesProvider>();
     _draft = CourseFormDraft(widget.course)..addListener(_rebuild);
 
     _fadeCtrl = AnimationController(
@@ -176,6 +189,12 @@ class _CourseFormInnerState extends State<_CourseFormInner>
   @override
   void dispose() {
     if (_pk) CourseWizardStep.packagesFlow = false;
+    // closed without the page's own Back (a tap on the open tab goes to its first page and asks nobody): the draft the
+    // packages step made stays on the server, so say it here (D33)
+    final list = _list;
+    if (_pk && !_isEdit && !_saidKept && _saved != null && !_saved!.isPublished && list != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _sayDraftKept(list));
+    }
     _draft.removeListener(_rebuild);
     _draft.dispose();
     _fadeCtrl.dispose();
@@ -632,6 +651,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       final ok = await list.publishCourse(saved.id);
       if (!mounted) return;
       setState(() => _pkBusy = false);
+      _saidKept = ok;
       if (!ok) {
         final e = list.lastApiError;
         _showSnack(e == null ? 'error_please_retry'.tr : apiErrorText(e), context.colors.danger);
@@ -652,7 +672,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
     if (saved == null || !mounted) return;
     await _draft.reelCtrl.commit(saved.id);
     if (!mounted) return;
-    _showSnack(_t('انحفظت الدورة كمسودة. تلقاها في قائمة دوراتك.', 'The course is saved as a draft. Find it in your courses.'), context.colors.success);
+    _sayDraftKept(context.read<TeacherCoursesProvider>());
     Navigator.of(context).pop(_saved);
   }
 
@@ -669,7 +689,7 @@ class _CourseFormInnerState extends State<_CourseFormInner>
       TeacherCourse? kept;
       if (worth) kept = await _persistPk(quiet: true);
       if (!mounted) return;
-      if (kept != null) _showSnack(_t('انحفظت الدورة كمسودة. تلقاها في قائمة دوراتك.', 'The course is saved as a draft. Find it in your courses.'), context.colors.success);
+      if (kept != null) _sayDraftKept(context.read<TeacherCoursesProvider>());
       Navigator.of(context).pop(_saved);
     } finally {
       _leaving = false;

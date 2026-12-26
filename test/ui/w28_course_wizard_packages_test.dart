@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/courses/teacher/wizard/step_panel
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_steps.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show TeacherPackage;
+import 'package:flutter_education_app/main.dart' as app show navigatorKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -217,6 +218,34 @@ void main() {
     expect(find.text('أضف الباقة الأولى'), findsOneWidget);
     expect(find.byKey(const ValueKey('wizard.package.add')), findsNothing);
     expect(find.text('إنشاء الباقة الأولى'), findsNothing);
+  });
+
+  testWidgets('D33: leaving after the draft was made says so, also when the page is closed without its Back', (t) async {
+    _bigView(t);
+    for (final byBack in [true, false]) {
+      await t1WizardSetUp(_api());
+      await t.pumpWidget(t1WizardThemed(MaterialApp(navigatorKey: app.navigatorKey, home: Builder(builder: (context) {
+        return TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => t1WizardForm())), child: const Text('open'));
+      }))));
+      await t.pump();
+      await t.tap(find.text('open'));
+      await _settle(t, 10);
+      await _what(t);
+      await _tap(t, 'wizard.next');
+      await _tap(t, 'wizard.next');
+      await _settle(t, 8);
+      final nav = Navigator.of(t.element(find.byType(WizardStepBody)));
+      if (byBack) {
+        nav.maybePop();
+      } else {
+        nav.popUntil((r) => r.isFirst); // what a tap on the open tab does
+      }
+      await _settle(t, 10);
+      expect(find.byType(WizardStepBody), findsNothing);
+      expect(find.textContaining('حفظنا مسودتك'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await _settle(t, 80);
+    }
   });
 
   testWidgets('the review of a course with no package leads to "Add a package", not to a refused Publish', (t) async {
