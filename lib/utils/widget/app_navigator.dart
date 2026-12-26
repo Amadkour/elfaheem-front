@@ -602,6 +602,15 @@ class AppNavigator {
             settings: RouteSettings(name: child == null ? '/parent/packages' : '/parent/children/$child/packages'),
             builder: (_) => pa_packages_page.PaPackagesPage(childId: child))));
         return;
+      case 'my_bookings': // D-3125: the «حجز ينتظر دفعك» item → a student's own bookings, a parent's child's ([targetId])
+        final who = ctx.read<MyAuthProvider>().currentUser?.role;
+        if (who == 'parent') return openModule('parent_packages', data: {'child_id': ?targetId});
+        if (who != 'student' || AppConfig.disableList.contains('packages')) {
+          await nav.pushNamed('/notifications');
+          return;
+        }
+        await nav.push<void>(MaterialPageRoute(settings: const RouteSettings(name: '/me/teachers'), builder: (_) => deferredMyTeachersPage()));
+        return;
       case 'package': // a booking notice of a course package (type package / package_request_updated, D-2962)
       case 'course_packages': // the «طلبات حجز» attention item {module: course_packages, course_id} / its target
       case 'package_requests':

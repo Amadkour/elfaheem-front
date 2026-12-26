@@ -69869,6 +69869,34 @@
     "en": "New booking requests",
     "ar": "طلبات حجز جديدة"
   },
+  "mbk_title": {
+    "en": "My bookings",
+    "ar": "حجوزاتي"
+  },
+  "mbk_accepted": {
+    "en": "The teacher accepted; payment is left",
+    "ar": "المعلم وافق، باقي الدفع"
+  },
+  "mbk_offered": {
+    "en": "A seat is free for you",
+    "ar": "فضى لك مقعد"
+  },
+  "mbk_wait_teacher": {
+    "en": "Waiting for the teacher",
+    "ar": "بانتظار المعلم"
+  },
+  "mbk_wait_teacher_note": {
+    "en": "We tell you as soon as the teacher answers; you pay only after they accept.",
+    "ar": "أول ما يرد المعلم بنبلغك، وما تدفع إلا بعد موافقته."
+  },
+  "mbk_confirm": {
+    "en": "Confirm the booking",
+    "ar": "أكّد الحجز"
+  },
+  "mbk_refund": {
+    "en": "Paid with no seat",
+    "ar": "مدفوع بدون مقعد"
+  },
   "pkp_title": {
     "en": "Teacher bookings",
     "ar": "حجوزات المعلمين"

@@ -16,7 +16,9 @@
 //                        without paying (until when) / not approved yet; in person: "Agree with the teacher", the chat
 //                        or the phone through POST /packages/{id}/contact, asked on the tap only; Leave warns that a paid seat is not refunded automatically
 //                        (PackageView: plain values)
-//   MyTeachersPage       GET /me/teachers: my teachers with their active packages and the next session
+//   MyTeachersPage       «حجوزاتي» first (GET /me/package-bookings: what waits for my payment, for the teacher or for a
+//                        seat; booking/my_bookings_section.dart, D-3125), then GET /me/teachers: my teachers with their
+//                        active packages and the next session
 //
 // Paying: POST /packages/{id}/enroll answers `checkout` in the STORE's shape (`{url, token, …}`, Corrections v2 C2),
 // so the seat is paid through the store's path (openPointsPaymentPage: the WebView / iframe), then the package is
@@ -66,7 +68,9 @@ import 'package:provider/provider.dart';
 import 'package:flutter_education_app/features/auth/auth_provider.dart' show MyAuthProvider;
 import 'package:flutter_education_app/core/live/event_wait.dart' show EventOrPoll;
 import 'package:flutter_education_app/core/routing/pending_intent.dart' show PendingIntent;
-import 'package:flutter_education_app/features/guest/guest_state.dart' show GuestGuard;
+import 'package:flutter_education_app/features/guest/guest_state.dart' show GuestGuard, GuestState;
+import 'package:flutter_education_app/features/teachers/booking/my_bookings_section.dart';
+import 'package:flutter_education_app/features/parent/pay/pa_packages_api.dart' show PaChildBooking;
 import 'package:flutter_education_app/features/teachers/booking/package_booking_sheet.dart';
 import 'package:flutter_education_app/features/teachers/booking/package_booking_status.dart';
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
@@ -239,6 +243,7 @@ class _TeachersTabState extends State<TeachersTab> {
               onNearEnd: () => _load(next: true),
               onOpen: _open,
               onMine: _mine,
+              mineBadge: GuestState.active ? null : AttentionTabs.packagesToPay,
               packages: _f.area == null ? null : _packages,
               onPackage: _openPackage,
               areas: TeacherAreas.platform,
@@ -265,6 +270,7 @@ class TeachersBrowseView extends StatelessWidget {
     this.onNearEnd,
     this.onOpen,
     this.onMine,
+    this.mineBadge,
     this.packages,
     this.onPackage,
     this.areas,
@@ -288,6 +294,9 @@ class TeachersBrowseView extends StatelessWidget {
   final ValueChanged<TeacherProfile>? onOpen;
   final VoidCallback? onMine;
 
+  /// The attention tab counted on «معلميّ» (my bookings that wait for my payment); null = no count.
+  final String? mineBadge;
+
   /// Below this the filters button drops under the search (the design keeps them side by side on a phone).
   static const double _sideBySide = 280;
 
@@ -304,6 +313,11 @@ class TeachersBrowseView extends StatelessWidget {
     if (f != null) onFilters(f);
   }
 
+  Widget _mineChip() {
+    final chip = AppChip(key: const ValueKey('teachers.mine'), label: t('معلميّ', 'My teachers'), icon: Icons.groups_2_outlined, onHero: true, onTap: onMine);
+    return mineBadge == null ? chip : AttentionBadge(tabKey: mineBadge!, onOpen: onMine, child: chip);
+  }
+
   @override
   Widget build(BuildContext context) {
     final extra = filters.count - (filters.subject == null ? 0 : 1);
@@ -312,7 +326,7 @@ class TeachersBrowseView extends StatelessWidget {
       subtitle: 's7d_teachers_sub'.tr,
       // the count as a glass chip on the title row (Stu2Teachers: "٣ معلم")
       headAction: onMine != null
-          ? AppChip(key: const ValueKey('teachers.mine'), label: t('معلميّ', 'My teachers'), icon: Icons.groups_2_outlined, onHero: true, onTap: onMine)
+          ? _mineChip()
           : (loading || items.isEmpty || packages != null ? null : AppChip(label: appDigits(teachersText(total)), icon: Icons.groups_2_outlined, onHero: true)),
       wipe: false, // the cards are dealt in (M5): the screen's one hero move
       // the filter button sits beside the search, never at the end of the scrolling chips (off-screen in RTL, D-1654)
@@ -1984,9 +1998,12 @@ class PackageView extends StatelessWidget {
 // ── my teachers ─────────────────────────────────
 
 class MyTeachersPage extends StatefulWidget {
-  const MyTeachersPage({super.key, this.api});
+  const MyTeachersPage({super.key, this.api, this.bookings});
 
   final TeachersApi? api;
+
+  /// Reads my open bookings (tests pass a fake); null = GET /me/package-bookings.
+  final Future<List<PaChildBooking>> Function()? bookings;
 
   @override
   State<MyTeachersPage> createState() => _MyTeachersPageState();
@@ -1997,20 +2014,84 @@ class _MyTeachersPageState extends State<MyTeachersPage> {
   List<MyTeacher>? _items;
   String? _error;
 
+  /// My open bookings (D-3125), read beside the teachers: neither one's failure hides the other.
+  List<PaChildBooking>? _bookings;
+  String? _bookingsError;
+
+  /// Any booking of mine that moves (accepted, declined, a seat offered, paid) reloads both lists.
+  EventOrPoll? _watch;
+
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    if (packagesOff()) return;
+    _watch = EventOrPoll(
+      names: const {LiveEvents.packageRequestUpdated},
+      match: (_) => true,
+      every: const Duration(minutes: 1),
+      fallbackEvery: const Duration(minutes: 5),
+      poll: _load,
+    )..start();
   }
 
-  Future<void> _load() async {
-    setState(() => _error = null);
+  @override
+  void dispose() {
+    _watch?.stop();
+    super.dispose();
+  }
+
+  Future<void> _load() => Future.wait<void>([_loadTeachers(), if (!packagesOff()) _loadBookings()]);
+
+  Future<void> _loadTeachers() async {
     try {
       final r = await _api.myTeachers();
-      if (mounted) setState(() => _items = r);
+      if (mounted) {
+        setState(() {
+          _items = r;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = teachersErrorText(e));
     }
+  }
+
+  Future<void> _loadBookings() async {
+    try {
+      final r = await (widget.bookings ?? fetchMyBookings)();
+      if (mounted) {
+        setState(() {
+          _bookings = r;
+          _bookingsError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _bookingsError = teachersErrorText(e));
+    }
+  }
+
+  Future<void> _openBooking(PaChildBooking b, {bool pay = false}) async {
+    final confirm = pay && myBookingStep(b) == MyBookingStep.confirm;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: RouteSettings(name: '/packages/${b.package.id}'),
+      builder: (_) => PackagePage(packageId: b.package.id, api: _api, autoPay: pay && !confirm, autoJoin: confirm),
+    ));
+    if (mounted) unawaited(_load());
+  }
+
+  Future<void> _cancelBooking(PaChildBooking b) async {
+    final request = const {'requested', 'waitlisted'}.contains(b.status);
+    final ok = await appConfirm(context,
+        message: (request ? 'pkr_cancel_confirm' : 'pkp_cancel_confirm').tr, danger: true, confirmLabel: (request ? 'pkp_cancel_request' : 'pkp_cancel_booking').tr);
+    if (!ok || !mounted) return;
+    try {
+      await _api.leave(b.package.id);
+      showAppNotice('pkp_cancelled_notice'.tr);
+    } catch (e) {
+      showAppNotice(teachersErrorText(e), error: true);
+    }
+    if (mounted) await _load();
   }
 
   @override
@@ -2018,10 +2099,17 @@ class _MyTeachersPageState extends State<MyTeachersPage> {
         width: AppWidth.reading,
         appBar: ScreenAppBar(title: t('معلميّ', 'My teachers')),
         child: SafeArea(
-          child: _items == null
-              ? (_error == null ? const AppListSkeleton(items: 3) : AppErrorState(message: _error, onRetry: _load))
+          child: _items == null && _error == null
+              ? const AppListSkeleton(items: 3)
               : MyTeachersView(
-                  items: _items!,
+                  items: _items ?? const [],
+                  error: _items == null ? _error : null,
+                  bookings: _bookings ?? const [],
+                  bookingsError: _bookings == null ? _bookingsError : null,
+                  onRetry: _load,
+                  onBooking: _openBooking,
+                  onPayBooking: (b) => _openBooking(b, pay: true),
+                  onCancelBooking: _cancelBooking,
                   onRefresh: _load,
                   onBrowse: () => Navigator.of(context).maybePop(),
                   onTeacher: (m) => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -2037,12 +2125,35 @@ class _MyTeachersPageState extends State<MyTeachersPage> {
       ));
 }
 
-/// My teachers (Stu2Teachers `screen=mine`): the learn hero with the counts, one card per teacher with the package
-/// they study, the next class and "Message".
+/// My teachers (Stu2Teachers `screen=mine`): the learn hero with the counts, my open bookings (D-3125), then one card
+/// per teacher with the package they study, the next class and "Message".
 class MyTeachersView extends StatelessWidget {
-  const MyTeachersView({super.key, required this.items, this.onTeacher, this.onPackage, this.onBrowse, this.onRefresh, this.onMessage});
+  const MyTeachersView({
+    super.key,
+    required this.items,
+    this.onTeacher,
+    this.onPackage,
+    this.onBrowse,
+    this.onRefresh,
+    this.onMessage,
+    this.bookings = const [],
+    this.onBooking,
+    this.onPayBooking,
+    this.onCancelBooking,
+    this.error,
+    this.bookingsError,
+    this.onRetry,
+  });
 
   final List<MyTeacher> items;
+
+  /// What is not a seat yet: waiting for my payment, for the teacher or for a seat.
+  final List<PaChildBooking> bookings;
+  final ValueChanged<PaChildBooking>? onBooking, onPayBooking, onCancelBooking;
+
+  /// A list that could not be read says so in its own place; the other one stays.
+  final String? error, bookingsError;
+  final VoidCallback? onRetry;
   final ValueChanged<MyTeacher>? onTeacher, onMessage;
   final ValueChanged<TeacherPackage>? onPackage;
   final VoidCallback? onBrowse;
@@ -2058,7 +2169,7 @@ class MyTeachersView extends StatelessWidget {
       subtitle: t('الذين تدرس معهم الآن', 'The teachers you study with now'),
       headAction: onBrowse == null
           ? null
-          : AppChip(key: const ValueKey('myteachers.browse'), label: t('ابحث عن معلم جديد', 'Find a new teacher'), icon: Icons.person_search_outlined, onHero: true, onTap: onBrowse),
+          : AppChip(key: const ValueKey('myteachers.browse'), label: t('معلم جديد', 'New teacher'), icon: Icons.person_search_outlined, onHero: true, onTap: onBrowse),
       stats: items.isEmpty
           ? const []
           : [
@@ -2068,7 +2179,17 @@ class MyTeachersView extends StatelessWidget {
             ],
     );
     final cards = <Widget>[
-      if (items.isEmpty)
+      if (bookingsError != null) ...[
+        AppCard(key: const ValueKey('mbk.error'), title: 'mbk_title'.tr, child: AppErrorState(message: bookingsError, onRetry: onRetry)),
+        const SizedBox(height: AppSpace.lg),
+      ],
+      if (bookings.isNotEmpty) ...[
+        MyBookingsSection(key: const ValueKey('mbk.section'), items: bookings, onOpen: onBooking, onPay: onPayBooking, onCancel: onCancelBooking),
+        const SizedBox(height: AppSpace.lg),
+      ],
+      if (error != null)
+        AppCard(child: AppErrorState(message: error, onRetry: onRetry))
+      else if (items.isEmpty && bookings.isEmpty)
         AppCard(
           child: AppEmpty(
             icon: Icons.school_outlined,

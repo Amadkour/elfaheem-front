@@ -220,6 +220,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           messageKey: 'guest_locked_teachers',
           child: deferredTeachersTab(),
         ),
+        // an accepted booking that waits for my payment (D-3125); its place is «معلميّ» › «حجوزاتي»
+        attentionKeys: GuestState.active ? const [] : const [AttentionTabs.packagesToPay],
         mobileGroup: _learn,
         hint: 'learn_hint_teachers',
         area: AppArea.learn,
