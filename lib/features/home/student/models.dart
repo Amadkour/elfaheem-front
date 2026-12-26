@@ -82,10 +82,10 @@ extension AppCurrencyX on AppCurrency {
       ? 'free'.tr
       : '${price.toStringAsFixed(price.truncateToDouble() == price ? 0 : 2)} $symbol';
 
-  /// A missing / unknown code reads as the Saudi riyal (Alfaheem's currency), never another country's.
-  static AppCurrency fromCode(String? code) => AppCurrency.values.firstWhere(
-        (c) => c.code == (code ?? '').trim().toUpperCase(),
-    orElse: () => AppCurrency.sar,
+  /// The currency a new price starts in: the platform market's (the server's `default_country`).
+  static AppCurrency get market => AppCurrency.values.firstWhere(
+        (c) => c.code == AppMarket.currencyCode,
+    orElse: () => AppCurrency.egp,
   );
 
   /// A row that came without a currency (or with one the app does not know) reads in the market's.
