@@ -800,13 +800,22 @@ class BkReviewTable extends StatelessWidget {
     Widget row(BkReviewRow r) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            // The label keeps its own width, so «طريقة الدراسة» stays on one line on a 320 px phone (a fixed
+            // 3:5 share broke it in two); it is capped at a little over half of the room beside «تعديل», and
+            // the value takes what is left.
             Expanded(
-              flex: 3,
-              child: Text(r.label, style: AppType.body(context).copyWith(color: c.textMedium)),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
+                    child: Text(r.label, style: AppType.body(context).copyWith(color: c.textMedium)),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  // the reference: the value sits at the row's end, beside its تعديل
+                  Expanded(child: Text(r.value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
+                ]),
+              ),
             ),
-            const SizedBox(width: AppSpace.sm),
-            // the reference: the value sits at the row's end, beside its تعديل
-            Expanded(flex: 5, child: Text(r.value, textAlign: TextAlign.end, style: AppType.bodyStrong(context))),
             if (r.onEdit != null) ...[
               const SizedBox(width: AppSpace.sm),
               Semantics(
