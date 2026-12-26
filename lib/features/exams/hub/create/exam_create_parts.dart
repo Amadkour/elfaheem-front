@@ -582,7 +582,7 @@ class QuestionWayCards extends StatelessWidget {
             bubble ? t('اختيار، صح وخطأ', 'Choice, true / false') : t('اختيار، صح وخطأ، مقالي', 'Choice, true / false, essay'), onManual),
       if (onGenerate != null || generateWhy != null)
         card(CreateQuestionWay.automatic, Icons.auto_awesome_outlined, kit.primaryTone, t('ولّدها بالذكاء', 'Generate with AI'),
-            generateWhy ?? t('من مستندات المقرر', 'From the course documents'), onGenerate),
+            generateWhy ?? t('من ملفات الدورة', 'From the course documents'), onGenerate),
       if (onForms != null)
         card(CreateQuestionWay.forms, Icons.link_rounded, kit.accent(AppAccent.sun), 'Google Forms', t('من نموذج في حسابك', 'From a form in your account'), onForms),
       if (onExcel != null)

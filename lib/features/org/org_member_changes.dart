@@ -118,7 +118,7 @@ class OccurrenceCard extends StatelessWidget {
               Text(when, style: AppType.meta(context).copyWith(color: c.textMedium)),
               Text(
                 [
-                  if (x.teacher != null) '${x.substitute ? t('البديل', 'substitute') : t('المدرس', 'teacher')}: ${x.teacher}',
+                  if (x.teacher != null) '${x.substitute ? t('البديل', 'substitute') : t('المعلم', 'teacher')}: ${x.teacher}',
                   if (x.room != null && !x.online) x.room!,
                   if (x.note != null && x.note!.isNotEmpty) x.note!,
                 ].join(' · '),

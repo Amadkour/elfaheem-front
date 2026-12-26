@@ -1192,7 +1192,7 @@ class PaperFormatStepBody extends StatelessWidget {
               SetupChoiceTile(
                 key: const ValueKey('setup.format.both'),
                 icon: Icons.library_books_outlined,
-                title: t('الاثنان معًا', 'Both together'),
+                title: t('الاثنين مع بعض', 'Both together'),
                 subtitle: t('ورقة الأسئلة مع ورقة تظليل منفصلة', 'The question paper with a separate bubble sheet'),
                 selected: value == 'both',
                 onTap: () => onPick('both'),

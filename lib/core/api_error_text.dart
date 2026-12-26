@@ -521,7 +521,7 @@ String apiErrorText(ApiException e) {
           'Something you did offline could not be saved, so it was dropped from the queue.');
     // a parent's view of a minor's games / Quran / grammar, or a link redeem (D-1311, D-1371)
     case 'consent_required':
-      return hubErrorText(e.code, d) ?? _t('هذا الطالب دون السن القانونية: يلزم موافقتك كولي أمر أولاً. افتح "أبنائي" واضغط "إعطاء الموافقة".',
+      return hubErrorText(e.code, d) ?? _t('عمر الطالب أقل من السن النظامي: نحتاج موافقتك كولي أمر أول. افتح «الأبناء» ووافق من بطاقته.',
           'This student is under the legal age: your consent as their parent is needed first. Open My children and tap Give consent.');
     case 'program_kind_locked':
       return _t('لا يمكن التحويل من برنامج القرآن أو إليه بعد تسجيل طلاب فيه',

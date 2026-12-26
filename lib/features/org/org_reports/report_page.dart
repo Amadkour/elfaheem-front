@@ -1256,7 +1256,7 @@ class _ShareSheetState extends State<_ShareSheet> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SheetHeader(t('إرسال التقرير', 'Send the report')),
         ChoiceRow<String>(
-          options: {'app': t('داخل التطبيق', 'In the app'), 'email': t('بالبريد', 'By e-mail'), 'both': t('الاثنان', 'Both')},
+          options: {'app': t('داخل التطبيق', 'In the app'), 'email': t('بالبريد', 'By e-mail'), 'both': t('الاثنين', 'Both')},
           value: _channel,
           onChanged: (v) => setState(() => _channel = v),
         ),

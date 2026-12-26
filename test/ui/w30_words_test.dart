@@ -82,6 +82,10 @@ void main() {
       final ar = v is Map ? '${v['ar'] ?? ''}' : '';
       if (!k.contains('rank_') && teacher.hasMatch(ar)) bad.add('$k: $ar');
       if (ar.contains('الفلاتر') || ar.contains('يبي انتباهك') || ar.contains('مستندات المقرر')) bad.add('$k: $ar');
+      // formal leftovers the Saudi screens must not go back to (the faculty module keeps «امتحانات»)
+      if (ar.contains('لديك') || ar.contains('تخطَّ') || ar.contains('حضوريًا') || (!k.startsWith('gov.') && k != 'xw_p8_timetable' && ar.contains('امتحان'))) {
+        bad.add('$k: $ar');
+      }
     });
     expect(bad, isEmpty);
   });

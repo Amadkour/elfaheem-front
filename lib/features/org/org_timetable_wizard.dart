@@ -764,7 +764,7 @@ class _TimetableWizardState extends State<TimetableWizard> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(courseName(l), style: AppType.bodyStrong(context)),
               Text(
-                  '${t('المدرس', 'Teacher')}: ${l['teacher_id'] == null ? t('—  لم يُعيَّن', '— not assigned') : people[asInt(l['teacher_id'])] ?? '#${l['teacher_id']}'}',
+                  '${t('المعلم', 'Teacher')}: ${l['teacher_id'] == null ? t('—  لم يُعيَّن', '— not assigned') : people[asInt(l['teacher_id'])] ?? '#${l['teacher_id']}'}',
                   style: AppType.label(context).copyWith(color: l['teacher_id'] == null ? c.warning : c.textMedium)),
               if (asInt(l['lab_sessions_per_week']) > 0)
                 Text(

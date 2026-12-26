@@ -930,7 +930,7 @@ class ExamHubBody extends StatelessWidget {
       return AppEmpty(
         icon: Icons.fact_check_outlined,
         title: t('لا اختبارات بعد', 'No exams yet'),
-        message: t('أنشئ أول اختبار: يدوياً، أو مولّداً من مستندات المقرر، أو من ملف، أو من Google Forms.',
+        message: t('أنشئ أول اختبار: يدوياً، أو مولّداً من ملفات الدورة، أو من ملف، أو من Google Forms.',
             'Create your first exam: by hand, generated from the course documents, from a file or from Google Forms.'),
         actionLabel: t('اختبار جديد', 'New exam'),
         onAction: onNew,

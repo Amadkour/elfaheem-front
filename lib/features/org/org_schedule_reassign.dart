@@ -152,7 +152,7 @@ class ReassignCompareSheet extends StatelessWidget {
     final cards = [for (final name in ['before', 'after']) _versionCard(context, p.of(name), p.rankOf(name) == 1)];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       SheetHeader(t('قبل وبعد التغيير', 'Before and after')),
-      Text('${reassignScopeTitle(p.scope)} · ${p.field == 'teacher_id' ? t('المدرس', 'teacher') : t('المعيد', 'assistant')}: $who',
+      Text('${reassignScopeTitle(p.scope)} · ${p.field == 'teacher_id' ? t('المعلم', 'teacher') : t('المعيد', 'assistant')}: $who',
           style: AppType.label(context).copyWith(color: c.textMedium)),
       if (p.resolved)
         Padding(

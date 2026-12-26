@@ -573,7 +573,7 @@
   },
   "ds_unsaved_body": {
     "en": "You have changes that aren't saved yet.",
-    "ar": "لديك تغييرات لم تُحفظ بعد."
+    "ar": "عندك تغييرات ما انحفظت."
   },
   "ds_discard": {
     "en": "Discard",
@@ -825,7 +825,7 @@
   },
   "inbox_kind_exam": {
     "en": "Upcoming exam",
-    "ar": "امتحان قادم"
+    "ar": "اختبار قادم"
   },
   "inbox_starts_in": {
     "en": "Starts in {t}",
@@ -4719,7 +4719,7 @@
   },
   "suggested_solution_hint": {
     "en": "Have an idea how to fix it? Let us know",
-    "ar": "هل لديك فكرة لحل المشكلة؟ أخبرنا بها"
+    "ar": "عندك فكرة تحل المشكلة؟ قل لنا عنها"
   },
   "suggested_solution_placeholder": {
     "en": "Describe your suggested solution",
@@ -4935,7 +4935,7 @@
   },
   "no_other_courses_yet": {
     "en": "You don't have any other courses yet",
-    "ar": "لا توجد لديك دورات أخرى بعد"
+    "ar": "ما عندك دورات ثانية للحين"
   },
   "clear_btn": {
     "en": "Clear",
@@ -4963,7 +4963,7 @@
   },
   "certificate_template_card_hint": {
     "en": "Add a certificate now, or skip and set one up later from the certificate manager.",
-    "ar": "أضف شهادة الآن، أو تخطَّ هذه الخطوة وأضفها لاحقًا من مدير الشهادات."
+    "ar": "أضف شهادة الحين، أو تخطّى هذي الخطوة وأضفها بعدين من مدير الشهادات."
   },
   "certificate_title_label": {
     "en": "Certificate title",
@@ -8019,7 +8019,7 @@
   },
   "admin_you_have_a_withdrawal_in_progress": {
     "en": "You have a withdrawal in progress. Wait until it finishes before requesting another.",
-    "ar": "لديك طلب سحب قيد التنفيذ. انتظر حتى ينتهي قبل طلب سحب آخر."
+    "ar": "عندك طلب سحب تحت التنفيذ. انتظر لين يخلص قبل ما تطلب سحب ثاني."
   },
   "admin_payout_accounts": {
     "en": "Payout accounts",
@@ -14579,7 +14579,7 @@
   },
   "dl_insight_great_me": {
     "en": "You're doing great — {a} is your strongest area.",
-    "ar": "أداؤك رائع — {a} هو أقوى نقطة لديك."
+    "ar": "أداؤك ممتاز — {a} هو أقوى شي عندك."
   },
   "dl_insight_great_other": {
     "en": "Doing well — strongest area: {a}.",
@@ -15051,7 +15051,7 @@
   },
   "dl_empty_sub": {
     "en": "Students appear here as soon as they enrol. You can also bring in a sheet you already have.",
-    "ar": "يظهر الطلاب هنا فور تسجيلهم في المقرر. ويمكنك أيضًا استيراد ملف لديك بالفعل."
+    "ar": "الطلاب يطلعون هنا أول ما يسجّلون في المقرر. وتقدر بعد تستورد ملف عندك."
   },
   "dl_err_above_max": {
     "en": "The full mark of this column is",
@@ -16627,7 +16627,7 @@
   },
   "cert_discard_changes_body": {
     "en": "You have unsaved changes.",
-    "ar": "لديك تغييرات غير محفوظة."
+    "ar": "عندك تغييرات ما انحفظت."
   },
   "cert_discard": {
     "en": "Discard",
@@ -18547,7 +18547,7 @@
   },
   "home_exam": {
     "en": "Exam",
-    "ar": "امتحان"
+    "ar": "اختبار"
   },
   "home_meeting": {
     "en": "Meeting",
@@ -23643,7 +23643,7 @@
   },
   "ob_skip": {
     "en": "Skip",
-    "ar": "تخطَّ"
+    "ar": "تخطّى"
   },
   "ob_next": {
     "en": "Next",
@@ -23735,7 +23735,7 @@
   },
   "ob_have_account": {
     "en": "Already have an account?",
-    "ar": "لديك حساب بالفعل؟"
+    "ar": "عندك حساب؟"
   },
   "ob_subject_sheet": {
     "en": "Subject",
@@ -25219,7 +25219,7 @@
   },
   "legal_questions_title": {
     "en": "Questions about your data?",
-    "ar": "هل لديك سؤال عن بياناتك؟"
+    "ar": "عندك سؤال عن بياناتك؟"
   },
   "legal_questions_body": {
     "en": "We answer every request within 30 days. Write to",
@@ -27627,7 +27627,7 @@
   },
   "t2_pay_open_strong": {
     "en": "You have a withdrawal in progress.",
-    "ar": "لديك طلب سحب قيد التنفيذ."
+    "ar": "عندك طلب سحب تحت التنفيذ."
   },
   "t2_pay_open_rest": {
     "en": "Wait until it is done before you ask for another one.",
@@ -27819,7 +27819,7 @@
   },
   "sc_exam_empty_open": {
     "en": "No open exams right now",
-    "ar": "ليس لديك اختبار مفتوح الآن"
+    "ar": "ما عندك اختبار مفتوح الحين"
   },
   "sc_exam_empty_coming": {
     "en": "Nothing coming up",
@@ -27927,7 +27927,7 @@
   },
   "sc_review_all_clear": {
     "en": "All clear",
-    "ar": "كل شيء واضح لديك"
+    "ar": "كل شي واضح عندك"
   },
   "sc_review_all_clear_sub": {
     "en": "Tap \"Save for review\" on any question that puzzles you",
@@ -28907,7 +28907,7 @@
   },
   "sb_learn_code_contact": {
     "en": "No code? Message the teacher",
-    "ar": "ليس لديك رمز؟ راسل المعلم"
+    "ar": "ما عندك رمز؟ راسل المعلم"
   },
   "sb_learn_code_label": {
     "en": "Code",
@@ -30899,7 +30899,7 @@
   },
   "t2_sch_line_free": {
     "en": "Nothing else on your schedule today.",
-    "ar": "ليس لديك شيء آخر اليوم."
+    "ar": "ما عندك شي ثاني اليوم."
   },
   "t2_sch_proposes": {
     "en": "proposes {when} instead",
@@ -30959,7 +30959,7 @@
   },
   "t2_chat_waiting": {
     "en": "You have {what}",
-    "ar": "لديك {what}"
+    "ar": "عندك {what}"
   },
   "t2_chat_sub": {
     "en": "Talk to your students, their parents and your colleagues in one place.",
@@ -33747,7 +33747,7 @@
   },
   "t1_wz_same_day_a": {
     "en": "You already have a slot on",
-    "ar": "لديك موعد يوم"
+    "ar": "عندك موعد يوم"
   },
   "t1_wz_same_day_b": {
     "en": "Do you want to add a second slot on the same day?",
@@ -34567,7 +34567,7 @@
   },
   "t2_slot_overlap": {
     "en": "You already have a time then",
-    "ar": "لديك موعد في الوقت نفسه"
+    "ar": "عندك موعد في نفس الوقت"
   },
   "t2_slot_taken": {
     "en": "A student booked this time, so it can't be removed",
@@ -34611,7 +34611,7 @@
   },
   "a2_discard_q": {
     "en": "You have unsaved changes. Refreshing discards them. Continue?",
-    "ar": "لديك تعديلات لم تُحفظ، وسيتجاهلها التحديث. هل تريد المتابعة؟"
+    "ar": "عندك تعديلات ما انحفظت، والتحديث بيتجاهلها. تبي تكمّل؟"
   },
   "a2_wd_0": {
     "en": "Monday",
@@ -39571,7 +39571,7 @@
   },
   "sc2_chat_calm": {
     "en": "No new messages",
-    "ar": "لا رسائل جديدة لديك"
+    "ar": "ما عندك رسائل جديدة"
   },
   "sc2_chat_new": {
     "en": "New message",
@@ -39731,7 +39731,7 @@
   },
   "s7q_no_account": {
     "en": "No account? Create one",
-    "ar": "ليس لديك حساب؟ أنشئ حسابًا"
+    "ar": "ما عندك حساب؟ أنشئ حساب"
   },
   "s7q_res_high": {
     "en": "Excellent!",
@@ -39771,7 +39771,7 @@
   },
   "s7m_store_owned": {
     "en": "Owned",
-    "ar": "لديك"
+    "ar": "عندك"
   },
   "s7m_store_empty_hero": {
     "en": "Nothing for your grade yet",
@@ -41047,7 +41047,7 @@
   },
   "a2_acc_unsaved": {
     "en": "You have unsaved changes",
-    "ar": "لديك تغييرات لم تُحفظ بعد"
+    "ar": "عندك تغييرات ما انحفظت"
   },
   "a2_acc_st_devices": {
     "en": "Signed-in devices",
@@ -43135,7 +43135,7 @@
   },
   "p5s_hero_free": {
     "en": "Nothing on today",
-    "ar": "لا مواعيد لديك اليوم"
+    "ar": "ما عندك مواعيد اليوم"
   },
   "p5s_new_meeting": {
     "en": "New meeting",
@@ -43211,7 +43211,7 @@
   },
   "sa_step_skip": {
     "en": "Skip",
-    "ar": "تخطَّ"
+    "ar": "تخطّى"
   },
   "sa_register_more": {
     "en": "More details (optional)",
@@ -45383,7 +45383,7 @@
   },
   "c1_sch_free": {
     "en": "Nothing coming up",
-    "ar": "لا مواعيد قادمة لديك"
+    "ar": "ما عندك مواعيد جاية"
   },
   "c1_sch_free_sub": {
     "en": "Enjoy your time. Once you join a course, its classes show up here",
@@ -47059,7 +47059,7 @@
   },
   "nh_skip": {
     "en": "Skip",
-    "ar": "تخطَّ السؤال"
+    "ar": "تخطّى السؤال"
   },
   "nh_state_weak": {
     "en": "Needs review",
@@ -47959,7 +47959,7 @@
   },
   "hub_q_skip": {
     "en": "Skip",
-    "ar": "تخطَّ السؤال"
+    "ar": "تخطّى السؤال"
   },
   "hub_q_answer_one": {
     "en": "Answer at least one question.",
@@ -50199,7 +50199,7 @@
   },
   "hv2_day_for_exam": {
     "en": "For your exam",
-    "ar": "استعدادًا للامتحان"
+    "ar": "استعداد للاختبار"
   },
   "hv2_day_game": {
     "en": "Game time",
@@ -50219,7 +50219,7 @@
   },
   "hv2_day_exam": {
     "en": "Exam",
-    "ar": "امتحان"
+    "ar": "اختبار"
   },
   "hv2_day_empty": {
     "en": "Nothing is planned for today.",
@@ -50243,7 +50243,7 @@
   },
   "hv2_conf_tight": {
     "en": "Not enough time before the exam.",
-    "ar": "الوقت لا يكفي قبل الامتحان."
+    "ar": "الوقت ما يكفي قبل الاختبار."
   },
   "hv2_rec": {
     "en": "Recommended",
@@ -50251,7 +50251,7 @@
   },
   "hv2_r_exam_first": {
     "en": "an exam comes before anything else",
-    "ar": "لأن الامتحان أولى من غيره"
+    "ar": "لأن الاختبار أولى من غيره"
   },
   "hv2_r_live_first": {
     "en": "a live lecture is not repeated",
@@ -50263,7 +50263,7 @@
   },
   "hv2_r_no_room": {
     "en": "no number of hours fits before the exam",
-    "ar": "لا يكفي أي عدد من الساعات قبل الامتحان"
+    "ar": "ما يكفي أي عدد من الساعات قبل الاختبار"
   },
   "hv2_o_attend": {
     "en": "Attend",
@@ -50275,7 +50275,7 @@
   },
   "hv2_o_raise_each": {
     "en": "every day until the exam",
-    "ar": "كل يوم حتى الامتحان"
+    "ar": "كل يوم لين الاختبار"
   },
   "hv2_o_keep": {
     "en": "Keep my hours as they are",
@@ -50287,11 +50287,11 @@
   },
   "hv2_w_exam_today": {
     "en": "An exam is today and some of its lessons are not done.",
-    "ar": "لديك امتحان اليوم وبعض دروسه لم تكتمل."
+    "ar": "عندك اختبار اليوم وبعض دروسه ما كملت."
   },
   "hv2_w_exam_short": {
     "en": "Some lessons will not be done before the exam.",
-    "ar": "بعض الدروس لن تكتمل قبل الامتحان."
+    "ar": "بعض الدروس ما راح تكمل قبل الاختبار."
   },
   "hv2_road_title": {
     "en": "Roadmap",
@@ -50819,7 +50819,7 @@
   },
   "vmerge_err_busy": {
     "en": "You have other edits running. Wait for one to finish, then try again.",
-    "ar": "لديك تعديلات أخرى قيد التنفيذ. انتظر انتهاء أحدها ثم أعد المحاولة."
+    "ar": "عندك تعديلات ثانية تحت التنفيذ. انتظر لين يخلص واحد منها وجرّب مرة ثانية."
   },
   "vmerge_err_drive_not_linked": {
     "en": "Your Drive isn't linked. Link it, then try again.",
@@ -53235,7 +53235,7 @@
   },
   "ip_seats_avail_sub": {
     "en": "How many students you can take in person. When the seats are full, new students wait for a free one.",
-    "ar": "عدد الطلاب اللي تقدر تستقبلهم حضوريًا. إذا اكتملت المقاعد ينتظر الطالب الجديد لين يفضى مقعد."
+    "ar": "عدد الطلاب اللي تقدر تستقبلهم حضوري. إذا اكتملت المقاعد ينتظر الطالب الجديد لين يفضى مقعد."
   },
   "pkg_place_q": {
     "en": "Where is it held?",
@@ -71163,18 +71163,18 @@
   },
   "pa_kids_waiting_m": {
     "en": "{name} is waiting for your consent before you can see the games, Quran and grammar.",
-    "ar": "{name} ينتظر موافقتك عشان تشوف ألعابه وحفظه ونحوه."
+    "ar": "{name} ينتظر موافقتك عشان تشوف ألعابه وحفظه ودروس النحو."
   },
   "pa_kids_waiting_f": {
     "en": "{name} is waiting for your consent before you can see the games, Quran and grammar.",
-    "ar": "{name} تنتظر موافقتك عشان تشوف ألعابها وحفظها ونحوها."
+    "ar": "{name} تنتظر موافقتك عشان تشوف ألعابها وحفظها ودروس النحو."
   },
   "pa2_consent_notice_m": {
     "en": "{name} is under the legal age. We need your consent before you can see his games, Quran and grammar.",
-    "ar": "عمر {name} أقل من السن النظامي، ونحتاج موافقتك عشان تشوف ألعابه وحفظه ونحوه."
+    "ar": "عمر {name} أقل من السن النظامي، ونحتاج موافقتك عشان تشوف ألعابه وحفظه ودروس النحو."
   },
   "pa2_consent_notice_f": {
     "en": "{name} is under the legal age. We need your consent before you can see her games, Quran and grammar.",
-    "ar": "عمر {name} أقل من السن النظامي، ونحتاج موافقتك عشان تشوف ألعابها وحفظها ونحوها."
+    "ar": "عمر {name} أقل من السن النظامي، ونحتاج موافقتك عشان تشوف ألعابها وحفظها ودروس النحو."
   }
 }
