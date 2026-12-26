@@ -172,7 +172,7 @@ class AppMoreGrid extends StatelessWidget {
   static const double _threeBelow = 800;
   static const double _fourBelow = 1080;
 
-  /// A box narrower than this (logical px at text scale 1) is "narrow": no meta line, a switch above the label.
+  /// A box narrower than this (logical px at text scale 1) is "narrow": no meta line, a switch without the icon.
   static const double roomyCell = 190;
 
   /// The gap between two boxes and between two rows of boxes.
@@ -199,7 +199,8 @@ class AppMoreGrid extends StatelessWidget {
             final scale = MediaQuery.textScalerOf(context).scale(1);
             final k = scale <= 0 ? 1.0 : scale;
             final cols = columnsFor(box.maxWidth / k);
-            final narrow = (box.maxWidth - (cols - 1) * gap) / cols / k < roomyCell;
+            final cell = (box.maxWidth - (cols - 1) * gap) / cols;
+            final narrow = cell / k < roomyCell;
             final out = <Widget>[];
             var index = 0;
             // Sign out rides in the last grid as its last box; after a card of rows it opens a grid of its own
@@ -215,7 +216,7 @@ class AppMoreGrid extends StatelessWidget {
               if (tiles.isNotEmpty) {
                 body = _grid([
                   for (final (i, w) in tiles.indexed)
-                    AppReveal(index: index + i, group: 'more', child: AppSettingsBoxScope(color: tone, narrow: narrow, child: w)),
+                    AppReveal(index: index + i, group: 'more', child: AppSettingsBoxScope(color: tone, narrow: narrow, width: cell, child: w)),
                   if (last && exitInLast) exitCell(index + count),
                 ], cols);
               } else if (s.rows) {

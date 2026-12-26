@@ -100,23 +100,29 @@ class AppSettingsAccent extends InheritedWidget {
 
 /// While a More section draws its tiles as boxes (D-2863), every [AppSettingsTile] (and [AppSwitchTile]) below it
 /// draws a compact box of the group's [color] instead of a row: the icon well beside the label (two lines at most),
-/// a one-line subtitle where the box has room, the count / switch at the end ([narrow] boxes put a switch above the
-/// label and leave the subtitle out). Search results and the old rows page never provide it.
+/// a one-line subtitle where the box has room, the count / switch at the end ([narrow] boxes leave the subtitle out,
+/// and a switch takes the icon's room so the box stays as high as its neighbour). Search results and the old rows page never provide it.
 class AppSettingsBoxScope extends InheritedWidget {
-  const AppSettingsBoxScope({super.key, required this.color, this.narrow = false, required super.child});
+  const AppSettingsBoxScope({super.key, required this.color, this.narrow = false, this.width, required super.child});
 
   final Color color;
 
-  /// The grid's boxes are narrow (a phone's two columns): no subtitle, a switch above the label.
+  /// The grid's boxes are narrow (a phone's two columns): no subtitle, a switch in the icon's room.
   final bool narrow;
+
+  /// A box's width in the grid (the grid sizes its rows by intrinsics, so a box can't measure itself).
+  final double? width;
 
   static Color? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppSettingsBoxScope>()?.color;
 
   static bool narrowOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppSettingsBoxScope>()?.narrow ?? false;
 
+  static double? widthOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppSettingsBoxScope>()?.width;
+
   @override
-  bool updateShouldNotify(AppSettingsBoxScope old) => old.color != color || old.narrow != narrow;
+  bool updateShouldNotify(AppSettingsBoxScope old) => old.color != color || old.narrow != narrow || old.width != width;
 }
 
 /// The hairline above a settings row, from where the row's text starts. Painted, not laid out: a row that draws
@@ -217,6 +223,18 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
   @override
   String get searchText => '$label ${subtitle ?? ''} ${keywords ?? ''}';
 
+  /// The width of the label's longest word: the least room it needs without breaking a word.
+  double _longestWord(BuildContext context, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: DefaultTextStyle.of(context).style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final w = painter.minIntrinsicWidth;
+    painter.dispose();
+    return w;
+  }
+
   /// The box layout (see [AppSettingsBoxScope]): the whole box is the target, a switch in [trailing] is toggled by it.
   Widget _box(BuildContext context, Color tone) {
     final c = context.colors;
@@ -240,18 +258,20 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
           ? KitLineIcon(_glyph()!, size: AppIconSize.md, color: ink)
           : Icon(icon, size: AppIconSize.md, color: ink),
     );
+    final labelStyle = AppType.tileTitle(context).copyWith(color: danger ? ink : c.textDark, fontWeight: FontWeight.w700);
     final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(label,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.tileTitle(context).copyWith(color: danger ? ink : c.textDark, fontWeight: FontWeight.w700)),
+      Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: labelStyle),
       if (!narrow && sub != null && sub.isNotEmpty)
         Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context).copyWith(color: c.textMedium)),
       // a narrow box has no room for the count beside the label
       if (narrow && sw == null && end != null) ...[const SizedBox(height: AppSpace.hair), end],
     ]);
-    // a switch in a narrow box sits above the label (beside it the label would have no room)
-    final stacked = narrow && sw != null;
+    // a switch in a narrow box takes the icon's room, one row as high as the neighbour's; only where a word of the
+    // label would not fit beside it (large text, a long English word on a small phone) it sits above the label
+    final width = AppSettingsBoxScope.widthOf(context);
+    final beside = narrow && sw != null && width != null &&
+        _longestWord(context, labelStyle) <= width - moreBoxPadding.horizontal - 2 * AppBorder.strong - AppSwitch.width - AppSpace.xs;
+    final stacked = narrow && sw != null && !beside;
     final face = stacked
         ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [well, const Spacer(), sw]),
@@ -259,9 +279,10 @@ class AppSettingsTile extends StatelessWidget implements AppSettingsSearchable {
             words,
           ])
         : Row(children: [
-            well,
-            const SizedBox(width: AppSpace.xs),
+            if (!beside) ...[well, const SizedBox(width: AppSpace.xs)],
             Expanded(child: words),
+            // the whole box toggles it: the switch needs no 48 px target of its own, which would make the box taller
+            if (beside) ...[const SizedBox(width: AppSpace.xs), SizedBox(width: AppSwitch.width, height: moreWell, child: sw)],
             if (end != null && !narrow) ...[const SizedBox(width: AppSpace.xxs), end],
           ]);
     final box = AppCard(

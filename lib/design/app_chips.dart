@@ -2,7 +2,8 @@
 //
 // The kit's chip (KIT_SPEC §5.5, the reference's `.k-chip`): 34 high inside a 48 hit area, a full pill on the card
 // colour with the kit line. Selected: the teacher's accent, a student area's ink or
-// the kit ink (parent, admin, super) with the on-hero label (dark mode: the area tint and ink).
+// the kit ink (parent, admin, super) with the on-hero label (dark mode: the area's light ink as
+// the fill under a dark label, so the picked chip is the strongest of its row).
 // `onHero` is the glass chip of a top bar (a parent's child switcher). A row of filter chips is a plain `Wrap` or a
 // horizontal `ListView`; the selection does not slide.
 //
@@ -18,12 +19,22 @@ import 'package:flutter_education_app/core/app_digits.dart';
 
 import 'app_area.dart';
 import 'app_async.dart';
+import 'app_badges.dart' show appInkOnFill;
 import 'app_contrast.dart' show ensureContrast;
 import 'app_motion_kit.dart';
 import 'app_tokens.dart';
 
 /// `.k-chip`: 13 px at each end.
 const double _padX = 13;
+
+/// The fill and the label of a selected chip: [light] under the on-hero label; in dark mode, where a deep fill sinks
+/// into the page, the area's light ink under a dark label.
+({Color fill, Color ink}) appChipSelected(BuildContext context, Color light) {
+  final c = context.colors;
+  if (!c.isDark) return (fill: light, ink: c.onHero);
+  final fill = AppAreaScope.of(context).ink;
+  return (fill: fill, ink: ensureContrast(appInkOnFill(context, fill), [fill]));
+}
 
 class AppChip extends StatefulWidget {
   const AppChip({
@@ -82,9 +93,10 @@ class _AppChipState extends State<AppChip> with AppAsyncGuardMixin {
           : AppAreaScope.areaOf(context) != null
               ? set.ink
               : kit.ink;
-      fill = c.isDark ? set.tint : accent;
+      final on = appChipSelected(context, accent);
+      fill = on.fill;
       edge = fill;
-      ink = c.isDark ? set.ink : c.onHero;
+      ink = on.ink;
     } else {
       fill = c.cardBg;
       edge = kit.line;
@@ -116,7 +128,7 @@ class _AppChipState extends State<AppChip> with AppAsyncGuardMixin {
                 child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: style))),
         if (count != null) ...[
           const SizedBox(width: AppSpace.xxs + AppSpace.xxs / 2),
-          Text(appDigits('$count'), maxLines: 1, style: style.copyWith(color: ink.withValues(alpha: .75))),
+          Text(appDigits('$count'), maxLines: 1, style: style.copyWith(color: selected && c.isDark && !onHero ? ink : ink.withValues(alpha: .75))),
         ],
       ]),
     );

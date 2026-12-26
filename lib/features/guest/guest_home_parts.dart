@@ -162,7 +162,9 @@ class _GuestCoursesCardState extends State<GuestCoursesCard> {
       title: title,
       imageUrl: '',
       onTap: () => widget.onOpen(c),
-      meta: [if (who.isNotEmpty) who, [delivery, ...place].join(' · ')],
+      // how it is taught and where on a line of its own: beside the teacher's name a phone cut the place off
+      meta: [if (who.isNotEmpty) who],
+      metaPlace: [delivery, ...place].join(' · '),
       footer: Row(children: [
         if (rating > 0) ...[
           Icon(Icons.star_rounded, size: AppIconSize.sm, color: colors.kit.warn.ink),

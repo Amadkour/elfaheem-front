@@ -15,6 +15,8 @@
 //   appBleedCarve(context, depth:, join:, rtl:, child:)      AppCarvedHead: null when there is no room to bleed into
 //   appBleedGradient(context, gradient:, child:)             AppHeroSurface under a gradient kit (v11): one gradient
 //                                                            laid over the whole room, the head and its gutters
+//   appBleedBar(context, gradient:, heroHeight:, child:)     a bar pinned over such a hero (AppHeroBarFollow): the
+//                                                            hero's gradient carried up behind the bar, gutters too
 library;
 
 import 'dart:math' as math;
@@ -96,24 +98,51 @@ Widget appBleedGradient(BuildContext context, {required Gradient gradient, requi
   );
 }
 
+/// A bar pinned over a gradient hero inside the card: [gradient] is painted as if the hero began right under the bar at
+/// [heroHeight], as wide as the room, and the room paints the same into the gutters beside the bar (over the hero's own,
+/// which scrolls under it). Outside a card room it covers the bar alone.
+Widget appBleedBar(BuildContext context, {required Gradient gradient, required double heroHeight, required Widget child}) {
+  final room = context.dependOnInheritedWidgetOfExactType<_BleedScope>()?.room;
+  final painted = CustomPaint(painter: _RoomGradientPainter(gradient, room, barOver: heroHeight), child: child);
+  if (room == null) return painted;
+  return _BleedCarve(
+    room: room,
+    field: null,
+    gradient: gradient,
+    barOver: heroHeight,
+    depth: 0,
+    join: 0,
+    rtl: Directionality.of(context) == TextDirection.rtl,
+    scrolls: const [],
+    child: painted,
+  );
+}
+
+/// The box [gradient] is laid over for a head [height] high at [top]: its own, or with [barOver] the hero under it.
+Rect _gradientArea(double left, double top, double width, double height, double? barOver) =>
+    barOver == null ? Rect.fromLTWH(left, top, width, height) : Rect.fromLTWH(left, top + height, width, math.max(barOver, 1));
+
 class _RoomGradientPainter extends CustomPainter {
-  _RoomGradientPainter(this.gradient, this.room);
+  _RoomGradientPainter(this.gradient, this.room, {this.barOver});
 
   final Gradient gradient;
   final _BleedRoom? room;
 
+  /// A bar over a hero this high ([appBleedBar]); null = the hero itself.
+  final double? barOver;
+
   @override
   void paint(Canvas canvas, Size size) {
     final box = room?.box;
-    var area = Offset.zero & size;
+    var area = _gradientArea(0, 0, size.width, size.height, barOver);
     if (box != null && box.hasSize && (box.card.width - size.width).abs() <= 1) {
-      area = Rect.fromLTWH(-box.card.left, 0, box.size.width, size.height);
+      area = _gradientArea(-box.card.left, 0, box.size.width, size.height, barOver);
     }
     canvas.drawRect(Offset.zero & size, Paint()..shader = gradient.createShader(area));
   }
 
   @override
-  bool shouldRepaint(_RoomGradientPainter old) => old.gradient != gradient || old.room != room;
+  bool shouldRepaint(_RoomGradientPainter old) => old.gradient != gradient || old.room != room || old.barOver != barOver;
 }
 
 /// The room's registry: its render box and the heads laid out in it.
@@ -192,8 +221,11 @@ class _RenderBleedRoom extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    for (final h in room.heads) {
-      h.paintGutters(context.canvas, offset, this);
+    // a pinned bar last: its hero scrolls under it
+    for (final bars in const [false, true]) {
+      for (final h in room.heads) {
+        if ((h._barOver != null) == bars) h.paintGutters(context.canvas, offset, this);
+      }
     }
     super.paint(context, offset);
   }
@@ -208,6 +240,7 @@ class _BleedCarve extends SingleChildRenderObjectWidget {
     required this.rtl,
     required this.scrolls,
     this.gradient,
+    this.barOver,
     super.child,
   });
 
@@ -218,6 +251,9 @@ class _BleedCarve extends SingleChildRenderObjectWidget {
 
   /// The hero's own gradient ([appBleedGradient]): no carved edge, no field.
   final Gradient? gradient;
+
+  /// A bar pinned over a hero this high ([appBleedBar]).
+  final double? barOver;
   final double depth, join;
   final bool rtl;
   final List<ScrollPosition> scrolls;
@@ -225,6 +261,7 @@ class _BleedCarve extends SingleChildRenderObjectWidget {
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderBleedCarve(room, field, context)
     ..gradient = gradient
+    ..barOver = barOver
     ..depth = depth
     ..join = join
     ..rtl = rtl
@@ -236,6 +273,7 @@ class _BleedCarve extends SingleChildRenderObjectWidget {
     ..field = field
     ..host = context
     ..gradient = gradient
+    ..barOver = barOver
     ..depth = depth
     ..join = join
     ..rtl = rtl
@@ -253,6 +291,9 @@ class _RenderBleedCarve extends RenderProxyBox {
 
   Gradient? _gradient;
   set gradient(Gradient? v) => _set(_gradient != v, () => _gradient = v);
+
+  double? _barOver;
+  set barOver(double? v) => _set(_barOver != v, () => _barOver = v);
 
   _BleedRoom _room;
   set room(_BleedRoom v) {
@@ -402,7 +443,7 @@ class _RenderBleedCarve extends RenderProxyBox {
     if (band.isEmpty || band.height <= 0) return;
     final g = _gradient;
     if (g != null) {
-      final paint = Paint()..shader = g.createShader(Rect.fromLTWH(0, r.top, box.size.width, r.height).shift(offset));
+      final paint = Paint()..shader = g.createShader(_gradientArea(0, r.top, box.size.width, r.height, _barOver).shift(offset));
       canvas.drawRect(Rect.fromLTRB(0, band.top, r.left + 1, band.bottom).shift(offset), paint);
       canvas.drawRect(Rect.fromLTRB(r.right - 1, band.top, box.size.width, band.bottom).shift(offset), paint);
       return;
