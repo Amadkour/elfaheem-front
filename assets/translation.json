@@ -30713,9 +30713,9 @@
   "u6_place_arrange": {"en": "Agreed with the teacher", "ar": "يُتفق عليه مع المعلم"},
   "u6_place_arrange_t": {"en": "Agreed with the student", "ar": "يُتفق عليه مع الطالب"},
   "u6_agree_title": {"en": "An in-person class", "ar": "درس حضوري"},
-  "u6_agree_body": {"en": "Agree the place and the time with the teacher before you book.", "ar": "اتفق مع المعلم على المكان والموعد قبل أن تحجز."},
+  "u6_agree_body": {"en": "Agree the place and the time with the teacher before you book.", "ar": "اتفق مع المعلم على المكان والموعد قبل ما تحجز."},
   "u6_agree_body_mine": {"en": "Agree the place and the time with your teacher.", "ar": "اتفق مع معلمك على المكان والموعد."},
-  "u6_agree_phone": {"en": "The teacher shares a phone number on this package.", "ar": "يشارك المعلم رقم هاتفه في هذه الباقة."},
+  "u6_agree_phone": {"en": "The teacher shares a phone number on this package.", "ar": "المعلم حاط رقمه في هالباقة."},
   "u6_agree_action": {"en": "Agree with the teacher", "ar": "اتفق مع المعلم"},
   "u6_ask_title": {"en": "Have a question?", "ar": "لديك سؤال؟"},
   "u6_ask_body": {"en": "You have a seat, so you can message the teacher directly.", "ar": "مقعدك محفوظ، ويمكنك مراسلة المعلم مباشرة."},
@@ -36545,7 +36545,7 @@
   "pkp_err_request_closed": {"en": "This request changed; the page is up to date now", "ar": "الطلب تغيّرت حالته، وحدّثنا لك الصفحة"},
   "pkp_pay_confirm": {"en": "You'll pay {amount} for «{title}» for {name}.", "ar": "بتدفع {amount} عن «{title}» لـ{name}."},
   "pkp_pay_confirm_plain": {"en": "You'll pay {amount} for «{title}».", "ar": "بتدفع {amount} عن «{title}»."},
-  "w27t_times_q": {"en": "Who sets the times?", "ar": "مين يحدد المواعيد؟"},
+  "w27t_times_q": {"en": "Who sets the times?", "ar": "من يحدد المواعيد؟"},
   "w27t_tm_fixed": {"en": "I set the times", "ar": "أنا أحدد المواعيد"},
   "w27t_tm_fixed_sub": {"en": "The student sees them and does not choose", "ar": "الطالب يشوفها وما يختار"},
   "w27t_tm_slots": {"en": "The student picks from my free times", "ar": "الطالب يختار من أوقاتي المتاحة"},
@@ -36556,7 +36556,7 @@
   "w27t_fixed_none_line": {"en": "No times yet: add the weekly times of the sessions.", "ar": "ما فيه مواعيد للحين، أضف مواعيد الحصص كل أسبوع."},
   "w27t_fixed_one": {"en": "One student at these times", "ar": "طالب واحد في هالمواعيد"},
   "w27t_err_fixed_none": {"en": "Add at least one time", "ar": "أضف موعد واحد على الأقل"},
-  "w27t_err_fixed_max": {"en": "7 times a week at most", "ar": "7 مواعيد في الأسبوع بالكثير"},
+  "w27t_err_fixed_max": {"en": "Seven times a week at most", "ar": "سبعة مواعيد في الأسبوع بالكثير"},
   "w27t_err_schedule": {"en": "Set the group's weekly times before you open the package", "ar": "حدّد مواعيد المجموعة قبل ما تفتح الباقة"},
   "w27t_group_sub": {"en": "Students see the times and do not choose", "ar": "الطلاب يشوفون المواعيد وما يختارون"},
   "w27t_first_set_note": {"en": "Students have joined: you can set the schedule once now, and we will tell them", "ar": "انضم طلاب: تقدر تحدد الجدول مرة وحدة الحين، وبنبلغهم"},
@@ -36579,5 +36579,6 @@
   "w27b_desk_group_times": {"en": "Attends at the group's fixed times", "ar": "يحضر بمواعيد المجموعة الثابتة"},
   "w27s_choose_title": {"en": "Choose your package", "ar": "اختر باقتك"},
   "w27s_choose_sub": {"en": "Tap a package to book it.", "ar": "اضغط على الباقة المناسبة لك وابدأ الحجز."},
-  "w27s_package_gone": {"en": "This package isn't available now. Choose another one.", "ar": "الباقة غير متاحة الحين، اختر باقة ثانية"}
+  "w27s_package_gone": {"en": "This package isn't available now. Choose another one.", "ar": "الباقة غير متاحة الحين، اختر باقة ثانية"},
+  "r5_err_teacher_busy": {"en": "The teacher is no longer free at these times. Look at another package.", "ar": "المعلم ما عاد متاح في هالمواعيد، شوف باقة ثانية."}
 }

@@ -388,9 +388,10 @@ List<PackageTime> bkTakenTimes(Object e) {
   return [for (final t in PackageTime.listFrom(d['taken'] ?? b['taken'])) t.copyWith(taken: false)];
 }
 
-/// The booking errors in the student's words (D-2930 codes first, then the package texts).
-String bkBookingErrorText(Object e) => switch (teachersErrorCode(e)) {
-      'time_taken' => 'pkb_err_time_taken'.tr,
+/// The booking errors in the student's words (D-2930 codes first, then the package texts). [picks]: the student chose
+/// the times (slots / agreed); without a picker a 409 `time_taken` means the teacher is no longer free at his times.
+String bkBookingErrorText(Object e, {bool picks = true}) => switch (teachersErrorCode(e)) {
+      'time_taken' => (picks ? 'pkb_err_time_taken' : 'r5_err_teacher_busy').tr,
       'times_required' => 'pkb_err_times_required'.tr,
       'times_invalid' => 'pkb_err_times_invalid'.tr,
       'times_locked' => 'pkb_err_times_locked'.tr,

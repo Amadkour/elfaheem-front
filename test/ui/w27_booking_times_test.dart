@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/api_client.dart' show ApiException;
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/features/courses/packages_desk/booking_accept_times_sheet.dart' show pkdAcceptAsksTimes;
 import 'package:flutter_education_app/features/courses/packages_desk/booking_request_card.dart';
@@ -108,6 +109,81 @@ void main() {
     expect(bkTimesSummary(_bk(5, 'agreed')), 'w27b_times_agreed'.tr);
     // fixed is never "agreed" for time
     expect(bkContactOpen(_bk(1, 'fixed')).$2, isFalse);
+  });
+
+  test('the contact box: an accepted agreed request no longer agrees the time (T08-1)', () {
+    // before any request (or still requested): the place and the time are both open
+    for (final mine in [null, {'status': 'requested'}]) {
+      final p = _bk(5, 'agreed', mine: mine);
+      expect(bkContactOpen(p), (true, true), reason: '$mine');
+      expect(bkContactBody(p), 'u6_agree_body'.tr, reason: '$mine');
+    }
+    // the teacher accepted (or a seat is held): only the place is still open
+    for (final st in ['approved', 'pending_payment', 'offered', 'active']) {
+      final p = _bk(5, 'agreed', mine: {'status': st});
+      expect(bkContactOpen(p), (true, false), reason: st);
+      expect(bkContactBody(p), 'pkb_contact_place'.tr, reason: st);
+      expect(bkContactBody(p, seated: true), 'pkb_contact_place_mine'.tr, reason: st);
+      expect(bkContactBody(p, seated: true), isNot(contains('قبل')), reason: st);
+    }
+    // the caller's status wins over the package's (PackageView passes the TeacherPackage's own)
+    expect(bkContactOpen(_bk(5, 'agreed'), status: 'approved'), (true, false));
+    // a fixed place too: once accepted the box is just a question
+    final j = _json(6, 'agreed', mine: {'status': 'active'});
+    (j['offer'] as Map<String, dynamic>)['place'] = 'center';
+    final centre = BkPackage.fromJson(j);
+    expect(bkContactOpen(centre), (false, false));
+    expect(bkContactAgrees(centre), isFalse);
+    expect(bkContactBody(centre, seated: true), 'pkb_contact_any_mine'.tr);
+  });
+
+  test('time_taken without a picker: the teacher is busy, stay on the confirm step (T05-3)', () async {
+    const taken = ApiException(statusCode: 409, message: 'x', code: 'time_taken');
+    expect(bkBookingErrorText(taken), 'pkb_err_time_taken'.tr);
+    expect(bkBookingErrorText(taken, picks: false), 'r5_err_teacher_busy'.tr);
+    for (final shape in ['group', 'fixed']) {
+      var reloads = 0;
+      final k = PackageBookingController(_bk(1, shape), prefillName: 'سارة', prefillPhone: '0550000000',
+          enroll: (c) async => throw taken, reload: () async {
+        reloads++;
+        return _bk(1, shape);
+      });
+      k.address.text = 'حي النرجس، شارع ١٢';
+      for (var i = 0; i < 4 && k.step != BkStep.confirm; i++) {
+        await k.next();
+      }
+      expect(k.step, BkStep.confirm, reason: shape);
+      await k.next();
+      expect(k.error, 'r5_err_teacher_busy'.tr, reason: shape);
+      expect(k.error, isNot(contains('اختر أوقات')), reason: shape);
+      expect(k.step, BkStep.confirm, reason: shape);
+      expect(k.steps.contains(BkStep.times), isFalse, reason: shape);
+      expect(reloads, 0, reason: shape);
+      k.dispose();
+    }
+    // a slots package keeps the picker message
+    final s = PackageBookingController(_bk(4, 'slots'), times: [bkTime(1, '16:00')], enroll: (c) async => throw taken);
+    while (s.step != BkStep.confirm) {
+      await s.next();
+    }
+    await s.next();
+    expect(s.error, 'pkb_err_time_taken'.tr);
+    expect(s.step, BkStep.times);
+    s.dispose();
+  });
+
+  test('the Saudi strings of this round (T08-3, review)', () {
+    String ar(String k) => '${(translation[k] as Map)['ar']}';
+    expect(ar('u6_agree_body'), 'اتفق مع المعلم على المكان والموعد قبل ما تحجز.');
+    expect(ar('w27t_times_q'), 'من يحدد المواعيد؟');
+    expect(ar('w27t_err_fixed_max'), isNot(matches(RegExp(r'[0-9]'))));
+    expect(ar('r5_err_teacher_busy'), 'المعلم ما عاد متاح في هالمواعيد، شوف باقة ثانية.');
+    final sync = jsonDecode(File('sync/translation_alfaheem.json').readAsStringSync()) as Map<String, dynamic>;
+    for (final k in ['u6_agree_title', 'u6_agree_body', 'u6_agree_body_mine', 'u6_agree_action', 'u6_agree_phone', 'r5_err_teacher_busy', 'w27t_times_q', 'w27t_err_fixed_max']) {
+      final e = sync[k] as Map<String, dynamic>;
+      expect(e['ar'], ar(k), reason: k);
+      expect('${e['base_ar']}', isNotEmpty, reason: k);
+    }
   });
 
   test('a group or a fixed package sends no times, even with times in the controller', () async {

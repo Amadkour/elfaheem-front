@@ -1834,10 +1834,10 @@ class PackageView extends StatelessWidget {
             icon: p.inPerson ? Icons.handshake_outlined : Icons.chat_bubble_outline_rounded,
             title: (p.inPerson ? 'u6_agree_title' : 'u6_ask_title').tr,
             message: [
-              p.inPerson ? bkContactBody(bk, seated: seated, schedule: p.schedule != null) : 'u6_ask_body'.tr,
+              p.inPerson ? bkContactBody(bk, seated: seated, schedule: p.schedule != null, status: p.myEnrollment?.status) : 'u6_ask_body'.tr,
               if (p.hub.showPhone) 'u6_agree_phone'.tr,
             ].join(' '),
-            label: (p.inPerson && bkContactAgrees(bk, schedule: p.schedule != null) ? 'u6_agree_action' : 'u6_ask_action').tr,
+            label: (p.inPerson && bkContactAgrees(bk, schedule: p.schedule != null, status: p.myEnrollment?.status) ? 'u6_agree_action' : 'u6_ask_action').tr,
             busy: contacting,
             onTap: onContact,
           )

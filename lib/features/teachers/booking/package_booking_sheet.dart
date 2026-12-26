@@ -134,23 +134,30 @@ String? bkTimesSummary(BkPackage p, {String? schedule}) {
 
 /// The contact box of an in-person package agrees only what is really open (D-2957): the place when it is by
 /// agreement, the times when the student proposes them (or an older package has no schedule). Fixed or picked times
-/// are never "agreed". [schedule]: the package has a fixed weekly schedule.
-(bool place, bool time) bkContactOpen(BkPackage? p, {bool schedule = false}) {
+/// are never "agreed". [schedule]: the package has a fixed weekly schedule. [status]: my booking's status (default:
+/// the package's own `my_enrollment`); once the teacher accepted (approved / pending_payment / offered / active) the
+/// proposed times were confirmed with the acceptance, so only the place can still be open.
+(bool place, bool time) bkContactOpen(BkPackage? p, {bool schedule = false, String? status}) {
   final o = p?.offer;
   final place = p != null && bkPlaceOf(p) == 'agreed';
+  final st = status ?? p?.package.myEnrollment?.status ?? p?.mine?.status;
   // fixed (the teacher imposed them), slots (picked) and a group's schedule are never "agreed" for time
-  final time = o == null ? !schedule : (o.isIndividual && o.timeMode == 'agreed');
+  final time = o == null ? !schedule : (o.isIndividual && o.timeMode == 'agreed' && !kBkAccepted.contains(st));
   return (place, time);
 }
 
+/// The booking states in which the teacher has accepted (or a seat is held): the times are settled.
+const Set<String> kBkAccepted = {'approved', 'pending_payment', 'offered', 'active'};
+
 /// The box agrees something with the teacher (else it only offers a message).
-bool bkContactAgrees(BkPackage? p, {bool schedule = false}) {
-  final (place, time) = bkContactOpen(p, schedule: schedule);
+bool bkContactAgrees(BkPackage? p, {bool schedule = false, String? status}) {
+  final (place, time) = bkContactOpen(p, schedule: schedule, status: status);
   return place || time;
 }
 
 /// The box's sentence: the place and the time / the place / the time / just a question; [seated] = I hold a seat.
-String bkContactBody(BkPackage? p, {bool seated = false, bool schedule = false}) => switch (bkContactOpen(p, schedule: schedule)) {
+String bkContactBody(BkPackage? p, {bool seated = false, bool schedule = false, String? status}) =>
+    switch (bkContactOpen(p, schedule: schedule, status: status)) {
       (true, true) => (seated ? 'u6_agree_body_mine' : 'u6_agree_body').tr,
       (true, false) => (seated ? 'pkb_contact_place_mine' : 'pkb_contact_place').tr,
       (false, true) => (seated ? 'pkb_contact_time_mine' : 'pkb_contact_time').tr,
@@ -319,8 +326,9 @@ class PackageBookingController extends ChangeNotifier {
   }
 
   Future<void> _refused(Object e) async {
-    error = bkBookingErrorText(e);
-    if (teachersErrorCode(e) != 'time_taken') return;
+    error = bkBookingErrorText(e, picks: bkStudentPicksTimes(_p));
+    // no picker (a group, an individual `fixed`): the teacher is busy at his own times, stay on the confirm step
+    if (teachersErrorCode(e) != 'time_taken' || !bkStudentPicksTimes(_p)) return;
     // another student took a time meanwhile: read the package again, drop the lost times and go back to the picker
     final lost = bkTakenTimes(e);
     final fresh = reload == null ? null : await reload!();
