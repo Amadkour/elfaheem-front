@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule;
 import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
@@ -266,7 +267,7 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
     final w = d.effectiveWeekly ?? 0;
     if (w < 1 || w > kPackageMaxWeekly) e['weekly_sessions'] = 'pko_weekly_range'.tr;
     if (d.effectiveTimeMode == 'slots') {
-      if (d.timeSlots.length < w) e['time_slots'] = 'pko_slots_few'.tr.replaceAll('{m}', '$w');
+      if (d.timeSlots.length < w) e['time_slots'] = 'pko_slots_few'.tr.replaceAll('{m}', appNumber(w));
       if (d.timeSlots.length > kPackageMaxSlots) e['time_slots'] = 'pko_slots_max'.tr;
     }
   }
@@ -279,12 +280,12 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
   if (title.length < 3) e['title'] = t('اكتب اسم من 3 أحرف على الأقل', 'Write a name of at least 3 characters');
   if (title.length > 200) e['title'] = t('الاسم أطول من 200 حرف', 'The name is longer than 200 characters');
   if (d.description.trim().length > 4000) e['description'] = t('الوصف أطول من 4000 حرف', 'The description is longer than 4000 characters');
-  if (d.sessionsCount < 1 || d.sessionsCount > 200) e['sessions_count'] = t('عدد الجلسات من 1 إلى 200', 'Sessions run from 1 to 200');
-  if (d.sessionMinutes < 15 || d.sessionMinutes > 240) e['session_minutes'] = t('مدة الجلسة من 15 إلى 240 دقيقة', 'A session lasts 15 to 240 minutes');
+  if (d.sessionsCount < 1 || d.sessionsCount > 200) e['sessions_count'] = t('عدد الحصص من 1 إلى 200', 'Sessions run from 1 to 200');
+  if (d.sessionMinutes < 15 || d.sessionMinutes > 240) e['session_minutes'] = t('مدة الحصة من 15 إلى 240 دقيقة', 'A session lasts 15 to 240 minutes');
   final w = d.durationWeeks;
-  if (w != null && (w < kPackageMinWeeks || w > kPackageMaxWeeks)) e['duration_weeks'] = t('المدة من 1 إلى 104 أسابيع', 'The length is 1 to 104 weeks');
+  if (w != null && (w < kPackageMinWeeks || w > kPackageMaxWeeks)) e['duration_weeks'] = t('المدة من أسبوع إلى 104 أسابيع', 'The length is 1 to 104 weeks');
   if (d.price < 0) e['price'] = t('السعر ما يقل عن صفر', 'The price cannot be below zero');
-  if (d.price > 1000000) e['price'] = t('السعر كبير جداً', 'The price is too high');
+  if (d.price > 1000000) e['price'] = t('السعر كبير مرة', 'The price is too high');
   // an individual package with imposed times holds one student (D-3101): no seats asked
   if (!d.isIndividualFixed) {
     if (PackageSeatRule.error(d.mode, d.seats, booked: booked) case final s?) e['max_students'] = s;
@@ -293,7 +294,7 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
   if (d.overbook != 'none' && d.overbook != 'waitlist') e['overbook'] = t('اختر وش يصير عند الاكتمال', 'Choose what happens when full');
   if (!locked && d.startDate != null) {
     final n = today ?? DateTime.now();
-    if (d.startDate!.isBefore(DateTime(n.year, n.month, n.day))) e['start_date'] = t('تاريخ البدء في الماضي', 'The start date is in the past');
+    if (d.startDate!.isBefore(DateTime(n.year, n.month, n.day))) e['start_date'] = t('تاريخ البداية فات، اختر تاريخ جاي', 'The start date is in the past');
   }
   if (packageOutlineError(d.outline) case final o?) e['outline'] = o;
   if (d.coverBytes != null && d.coverBytes!.length > kPackageCoverMaxBytes) e['cover'] = t('حجم الصورة أكبر من 5 ميجابايت', 'The image is larger than 5 MB');

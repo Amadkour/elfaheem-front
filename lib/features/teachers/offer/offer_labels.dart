@@ -81,8 +81,10 @@ List<String> packageOfferChips(PackageOffer o, {bool forStudent = false}) => [
       if (o.isIndividual) packageTimeModeLabel(o.timeMode, forTeacher: !forStudent),
     ].where((x) => x.isNotEmpty).toList();
 
-/// The weekly times listed one after another: "Sunday 5:00 PM, Tuesday 5:00 PM".
-String packageTimesListText(List<PackageTime> times) => times.map(packageTimeText).join(AppConfig.lang == 'ar' ? '، ' : ', ');
+/// The weekly times listed one after another as the week is read (Sunday first in Arabic): "Sunday 5:00 PM,
+/// Tuesday 5:00 PM".
+String packageTimesListText(List<PackageTime> times) =>
+    packageTimesInWeekOrder(times).map(packageTimeText).join(AppConfig.lang == 'ar' ? '، ' : ', ');
 
 /// The teacher's one line for «who sets the times» (D-3101, D-3107), the same on every teacher screen:
 ///   group                the schedule in words, or «ما حددت مواعيد المجموعة» while it has none;
