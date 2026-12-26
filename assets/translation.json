@@ -1225,7 +1225,7 @@
   },
   "password_mismatch": {
     "en": "Passwords do not match",
-    "ar": "كلمتين المرور مو متطابقتين"
+    "ar": "كلمات المرور مو متطابقة"
   },
   "invalid_otp": {
     "en": "Invalid verification code",
@@ -12171,7 +12171,7 @@
   },
   "verify_step_done": {
     "en": "Verified ✓ — one more step",
-    "ar": "تأكّد ✓ باقي خطوة أخيرة"
+    "ar": "تم التأكيد ✓ باقي خطوة أخيرة"
   },
   "verify_try_another_way": {
     "en": "Didn't get it? Switch to another way above.",
@@ -17239,11 +17239,11 @@
   },
   "home_todo_clear": {
     "en": "You're all caught up",
-    "ar": "لا شيء ينتظرك"
+    "ar": "ما فيه شي ينتظرك"
   },
   "home_todo_hint": {
     "en": "Forms, requests and replies waiting",
-    "ar": "نماذج وطلبات وردود بانتظارك"
+    "ar": "نماذج وطلبات وردود تنتظرك"
   },
   "home_today": {
     "en": "Today",
@@ -17255,15 +17255,15 @@
   },
   "home_full_timetable": {
     "en": "Full timetable",
-    "ar": "الجدول كاملاً"
+    "ar": "الجدول كامل"
   },
   "home_no_classes_today": {
     "en": "No classes today",
-    "ar": "لا محاضرات اليوم"
+    "ar": "ما فيه حصص اليوم"
   },
   "home_no_classes_hint": {
     "en": "Plan ahead: your whole week is in the timetable",
-    "ar": "خطط مسبقاً: أسبوعك كله في الجدول"
+    "ar": "رتّب من بدري: أسبوعك كله في الجدول"
   },
   "home_extra_session": {
     "en": "Extra",
@@ -17295,7 +17295,7 @@
   },
   "home_t_grading_hint": {
     "en": "Submissions not graded yet",
-    "ar": "تسليمات لم تُصحَّح بعد"
+    "ar": "تسليمات ما تصحّحت للحين"
   },
   "home_t_material": {
     "en": "Material missing",
@@ -17323,11 +17323,11 @@
   },
   "home_t_no_courses": {
     "en": "Create your first course",
-    "ar": "أنشئ دورتك الأولى"
+    "ar": "أنشئ أول دورة لك"
   },
   "home_t_no_courses_hint": {
     "en": "Your courses and their students appear here",
-    "ar": "ستظهر هنا دوراتك وطلابها"
+    "ar": "هنا تطلع دوراتك وطلابها"
   },
   "home_t_free_day": {
     "en": "No sessions on your calendar today",
@@ -17399,11 +17399,11 @@
   },
   "home_s_no_courses": {
     "en": "No courses yet",
-    "ar": "لا دورات بعد"
+    "ar": "ما عندك دورات للحين"
   },
   "home_s_no_courses_hint": {
     "en": "Enroll in a course and it shows up here",
-    "ar": "اشترك في دورة وستظهر هنا"
+    "ar": "اشترك في دورة وتطلع لك هنا"
   },
   "home_s_browse": {
     "en": "Browse courses",
@@ -17423,7 +17423,7 @@
   },
   "home_admin_sub": {
     "en": "Here is the platform today",
-    "ar": "هذه حال المنصة اليوم"
+    "ar": "هذا وضع المنصة اليوم"
   },
   "home_admin_pulse": {
     "en": "Platform pulse",
@@ -17435,7 +17435,7 @@
   },
   "home_admin_clear": {
     "en": "Nothing waits for your decision",
-    "ar": "لا شيء بانتظار قرارك"
+    "ar": "ما فيه شي ينتظر قرارك"
   },
   "home_admin_numbers": {
     "en": "Platform numbers",
@@ -18099,7 +18099,7 @@
   },
   "phone_verified_done": {
     "en": "Phone number verified",
-    "ar": "تأكّد رقم جوالك"
+    "ar": "تم تأكيد رقم جوالك"
   },
   "settings_search": {
     "en": "Search settings",
@@ -18387,7 +18387,7 @@
   },
   "home_t_earnings_month": {
     "en": "Earnings this month",
-    "ar": "أرباح هذا الشهر"
+    "ar": "أرباح هالشهر"
   },
   "home_t_payout_pending": {
     "en": "Payout pending",
@@ -18399,7 +18399,7 @@
   },
   "home_t_payout_none": {
     "en": "Nothing waiting to be paid out",
-    "ar": "لا مستحقات بانتظار التحويل"
+    "ar": "ما فيه مستحقات تنتظر التحويل"
   },
   "home_t_enrollments_trend": {
     "en": "Enrollments over the last days",
@@ -18523,7 +18523,7 @@
   },
   "home_s_all_read": {
     "en": "All read",
-    "ar": "لا جديد"
+    "ar": "ما فيه جديد"
   },
   "home_s_unread_hint": {
     "en": "Tap to read them",
@@ -18531,7 +18531,7 @@
   },
   "home_this_week": {
     "en": "This week",
-    "ar": "هذا الأسبوع"
+    "ar": "هالأسبوع"
   },
   "home_open_calendar": {
     "en": "Calendar",
@@ -18563,7 +18563,7 @@
   },
   "home_no_next_lecture": {
     "en": "No lecture scheduled yet",
-    "ar": "لا محاضرة مجدولة بعد"
+    "ar": "ما فيه حصة مجدولة للحين"
   },
   "home_next_lecture": {
     "en": "Next: {n}",
@@ -18803,7 +18803,7 @@
   },
   "username_confirm_title": {
     "en": "Your account is confirmed",
-    "ar": "تأكّد حسابك"
+    "ar": "تم تأكيد حسابك"
   },
   "username_confirm_note": {
     "en": "This is your name here. People can find you by it.",
@@ -18839,7 +18839,7 @@
   },
   "username_confirm_kept": {
     "en": "Your username is confirmed",
-    "ar": "تأكّد اسم المستخدم"
+    "ar": "تم تأكيد اسم المستخدم"
   },
   "username_confirm_changed": {
     "en": "Your new username is saved",
@@ -19047,7 +19047,7 @@
   },
   "home_live_join_hint": {
     "en": "Opens the room and joins you in",
-    "ar": "يفتح القاعة ويُدخلك مباشرة"
+    "ar": "يفتح القاعة ويدخلك على طول"
   },
   "home_live_with": {
     "en": "with {name}",
@@ -19103,7 +19103,7 @@
   },
   "home_needs_folded": {
     "en": "{n} waiting · tap to show",
-    "ar": "{n} بانتظارك · اضغط للعرض"
+    "ar": "{n} تنتظرك · اضغط تشوفها"
   },
   "shell_navigation": {
     "en": "Main navigation",
@@ -19115,7 +19115,7 @@
   },
   "home_course_live_now": {
     "en": "Live now: {n}",
-    "ar": "مباشر الآن: {n}"
+    "ar": "مباشر الحين: {n}"
   },
   "home_sum_live": {
     "en": "{n} live now",
@@ -19139,7 +19139,7 @@
   },
   "home_section_empty": {
     "en": "Nothing here yet",
-    "ar": "لا شيء هنا بعد"
+    "ar": "ما فيه شي هنا للحين"
   },
   "home_t_your_teaching": {
     "en": "Your teaching",
@@ -26639,11 +26639,11 @@
   },
   "home_t_day_live": {
     "en": "Live now",
-    "ar": "مباشرة الآن"
+    "ar": "مباشرة الحين"
   },
   "home_t_day_ahead": {
     "en": "Still ahead",
-    "ar": "قادمة"
+    "ar": "الجاية"
   },
   "profile_edit_short": {
     "en": "Edit profile",
@@ -26763,7 +26763,7 @@
   },
   "home_nothing_waiting": {
     "en": "Nothing waiting",
-    "ar": "لا شيء بانتظارك"
+    "ar": "ما فيه شي ينتظرك"
   },
   "stat_no_activity": {
     "en": "No activity yet",
@@ -28767,11 +28767,11 @@
   },
   "sa_live_title": {
     "en": "Join the meeting now",
-    "ar": "انضم إلى الاجتماع الآن"
+    "ar": "انضم للاجتماع الحين"
   },
   "sa_live_squiggle": {
     "en": "now",
-    "ar": "الآن"
+    "ar": "الحين"
   },
   "sa_legal_kicker": {
     "en": "Plain and clear",
@@ -28855,11 +28855,11 @@
   },
   "sa_guest_promo": {
     "en": "Set up your account in a minute",
-    "ar": "أنشئ حسابك في دقيقة"
+    "ar": "سوّ حسابك في دقيقة"
   },
   "sa_guest_promo_cta": {
     "en": "Create your account",
-    "ar": "أنشئ حسابك"
+    "ar": "سوّ حسابك"
   },
   "sa_appr_browse": {
     "en": "Browse courses",
@@ -34055,7 +34055,7 @@
   },
   "sa_gl_have_account": {
     "en": "Have an account?",
-    "ar": "لديك حساب؟"
+    "ar": "عندك حساب؟"
   },
   "sa_gl_with_account": {
     "en": "Join with your account",
@@ -34063,23 +34063,23 @@
   },
   "sa_gl_after_meeting": {
     "en": "Enjoyed the meeting?",
-    "ar": "هل أعجبك الاجتماع؟"
+    "ar": "عجبك الاجتماع؟"
   },
   "sa_gl_after_class": {
     "en": "Enjoyed the class?",
-    "ar": "هل أعجبتك الحصة؟"
+    "ar": "عجبتك الحصة؟"
   },
   "sa_gl_after_sub": {
     "en": "Make your account and set up your own meetings.",
-    "ar": "أنشئ حسابك ونظّم اجتماعاتك بنفسك."
+    "ar": "سوّ حسابك ونظّم اجتماعاتك بنفسك."
   },
   "sa_gl_after_create": {
     "en": "Create your account",
-    "ar": "أنشئ حسابك"
+    "ar": "سوّ حسابك"
   },
   "sa_gl_after_later": {
     "en": "Not now",
-    "ar": "ليس الآن"
+    "ar": "مو الحين"
   },
   "sa_legal_privacy": {
     "en": "Privacy",
