@@ -5551,7 +5551,7 @@
   },
   "loading_payment_page": {
     "en": "Loading payment page…",
-    "ar": "جارٍ تحميل صفحة الدفع…"
+    "ar": "نحمّل صفحة الدفع…"
   },
   "card_details_title": {
     "en": "Card details",
@@ -47351,27 +47351,27 @@
   },
   "u6_hold_body": {
     "en": "Finish paying before the time runs out to keep the seat. After that it goes to someone else.",
-    "ar": "أكمل الدفع قبل انتهاء الوقت ليثبت مقعدك. إن انتهى الوقت ذهب المقعد لغيرك."
+    "ar": "كمّل الدفع قبل ما يخلص الوقت عشان يثبت مقعدك. إذا خلص الوقت يروح المقعد لغيرك."
   },
   "u6_hold_wait": {
     "en": "We are waiting for the bank to confirm. If you have paid, do not pay again: your seat appears here once it is confirmed.",
-    "ar": "ننتظر تأكيد الدفع من البنك. إن كنت قد دفعت فلا تدفع مرة أخرى: سيظهر اشتراكك هنا فور التأكيد."
+    "ar": "ننتظر تأكيد الدفع من البنك. إذا دفعت لا تدفع مرة ثانية: اشتراكك يظهر هنا أول ما يوصل التأكيد."
   },
   "u6_hold_unpaid": {
     "en": "I have not paid yet, pay now",
-    "ar": "لم أدفع بعد، أكمل الدفع"
+    "ar": "ما دفعت للحين، كمّل الدفع"
   },
   "u6_hold_check": {
     "en": "Check the payment",
-    "ar": "تحقق من الدفع"
+    "ar": "تأكد من الدفع"
   },
   "u6_retry_title": {
     "en": "The payment did not go through",
-    "ar": "لم تكتمل عملية الدفع"
+    "ar": "ما تمّت عملية الدفع"
   },
   "u6_retry_body": {
     "en": "The bank declined the card, so the seat was released. Try again or use another card while a seat is free.",
-    "ar": "رفض البنك البطاقة، فأُلغي حجز المقعد. جرّب مرة أخرى أو استخدم بطاقة أخرى ما دام هناك مقعد متاح."
+    "ar": "البنك رفض البطاقة، وانلغى حجز المقعد. جرّب مرة ثانية أو استخدم بطاقة ثانية ما دام فيه مقعد."
   },
   "u6_retry_action": {
     "en": "Try again",
@@ -47387,11 +47387,11 @@
   },
   "u6_refund_body": {
     "en": "It arrived after your hold ran out and the seats were full. Our team is reviewing it to return the full amount. Do not pay again; we will notify you.",
-    "ar": "وصلت بعد انتهاء مهلة الحجز وقد اكتملت المقاعد. يراجعها فريقنا الآن ليردّ إليك المبلغ كاملاً. لا تدفع مرة أخرى، وسنرسل لك إشعاراً."
+    "ar": "وصلت بعد ما خلصت مهلة الحجز والمقاعد اكتملت. فريقنا يراجعها الحين عشان نرجّع لك المبلغ كامل. لا تدفع مرة ثانية، وبيوصلك إشعار."
   },
   "u6_refund_free_body": {
     "en": "It arrived after your hold ran out, and a seat is free now. Take it with the money you paid; you will not pay again.",
-    "ar": "وصلت بعد انتهاء مهلة الحجز، ثم توفر مقعد الآن. احجزه بالمبلغ الذي دفعته، ولن تدفع مرة أخرى."
+    "ar": "وصلت بعد ما خلصت مهلة الحجز، والحين فضى مقعد. احجزه بالمبلغ اللي دفعته، وما راح تدفع مرة ثانية."
   },
   "u6_refund_take": {
     "en": "Take the seat with my payment",
@@ -47399,15 +47399,15 @@
   },
   "u6_limit_title": {
     "en": "Booking is paused for now",
-    "ar": "توقف الحجز مؤقتاً"
+    "ar": "الحجز موقف مؤقتاً"
   },
   "u6_limit_body": {
     "en": "You held a seat in this package several times without paying. You were not charged, and you can book again when the wait is over.",
-    "ar": "حجزت مقعداً في هذه الباقة عدة مرات دون إتمام الدفع. لم يُخصم منك شيء، ويمكنك الحجز مرة أخرى بعد انتهاء المهلة."
+    "ar": "حجزت مقعد في هالباقة أكثر من مرة وما كمّلت الدفع. ما انخصم منك شي، وتقدر تحجز مرة ثانية بعد ما تخلص المهلة."
   },
   "u6_limit_count": {
     "en": "You can book again in",
-    "ar": "يمكنك الحجز بعد"
+    "ar": "تقدر تحجز بعد"
   },
   "u6_review_chip": {
     "en": "Under review",
@@ -47419,7 +47419,7 @@
   },
   "u6_no_checkout": {
     "en": "Your seat is held, but the payment page did not open. You were not charged: press pay again.",
-    "ar": "حُجز مقعدك، لكن تعذّر فتح صفحة الدفع. لم يُخصم منك شيء: اضغط الدفع مرة أخرى."
+    "ar": "انحجز مقعدك، بس ما انفتحت صفحة الدفع. ما انخصم منك شي: اضغط ادفع مرة ثانية."
   },
   "u6_place": {
     "en": "Place",
@@ -69299,7 +69299,7 @@
   },
   "pkb_details_hint": {
     "en": "The teacher sees these to contact you about the booking.",
-    "ar": "المعلم يشوف بياناتك عشان يتواصل معك بخصوص الحجز."
+    "ar": "المعلم يشوف بياناتك حتى يتواصل معك بخصوص الحجز."
   },
   "pkb_details_home": {
     "en": "The classes are at your home: the teacher needs your address.",
@@ -69479,7 +69479,7 @@
   },
   "pkb_times_proposed": {
     "en": "The times you proposed",
-    "ar": "الأوقات اللي اقترحتها"
+    "ar": "الأوقات التي اقترحتها"
   },
   "pkb_times_slots": {
     "en": "You pick {n} of the available times",
@@ -71072,5 +71072,25 @@
   "pkb_times_chosen": {
     "en": "The times you chose",
     "ar": "الأوقات اللي اخترتها"
+  },
+  "pkb_open_course": {
+    "en": "Open the course",
+    "ar": "افتح الدورة"
+  },
+  "pkb_paid_amount": {
+    "en": "Paid",
+    "ar": "المبلغ المدفوع"
+  },
+  "pkb_paid_welcome": {
+    "en": "Paid. Your seat is confirmed. Welcome!",
+    "ar": "تم الدفع ومقعدك مؤكد. حياك معنا"
+  },
+  "pkb_pay_failed": {
+    "en": "The payment did not go through and you were not charged. Try again or use another card.",
+    "ar": "ما تمّت عملية الدفع وما انخصم منك شي. جرّب مرة ثانية أو ببطاقة ثانية."
+  },
+  "pkb_pay_left": {
+    "en": "You did not finish paying. Your seat stays held until the time runs out.",
+    "ar": "ما كمّلت الدفع. مقعدك محجوز لك لين تنتهي المهلة."
   }
 }

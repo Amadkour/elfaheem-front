@@ -615,7 +615,11 @@ class AppNavigator {
         if (role == 'student') {
           // the student's package page (status, times, the address once allowed, pay / cancel)
           if (packageId != null) {
-            await nav.push<void>(MaterialPageRoute(settings: RouteSettings(name: '/packages/$packageId'), builder: (_) => deferredPackagePage(packageId)));
+            // «انقبل طلبك، ادفع» / «فضى لك مقعد»: the notice's tap is the Pay tap too (the page starts the payment
+            // only when the booking still waits for it)
+            final pay = const {'approved', 'offered'}.contains('${data['status'] ?? ''}');
+            await nav.push<void>(MaterialPageRoute(
+                settings: RouteSettings(name: '/packages/$packageId'), builder: (_) => deferredPackagePage(packageId, autoPay: pay)));
           } else if (courseId != null) {
             await openCourse(courseId);
           } else {
