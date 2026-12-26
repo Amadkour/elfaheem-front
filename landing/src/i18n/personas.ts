@@ -13,7 +13,8 @@ export type PersonaKey = 'student' | 'parent' | 'teacher';
 export type PageKey = PersonaKey | 'all';
 export const PERSONA_PATH: Record<PersonaKey, string> = { student: 'students', parent: 'parents', teacher: 'teachers' };
 
-type Step = { t: string; d: string };
+// dLive: the text once the teacher-demand picker is on the page (persona.ts); `d` alone while it is not
+type Step = { t: string; d: string; dLive?: string };
 type Qa = { q: string; a: string };
 
 const arPersona = {
@@ -174,7 +175,7 @@ const arPersona = {
     howH: 'كيف تنضم',
     howP: 'خطوات واضحة، ونرد عليك في كل خطوة.',
     steps: [
-      { t: 'اختر تخصصك', d: 'وشوف الطلب على مادتك بدون تسجيل.' },
+      { t: 'اختر تخصصك', d: 'وحدد المواد والمراحل اللي تدرّسها.', dLive: 'وشوف الطلب على مادتك بدون تسجيل.' },
       { t: 'أنشئ حسابك', d: 'وارفع مؤهلاتك من حسابك.' },
       { t: 'مراجعة الملف والتوثيق', d: 'ولما يتوثّق حسابك تنشر دوراتك ويبدأ يوصلك طلاب.' },
     ] as Step[],
@@ -253,7 +254,12 @@ export const arP = {
     free: 'مجاناً',
     fromFree: 'تبدأ مجاناً',
     full: 'مكتملة',
-    retry: 'ما قدرنا نجيب الدورات الحين.',
+    failed: 'ما قدرنا نجيب النتائج.',
+    again: 'جرّب مرة ثانية',
+    unnamed: 'باقة',
+    unnamedGroup: 'باقة جماعية',
+    unnamedIndividual: 'باقة فردية',
+    unnamedRecorded: 'باقة مسجّلة',
     group: 'جماعي',
     individual: 'فردي',
     online: 'أونلاين',
@@ -446,7 +452,12 @@ export const enP: DictP = {
     free: 'Free',
     fromFree: 'From free',
     full: 'Full',
-    retry: "We couldn't load the courses right now.",
+    failed: "We couldn't load the results.",
+    again: 'Try again',
+    unnamed: 'Package',
+    unnamedGroup: 'Group package',
+    unnamedIndividual: 'One-to-one package',
+    unnamedRecorded: 'Recorded package',
     group: 'Group',
     individual: 'One-to-one',
     online: 'Online',
@@ -734,7 +745,7 @@ export const enP: DictP = {
       howH: 'How to join',
       howP: 'Clear steps, and we answer you at each one.',
       steps: [
-        { t: 'Pick your subject', d: 'And see the demand for it without signing up.' },
+        { t: 'Pick your subject', d: 'And choose the stages you teach.', dLive: 'And see the demand for it without signing up.' },
         { t: 'Create your account', d: 'And upload your qualifications from it.' },
         { t: 'Profile review and verification', d: 'Once your account is verified, publish your courses and students start reaching you.' },
       ],

@@ -85,7 +85,8 @@ String? wizardStepIssue(CourseWizardStep step, CourseFormDraft d, CourseFormProv
     case CourseWizardStep.basics:
       if (!d.hasBasics) return 'cf_title_required'.tr;
       // an in-person course needs its available seats (D-2470); it no longer asks for a place or an area
-      return p.seatsInPersonMissing ? seatInPersonRequiredText() : null;
+      // while the course's own detail failed to load the field is not on screen (the next step offers Retry)
+      return !p.setupLoadFailed && p.seatsInPersonMissing ? seatInPersonRequiredText() : null;
     case CourseWizardStep.pricing:
       final v = d.discountPercent.text.trim();
       if (v.isNotEmpty) {

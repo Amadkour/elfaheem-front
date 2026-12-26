@@ -16,8 +16,8 @@ import 'package:flutter_education_app/config/app_config.dart';
 const String kCheckoutCallbackRoute = '/payment/callback';
 
 /// Paths of the web app the callback may sit under: the site root (the landing forwards a hash route to `/app/`)
-/// and the app itself (D-270).
-const List<String> kCheckoutAppPaths = ['', '/', '/app', '/app/'];
+/// and the app itself (D-270), live (`/app/`) and on the test site (`/app-test/`).
+const List<String> kCheckoutAppPaths = ['', '/', '/app', '/app/', '/app-test', '/app-test/'];
 
 /// Where the callback may come from: the API's own host (and its `www.` twin), plus the local stack's hosts in a
 /// debug build (`FLUTTER_APP_URL` is `http://localhost:8000` there).
@@ -57,7 +57,7 @@ bool isCheckoutCallback(Uri url, CheckoutOrigin origin) {
     final route = frag.split('?').first;
     return route == kCheckoutCallbackRoute || route == '$kCheckoutCallbackRoute/';
   }
-  return path == kCheckoutCallbackRoute || path == '/app$kCheckoutCallbackRoute';
+  return path == kCheckoutCallbackRoute || path == '/app$kCheckoutCallbackRoute' || path == '/app-test$kCheckoutCallbackRoute';
 }
 
 /// The callback's `status` (`paid` · `initiated` · `failed` …), read from the hash route's query first, then from the

@@ -2,7 +2,7 @@
 // Retry-After has passed (default 60 s, at most 300 s), so a rate-limited page keeps its defaults and never loops.
 export type GetJson = <T>(path: string) => Promise<T | null>;
 
-export function makeApi(base: string): { getJson: GetJson; blocked: () => boolean } {
+export function makeApi(base: string): { getJson: GetJson; waitMs: () => number } {
   let blockedUntil = 0;
   const getJson = async <T>(path: string): Promise<T | null> => {
     if (Date.now() < blockedUntil) return null;
@@ -22,5 +22,6 @@ export function makeApi(base: string): { getJson: GetJson; blocked: () => boolea
       clearTimeout(timer);
     }
   };
-  return { getJson, blocked: () => Date.now() < blockedUntil };
+  /** How long no call will be made after a 429 (0 = a call goes out now). */
+  return { getJson, waitMs: () => Math.max(0, blockedUntil - Date.now()) };
 }

@@ -259,6 +259,7 @@ void main() {
         if (k.step == BkStep.times) {
           k.setTimes(p.offer!.picksSlots ? p.offer!.freeTimes.take(p.offer!.timesNeeded).toList() : [for (var i = 0; i < p.offer!.timesNeeded; i++) bkTime(i, '17:00')]);
         }
+        expect(k.steps.contains(BkStep.details), p.asksAddress, reason: '$s: name and phone are the account\'s, only an address is asked');
         if (k.steps.contains(BkStep.details)) k.address.text = 'الرياض، حي الياسمين';
         PackageEnrollResult? r;
         for (var i = 0; i < 4 && r == null; i++) {
@@ -267,7 +268,8 @@ void main() {
         expect(r, isNotNull, reason: s);
         expect(r!.requested, p.approves, reason: s);
         expect(sent!.times.length, p.offer!.studentPicksTimes ? p.offer!.timesNeeded : 0, reason: s);
-        expect(sent!.contact != null, k.steps.contains(BkStep.details), reason: s);
+        expect(sent!.contact != null, bkStepsFor(p).contains(BkStep.details), reason: s);
+        if (sent!.contact != null) expect((sent!.contact!.name, sent!.contact!.phone), ('سارة', '0550000000'), reason: s);
         expect(k.primaryLabel, p.approves ? 'pkb_send_request'.tr : 'pkb_go_pay'.tr, reason: s);
         k.dispose();
       }
@@ -448,6 +450,7 @@ void main() {
       final k = PackageBookingController(withContact('group_center', 'basic'), prefillName: 'سارة', prefillPhone: '0550000000');
       expect(k.addressRequired, isFalse);
       expect(k.contact!.address, '');
+      k.editDetails();
       await t.pumpWidget(layoutHost(SingleChildScrollView(child: PackageBookingSheetView(controller: k, onNext: () {})), scale: 1));
       expect(find.byKey(const ValueKey('seat_contact.name')), findsOneWidget);
       expect(find.byKey(const ValueKey('seat_contact.area')), findsNothing);
