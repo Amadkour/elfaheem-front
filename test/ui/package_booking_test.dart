@@ -203,7 +203,7 @@ void main() {
       expect(find.textContaining('pko_place_center'.tr), findsOneWidget);
       await pumpCard(bk(2, 'ind_agreed'));
       expect(find.byKey(const ValueKey('course.package.ask.2')), findsOneWidget, reason: 'by-agreement times: a request');
-      expect(find.textContaining('pkb_times_agreed'.tr), findsOneWidget);
+      expect(find.textContaining('w27b_times_agreed'.tr), findsOneWidget);
       await pumpCard(bk(3, 'ind_center_slots', mine: {'status': 'approved'}));
       expect(find.byKey(const ValueKey('course.package.pay.3')), findsOneWidget);
       await pumpCard(bk(4, 'group_center', mine: {'status': 'pending_payment'}));

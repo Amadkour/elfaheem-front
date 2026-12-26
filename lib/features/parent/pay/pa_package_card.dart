@@ -25,6 +25,27 @@ import 'pa_packages_api.dart';
 import 'pa_payments_page.dart' show paCurrency;
 
 /// "450 SAR" / "Free".
+/// The child picks (slots) or proposes (agreed) the weekly times when the parent books: an individual package whose
+/// times the teacher left to the student. A group or an individual `fixed` never asks (the parent's side of
+/// `bkStudentPicksTimes`, D-3101).
+bool paChildPicksTimes(PaOfferPackage p) => p.shape.individual && (p.shape.timeMode == 'slots' || p.shape.timeMode == 'agreed');
+
+/// The times the teacher imposed on an individual `fixed` package (the listed ones, else the child's booking's).
+List<PaTime> paImposedTimes(PaOfferPackage p) {
+  if (!p.shape.individual || p.shape.timeMode != 'fixed') return const [];
+  return [for (final t in (p.slots.isNotEmpty ? p.slots : p.myTimes)) PaTime(t.day, t.start)];
+}
+
+/// The card's line for times the teacher set: «المعلم حدّد المواعيد: …» (fixed) or «مواعيد المجموعة ثابتة يحددها
+/// المعلم» (a group); null = the child picks them, or a recorded package.
+String? paImposedTimesLine(PaOfferPackage p) {
+  if (p.shape.mode == 'recorded' || paChildPicksTimes(p)) return null;
+  final fixed = paImposedTimes(p);
+  if (fixed.isNotEmpty) return paFmt('w27b_parent_fixed_line', {'times': paTimesLabel(fixed)});
+  if (p.shape.groupType == 'group') return 'w27b_parent_group_line'.tr;
+  return null;
+}
+
 String paPackagePrice(double v, String currency) {
   if (v <= 0) return 'pkp_free'.tr;
   final n = appNumber(v, decimals: v == v.roundToDouble() ? 0 : 2);
@@ -299,6 +320,9 @@ class PaOfferCard extends StatelessWidget {
         PaShapeChips(shape: p.shape),
         if (p.shape.timeMode == 'slots' && p.slots.isNotEmpty)
           _Line(icon: Icons.schedule_rounded, text: paFmt('pkp_slots_free', {'n': appNumber(p.freeSlots)})),
+        // the times the teacher set (a group, an individual fixed): said on the card, nothing to pick (D-3101)
+        if (paImposedTimesLine(p) case final line? when p.myTimes.isEmpty || p.myStatus == null || paCanAskAgain(p.myStatus!))
+          _Line(key: ValueKey('pkp.offer.${p.id}.imposed'), icon: Icons.event_available_rounded, text: line),
         if (p.placeAddress != null)
           _Line(icon: Icons.place_outlined, text: p.placeAddress!)
         else if (p.areaName != null)

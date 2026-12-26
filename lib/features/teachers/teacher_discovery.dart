@@ -1718,7 +1718,10 @@ class PackageView extends StatelessWidget {
       ],
       // a recorded package has no times to agree: no schedule block at all
       scheduleTitle: p.isRecorded ? null : t('المواعيد', 'Schedule'),
-      scheduleNote: p.schedule == null ? null : t('ثابتة طوال الباقة', 'Fixed for the whole package'),
+      // the teacher set the times (a group's schedule, an individual `fixed`, D-3101): the student picks nothing
+      scheduleNote: p.schedule != null
+          ? t('ثابتة طوال الباقة', 'Fixed for the whole package')
+          : (bk != null && !p.isRecorded && bkImposedTimes(bk)?.announced == false ? 'w27b_teacher_set_times'.tr : null),
       classes: p.isRecorded ? const [] : classes,
       schedule: p.isRecorded || classes.isNotEmpty
           ? null

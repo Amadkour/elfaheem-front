@@ -4,6 +4,8 @@
 // One answer per state: a waiting request = Accept (primary) + Decline (ghost), or only Decline and the reason when
 // it cannot be accepted now ([acceptBlocked]); accepted and unpaid (approved only) = a quiet «سحب القبول»; everything
 // else has no button. A waiting request is aged from when it was asked; a waitlisted one shows its queue position.
+// D-3101: a booking on a package whose times the teacher set (an individual `fixed`, a group) shows them as the
+// package's times («مواعيد الباقة»), never as the student's proposal, and is accepted in one tap.
 library;
 
 import 'package:flutter/material.dart';
@@ -30,6 +32,9 @@ AppTone pkdStatusTone(String s) => switch (s) {
 
 /// The bookings the teacher may write to the student about (a live booking).
 const _chatStatuses = {'requested', 'approved', 'pending_payment', 'offered', 'active', 'waitlisted'};
+
+/// The booking is on a package whose times the teacher set: a group, or an individual `fixed` (D-3101).
+bool pkdTeacherSetTimes(PkdBooking b) => b.groupType == 'group' || (b.groupType == 'individual' && b.timeMode == 'fixed');
 
 class BookingRequestCard extends StatelessWidget {
   const BookingRequestCard({
@@ -76,7 +81,8 @@ class BookingRequestCard extends StatelessWidget {
       if (at != null) agoText(at, now ?? DateTime.now().toUtc()),
     ].join(' · ');
     final showContact = b.contact != null && const {'requested', 'approved', 'pending_payment', 'offered', 'active'}.contains(b.status);
-    final timesTitle = b.waiting ? 'pkd_times_proposed'.tr : 'pkd_times'.tr;
+    final teacherSet = pkdTeacherSetTimes(b);
+    final timesTitle = teacherSet ? 'w27b_desk_package_times'.tr : (b.waiting ? 'pkd_times_proposed'.tr : 'pkd_times'.tr);
     return AppCard(
       key: ValueKey('pkd.booking.${b.enrollmentId}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -110,7 +116,7 @@ class BookingRequestCard extends StatelessWidget {
           if (pkdGroupTypeLabel(b.groupType) case final g when g.isNotEmpty) AppStatusBadge(label: g, tone: AppTone.neutral, dense: true),
           if (pkdPlaceLabel(b.place) case final p when p.isNotEmpty) AppStatusBadge(label: p, tone: AppTone.neutral, dense: true),
           // a one-to-one booking with no weekly times yet (the server's `needs_times`)
-          if (b.needsTimes && b.times.isEmpty)
+          if (b.needsTimes && b.times.isEmpty && !teacherSet)
             AppStatusBadge(key: ValueKey('pkd.booking.${b.enrollmentId}.needs_times'), label: 'pkd_r2_needs_times'.tr, tone: AppTone.warning, dense: true),
         ]),
         if (b.times.isNotEmpty) ...[
@@ -123,6 +129,15 @@ class BookingRequestCard extends StatelessWidget {
           const SizedBox(height: AppSpace.xxs),
           Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
             for (final t in b.times) AppStatusBadge(label: t.label, tone: AppTone.brand, dense: true),
+          ]),
+        ],
+        // a group: the package's fixed weekly schedule (the student picked nothing)
+        if (b.groupType == 'group' && b.times.isEmpty && b.mode != 'recorded') ...[
+          const SizedBox(height: AppSpace.sm),
+          Row(key: ValueKey('pkd.booking.${b.enrollmentId}.group_times'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ExcludeSemantics(child: Icon(Icons.event_available_rounded, size: AppIconSize.sm, color: c.textMedium)),
+            const SizedBox(width: AppSpace.xs),
+            Expanded(child: Text('w27b_desk_group_times'.tr, style: AppType.meta(context).copyWith(color: c.textDark))),
           ]),
         ],
         if (b.clashes && const {'requested', 'approved'}.contains(b.status)) ...[

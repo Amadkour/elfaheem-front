@@ -36565,5 +36565,16 @@
   "w27t_line_slots": {"en": "The student picks {n} of your times", "ar": "الطالب يختار {n} من أوقاتك"},
   "w27t_line_agreed": {"en": "By agreement", "ar": "بالاتفاق"},
   "w27t_desk_nudge": {"en": "Set the group's times", "ar": "حدّد مواعيد المجموعة"},
-  "w27t_desk_nudge_sub": {"en": "Students read «the teacher announces the times» until you set them", "ar": "الطلاب يقرون «المواعيد يعلنها المعلم» لين تحددها"}
+  "w27t_desk_nudge_sub": {"en": "Students read «the teacher announces the times» until you set them", "ar": "الطلاب يقرون «المواعيد يعلنها المعلم» لين تحددها"},
+  "w27b_times_slots": {"en": "You pick {n} of the teacher's times", "ar": "تختار {n} من أوقات المعلم"},
+  "w27b_times_agreed": {"en": "You propose your times", "ar": "تقترح أوقاتك"},
+  "w27b_times_announced": {"en": "The teacher announces the times before the start", "ar": "المواعيد يعلنها المعلم قبل البدء"},
+  "w27b_times_announced_body": {"en": "You'll see them here and in your schedule once they're set", "ar": "بتشوفها هنا وفي جدولك أول ما تتحدد"},
+  "w27b_your_times": {"en": "Your times", "ar": "مواعيدك"},
+  "w27b_teacher_set_times": {"en": "The teacher set the times, nothing to pick", "ar": "المعلم حدّد المواعيد، ما تحتاج تختار شي"},
+  "w27b_child_times": {"en": "Your child's times", "ar": "مواعيد طفلك"},
+  "w27b_parent_fixed_line": {"en": "The teacher set the times: {times}", "ar": "المعلم حدّد المواعيد: {times}"},
+  "w27b_parent_group_line": {"en": "The group's times are fixed by the teacher", "ar": "مواعيد المجموعة ثابتة، يحددها المعلم"},
+  "w27b_desk_package_times": {"en": "The package's times", "ar": "مواعيد الباقة"},
+  "w27b_desk_group_times": {"en": "Attends at the group's fixed times", "ar": "يحضر بمواعيد المجموعة الثابتة"}
 }
