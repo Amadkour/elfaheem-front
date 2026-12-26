@@ -112,6 +112,12 @@ void main() {
         for (final control in [
           AppButton.primary(label: 'اقبل', expand: true, onPressed: () {}),
           Align(alignment: AlignmentDirectional.centerEnd, child: AppSwitch(value: true, onChanged: (_) {})),
+          // a plain GestureDetector round a small icon (a stepper's +): most of it is empty padding
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: const SizedBox(height: 48, child: Align(alignment: AlignmentDirectional.centerStart, child: Icon(Icons.add, size: 16))),
+          ),
         ]) {
           await show(t, size, Stack(children: [Positioned(left: 24, right: 24, top: maxY - 40, child: control)]));
           final c = t.getRect(find.byWidget(control));
