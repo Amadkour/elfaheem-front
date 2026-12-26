@@ -89,8 +89,13 @@ void main() {
   testWidgets('a date of birth the study step requires is on the first screen of a student only', (t) async {
     await show(t, 'student', required: ['dob']);
     expect(find.byType(AuthDateField), findsOneWidget);
+    await t.pumpWidget(const SizedBox()); // a new page, not the student's one re-used
     await show(t, 'parent', required: ['dob']);
     expect(find.byType(AuthDateField), findsNothing);
+    // the parent's gate can switch to a student: the date it then requires must be on screen, not behind the fold
+    await t.tap(find.byKey(const ValueKey('register.role.student')));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byType(AuthDateField), findsOneWidget);
   });
 
   testWidgets('a sign-up with only the first screen filled is sent, without a date of birth', (t) async {

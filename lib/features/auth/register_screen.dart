@@ -530,6 +530,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ],
               passwordMore,
               gap,
+              // the gate's tiles can switch to a student, whose study step may require the date
+              if (dobFirst) ...[dobField, gap],
             ] else ...[
               AuthStepProgress(step: 1, of: _stepsTotal(provider)),
               gap,
