@@ -691,7 +691,8 @@ class _Initial extends StatelessWidget {
   }
 }
 
-/// "Get your course ready": n of 5, a bar, the five things (done ones ticked and struck through) and a note.
+/// "Get your course ready": n of 5, a bar, the five things (done ones ticked and struck through, the others an empty
+/// circle) and a note.
 class WzReadyCard extends StatelessWidget {
   const WzReadyCard({super.key, required this.items});
 
@@ -724,8 +725,12 @@ class WzReadyCard extends StatelessWidget {
                   width: AppIconSize.lg,
                   height: AppIconSize.lg,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: done ? c.kit.ok.tint : c.inputBg),
-                  child: Icon(Icons.check_rounded, size: AppIconSize.xs, color: done ? c.kit.ok.ink : c.textLight),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: done ? c.kit.ok.tint : null,
+                    border: done ? null : Border.all(color: c.kit.fieldEdge, width: AppBorder.strong),
+                  ),
+                  child: done ? Icon(Icons.check_rounded, size: AppIconSize.xs, color: c.kit.ok.ink) : null,
                 ),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(

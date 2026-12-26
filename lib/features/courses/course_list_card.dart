@@ -357,6 +357,7 @@ class CourseListCard extends StatelessWidget {
     this.chip,
     this.corner,
     this.meta = const [],
+    this.metaPlace,
     this.metaLead,
     this.isPrivate = false,
     this.onTap,
@@ -377,6 +378,9 @@ class CourseListCard extends StatelessWidget {
   final Widget? chip;
   final Widget? corner;
   final List<String> meta;
+
+  /// Where the course is taught, on a second meta line of its own (a phone row cut it off at the end of the first).
+  final String? metaPlace;
   final Widget? metaLead;
   final bool isPrivate;
   final Widget footer;
@@ -446,7 +450,8 @@ class CourseListCard extends StatelessWidget {
     final style = AppType.meta(context).copyWith(height: 1.4);
     // each part in its own direction: an English teacher name beside an Arabic count read "12 Dr. Mona Adel · جلسة"
     final text = meta.where((m) => m.trim().isNotEmpty).map(bidiIsolate).join('  ·  ');
-    return Row(children: [
+    final place = metaPlace?.trim() ?? '';
+    final line = Row(children: [
       if (isPrivate)
         ParentComponent(
           featureKey: 'course_card.private_flag',
@@ -466,6 +471,14 @@ class CourseListCard extends StatelessWidget {
           ),
         ),
       if (metaLead != null) Expanded(child: _ledMeta(context, text, style)),
+    ]);
+    if (place.isEmpty) return line;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      line,
+      ParentComponent(
+        featureKey: 'course_card.meta',
+        child: Text(place, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+      ),
     ]);
   }
 

@@ -27,7 +27,7 @@ import 'app_fold_head.dart'
 import 'app_shell_nav.dart' show ShellScope;
 import 'app_contrast.dart' show passesContrast;
 import 'app_motion_kit.dart';
-import 'app_page_bleed.dart' show appBleedCarve, appBleedGradient;
+import 'app_page_bleed.dart' show appBleedBar, appBleedCarve, appBleedGradient;
 import 'app_responsive.dart' show Breakpoints;
 import 'app_tokens.dart';
 import 'stu_home_tokens.dart';
@@ -133,37 +133,41 @@ ValueListenable<AppHeroBarInfo?> appHeroBarOf(Route<dynamic> route) => _heroBars
 /// began right under it at its own height (its bottom row meets the hero's top row); the flat kit paints its
 /// piece of the window's field, as the hero does.
 class AppHeroBarFill extends StatelessWidget {
-  const AppHeroBarFill({super.key, required this.hero, required this.child});
+  const AppHeroBarFill({super.key, required this.hero, required this.child, this.bleed = false});
 
   final AppHeroBarInfo hero;
   final Widget child;
 
+  /// The bar sits inside the page's card: in a wide card page it runs into the gutters beside the card, as its hero does.
+  final bool bleed;
+
   @override
   Widget build(BuildContext context) {
     if (!context.colors.kit.gradient) return AppFieldPaint(child: child);
-    return CustomPaint(
-      painter: _HeroBarPainter(AppHeroSurface.gradientOf(context, hero.set), hero.height),
-      child: Stack(children: [
-        // the hero's shapes start above its top edge: the bar draws that part, so they are whole
-        Positioned.fill(
-          child: ClipRect(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: SizedBox(
-                width: hero.width,
-                height: 0,
-                child: AppDriftShapes(set: hero.set, compact: !_wideOf(context), clip: Clip.none),
-              ),
+    final gradient = AppHeroSurface.gradientOf(context, hero.set);
+    final content = Stack(children: [
+      // the hero's shapes start above its top edge: the bar draws that part, so they are whole
+      Positioned.fill(
+        child: ClipRect(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              width: hero.width,
+              height: 0,
+              child: AppDriftShapes(set: hero.set, compact: !_wideOf(context), clip: Clip.none),
             ),
           ),
         ),
-        child,
-      ]),
-    );
+      ),
+      child,
+    ]);
+    if (bleed) return appBleedBar(context, gradient: gradient, heroHeight: hero.height, child: content);
+    return CustomPaint(painter: _HeroBarPainter(gradient, hero.height), child: content);
   }
 }
 
-/// A dark bar that takes its own page's hero colour under a gradient kit ([AppHeroBarFill]), else the window's field.
+/// A dark bar pinned inside its page that takes the page's hero colour under a gradient kit ([AppHeroBarFill], as wide
+/// as the hero in a wide card page), else the window's field.
 class AppHeroBarFollow extends StatelessWidget {
   const AppHeroBarFollow({super.key, required this.child});
 
@@ -175,7 +179,7 @@ class AppHeroBarFollow extends StatelessWidget {
     if (route == null) return AppFieldPaint(child: child);
     return ValueListenableBuilder<AppHeroBarInfo?>(
       valueListenable: appHeroBarOf(route),
-      builder: (context, hero, _) => hero == null ? AppFieldPaint(child: child) : AppHeroBarFill(hero: hero, child: child),
+      builder: (context, hero, _) => hero == null ? AppFieldPaint(child: child) : AppHeroBarFill(hero: hero, bleed: true, child: child),
     );
   }
 }

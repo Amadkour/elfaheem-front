@@ -642,7 +642,8 @@ class BkDayRow extends StatelessWidget {
         const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
-            for (final t in times) _TimeChip(option: t, onTap: () => onPick(t.id)),
+            for (final t in times)
+              BkPickChip(label: t.label, selected: t.selected, faint: t.blocked, onTap: () => onPick(t.id)),
           ]),
         ),
       ]),
@@ -650,60 +651,17 @@ class BkDayRow extends StatelessWidget {
   }
 }
 
-class _TimeChip extends StatelessWidget {
-  const _TimeChip({required this.option, required this.onTap});
-
-  final BkTimeOption option;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final kit = c.kit;
-    final on = option.selected;
-    final chip = AnimatedContainer(
-      duration: AppMotion.of(context).fast,
-      constraints: const BoxConstraints(minWidth: AppDashSize.disc, minHeight: AppTouch.min - AppSpace.xxs),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-      decoration: BoxDecoration(
-        gradient: on ? kit.hotButton : null,
-        color: on ? null : (option.blocked ? kit.well : c.cardBg),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: on ? null : Border.all(color: kit.line, width: AppBorder.strong),
-        boxShadow: on ? AppElevation.of(context, 2) : null,
-      ),
-      // the chip hugs its time (the reference), centred in its minimum size
-      child: Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: Text(
-          option.label,
-          style: AppType.bodyStrong(context).copyWith(
-            color: on ? kit.hotFg : (option.blocked ? c.textLight : c.textDark),
-          ),
-        ),
-      ),
-    );
-    return Semantics(
-      button: true,
-      selected: on,
-      child: AppJelly(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          child: on ? AppPop(trigger: on, child: chip) : chip,
-        ),
-      ),
-    );
-  }
-}
-
-/// A chip of the proposal's days / periods ("الأحد", "العصر ٣ إلى ٥"): the ink pill when picked.
+/// The booking flow's one chip (a time, a place, a teacher, a day, a period "العصر ٣ إلى ٥"): the navy pill when picked
+/// (dark mode: the area's light ink, as [AppChip]).
 class BkPickChip extends StatelessWidget {
-  const BkPickChip({super.key, required this.label, required this.selected, required this.onTap, this.note});
+  const BkPickChip({super.key, required this.label, required this.selected, required this.onTap, this.note, this.icon, this.faint = false});
 
   final String label;
   final String? note;
+  final IconData? icon;
+
+  /// Another choice of the same set is picked: drawn quiet, still tappable.
+  final bool faint;
   final bool selected;
   final VoidCallback onTap;
 
@@ -711,21 +669,26 @@ class BkPickChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final kit = c.kit;
-    final fg = selected ? c.onHero : c.textDark;
+    final on = appChipSelected(context, kit.ink);
+    final fg = selected ? on.ink : (faint ? c.textLight : c.textDark);
     final chip = AnimatedContainer(
       duration: AppMotion.of(context).fast,
-      constraints: const BoxConstraints(minHeight: AppTouch.min),
+      constraints: const BoxConstraints(minWidth: AppDashSize.disc, minHeight: AppTouch.min),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md + AppSpace.xxs),
       decoration: BoxDecoration(
-        color: selected ? kit.ink : c.cardBg,
+        color: selected ? on.fill : (faint ? kit.well : c.cardBg),
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: selected ? kit.ink : kit.line, width: AppBorder.strong),
+        border: Border.all(color: selected ? on.fill : kit.line, width: AppBorder.strong),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
+      child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (icon != null) ...[
+          Icon(icon, size: AppIconSize.sm, color: fg),
+          const SizedBox(width: AppSpace.xs),
+        ],
         Flexible(child: Text(label, style: AppType.bodyStrong(context).copyWith(color: fg))),
         if (note != null) ...[
           const SizedBox(width: AppSpace.sm),
-          Flexible(child: Text(note!, style: AppType.label(context).copyWith(color: selected ? c.onHeroMuted : c.textMedium))),
+          Flexible(child: Text(note!, style: AppType.label(context).copyWith(color: selected ? (c.isDark ? fg : c.onHeroMuted) : c.textMedium))),
         ],
       ]),
     );

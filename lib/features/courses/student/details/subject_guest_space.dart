@@ -20,6 +20,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'package:flutter_education_app/config/app_config.dart' show Trans;
 
@@ -398,14 +399,9 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
         if (w.more.isNotEmpty) SubjectMoreCard(items: w.more),
       ];
 
-  Widget _stack(List<Widget> cards, {int from = 0}) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, card) in cards.indexed) ...[
-            if (i > 0) const SizedBox(height: AppSpace.md),
-            AppFlipIn(index: from + i, group: 'guest_cards', child: card),
-          ],
-        ],
+  Widget _stack(List<Widget> cards, {int from = 0}) => _CardStack(
+        gap: AppSpace.md,
+        children: [for (final (i, card) in cards.indexed) AppFlipIn(index: from + i, group: 'guest_cards', child: card)],
       );
 
   Widget _twoColumns({required bool phone}) {
@@ -462,4 +458,89 @@ class _SubjectGuestSpaceState extends State<SubjectGuestSpace> {
       ),
     );
   }
+}
+
+/// Full-width cards one under the other, [gap] apart. A card that draws nothing (the packages of a course that lists
+/// none, a status with nothing to say) takes no gap: whether it is empty is only known once it is laid out.
+class _CardStack extends MultiChildRenderObjectWidget {
+  const _CardStack({required this.gap, required super.children});
+
+  final double gap;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderCardStack(gap);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderCardStack renderObject) => renderObject.gap = gap;
+}
+
+class _CardStackData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderCardStack extends RenderBox
+    with ContainerRenderObjectMixin<RenderBox, _CardStackData>, RenderBoxContainerDefaultsMixin<RenderBox, _CardStackData> {
+  _RenderCardStack(this._gap);
+
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _CardStackData) child.parentData = _CardStackData();
+  }
+
+  double _stack(double Function(RenderBox child) heightOf, {bool place = false}) {
+    var y = 0.0;
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      final h = heightOf(child);
+      final top = h > 0 && y > 0 ? y + _gap : y;
+      if (place) (child.parentData! as _CardStackData).offset = Offset(0, top);
+      if (h > 0) y = top + h;
+    }
+    return y;
+  }
+
+  @override
+  void performLayout() {
+    final each = BoxConstraints.tightFor(width: constraints.maxWidth);
+    size = constraints.constrain(Size(constraints.maxWidth, _stack((c) {
+      c.layout(each, parentUsesSize: true);
+      return c.size.height;
+    }, place: true)));
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final each = BoxConstraints.tightFor(width: constraints.maxWidth);
+    return constraints.constrain(Size(constraints.maxWidth, _stack((c) => c.getDryLayout(each).height)));
+  }
+
+  double _widest(double Function(RenderBox child) widthOf) {
+    var w = 0.0;
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      w = math.max(w, widthOf(child));
+    }
+    return w;
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => _widest((c) => c.getMinIntrinsicWidth(double.infinity));
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => _widest((c) => c.getMaxIntrinsicWidth(double.infinity));
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _stack((c) => c.getMinIntrinsicHeight(width));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _stack((c) => c.getMaxIntrinsicHeight(width));
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
 }

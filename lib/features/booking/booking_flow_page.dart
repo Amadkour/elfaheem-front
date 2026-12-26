@@ -692,7 +692,7 @@ class _Location extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
           for (final x in centres.cities)
-            AppChip(label: x.name.label, selected: x.id == c.cityId, onTap: () => c.pickCity(x.id)),
+            BkPickChip(label: x.name.label, selected: x.id == c.cityId, onTap: () => c.pickCity(x.id)),
         ]),
         if (city != null && city.districts.isNotEmpty && (city.districts.length > 1 || city.districts.first.id != null)) ...[
           const SizedBox(height: AppSpace.md),
@@ -700,7 +700,7 @@ class _Location extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
             for (final (i, d) in city.districts.indexed)
-              AppChip(
+              BkPickChip(
                 icon: Icons.place_outlined,
                 label: d.id == null ? city.name.label : d.name.label,
                 selected: i == c.districtIndex,
@@ -714,7 +714,7 @@ class _Location extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
             for (final x in district.centres)
-              AppChip(label: x.name.label, selected: x.id == c.centreId, onTap: () => c.pickCentre(x.id)),
+              BkPickChip(label: x.name.label, selected: x.id == c.centreId, onTap: () => c.pickCentre(x.id)),
           ]),
         ],
         if (c.centre != null && (c.centre!.address?.label ?? '').isNotEmpty) ...[
@@ -924,7 +924,7 @@ class _SlotsStep extends StatelessWidget {
         Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, children: [
           for (final (i, x) in list.indexed)
             if (x.slots.isNotEmpty)
-              AppChip(label: x.teacher.name, icon: Icons.person_outline_rounded, selected: i == c.teacherIndex, onTap: () => c.pickTeacher(i)),
+              BkPickChip(label: x.teacher.name, icon: Icons.person_outline_rounded, selected: i == c.teacherIndex, onTap: () => c.pickTeacher(i)),
         ]),
         const SizedBox(height: AppSpace.md),
       ],
