@@ -7,6 +7,7 @@
 // from the server per residence country (any IBAN country, or an account number + SWIFT where there is no IBAN).
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -19,12 +20,11 @@ import 'package:flutter_education_app/features/admin/admin_models.dart';
 import 'package:flutter_education_app/features/admin/receipt_viewer.dart';
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_earnings_chart.dart';
 import 'package:flutter_education_app/features/profile/teacher/payout/teacher_payout_provider.dart';
-import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart';
 import 'package:provider/provider.dart';
 
-/// An amount with the payout currency's mark when the server sent a currency ("8,420.50 ج.م"); none = the number.
-String _money(num v, String? code) => appDigits(money(v, code == null ? null : currencySymbolFor(code)));
+/// An amount with the payout currency's mark when the server sent a currency ("8,420.50 ر.س"); none = the number.
+String _money(num v, String? code) => code == null ? appDigits(money(v, null)) : moneyLabel(v, code);
 
 class TeacherPayoutsScreen extends StatelessWidget {
   const TeacherPayoutsScreen({super.key});

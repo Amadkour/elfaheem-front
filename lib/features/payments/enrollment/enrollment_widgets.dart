@@ -1,6 +1,7 @@
 /// enrollment_widgets.dart — UI shared by the single-course and roadmap screens.
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_area.dart' show AppArea;
 import 'package:flutter_education_app/features/profile/sd_area.dart';
@@ -50,8 +51,8 @@ class SoftOutlineButton extends StatelessWidget {
 /// The checkout's wide layout: two columns in the card and the main action inside it, no bar under the page.
 bool enrollWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 1000;
 
-/// An amount with the app's digits: "199 ج.م"; the piasters only when there are some.
-String enrollMoney(double v, String symbol) => '${appNumber(v, decimals: v == v.roundToDouble() ? 0 : 2)} $symbol';
+/// An amount with its currency mark, the way the whole app writes it ([moneyWithMark]).
+String enrollMoney(double v, String symbol) => moneyWithMark(v, symbol);
 
 /// Sticky bottom bar with the main action (Stu2Money `.mn-bar`): the amount with its label at the start, the hot
 /// button at the end. On the wide layout the action is inside the card ([EnrollInlineAction]) and the bar is gone.

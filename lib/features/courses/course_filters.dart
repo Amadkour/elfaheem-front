@@ -18,6 +18,7 @@
 // Kill switch `courses.filters` (kCourseFiltersKey): the bar is hidden and neither list sends its params.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -286,10 +287,10 @@ class CourseFilterEdu {
   final EduCountryCatalog catalog;
   final EduAreaLoader loadAreas;
 
-  /// [country]'s catalog (EG when none). [storedOnly]: memory or the stored copy, never a request.
+  /// [country]'s catalog (the market's when none). [storedOnly]: memory or the stored copy, never a request.
   static Future<CourseFilterEdu?> load(String? country, {bool storedOnly = false, EduCatalog? source}) async {
     final s = source ?? EduCatalog.instance;
-    final c = (country == null || country.isEmpty) ? 'EG' : country.toUpperCase();
+    final c = (country == null || country.isEmpty) ? AppMarket.country : country.toUpperCase();
     final cat = storedOnly ? await s.stored(c) : await s.load(c);
     if (cat == null || cat.isEmpty) return null;
     return CourseFilterEdu(catalog: cat, loadAreas: (parent) => s.areas(c, parentId: parent));

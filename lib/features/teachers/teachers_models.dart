@@ -6,12 +6,13 @@
 // same table on the server, so this file replaces nothing there; the Quran pages link here.
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart' show PackageSeatRule, packageModeLabel, packagePlaceLabel;
-import 'package:flutter_education_app/core/app_digits.dart' show appDigits, appNumber;
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseModel;
 import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageArea, PackageHubInfo, TeacherFromPrice, packageHubBody, packagesPhoneOff, teacherFromPrice;
@@ -32,7 +33,7 @@ const List<String> kTeacherDeliveryModes = ['online', 'offline'];
 const List<String> kPackageLevels = ['all', 'beginner', 'intermediate', 'advanced'];
 const List<String> kPackageDeliveries = ['online', 'offline', 'both'];
 const List<String> kPackageOverbook = ['none', 'allow', 'waitlist'];
-const List<String> kPackageCurrencies = ['EGP', 'SAR', 'USD'];
+const List<String> kPackageCurrencies = ['SAR', 'USD', 'EGP'];
 
 /// Image or PDF, at most 10 MB (the server sniffs the bytes again).
 const List<String> kTeacherDocExtensions = ['pdf', 'png', 'jpg', 'jpeg', 'webp'];
@@ -950,7 +951,7 @@ class TeacherPackage {
     this.overbook = 'none',
     this.overbookLimit,
     this.price = 0,
-    this.currency = 'EGP',
+    this.currency = AppMarket.fallbackCurrency,
     this.discountPercent,
     this.finalPrice = 0,
     this.status = 'draft',
@@ -1608,7 +1609,7 @@ class TeacherDashboardPackage {
 
 /// One bar of the earnings chart (`earnings.by_package[]`: only packages with a paid seat).
 class PackageEarningRow {
-  const PackageEarningRow({required this.packageId, this.title = '', this.currency = 'EGP', this.total = 0, this.pending = 0, this.paidSeats = 0});
+  const PackageEarningRow({required this.packageId, this.title = '', this.currency = AppMarket.fallbackCurrency, this.total = 0, this.pending = 0, this.paidSeats = 0});
 
   factory PackageEarningRow.fromJson(Map<String, dynamic> j) => PackageEarningRow(
         packageId: _int(j['package_id']),
@@ -1695,7 +1696,7 @@ class TeacherDashboard {
     for (final c in from) {
       counts[c] = (counts[c] ?? 0) + 1;
     }
-    if (counts.isEmpty) return 'EGP';
+    if (counts.isEmpty) return AppMarket.currencyCode;
     return (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
   }
 
@@ -1703,12 +1704,10 @@ class TeacherDashboard {
   bool get chartable => byPackage.length >= 2 && byPackage.every((r) => r.currency == byPackage.first.currency);
 }
 
-/// An amount of money in the reader's language ("450 ج.م" / "EGP 450"); zero reads "0", never "free".
+/// An amount of money in the reader's language ("450 ر.س" / "SAR 450"); zero reads "0", never "free".
 String packageMoneyText(double amount, String currency) {
   if (amount != 0) return packagePriceLabel(amount, currency);
-  final c = AppCurrencyX.fromCode(currency);
-  if (AppConfig.lang == 'ar') return appDigits('0 ${c.symbol}');
-  return c.code == 'USD' ? '\$0' : '${c.code} 0';
+  return moneyLabel(0, currency);
 }
 
 /// What the package wizard edits (POST / PUT /packages: the whole object).

@@ -325,7 +325,7 @@ void main() {
       expect(packageReviewState(d.packages[2].package), PackageReviewState.pending);
       AppConfig.lang = 'en';
       expect(packageMoneyText(0, 'EGP'), 'EGP 0');
-      expect(packageMoneyText(1250.5, 'USD'), r'$1250.50');
+      expect(packageMoneyText(1250.5, 'USD'), r'$1,250.50');
       final mixed = TeacherDashboard.fromJson({
         'packages': [],
         'earnings': {

@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/booking/booking_flow_page.dart';
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter_education_app/features/booking/booking_models.dart' show bkMoney;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/courses/student/details/subject_guest_space.dart';
@@ -136,7 +137,7 @@ void main() {
             ...await _show(t, lang, () => SingleChildScrollView(child: TopupForm(wallet: w, submit: (_, _, _, _) async => null))),
           ];
           final all = texts.join('\n');
-          expect(all.contains(m.currency), isTrue, reason: 'the point price in ${m.currency} ($lang)');
+          expect(all.contains(currencySymbolFor(m.currency)), isTrue, reason: 'the point price in ${m.currency} ($lang)');
           expect(all.contains('transfer_instapay_title'.tr) || all.contains(sbT('إنستاباي', 'InstaPay')), m.country == 'EG',
               reason: 'InstaPay only for Egypt ($lang)');
           _expectMarket(m, lang, texts, where: 'in the wallet');
@@ -155,7 +156,7 @@ void main() {
         for (final lang in const ['ar', 'en']) {
           final texts = await _show(t, lang, () => paRole(const ParentPaymentsPage()));
           final all = texts.join('\n');
-          expect(all.contains(paCurrency(m.currency)), isTrue, reason: 'amounts in ${m.currency} ($lang)');
+          expect(all.contains(moneyLabel(m.price, m.currency)), isTrue, reason: 'amounts in ${m.currency} ($lang)');
           for (final other in const ['SAR', 'EGP']) {
             if (other != m.currency) expect(all.contains(other), isFalse, reason: '$other shown to the $m ($lang)');
           }

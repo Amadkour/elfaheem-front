@@ -1,7 +1,7 @@
 // features/auth/phone_field.dart
 // ─────────────────────────────────────────────────────────────────────────────
 // Premium phone input: [ flag +code ▾ ] [ phone number ]
-// Countries: Egypt, Saudi Arabia, UAE.
+// Countries: Saudi Arabia, Egypt, UAE.
 //
 // The widget keeps `controller` equal to the FULL international number
 // (e.g. +201012345678), or '' while the number part is empty — so the code that
@@ -38,20 +38,20 @@ class PhoneCountry {
 
 const List<PhoneCountry> kPhoneCountries = [
   PhoneCountry(
-    nameEn: 'Egypt',
-    nameAr: 'مصر',
-    dial: '+20',
-    flag: '🇪🇬',
-    length: 10,
-    hint: '1X XXXX XXXX',
-  ),
-  PhoneCountry(
     nameEn: 'Saudi Arabia',
     nameAr: 'السعودية',
     dial: '+966',
     flag: '🇸🇦',
     length: 9,
     hint: '5X XXX XXXX',
+  ),
+  PhoneCountry(
+    nameEn: 'Egypt',
+    nameAr: 'مصر',
+    dial: '+20',
+    flag: '🇪🇬',
+    length: 10,
+    hint: '1X XXXX XXXX',
   ),
   PhoneCountry(
     nameEn: 'United Arab Emirates',

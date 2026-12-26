@@ -3,6 +3,7 @@
 // and the browse card. Plain values only.
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/features/courses/student/stu_bits.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -13,8 +14,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseCoverArt, courseSubjectKeyOf;
-import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
-import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
 import 'package:flutter_education_app/features/store/store_models.dart';
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
@@ -144,11 +143,7 @@ AppAccent storeAccentOf(StoreItem item) => AppAccent.values[item.id.abs() % AppA
 
 /// "45 ر.س" / "SAR 45" (whole amounts without decimals; the currency is the server's): the card's price.
 String storeShortMoney(double amount, String currency) {
-  final code = currency.trim().toUpperCase();
-  final known = AppCurrency.values.where((x) => x.code == code);
-  if (known.isNotEmpty) return coursePriceLabel(known.first, amount);
-  final n = amount.toStringAsFixed(amount == amount.truncateToDouble() ? 0 : 2);
-  return appDigits(code.isEmpty ? n : (AppConfig.lang == 'ar' ? '$n $code' : '$code $n'));
+  return amount == 0 ? 'free'.tr : moneyLabel(amount, currency);
 }
 
 /// The words on a cover: the title up to its first comma or colon ("ملخص الرياضيات ٢ ث، الفصل الأول" → its first part).

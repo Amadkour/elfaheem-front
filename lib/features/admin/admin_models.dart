@@ -1,6 +1,7 @@
 // lib/features/admin/admin_models.dart — typed views of the /api/v1/admin/* JSON.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 
 import 'admin_common.dart';
@@ -121,7 +122,7 @@ class AdminCourse {
 
   /// Plan students see first: 0 yearly · 1 six months · 2 monthly.
   int get defaultPricePlanIndex => asInt(j['default_price_plan_index']);
-  String get currency => asStr(j['currency'], 'EGP');
+  String get currency => asStr(j['currency'], AppMarket.currencyCode);
   String get type => asStr(j['type']);
   String get status => asStr(j['status']); // in_progress|completed
   bool get isPublished => asBool(j['is_published']);
@@ -192,7 +193,7 @@ class Plan {
   String get nameEn => asStr(j['name_en']);
   String get name => t(nameAr, nameEn);
   double get price => asDouble(j['price']);
-  String get currency => asStr(j['currency'], 'EGP');
+  String get currency => asStr(j['currency'], AppMarket.currencyCode);
   int get durationDays => asInt(j['duration_days'], 30);
   bool get isActive => asBool(j['is_active'], true);
 }

@@ -36,13 +36,13 @@ import 'package:uuid/uuid.dart';
 /// Kill switch of every study-data surface (the sign-up step, the profile row, the home card, the admin page).
 const kStudyProfileFeatureKey = 'profile.study';
 
-/// The educational stages, in the order they are offered.
-const kStudyStages = ['primary', 'preparatory', 'secondary', 'university', 'graduate', 'other'];
+/// The educational stages, in the order they are offered (`preparatory` is only read, from an older profile).
+const kStudyStages = ['primary', 'intermediate', 'secondary', 'university', 'graduate', 'other'];
 
 /// How many grades / years a stage has (0 = no grade: a graduate or another learner).
 int studyGradeCount(String? stage) => switch (stage) {
       'primary' => 6,
-      'preparatory' || 'secondary' => 3,
+      'intermediate' || 'preparatory' || 'secondary' => 3,
       'university' => 7,
       _ => 0,
     };
@@ -55,36 +55,24 @@ bool studyTrackApplies(String? stage, int? grade) => stage == 'secondary' && gra
 /// The fields the super admin may make required (stage + grade always are).
 const kStudyOptionalFields = ['track', 'school_name', 'governorate', 'dob', 'parent_phone'];
 
-/// Egypt's 27 governorates (code → Arabic, English) and `other` (outside Egypt / not listed: a city is typed then).
+/// Saudi Arabia's 13 regions (code -> Arabic, English) and `other` (outside the Kingdom / not listed: a city is typed
+/// then): what is offered while the server's catalog has not loaded. The codes are the catalog's own area keys
+/// (`data/edu_seed/SA.json`: the Eastern Province is `dammam` there), the only ones the server accepts.
 const kGovernorates = <String, (String, String)>{
-  'cairo': ('القاهرة', 'Cairo'),
-  'giza': ('الجيزة', 'Giza'),
-  'alexandria': ('الإسكندرية', 'Alexandria'),
-  'qalyubia': ('القليوبية', 'Qalyubia'),
-  'sharqia': ('الشرقية', 'Sharqia'),
-  'dakahlia': ('الدقهلية', 'Dakahlia'),
-  'gharbia': ('الغربية', 'Gharbia'),
-  'monufia': ('المنوفية', 'Monufia'),
-  'beheira': ('البحيرة', 'Beheira'),
-  'kafr_el_sheikh': ('كفر الشيخ', 'Kafr El Sheikh'),
-  'damietta': ('دمياط', 'Damietta'),
-  'port_said': ('بورسعيد', 'Port Said'),
-  'ismailia': ('الإسماعيلية', 'Ismailia'),
-  'suez': ('السويس', 'Suez'),
-  'faiyum': ('الفيوم', 'Faiyum'),
-  'beni_suef': ('بني سويف', 'Beni Suef'),
-  'minya': ('المنيا', 'Minya'),
-  'asyut': ('أسيوط', 'Asyut'),
-  'sohag': ('سوهاج', 'Sohag'),
-  'qena': ('قنا', 'Qena'),
-  'luxor': ('الأقصر', 'Luxor'),
-  'aswan': ('أسوان', 'Aswan'),
-  'red_sea': ('البحر الأحمر', 'Red Sea'),
-  'new_valley': ('الوادي الجديد', 'New Valley'),
-  'matrouh': ('مطروح', 'Matrouh'),
-  'north_sinai': ('شمال سيناء', 'North Sinai'),
-  'south_sinai': ('جنوب سيناء', 'South Sinai'),
-  'other': ('خارج مصر / أخرى', 'Outside Egypt / other'),
+  'riyadh': ('الرياض', 'Riyadh'),
+  'makkah': ('مكة المكرمة', 'Makkah'),
+  'madinah': ('المدينة المنورة', 'Madinah'),
+  'qassim': ('القصيم', 'Qassim'),
+  'dammam': ('المنطقة الشرقية', 'Eastern Province'),
+  'asir': ('عسير', 'Asir'),
+  'tabuk': ('تبوك', 'Tabuk'),
+  'hail': ('حائل', 'Hail'),
+  'northern_borders': ('الحدود الشمالية', 'Northern Borders'),
+  'jazan': ('جازان', 'Jazan'),
+  'najran': ('نجران', 'Najran'),
+  'baha': ('الباحة', 'Al Baha'),
+  'jawf': ('الجوف', 'Al Jawf'),
+  'other': ('خارج السعودية / أخرى', 'Outside Saudi Arabia / other'),
 };
 
 String studyStageLabel(String stage) => switch (stage) {
@@ -112,6 +100,7 @@ String studyGradeLong(String stage, int grade) {
   final i = (grade - 1).clamp(0, 6);
   return switch (stage) {
     'primary' => t('الصف ${_ordM[i]} الابتدائي', 'Primary, grade $grade'),
+    'intermediate' => t('الصف ${_ordM[i]} المتوسط', 'Intermediate, grade $grade'),
     'preparatory' => t('الصف ${_ordM[i]} الإعدادي', 'Preparatory, grade $grade'),
     'secondary' => t('الصف ${_ordM[i]} الثانوي', 'Secondary, grade $grade'),
     'university' => t('الفرقة ${_ordF[i]}', 'University, year $grade'),
@@ -126,7 +115,8 @@ String studyTrackLabel(String track) => switch (track) {
     };
 
 String studyGovernorateLabel(String code) {
-  final g = kGovernorates[code];
+  // the catalog also lists Jeddah next to its region
+  final g = code == 'jeddah' ? const ('جدة', 'Jeddah') : kGovernorates[code];
   return g == null ? code : t(g.$1, g.$2);
 }
 
@@ -445,7 +435,7 @@ class StudyProfile {
 
   /// The fields still missing for [required] (the super admin's list); stage + grade always count.
   List<String> missing(List<String> required) {
-    if (stage == null || !kStudyStages.contains(stage)) return const ['stage', 'grade'];
+    if (stage == null || !(kStudyStages.contains(stage) || stage == 'preparatory')) return const ['stage', 'grade'];
     return [
       if (studyGradeCount(stage) > 0 && grade == null) 'grade',
       for (final f in required)

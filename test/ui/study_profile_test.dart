@@ -22,7 +22,7 @@ const full = StudyProfile(
   grade: 3,
   track: 'math',
   schoolName: longAr,
-  governorate: 'kafr_el_sheikh',
+  governorate: 'northern_borders',
   parentPhone: '+201012345678',
   dob: '2008-04-01',
 );
@@ -60,8 +60,8 @@ void main() {
 
   group('model', () {
     test('a stage change drops a grade it lacks and a track that no longer applies', () {
-      expect(full.copyWith(stage: 'preparatory').grade, 3);
-      expect(full.copyWith(stage: 'preparatory').track, isNull);
+      expect(full.copyWith(stage: 'intermediate').grade, 3);
+      expect(full.copyWith(stage: 'intermediate').track, isNull);
       expect(full.copyWith(stage: 'graduate').grade, isNull);
       expect(const StudyProfile(stage: 'university', grade: 7).copyWith(stage: 'primary').grade, isNull);
       expect(full.copyWith(grade: 1).track, isNull);
@@ -87,13 +87,21 @@ void main() {
       expect(StudyProfile.fromJson(full.toJson()), full);
     });
 
+    test('offline: the Saudi stages and the 13 regions; an old preparatory profile still counts', () {
+      expect(kStudyStages.take(3), ['primary', 'intermediate', 'secondary']);
+      expect(kGovernorates.keys.where((k) => k != 'other').length, 13);
+      expect(studyGovernorateLabel('dammam'), 'المنطقة الشرقية');
+      expect(const StudyProfile(stage: 'intermediate', grade: 2).summary, 'الصف الثاني المتوسط');
+      expect(const StudyProfile(stage: 'preparatory', grade: 2).missing(const []), isEmpty);
+    });
+
     test('labels in both languages', () {
       AppConfig.lang = 'ar';
       expect(full.summary, 'الصف الثالث الثانوي · علمي رياضة');
       expect(const StudyProfile(stage: 'university', grade: 4).summary, 'الفرقة الرابعة');
       AppConfig.lang = 'en';
       expect(full.summary, 'Secondary, grade 3 · Mathematics');
-      expect(full.place, '$longAr · Kafr El Sheikh');
+      expect(full.place, '$longAr · Northern Borders');
       expect(const StudyProfile(stage: 'other').summary, 'Other');
     });
 

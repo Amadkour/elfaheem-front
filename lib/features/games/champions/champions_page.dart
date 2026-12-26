@@ -13,6 +13,7 @@
 // plainly ("2 more games today").
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -32,7 +33,6 @@ import 'package:flutter_education_app/features/games/games_models.dart' show kGa
 import 'package:flutter_education_app/utils/live_events.dart';
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
-import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
 
 /// The chips before the server named them: Everyone and the five categories (an organization chip comes with the
 /// first answer of GET /games/champions).
@@ -529,7 +529,7 @@ class _PrizeCard extends StatelessWidget {
     final sun = c.kit.accent(AppAccent.sun);
     final value = switch (prize.type) {
       'coupon_percent' => appPercent(prize.value),
-      _ => '${appNumber(prize.value, decimals: 2)} ${currencySymbolFor(prize.currency)}'.trim(),
+      _ => moneyLabel(prize.value, prize.currency),
     };
     final what = prize.type == 'points'
         ? countText(prize.value.round(), ar1: 'نقطة واحدة', ar2: 'نقطتان', arFew: '{n} نقاط', arMany: '{n} نقطة', en1: '1 point', en: '{n} points')

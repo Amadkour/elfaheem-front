@@ -10,6 +10,7 @@
 //   StoreDownload     POST /store/library/{id}/download: the short single-use link
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 
 double _num(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
@@ -40,11 +41,8 @@ Map<String, dynamic> _map(Object? v) => v is Map ? Map<String, dynamic>.from(v) 
 
 List<Map<String, dynamic>> _maps(Object? v) => v is List ? [for (final e in v) if (e is Map) Map<String, dynamic>.from(e)] : const [];
 
-/// "12.50 SAR": money always shows two decimals here (the VAT lines must add up on screen).
-String storeMoney(double amount, String currency) {
-  final s = amount.toStringAsFixed(2);
-  return currency.isEmpty ? s : '$s $currency';
-}
+/// "SAR 12.50" / "12.50 ر.س": money always shows two decimals here (the VAT lines must add up on screen).
+String storeMoney(double amount, String currency) => moneyLabel(amount, currency, cents: true);
 
 /// Title / description in the app's language, the other one when it is empty.
 String storeText(String ar, String en) {

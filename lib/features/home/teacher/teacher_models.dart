@@ -412,7 +412,7 @@ class TeacherCourse with DiscountInfo {
     this.rateSummary,
     this.isPrivate = false,
     this.showPriceHome = false,
-    this.currency = AppCurrency.egp,
+    this.currency = AppCurrency.sar,
     this.status = CourseStatus.inProgress,
     this.nextCourseIds = const [],
     this.level,

@@ -36,9 +36,9 @@ void main() {
       expect(pointsMoney(30, 1.0), 30);
       expect(pointsMoney(3, 0.333), 1.0);
       expect(pointsMoney(7, 1.255), 8.79);
-      expect(moneyText(30, 'SAR'), '30 SAR');
-      expect(moneyText(12.5, 'SAR'), '12.50 SAR');
-      expect(moneyText(12.5, ''), '12.50');
+      expect(moneyText(30, 'SAR'), 'SAR 30');
+      expect(moneyText(12.5, 'SAR'), 'SAR 12.50');
+      expect(moneyText(12.5, ''), 'SAR 12.50'); // no currency = the market's
     });
 
     test('parsing typed points (western and Arabic-Indic digits)', () {
@@ -128,7 +128,7 @@ void main() {
       expect(w.history.first.createdAt, DateTime.utc(2026, 10, 28, 10));
       expect(w.history.last.deltaText, '+75');
       expect(w.topups.last.amount, 10);
-      expect(w.topups.last.amountText, '10 EGP');
+      expect(w.topups.last.amountText, 'EGP 10');
       expect(PointsWallet.fromJson({}).methods, ['bank_transfer', 'instapay']);
     });
 

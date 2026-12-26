@@ -54,7 +54,7 @@ Widget _drawer(Widget panel) => Builder(
 void main() {
   late StorageService storage;
   setUpAll(() async => storage = await kitGoldenSetUp());
-  setUp(bkUseCairo);
+  setUp(bkUseRiyadh);
 
   Future<void> render(WidgetTester t, String name, Widget Function() build, {bool en = false, bool grow = true}) =>
       kitRender(t, name, build, storage: storage, modes: const [false], langs: en ? const ['ar', 'en'] : const ['ar'], grow: grow);

@@ -32294,8 +32294,8 @@
     "ar": "ما فيه حجز متاح في هذي المادة إلى الآن."
   },
   "pa_from_price": {
-    "en": "From {p} {c}",
-    "ar": "من {p} {c}"
+    "en": "From {p}",
+    "ar": "من {p}"
   },
   "pa_kind_group": {
     "en": "Group",

@@ -404,7 +404,7 @@ class _AdminPlatformSettingsPageState extends State<AdminPlatformSettingsPage> {
 
   List<Widget> _accountsTab(BuildContext context) {
     final methods = asMapList(_s!['available_methods']);
-    final currencies = [for (final x in (_s!['currencies'] as List? ?? const ['EGP'])) '$x'];
+    final currencies = [for (final x in (_s!['currencies'] as List? ?? [AppMarket.currencyCode])) '$x'];
     final accAwaiting = (_s!['awaiting_account_fee_review'] as num?)?.toInt() ?? 0;
     final charging = [for (final r in accountFeeRoles) if (_acc[r]!.on) r];
     return [

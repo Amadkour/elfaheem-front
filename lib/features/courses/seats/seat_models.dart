@@ -236,7 +236,7 @@ String _pick(String? ar, String? en) {
 /// What the course page needs. [enabled] false = the course is joined as before.
 class SeatPlan {
   const SeatPlan(
-      {this.enabled = false, this.modes = const [], this.place, this.myRequest, this.enrolled = false, this.currency = 'EGP'});
+      {this.enabled = false, this.modes = const [], this.place, this.myRequest, this.enrolled = false, this.currency = AppMarket.fallbackCurrency});
 
   factory SeatPlan.fromJson(Object? raw) {
     final j = _map(raw);

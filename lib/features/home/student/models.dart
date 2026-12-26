@@ -85,7 +85,7 @@ extension AppCurrencyX on AppCurrency {
   /// The currency a new price starts in: the platform market's (the server's `default_country`).
   static AppCurrency get market => AppCurrency.values.firstWhere(
         (c) => c.code == AppMarket.currencyCode,
-    orElse: () => AppCurrency.egp,
+    orElse: () => AppCurrency.sar,
   );
 
   /// A row that came without a currency (or with one the app does not know) reads in the market's.

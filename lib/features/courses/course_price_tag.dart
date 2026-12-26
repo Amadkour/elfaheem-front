@@ -14,6 +14,7 @@
 // Warm Editorial: a price is a figure in ink (tabular digits, the UI sans), free is the success emerald; the
 // discount marks are opaque tints with their ink darkened to read (a white label on the warning fill fell under
 // AA), never a glow.
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 
@@ -21,7 +22,6 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/features/courses/discount_info.dart';
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
-import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart'
     show AppSpace, AppRadius, AppType, AppIconSize, appInk, appInkOn, appTintOn;
 
@@ -284,14 +284,9 @@ String? coursePeriodLabel(String? period) => switch (period) {
       _ => null,
     };
 
-/// A price in the current language: "EGP 450" / "$450" in English, "450 ج.م" in Arabic, "Free" / "مجاني" at zero.
+/// A price in the current language: "SAR 450" / "$450" in English, "450 ر.س" in Arabic, "Free" / "مجاني" at zero.
 /// (AppCurrency.format always writes the Arabic symbol, which an English font draws as "450 .".)
 String coursePriceLabel(AppCurrency currency, double price) {
   if (price == 0) return 'free'.tr;
-  final n = price.toStringAsFixed(price.truncateToDouble() == price ? 0 : 2);
-  if (AppConfig.lang == 'ar') return appDigits('$n ${currency.symbol}'); // platform_settings.digits
-  return switch (currency) {
-    AppCurrency.usd => '\$$n',
-    _ => '${currency.code} $n',
-  };
+  return moneyLabel(price, currency.code);
 }

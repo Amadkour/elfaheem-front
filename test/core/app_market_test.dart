@@ -25,11 +25,13 @@ void main() {
     expect(AppCurrencyX.fromCode('KWD'), AppCurrency.sar);
   });
 
-  test('before the server answers, and for a market with no course currency, the built-in one', () {
-    expect(AppMarket.currencyCode, 'EGP');
+  test('before the server answers, and for a market with no course currency, the built-in one (SAR)', () {
+    expect(AppMarket.country, 'SA');
+    expect(AppCurrencyX.market, AppCurrency.sar);
+    expect(AppMarket.currencyCode, 'SAR');
     expect(AppMarket.weekStart, isNull);
     AppMarket.configure('AE');
-    expect(AppMarket.currencyCode, 'EGP');
+    expect(AppMarket.currencyCode, 'SAR');
     AppMarket.configure(null);
     expect(AppMarket.country, 'AE');
     AppMarket.configure('Saudi');

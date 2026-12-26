@@ -14,6 +14,7 @@
 // A paid or waived account (or a fee the super admin switched off) goes to its home.
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -26,21 +27,15 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../admin/admin_common.dart' show asMap, asMapList, t;
-import '../../core/app_digits.dart';
 import '../../core/app_time.dart';
-import '../org/org_creation_fee.dart' show money, showFeeTransferSheet;
+import '../org/org_creation_fee.dart' show showFeeTransferSheet;
 import '../org/org_v3.dart' show OrgCall, orgCall, orgErrorText, orgParseUtc;
 import 'auth_provider.dart';
 import 'auth_gate.dart';
 import 'auth_shell.dart';
 import 'auth_widgets.dart' show AuthAlert, AuthGhostButton, AuthLink, AuthLinks;
 
-/// The currency as the reader says it ("ر.س"), the code in English.
-String _currency(Object? code) {
-  final c = '${code ?? ''}'.trim().toUpperCase();
-  if (AppConfig.lang != 'ar') return c;
-  return switch (c) { 'EGP' => 'جنيه', 'SAR' => 'ر.س', 'AED' => 'درهم', _ => c };
-}
+num _num(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
 
 const accountFeePath = '/api/v1/account-fee';
 
@@ -127,7 +122,7 @@ class _AccountFeePageState extends State<AccountFeePage> with WidgetsBindingObse
         path: accountFeePath,
         method: _method!,
         details: asMap(s['transfer_details']),
-        amount: appDigits(money(s['amount'], '${s['currency']}')));
+        amount: moneyLabel(_num(s['amount']), '${s['currency'] ?? ''}'));
     if (ok == true && mounted) _load();
   }
 
@@ -260,7 +255,7 @@ class AccountFeeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final price = appDigits(money(status['amount'], _currency(status['currency'])));
+    final price = moneyLabel(_num(status['amount']), '${status['currency'] ?? ''}');
     final p = asMap(status['payment']);
     final st = '${p['status'] ?? ''}';
     final methods = asMapList(status['methods']);
@@ -270,7 +265,7 @@ class AccountFeeView extends StatelessWidget {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       // the price on the area's dark card, the "one time" tag slapped on it
-      _PriceCard(amount: status['amount'], currency: _currency(status['currency'])),
+      _PriceCard(amount: status['amount'], currency: currencySymbolFor('${status['currency'] ?? ''}')),
       if (_taxNote(context) case final note?) ...[const SizedBox(height: AppSpace.xs), note],
       gap,
       if (st == 'review') ...[
@@ -338,7 +333,7 @@ extension on AccountFeeView {
     final transfer = methods.any((m) => m['id'] == shown && m['kind'] != 'card');
     final sentAt = orgParseUtc(p['created_at']);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      _GatePrice(amount: status['amount'], currency: _currency(status['currency']), note: _taxNote(context)),
+      _GatePrice(amount: status['amount'], currency: currencySymbolFor('${status['currency'] ?? ''}'), note: _taxNote(context)),
       gap,
       if (review) ...[
         AuthAlert(icon: Icons.schedule_rounded, tone: c.kit.warn, edge: true, title: 'su_pfee_review'.tr, text: 'su_pfee_review_sub'.tr),
@@ -515,7 +510,7 @@ class _TransferTo extends StatelessWidget {
   }
 }
 
-/// "49 EGP" with the currency smaller than the number (`.a1-price b small`).
+/// "49 ر.س" / "SAR 49" with the currency smaller than the number (`.a1-price b small`).
 class FeeAmount extends StatelessWidget {
   const FeeAmount({super.key, required this.amount, required this.currency, required this.color, this.size = 34});
 
@@ -527,14 +522,16 @@ class FeeAmount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = AppType.heading(context, optical: size, sans: size - 2).copyWith(color: color, height: 1.2);
-    final n = money(amount, '').trim();
+    final n = moneyWithMark(_num(amount), '');
+    final mark = style.copyWith(fontSize: size / 2);
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: AlignmentDirectional.centerStart,
       child: Text.rich(
-        TextSpan(text: appDigits(n), style: style, children: [
-          TextSpan(text: ' $currency', style: style.copyWith(fontSize: size / 2)),
-        ]),
+        // the mark after the number in Arabic, before it in English (moneyLabel)
+        TextSpan(style: style, children: AppConfig.lang == 'ar'
+            ? [TextSpan(text: n), TextSpan(text: ' $currency', style: mark)]
+            : [TextSpan(text: currency == r'$' ? currency : '$currency ', style: mark), TextSpan(text: n)]),
         key: const ValueKey('account_fee.price'),
       ),
     );

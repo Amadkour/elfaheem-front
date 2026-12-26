@@ -63,10 +63,10 @@ class EnrollmentProvider extends PaymentFlowProvider {
   String get currencySymbol => _priceCurrency == null ? super.currencySymbol : currencySymbolFor(_priceCurrency);
 
   /// The ISO code the card / Apple Pay form charges in (QA_PHASE7 W-8): the course's own currency, else the
-  /// gateway's (the country's); never the SDK's SAR default under an EGP total.
+  /// gateway's (the country's); never the SDK's SAR default under a total in another currency.
   String get _chargeCurrency {
     final c = (_priceCurrency ?? gateway?.currency ?? AppMarket.currencyCode).trim().toUpperCase();
-    return c.isEmpty ? 'EGP' : c;
+    return c.isEmpty ? AppMarket.currencyCode : c;
   }
   String _plan = PlanKeys.yearly;
   int? _pendingPaymentId;

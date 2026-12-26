@@ -89,7 +89,7 @@ void main() {
     expect(i.owned, isFalse);
     expect(i.fileSize, 2048000);
     expect(i.previewIsImage, isFalse);
-    expect(storeMoney(i.price.gross, i.price.currency), '115.00 SAR');
+    expect(storeMoney(i.price.gross, i.price.currency), 'SAR 115.00');
     AppConfig.lang = 'ar';
     expect(i.title, 'ملخص الفيزياء');
   });

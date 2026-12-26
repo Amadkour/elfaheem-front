@@ -15,6 +15,7 @@
 // is on (paBookEntryOn).
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,7 +35,6 @@ import '../parent_pulse_widgets.dart' show parentSubjectIcon;
 import 'pa_package_card.dart' show paPackagePrice;
 import 'pa_packages_api.dart';
 import 'pa_packages_page.dart' show PaCoursePackagesPage;
-import 'pa_payments_page.dart' show paCurrency;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show packagesOff;
 import '../parent_link_providers.dart';
 import 'package:flutter_education_app/core/plural.dart';
@@ -355,7 +355,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
     } else if (f == null || f.teachers == 0) {
       tag = 'w3_book_none'.tr;
     } else if (f.fromPrice case final num p) {
-      tag = paFmt('pa_from_price', {'p': appDigits('${p.round()}'), 'c': paCurrency(f.currency)});
+      tag = paFmt('pa_from_price', {'p': moneyLabel(p.round(), f.currency)});
     } else {
       tag = '';
     }
@@ -392,7 +392,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
     ];
     if (vals.isEmpty) return null;
     final min = vals.reduce((a, b) => a < b ? a : b);
-    return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': paCurrency('${o['currency'] ?? ''}')});
+    return paFmt('pa_from_price', {'p': moneyLabel(min.round(), '${o['currency'] ?? ''}')});
   }
 
   Widget _offer(BuildContext context, Map<String, dynamic>? o) {
@@ -405,7 +405,7 @@ class _ParentBookPageState extends State<ParentBookPage> {
       final vals = [for (final m in modes) if (prices[m] is num) prices[m] as num];
       if (vals.isEmpty) return '—';
       final min = vals.reduce((a, b) => a < b ? a : b);
-      return paFmt('pa_from_price', {'p': appDigits('${min.round()}'), 'c': paCurrency(currency)});
+      return paFmt('pa_from_price', {'p': moneyLabel(min.round(), currency)});
     }
 
     return PaStack(gap: AppSpace.sm, children: [

@@ -12,6 +12,7 @@
 // No calls here: the page (pa_packages_page.dart) passes the values and the taps.
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -23,9 +24,8 @@ import 'package:flutter_education_app/features/teachers/teachers_parts.dart' sho
 
 import '../pa_kit.dart';
 import 'pa_packages_api.dart';
-import 'pa_payments_page.dart' show paCurrency;
 
-/// "450 SAR" / "Free".
+/// "SAR 450" / "Free".
 /// The child picks (slots) or proposes (agreed) the weekly times when the parent books: an individual package whose
 /// times the teacher left to the student. A group or an individual `fixed` never asks (the parent's side of
 /// `bkStudentPicksTimes`, D-3101).
@@ -63,8 +63,7 @@ String? paBookedScheduleLine(PaChildBooking b) => b.isOpen ? paGroupScheduleLine
 
 String paPackagePrice(double v, String currency) {
   if (v <= 0) return 'pkp_free'.tr;
-  final n = appNumber(v, decimals: v == v.roundToDouble() ? 0 : 2);
-  return currency.isEmpty ? n : '$n ${paCurrency(currency)}';
+  return moneyLabel(v, currency);
 }
 
 /// The status of a booking in words and its tone.

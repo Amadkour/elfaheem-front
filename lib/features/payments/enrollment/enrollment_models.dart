@@ -1,7 +1,7 @@
 import 'package:flutter_education_app/core/app_market.dart';
-import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/payments/payer_methods.dart';
 import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
+export 'package:flutter_education_app/core/money_text.dart' show currencySymbolFor;
 /// enrollment_models.dart
 ///
 /// Plain models for the enrollment / payment API. The server is the single
@@ -9,15 +9,6 @@ import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 
 Map<String, dynamic>? asJsonMap(Object? raw) =>
     raw is Map ? Map<String, dynamic>.from(raw) : null;
-
-/// The currency's mark: the Arabic abbreviation in Arabic, the ISO code in English (an Arabic "ج.م" inside an
-/// English line breaks the reading order and falls back to a dot in a Latin-only font, D-751).
-String currencySymbolFor(String? code) {
-  final c = (code == null || code.trim().isEmpty) ? AppMarket.currencyCode : code.trim().toUpperCase();
-  if (c == 'USD') return r'$';
-  if (AppConfig.lang != 'ar') return c;
-  return switch (c) { 'SAR' => 'ر.س', 'EGP' => 'ج.م', _ => c };
-}
 
 /// GET /api/v1/config
 /// GET /api/v1/config

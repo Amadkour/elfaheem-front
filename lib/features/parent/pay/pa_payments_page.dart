@@ -15,6 +15,7 @@
 //   PaReceiptSheet      a payment as the list sent it (no tax lines it was not sent).
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'dart:typed_data';
 
 import 'package:file_saver/file_saver.dart';
@@ -123,15 +124,7 @@ class PaPayment {
   }
 }
 
-String _amount(double a, String currency) => '${appNumber(a, decimals: a == a.roundToDouble() ? 0 : 2)}${currency.isEmpty ? '' : ' ${paCurrency(currency)}'}';
-
-/// The currency as the teacher's and the student's package pages write it (packagePriceLabel: «ر.س»), so the three
-/// sides read one amount; the code for one we have no word for.
-String paCurrency(String code) => switch (code.toUpperCase()) {
-      'EGP' => paT('ج.م', 'EGP'),
-      'SAR' => paT('ر.س', 'SAR'),
-      _ => code,
-    };
+String _amount(double a, String currency) => moneyLabel(a, currency);
 
 /// A child's subscription that ends soon (optional `subscriptions` of the payments list).
 class PaSubscription {

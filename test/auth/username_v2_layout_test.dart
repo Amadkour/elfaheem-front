@@ -191,7 +191,7 @@ void main() {
           padding: const EdgeInsets.all(16),
           child: Form(
             key: key,
-            child: PhoneInputField(controller: TextEditingController(text: '+2012'), label: 'phone'.tr, required: true),
+            child: PhoneInputField(controller: TextEditingController(text: '+9665'), label: 'phone'.tr, required: true),
           ),
         ),
         act: (t) async => key.currentState?.validate(),
@@ -201,8 +201,8 @@ void main() {
     testWidgets('keeps the full international number in the controller', (tester) async {
       final ctrl = TextEditingController();
       await tester.pumpWidget(layoutHost(PhoneInputField(controller: ctrl, label: 'Phone')));
-      await tester.enterText(find.byType(TextFormField), '01012345678');
-      expect(ctrl.text, '+201012345678');
+      await tester.enterText(find.byType(TextFormField), '0501234567');
+      expect(ctrl.text, '+966501234567');
       await tester.pumpWidget(const SizedBox());
     });
   });

@@ -94,7 +94,7 @@ void main() {
       expect(s.name, 'A');
       expect(s.finalPrice, 120.5);
       expect(s.teacherName, isNull);
-      expect(s.currency, 'EGP');
+      expect(s.currency, 'SAR');
       expect(GuestCourse.fromJson({'id': 4, 'name': 'B'})!.isFree, isTrue);
       expect(GuestCourse.fromJson(_json(5, free: true))!.isFree, isTrue);
     });

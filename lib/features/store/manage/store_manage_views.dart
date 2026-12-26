@@ -13,7 +13,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 import 'package:flutter_education_app/config/app_config.dart';
@@ -28,7 +28,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/edu_pickers.dart';
 
-import '../../admin/admin_common.dart' show t, money;
+import '../../admin/admin_common.dart' show t;
 import '../../admin/sup/sup_parts_e.dart' show SupNote, supGridOf;
 import '../../admin/sup/sup_parts_fin.dart';
 import 'store_manage_api.dart';
@@ -47,9 +47,9 @@ AppTone storeOrderTone(String status) => switch (status) {
       _ => AppTone.neutral,
     };
 
-/// "120 EGP" (the price as entered) and the points price when set.
+/// "SAR 120" (the price as entered) and the points price when set.
 String storePriceLine(StoreManageItem it) {
-  final cash = it.basePrice <= 0 ? t('مجاني', 'Free') : money(it.basePrice, currencySymbolFor(it.currency));
+  final cash = it.basePrice <= 0 ? t('مجاني', 'Free') : moneyLabel(it.basePrice, it.currency);
   return appDigits(it.pointsPrice == null ? cash : '$cash · ${t('${it.pointsPrice} نقطة', '${it.pointsPrice} points')}');
 }
 
@@ -581,8 +581,8 @@ class _StoreItemFormState extends State<StoreItemForm> {
           ),
           if (it != null && it.price.vatPercent > 0 && !it.vatExempt)
             Text(
-              t('يدفع الطالب ${money(it.price.gross, it.price.currency)} (منها ضريبة ${money(it.price.vat, it.price.currency)})',
-                  'The student pays ${money(it.price.gross, it.price.currency)} (VAT ${money(it.price.vat, it.price.currency)})'),
+              t('يدفع الطالب ${moneyLabel(it.price.gross, it.price.currency)} (منها ضريبة ${moneyLabel(it.price.vat, it.price.currency)})',
+                  'The student pays ${moneyLabel(it.price.gross, it.price.currency)} (VAT ${moneyLabel(it.price.vat, it.price.currency)})'),
               style: AppType.meta(context),
             ),
         ]);

@@ -5,6 +5,7 @@
 // is created fresh on push and disposed automatically on pop.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:developer';
 
 import 'package:cross_file/cross_file.dart';
@@ -485,7 +486,7 @@ class CourseFormProvider extends BaseProvider {
     _setupDirty = true;
   }
 
-  Future<List<EduArea>> loadAreas(int? parentId) => EduCatalog.instance.areas(countryCode ?? 'EG', parentId: parentId);
+  Future<List<EduArea>> loadAreas(int? parentId) => EduCatalog.instance.areas(countryCode ?? AppMarket.country, parentId: parentId);
 
   /// Marks the save as refused for want of an area (the form shows the bilingual text under the area tile).
   void markAreaMissing() {
@@ -555,7 +556,7 @@ class CourseFormProvider extends BaseProvider {
   }
 
   /// The platform country: the course's own, else the registration's rule (the first country the server lists, one
-  /// cached call), else Egypt. Then the catalog.
+  /// cached call), else the market's (AppMarket). Then the catalog.
   Future<void> _loadSetupCatalog(CourseSetup? setup) async {
     var country = setup?.countryCode;
     if (country == null || country.isEmpty) {
@@ -570,7 +571,7 @@ class CourseFormProvider extends BaseProvider {
         }
       } catch (_) {}
     }
-    countryCode = (country == null || country.isEmpty) ? 'EG' : country;
+    countryCode = (country == null || country.isEmpty) ? AppMarket.country : country;
     eduCatalog = await EduCatalog.instance.load(countryCode!);
     notifyListeners();
   }

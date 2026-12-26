@@ -5,8 +5,8 @@
 // format them through AppTime. Privacy: a group carries a seat LEVEL (open / few / full), never a count or a name.
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/core/app_digits.dart';
 
 Map<String, dynamic> bkMap(Object? raw) => raw is Map ? Map<String, dynamic>.from(raw) : const <String, dynamic>{};
 
@@ -51,28 +51,8 @@ class BkName {
 /// The list separator of the app language: "، " in Arabic, ", " in English (no Arabic comma in an English line).
 String get bkComma => AppConfig.lang == 'ar' ? '، ' : ', ';
 
-/// "199 ريال" / "SAR 199". The currency comes from the server; nothing here assumes one.
-String bkMoney(num amount, String? currency) {
-  final n = amount == amount.truncate() ? '${amount.toInt()}' : amount.toStringAsFixed(2);
-  final code = (currency ?? '').trim().toUpperCase();
-  if (AppConfig.lang == 'ar') {
-    final word = switch (code) {
-      'SAR' => 'ريال',
-      'EGP' => 'جنيه',
-      'AED' => 'درهم',
-      'KWD' => 'دينار',
-      'BHD' => 'دينار',
-      'QAR' => 'ريال قطري',
-      'OMR' => 'ريال عماني',
-      'JOD' => 'دينار',
-      '' => '',
-      _ => code,
-    };
-    return appDigits(word.isEmpty ? n : '$n $word');
-  }
-  if (code == 'USD') return '\$$n';
-  return code.isEmpty ? n : '$code $n';
-}
+/// "199 ر.س" / "SAR 199": the app's one money text; a price without a currency reads in the market's.
+String bkMoney(num amount, String? currency) => moneyLabel(amount, currency);
 
 class BkTeacher {
   const BkTeacher({required this.userId, required this.name, this.gender, this.avatarUrl});

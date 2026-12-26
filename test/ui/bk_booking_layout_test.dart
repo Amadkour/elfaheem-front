@@ -28,7 +28,7 @@ void main() {
   setUpAll(() => translation = jsonDecode(File('assets/translation.json').readAsStringSync()) as Map<String, dynamic>);
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    bkUseCairo();
+    bkUseRiyadh();
   });
 
   group('BookFlow steps lay out', () {
@@ -180,8 +180,8 @@ void main() {
 
   test('money comes from the server: the currency word follows the code', () {
     AppConfig.lang = 'ar';
-    expect(bkMoney(199, 'SAR'), '199 ريال');
-    expect(bkMoney(450, 'EGP'), '450 جنيه');
+    expect(bkMoney(199, 'SAR'), '199 ر.س');
+    expect(bkMoney(450, 'EGP'), '450 ج.م');
     AppConfig.lang = 'en';
     expect(bkMoney(199, 'SAR'), 'SAR 199');
     AppConfig.lang = 'ar';

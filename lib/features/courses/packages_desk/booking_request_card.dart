@@ -11,11 +11,11 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
-import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_contact_card.dart';
-import 'package:flutter_education_app/features/payments/enrollment/enrollment_models.dart' show currencySymbolFor;
+import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
+import 'package:flutter_education_app/core/money_text.dart';
 import 'package:flutter_education_app/features/profile/student_open.dart';
 import 'package:flutter_education_app/features/sessions/teacher/students/course_students_logic.dart' show agoText;
 import 'package:flutter_education_app/features/teachers/package_wizard.dart' show packageEnrollmentStatusLabel;
@@ -170,7 +170,7 @@ class BookingRequestCard extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           Text(
             [
-              if (b.amountPaid != null) 'pkd_paid_amount'.tr.replaceAll('{amount}', appMoney(b.amountPaid!, currencySymbolFor(b.currency))),
+              if (b.amountPaid != null) 'pkd_paid_amount'.tr.replaceAll('{amount}', moneyLabel(b.amountPaid!, b.currency)),
               if (b.paidAt != null) AppTime.date(b.paidAt!),
             ].join(' · '),
             key: ValueKey('pkd.booking.${b.enrollmentId}.paid'),

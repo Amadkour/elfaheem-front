@@ -54,7 +54,7 @@ class GuestCourse {
     this.isFree = false,
     this.price = 0,
     this.finalPrice = 0,
-    this.currency = 'EGP',
+    this.currency = AppMarket.fallbackCurrency,
   });
 
   final int id;

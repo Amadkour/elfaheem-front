@@ -15,6 +15,7 @@
 // are naive UTC (parsed as UTC, shown through AppTime). Inline strings use t(ar, en) (no translation.json edits).
 library;
 
+import 'package:flutter_education_app/core/money_text.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -22,7 +23,6 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/features/payments/payer_methods.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
-import 'package:flutter_education_app/core/app_digits.dart';
 
 /// Kill-switch keys (ParentComponent / AppConfig.disableList).
 const String kPointsFeatureKey = 'profile.points';
@@ -78,11 +78,8 @@ bool isStudentForMeetings(String? role) => role != null && role.isNotEmpty && !k
 /// Money for [points] at [pricePerPoint], rounded to cents.
 double pointsMoney(int points, double pricePerPoint) => (points * pricePerPoint * 100).roundToDouble() / 100;
 
-/// "30 SAR" / "12.50 SAR".
-String moneyText(double amount, String currency) {
-  final s = amount == amount.roundToDouble() ? amount.toStringAsFixed(0) : amount.toStringAsFixed(2);
-  return appDigits(currency.isEmpty ? s : '$s $currency'); // platform_settings.digits
-}
+/// "30 ر.س" / "SAR 12.50".
+String moneyText(double amount, String currency) => moneyLabel(amount, currency);
 
 /// The points typed in the "Buy points" field: null when empty or not a whole number.
 int? parsePoints(String raw) {

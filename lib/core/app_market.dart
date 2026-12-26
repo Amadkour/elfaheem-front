@@ -8,7 +8,10 @@
 class AppMarket {
   AppMarket._();
 
-  static const String _fallbackCountry = 'EG';
+  static const String _fallbackCountry = 'SA';
+
+  /// [currencyCode] before the server answers, as a constant (default values of const constructors).
+  static const String fallbackCurrency = 'SAR';
 
   /// The course currencies each market starts in; a country that is not listed starts in the fallback's.
   static const Map<String, String> _currencyOf = {'SA': 'SAR', 'EG': 'EGP'};
@@ -24,7 +27,7 @@ class AppMarket {
   static String get country => _country ?? _fallbackCountry;
 
   /// The currency a new course, package or price starts in.
-  static String get currencyCode => _currencyOf[country] ?? _currencyOf[_fallbackCountry]!;
+  static String get currencyCode => _currencyOf[country] ?? fallbackCurrency;
 
   /// The dial code an empty phone field starts on (null when the market's is not known here).
   static String? get dialCode => const {'SA': '+966', 'EG': '+20', 'AE': '+971'}[country];

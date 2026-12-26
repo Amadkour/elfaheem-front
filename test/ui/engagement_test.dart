@@ -301,13 +301,13 @@ void main() {
         'code': 'MS-1', 'expires_at': '2026-12-04T10:00:00', 'kind': 'coupon_percent', 'value': 10, 'max_discount': 100,
         'currency': 'EGP', 'status': 'active',
       })));
-      expect(find.text('10% off your next course, up to 100 EGP'), findsOneWidget);
+      expect(find.text('10% off your next course, up to EGP 100'), findsOneWidget);
       expect(find.text('MS-1'), findsOneWidget);
 
       await tester.pumpWidget(layoutHost(coupon({
         'code': 'MS-2', 'expires_at': '2026-12-04T10:00:00', 'kind': 'coupon_fixed', 'value': 30, 'currency': 'EGP',
       })));
-      expect(find.text('30 EGP off your next course'), findsOneWidget);
+      expect(find.text('EGP 30 off your next course'), findsOneWidget);
       expect(find.byKey(const ValueKey('v5.engage.ms.copy')), findsOneWidget);
 
       await tester.pumpWidget(layoutHost(coupon({'kind': 'points', 'value': 50})));
