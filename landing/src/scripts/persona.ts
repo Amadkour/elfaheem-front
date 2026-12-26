@@ -280,9 +280,9 @@ function init(root: HTMLElement) {
   const money = (n: unknown, cur?: string | null) => {
     if (typeof n !== 'number' || !isFinite(n) || n <= 0) return '';
     try {
-      return new Intl.NumberFormat(lang === 'ar' ? root.dataset.moneyLocale || 'ar-EG-u-nu-latn' : 'en', {
+      return new Intl.NumberFormat(lang === 'ar' ? root.dataset.moneyLocale || 'ar-SA-u-nu-latn' : 'en', {
         style: 'currency',
-        currency: cur || 'EGP',
+        currency: cur || 'SAR',
         maximumFractionDigits: 0,
       }).format(n);
     } catch {
@@ -528,7 +528,8 @@ function init(root: HTMLElement) {
         delivery = id === 'any' ? '' : id;
         refresh();
       });
-      smWrap.hidden = false;
+      // one way to study is not a choice: the group shows only when there is something to pick
+      smWrap.hidden = ms.length < 2;
     };
     const paintSubjects = () => {
       const list = studiesFor(sid(), gid());
