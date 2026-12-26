@@ -2,11 +2,13 @@
 //   · the page books through «اختر باقة» (outside the list): its tick reads the list again, so the card shows my
 //     request instead of «احجز» a second time;
 //   · the cards are spaced between each other only (the page spaces what follows the list);
-//   · the packages page keeps a reading column on a wide window, and holds at every size.
+//   · the packages page keeps a reading column on a wide window, and holds at every size;
+//   · the chooser sheet says «قيد الانتظار» on a package I already asked for.
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_tokens.dart' show AppWidth;
 import 'package:flutter_education_app/features/courses/course_space/course_packages_section.dart';
+import 'package:flutter_education_app/features/courses/student/details/package_choice_sheet.dart';
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,6 +90,17 @@ void main() {
     tick.value++;
     await _settle(t);
     expect(api.reads, 2, reason: 'a disposed list never reads');
+  });
+
+  test('the chooser row of a package I already asked for says so', () {
+    final l = BkCoursePackages.fromJson(_list([
+      _pkg(1, 'باقة المجموعة', 300, approval: true, mine: {'status': 'requested'}),
+      _pkg(2, 'باقة فردية', 450),
+    ]));
+    final rows = [for (final p in l.list.items) PackageChoiceRow.of(p, l.of(p))];
+    expect(rows[0].chips, contains('pkr_waiting_badge'.tr));
+    expect(rows[1].chips, isNot(contains('pkr_waiting_badge'.tr)));
+    expect(rows[1].price, contains(RegExp('450|٤٥٠')), reason: 'the real price');
   });
 
   testWidgets('the cards: a gap between them only, nothing after the last one', (t) async {
