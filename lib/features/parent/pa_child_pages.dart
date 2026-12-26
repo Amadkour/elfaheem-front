@@ -292,14 +292,16 @@ class _ParentChildPageState extends State<ParentChildPage> {
               icon: Icons.event_available_rounded,
               title: 'pkp_entry'.tr,
               subtitle: paFmt('pkp_entry_sub', {'name': name.split(' ').first}),
-              // how many of this child's bookings wait for the parent's payment (D-3125)
+              // how many of this child's bookings wait for the parent's payment (D-3125); it follows the attention
+              // feed, so a payment made on the packages page takes the count away on the way back
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                AppCountBadge(count: paToPayOf(AttentionService.instance.items(AttentionTabs.packagesToPay), id)),
+                ListenableBuilder(
+                  listenable: AttentionService.instance,
+                  builder: (_, _) => AppCountBadge(count: paToPayOf(AttentionService.instance.items(AttentionTabs.packagesToPay), id)),
+                ),
                 const Icon(Icons.chevron_right_rounded, size: AppIconSize.md),
               ]),
-              onTap: () => paPush<void>(context, PaPackagesPage(childId: id), settings: RouteSettings(name: '/parent/children/$id/packages')).then((_) {
-                if (mounted) setState(() {});
-              }),
+              onTap: () => paPush<void>(context, PaPackagesPage(childId: id), settings: RouteSettings(name: '/parent/children/$id/packages')),
             ),
           );
     final canRevoke = !needsConsent && !(gamesOff() && quranOff() && nahwOff());
