@@ -1169,7 +1169,7 @@ List<Widget> calTagsOf(BuildContext context, CalEvent e, {required bool live, re
     if (e.isMeeting && e.mode == 'online' && !live && !e.ended) CalTag(t('أونلاين', 'Online'), c.primary, icon: Icons.videocam_rounded),
     if (e.isMeeting && !e.isOwner && e.myStatus != null && e.myStatus != 'owner' && !e.ended)
       CalTag(calStatusLabel(e.myStatus), calStatusColor(c, e.myStatus), icon: calStatusIcon(e.myStatus)),
-    if (e.isMeeting && e.isOwner) CalTag(t('أنت المنظّم', 'You organize'), c.textMedium, icon: Icons.star_rounded),
+    if (e.isMeeting && e.isOwner && !e.isPackageClass) CalTag(t('أنت المنظّم', 'You organize'), c.textMedium, icon: Icons.star_rounded),
   ];
 }
 

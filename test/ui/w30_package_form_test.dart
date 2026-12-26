@@ -211,6 +211,8 @@ void main() {
   testWidgets('D28, D32: a form\'s width on a wide window; Back points to the page before', (t) async {
     await _pump(t, PackageWizardForm(draft: _group(), course: _course, today: _today, onSave: () {}), const Size(1400, 900));
     expect(t.getSize(find.byType(RecurrenceDayTimeRow, skipOffstage: false).first).width, lessThanOrEqualTo(AppWidth.form.max));
+    // the time reads right after its day, not at the far edge of the row
+    expect(t.widget<Text>(find.byKey(const ValueKey('recurrence.day_time.$_sat.range'), skipOffstage: false)).textAlign, TextAlign.start);
     final icon = find.descendant(of: find.byKey(const ValueKey('package.back'), skipOffstage: false), matching: find.byType(Icon, skipOffstage: false));
     // chevron_left mirrors by itself: drawn to the right in Arabic, as the header's own back arrow
     expect(t.widget<Icon>(icon).icon, Icons.chevron_left_rounded);

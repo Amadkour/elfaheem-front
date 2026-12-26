@@ -520,11 +520,12 @@ class RecurrenceDayTimeRow extends StatelessWidget {
               child: Row(children: [
                 Icon(Icons.schedule_rounded, size: AppIconSize.md, color: c.primary),
                 const SizedBox(width: AppSpace.xs),
-                // the day keeps its name whole; the time takes the rest and wraps at a large text size
+                // the day keeps its name whole; its time reads right after it (never across a wide row) and wraps at a
+                // large text size
                 Text(name, style: AppType.bodyStrong(context).copyWith(color: c.textDark)),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
-                  child: Text(range, textAlign: TextAlign.end, style: AppType.body(context).copyWith(color: c.textMedium)),
+                  child: Text(range, key: ValueKey('recurrence.day_time.$day.range'), textAlign: TextAlign.start, style: AppType.body(context).copyWith(color: c.textMedium)),
                 ),
                 if (onTap != null) ...[
                   const SizedBox(width: AppSpace.xs),

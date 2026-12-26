@@ -827,7 +827,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       countdown: stuSchCountdown(e, now, live: live),
       when: when,
       actionLabel: (join
-              ? (e.isMeeting ? 'p5s_join_meeting' : 'p5s_join_class')
+              ? (e.isMeeting && !e.isPackageClass ? 'p5s_join_meeting' : 'p5s_join_class')
               : exam
                   ? 'p5s_open_exams'
                   : invite
@@ -890,7 +890,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
             line: r.line,
             state: r.state,
             cancelled: e.cancelled,
-            action: join ? (e.isMeeting ? 'p5s_join_meeting' : 'p5s_join_class').tr : null,
+            action: join ? (e.isMeeting && !e.isPackageClass ? 'p5s_join_meeting' : 'p5s_join_class').tr : null,
             actionIcon: join ? Icons.play_arrow_rounded : null,
             onAction: join ? () => _join(e) : null,
             onTap: () => _tap(e),
