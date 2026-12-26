@@ -74,7 +74,7 @@ CourseModel _c(int id, String title, double fees, {bool pkg = true, String state
       'id': id, 'name_ar': title, 'name_en': title, 'fees': fees, 'final_price': fees, 'currency': 'SAR', 'type': type,
       'delivery_mode': delivery, 'sells_by_package': pkg, 'booking_state': state, 'booking_closed': closed,
       'show_price_home': true, 'is_enrolled': false, 'is_published': true, 'sessions_count': pkg ? 0 : 12,
-      'teacher': {'id': 3, 'name': 'فهد بن عبدالله القحطاني', 'role': 'teacher'},
+      'teacher': {'id': 3, 'name': 'فهد بن عبدالله القحطاني', 'role': 'teacher', 'gmail': '', 'created_at': '2026-11-28T04:10:49'},
     });
 
 final _list = [

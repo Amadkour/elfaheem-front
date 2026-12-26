@@ -42,7 +42,7 @@ CourseModel course(
       'show_price_home': true,
       'is_enrolled': false,
       'is_published': true,
-      'teacher': {'id': 3, 'name': 'فهد بن عبدالله القحطاني', 'role': 'teacher'},
+      'teacher': {'id': 3, 'name': 'فهد بن عبدالله القحطاني', 'role': 'teacher', 'gmail': '', 'created_at': '2026-11-28T04:10:49'},
     });
 
 Widget card(CourseModel c, {CourseCardShape shape = CourseCardShape.tile}) =>
