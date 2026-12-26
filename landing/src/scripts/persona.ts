@@ -55,12 +55,18 @@ type Row = {
   teacher?: string | null;
   packages?: Pack[] | null;
   packages_total?: number | null;
+  // every package of the course is full (B-LANDING-COURSE): the head says «مكتملة» instead of a price
+  sold_out?: boolean | null;
 };
 type PkDict = {
   list: string;
   book: string;
   all: string;
   from: string;
+  free: string;
+  fromFree: string;
+  full: string;
+  retry: string;
   group: string;
   individual: string;
   online: string;
@@ -363,7 +369,8 @@ function init(root: HTMLElement) {
     const when = packTimes(k, pk);
     if (when) tx.append(h('span', 'pp-pk__w', when));
     const e = h('span', 'pp-pk__e');
-    const pr = money(k.price, k.currency || r.currency);
+    // a free package says so; a price the server did not send says nothing
+    const pr = k.price === 0 ? pk.free : money(k.price, k.currency || r.currency);
     if (pr) e.append(h('b', 'pp-crow__p', pr));
     e.append(h('span', 'pp-pk__go', pk.book));
     a.append(tx, e);
@@ -394,19 +401,32 @@ function init(root: HTMLElement) {
       }
       tt.append(tx);
       const e = h('span', 'pp-crow__e');
-      const prices = packs.map((k) => k.price).filter((n): n is number => typeof n === 'number' && isFinite(n) && n > 0);
-      const low = prices.length ? Math.min(...prices) : r.price;
-      const pr = money(low, (packs.length && packs[0].currency) || r.currency);
-      if (pr) e.append(h('b', 'pp-crow__p', packs.length > 1 && pk ? pk.from.replace('{p}', pr) : pr));
+      const shown = packs.slice(0, PACKS);
+      const total = num(r.packages_total) ?? packs.length;
+      if (r.sold_out && pk) {
+        // every package is full: a quiet «مكتملة» instead of a price, the head still opens the course
+        e.append(h('span', 'pp-crow__full', pk.full));
+      } else {
+        // the head follows the cheapest package listed under it (a free one included), «من X» when there are several
+        const priced = shown.filter((k) => typeof k.price === 'number' && isFinite(k.price) && k.price >= 0);
+        const low = priced.length ? priced.reduce((x, y) => ((y.price as number) < (x.price as number) ? y : x)) : null;
+        const several = pk && total > 1;
+        let pr = '';
+        if (low && low.price === 0 && pk) pr = several ? pk.fromFree : pk.free;
+        else {
+          const m = money(low ? low.price : r.price, (low && low.currency) || r.currency);
+          pr = m && several && low ? pk.from.replace('{p}', m) : m;
+        }
+        if (pr) e.append(h('b', 'pp-crow__p', pr));
+      }
       if (dict.view) e.append(h('span', 'pp-crow__go', dict.view));
       a.append(tt, e);
       li.append(a);
       if (packs.length && pk) {
         const pl = h('ul', 'pp-pks');
         pl.setAttribute('aria-label', `${pk.list}: ${t.textContent}`);
-        packs.slice(0, PACKS).forEach((k) => pl.append(packRow(r, k, pk)));
+        shown.forEach((k) => pl.append(packRow(r, k, pk)));
         li.append(pl);
-        const total = num(r.packages_total) ?? packs.length;
         if (total > PACKS) {
           const more = h('a', 'pp-pk__all', pk.all);
           more.href = courseHref(r.id);
@@ -499,14 +519,20 @@ function init(root: HTMLElement) {
       resSubj.textContent = '';
       const list = m && Array.isArray(m.items) ? m.items.filter((r) => r && r.id != null && r.title) : [];
       paintRows(rows, list.slice(0, SHOWN));
+      const p: Record<string, string> = {};
+      if (stage) p.stage_id = String(stage.id);
+      if (grade) p.grade_id = String(grade.id);
       if (m && !list.length && dict.empty) resSubj.append(h('p', 'pp-res__empty', dict.empty));
-      resSubj.hidden = !resSubj.childElementCount;
-      if (resAll) {
-        const p: Record<string, string> = {};
-        if (stage) p.stage_id = String(stage.id);
-        if (grade) p.grade_id = String(grade.id);
-        resAll.href = explore(p);
+      else if (!m && dict.pk) {
+        // /match gave no answer (offline, rate limit, an error): say so and lead to every course in the app
+        const line = h('p', 'pp-res__empty pp-res__retry', dict.pk.retry + ' ');
+        const all = h('a', 'pp-res__retry-a', dict.more || '');
+        all.href = explore(p);
+        line.append(all);
+        resSubj.append(line);
       }
+      resSubj.hidden = !resSubj.childElementCount;
+      if (resAll) resAll.href = explore(p);
     };
     const refresh = () => {
       if (!res.hidden) show(false);
