@@ -1191,6 +1191,8 @@ class _MarketingFeeds extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.fromLTRB(inset, AppSpace.md, inset, 0),
             child: HomeTeachersStrip(
+              // a guest told us no interests: the plain title
+              title: guest ? 'hv2_teachers_all'.tr : null,
               teachers: provider.instructors,
               onOpen: (x) => openPersonProfile(context, x.teacher!),
               onMore: () => Navigator.of(context)

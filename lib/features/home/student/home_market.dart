@@ -221,7 +221,10 @@ class _CourseTicketGhost extends StatelessWidget {
 // ════════════════════════════════════════════════════════════════════════════
 
 class HomeTeachersStrip extends StatelessWidget {
-  const HomeTeachersStrip({super.key, required this.teachers, required this.onOpen, this.onMore});
+  const HomeTeachersStrip({super.key, required this.teachers, required this.onOpen, this.onMore, this.title});
+
+  /// The section's title; null = "Teachers who match your interests". A guest has no interests: pass the plain one.
+  final String? title;
 
   final List<InstructorData> teachers;
   final ValueChanged<InstructorData> onOpen;
@@ -238,7 +241,7 @@ class HomeTeachersStrip extends StatelessWidget {
     if (shown.isEmpty) return const SizedBox.shrink();
     final keys = subjectToneKeys([for (final x in shown) _subject(x)]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      _SectionHead(title: 'hv2_teachers_title'.tr),
+      _SectionHead(title: title ?? 'hv2_teachers_title'.tr),
       const SizedBox(height: AppSpace.xs),
       _CardRow(gap: AppSpace.xs, children: [
         for (final (i, x) in shown.indexed)
