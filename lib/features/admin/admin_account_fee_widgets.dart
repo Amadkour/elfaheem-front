@@ -7,6 +7,7 @@
 //   • accountFeeStatus — the status of an existing account (for the users list)
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -48,7 +49,7 @@ String registrationModeHint(String mode) => switch (mode) {
 class AccountFeeDraft {
   String mode = 'free';
   final amount = TextEditingController();
-  String currency = 'EGP';
+  String currency = AppMarket.currencyCode;
 
   /// The mode charges the fee.
   bool get on => modeCharges(mode);
@@ -65,7 +66,7 @@ class AccountFeeDraft {
     mode = modeOf(m);
     final a = (m['amount'] as num?) ?? 0;
     amount.text = a == 0 ? '' : (a == a.roundToDouble() ? '${a.toInt()}' : a.toStringAsFixed(2));
-    currency = '${m['currency'] ?? 'EGP'}';
+    currency = '${m['currency'] ?? AppMarket.currencyCode}';
   }
 
   Map<String, dynamic> get body => {'mode': mode, 'required': on, 'amount': value ?? 0, 'currency': currency};
@@ -73,7 +74,7 @@ class AccountFeeDraft {
   bool differs(Map<String, dynamic> saved) =>
       mode != modeOf(saved) ||
       (value ?? 0) != ((saved['amount'] as num?) ?? 0).toDouble() ||
-      currency != '${saved['currency'] ?? 'EGP'}';
+      currency != '${saved['currency'] ?? AppMarket.currencyCode}';
 }
 
 /// One role: the four modes, a one-line explanation of the chosen one, then (paid modes) the amount and currency.

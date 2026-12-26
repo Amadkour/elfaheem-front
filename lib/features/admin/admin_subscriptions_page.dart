@@ -4,6 +4,7 @@
 //  • subscription requests: approve / reject / cancel
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/design/app_async.dart';
 import 'package:flutter_education_app/design/app_kit.dart' show AppField, AppFieldLabel, AppTile, AppLoadingShape, AppLoadingState, AppTabItem, AppTabs, AppWidth;
@@ -206,7 +207,7 @@ class _SubscriptionPlanSheetState extends State<SubscriptionPlanSheet> {
   late final _price = TextEditingController(text: (widget.plan?.price ?? 0) == 0 ? '' : widget.plan!.price.toString());
   late final _days = TextEditingController(text: '${widget.plan?.durationDays ?? 30}');
   final _nameAr = TextEditingController(), _nameEn = TextEditingController();
-  late String _currency = widget.plan?.currency ?? widget.provider.plans.firstOrNull?.currency ?? 'EGP';
+  late String _currency = widget.plan?.currency ?? widget.provider.plans.firstOrNull?.currency ?? AppMarket.currencyCode;
   bool _busy = false;
 
   static const _currencies = ['EGP', 'SAR', 'USD'];

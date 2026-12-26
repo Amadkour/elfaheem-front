@@ -12,6 +12,7 @@
 // Plain-value widgets (`InviteResultView`, `OrgInvitationCard`, `InviteeView`) are what the layout harness pumps.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -180,7 +181,7 @@ class _OrgInviteSheetState extends State<OrgInviteSheet> {
         AppField(
           controller: _contacts,
           label: _channel == 'phone' ? t('أرقام الهاتف (رقم في كل سطر)', 'Phone numbers (one per line)') : t('عناوين البريد (الصقها كلها)', 'E-mail addresses (paste as many as you like)'),
-          hint: _channel == 'phone' ? '+201001234567' : 'name@example.com, other@example.com',
+          hint: _channel == 'phone' ? AppMarket.phoneExample : 'name@example.com, other@example.com',
           maxLines: 5,
           keyboard: _channel == 'phone' ? TextInputType.phone : TextInputType.emailAddress,
           ltr: true,

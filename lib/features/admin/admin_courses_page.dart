@@ -7,6 +7,7 @@
 // and platform fee, private access code, resubscribe, the plans and income in full, recent payments, exams).
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
@@ -1857,7 +1858,7 @@ class _CourseFormState extends State<_CourseForm> {
     text: widget.existing?.priceSixMonths?.toString() ?? '',
   );
 
-  late String currency = widget.existing?.currency ?? 'EGP';
+  late String currency = widget.existing?.currency ?? AppMarket.currencyCode;
   late int defaultPlan =
       widget.existing?.defaultPricePlanIndex ??
           0; // 0 yearly · 1 six months · 2 monthly

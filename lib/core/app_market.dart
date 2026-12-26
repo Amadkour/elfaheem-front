@@ -32,6 +32,9 @@ class AppMarket {
   /// The first day of the week in the market's calendar (DateTime.sunday = 7), null when it follows the language.
   static int? get weekStart => _country == 'SA' ? DateTime.sunday : null;
 
+  /// A phone number written as an example in a hint, in the market's own shape.
+  static String get phoneExample => country == 'SA' ? '+966501234567' : '+201001234567';
+
   /// Tests only.
   static void resetForTest() => _country = null;
 }
