@@ -50851,7 +50851,7 @@
   },
   "seat_cap_no_limit": {
     "en": "No limit",
-    "ar": "بلا حد"
+    "ar": "بدون حد"
   },
   "seat_cap_online_help": {
     "en": "Leave it empty for no limit.",
@@ -50987,11 +50987,11 @@
   },
   "seat_inbox_sub": {
     "en": "Students asking to join your courses, remote or in person",
-    "ar": "طلاب يطلبون الانضمام إلى دوراتك عن بعد أو حضوريًا"
+    "ar": "طلاب يبون ينضمون لدوراتك عن بعد أو حضوري"
   },
   "seat_inbox_waiting": {
-    "en": "Waiting",
-    "ar": "قيد الانتظار"
+    "en": "Waiting for you",
+    "ar": "تنتظر ردّك"
   },
   "seat_inbox_accepted_tab": {
     "en": "Accepted",
@@ -51003,19 +51003,19 @@
   },
   "seat_inbox_no_courses": {
     "en": "No course takes seat requests yet",
-    "ar": "لا توجد دورة تستقبل طلبات المقاعد بعد"
+    "ar": "ما عندك دورة تستقبل طلبات مقاعد للحين"
   },
   "seat_inbox_no_courses_sub": {
     "en": "Switch on \"Students join by request\" in a course's form to receive requests here.",
-    "ar": "فعِّل «الانضمام بطلب يقبله المعلم» في نموذج الدورة لتصلك الطلبات هنا."
+    "ar": "فعّل «الانضمام بطلب يقبله المعلم» في نموذج الدورة عشان توصلك الطلبات هنا."
   },
   "seat_inbox_empty": {
     "en": "No request is waiting for you",
-    "ar": "لا توجد طلبات بانتظارك"
+    "ar": "ما فيه طلبات تنتظرك"
   },
   "seat_inbox_empty_accepted": {
     "en": "No accepted request here yet",
-    "ar": "لا توجد طلبات مقبولة هنا بعد"
+    "ar": "ما فيه طلبات مقبولة هنا للحين"
   },
   "seat_inbox_student": {
     "en": "Student",
@@ -51027,43 +51027,43 @@
   },
   "seat_accept": {
     "en": "Accept",
-    "ar": "قبول"
+    "ar": "اقبل"
   },
   "seat_decline": {
     "en": "Decline",
-    "ar": "اعتذار"
+    "ar": "اعتذر"
   },
   "seat_release": {
     "en": "Release the seat",
-    "ar": "إلغاء المقعد"
+    "ar": "ألغِ المقعد"
   },
   "seat_decline_title": {
     "en": "Decline the request",
-    "ar": "الاعتذار عن الطلب"
+    "ar": "تعتذر عن الطلب"
   },
   "seat_release_title": {
     "en": "Release this seat",
-    "ar": "إلغاء هذا المقعد"
+    "ar": "تلغي هالمقعد"
   },
   "seat_reason_label": {
     "en": "Reason (optional)",
     "ar": "السبب (اختياري)"
   },
   "seat_reason_hint": {
-    "en": "The student will read it",
-    "ar": "سيقرؤه الطالب"
+    "en": "A short reason: the student will read it",
+    "ar": "اكتب السبب بكلمتين، والطالب يشوفه"
   },
   "seat_inbox_accepted": {
     "en": "The student was accepted and told",
-    "ar": "قُبل الطالب وأُبلغ بذلك"
+    "ar": "قبلت الطالب وبلّغناه"
   },
   "seat_inbox_declined": {
     "en": "The request was declined",
-    "ar": "اعتُذر عن الطلب"
+    "ar": "اعتذرت عن الطلب"
   },
   "seat_inbox_released": {
     "en": "The seat is free again",
-    "ar": "أصبح المقعد متاحًا من جديد"
+    "ar": "صار المقعد فاضي من جديد"
   },
   "seat_tp_place": {
     "en": "Where do you teach in person?",
@@ -68943,7 +68943,7 @@
   },
   "pkr_status_declined": {
     "en": "Declined",
-    "ar": "مرفوض"
+    "ar": "معتذر عنه"
   },
   "pkr_accepted_done": {
     "en": "Request accepted: the student is told to pay",
@@ -69646,8 +69646,8 @@
     "ar": "كل الباقات"
   },
   "pkd_filter_open": {
-    "en": "All open",
-    "ar": "الكل المفتوح"
+    "en": "Current bookings",
+    "ar": "الحجوزات الحالية"
   },
   "pkd_filter_requested": {
     "en": "New requests",
@@ -69659,7 +69659,7 @@
   },
   "pkd_filter_paying": {
     "en": "Paying now",
-    "ar": "يدفع الحين"
+    "ar": "يدفع الآن"
   },
   "pkd_filter_active": {
     "en": "Paid",
@@ -69767,7 +69767,7 @@
   },
   "pkd_hold_until": {
     "en": "Paying now: the seat is held until {time}",
-    "ar": "يدفع الحين: المقعد محجوز له لين {time}"
+    "ar": "يدفع الآن: المقعد محجوز له إلى {time}"
   },
   "pkd_approved_on": {
     "en": "Accepted on {date}, not paid yet",
@@ -70722,7 +70722,7 @@
     "ar": "راسل الطالب"
   },
   "pkd_r2_stat_accepted": {
-    "en": "Not paid yet",
+    "en": "Accepted, not paid",
     "ar": "قبلتهم وما دفعوا"
   },
   "pkd_r2_accepted_unpaid": {
@@ -71000,5 +71000,25 @@
   "w28d_course_draft": {
     "en": "The course is not published yet, so students cannot see its packages.",
     "ar": "الدورة ما انشرت للحين، فالطلاب ما يشوفون باقاتها."
+  },
+  "tq_reason_times": {
+    "en": "The times do not suit me",
+    "ar": "المواعيد ما تناسبني"
+  },
+  "tq_reason_full": {
+    "en": "I have no free seats now",
+    "ar": "ما عندي مقاعد فاضية الحين"
+  },
+  "tq_reason_far": {
+    "en": "The place is too far for me",
+    "ar": "المكان بعيد عني"
+  },
+  "tq_reason_subject": {
+    "en": "The subject or stage is not my field",
+    "ar": "المادة أو المرحلة مو من تخصصي"
+  },
+  "tq_roster_empty": {
+    "en": "Nobody has joined yet",
+    "ar": "ما انضم أحد للحين"
   }
 }

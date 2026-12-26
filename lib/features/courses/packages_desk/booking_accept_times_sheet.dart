@@ -158,33 +158,40 @@ class _BookingAcceptTimesSheetState extends State<BookingAcceptTimesSheet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Text(label, style: AppType.label(context).copyWith(color: context.colors.textDark)),
       const SizedBox(height: AppSpace.xxs),
-      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Expanded(
-          flex: 3,
-          child: AppDropdown<int>(
-            key: ValueKey('pkd.accept_times.day.$i'),
-            value: t.day,
-            decoration: InputDecoration(hintText: 'pkd_accept_day'.tr),
-            items: [
-              for (var d = 0; d < 7; d++)
-                DropdownMenuItem(value: d, child: Text(pkdWeekday(d), maxLines: 1, overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: _busy ? null : (v) => v == null ? null : _set(i, PkdTime(v, t.start)),
-          ),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        Expanded(
-          flex: 2,
-          child: AppButton.secondary(
-            key: ValueKey('pkd.accept_times.time.$i'),
-            label: AppTime.clock(t.start),
-            icon: Icons.schedule_rounded,
-            tooltip: 'pkd_accept_time'.tr,
-            expand: true,
-            onPressed: _busy ? null : () => _pickTime(i),
-          ),
-        ),
-      ]),
+      // a 320 px phone: the time sits under the day, full width, so «٤:٠٠ م» is never cut
+      LayoutBuilder(builder: (context, box) {
+        final narrow = box.maxWidth < AppTouch.min * 7;
+        final day = AppDropdown<int>(
+          key: ValueKey('pkd.accept_times.day.$i'),
+          value: t.day,
+          decoration: InputDecoration(hintText: 'pkd_accept_day'.tr),
+          items: [
+            for (var d = 0; d < 7; d++)
+              DropdownMenuItem(value: d, child: Text(pkdWeekday(d), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: _busy ? null : (v) => v == null ? null : _set(i, PkdTime(v, t.start)),
+        );
+        final time = AppButton.secondary(
+          key: ValueKey('pkd.accept_times.time.$i'),
+          label: AppTime.clock(t.start),
+          icon: Icons.schedule_rounded,
+          tooltip: 'pkd_accept_time'.tr,
+          expand: true,
+          onPressed: _busy ? null : () => _pickTime(i),
+        );
+        if (narrow) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            day,
+            const SizedBox(height: AppSpace.xs),
+            time,
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(flex: 3, child: day),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(flex: 2, child: time),
+        ]);
+      }),
     ]);
   }
 
