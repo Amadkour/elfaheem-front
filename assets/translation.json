@@ -35975,7 +35975,7 @@
   "gc_link_phone_closed": {"en": "The camera was closed on the phone", "ar": "انقفلت الكاميرا على الجوال"},
   "gc_link_phone_closed_line": {"en": "Every grade read so far is here. Ask the phone again to go on.", "ar": "كل الدرجات اللي انقرأت لين الحين موجودة هنا. اطلب من الجوال مرة ثانية عشان تكمّل."},
   "gc_link_phone_state_unknown": {"en": "Could not tell the phone's state", "ar": "ما قدرنا نعرف حالة الجوال"},
-  "gc_link_phone_state_unknown_line": {"en": "The grades still arrive here as the phone sends them.", "ar": "الدرجات لسّا توصل هنا كل ما أرسلها الجوال."},
+  "gc_link_phone_state_unknown_line": {"en": "The grades still arrive here as the phone sends them.", "ar": "الدرجات باقي توصل هنا كل ما أرسلها الجوال."},
   "gc_link_this_computer_is_offline": {"en": "This computer is offline. The grades are kept and appear when the connection is back.", "ar": "هذا الجهاز مو متصل. الدرجات محفوظة وبتطلع لما يرجع الاتصال."},
   "gc_link_unsent_changes": {"en": "Changes not sent yet: {n}", "ar": "تعديلات ما انرسلت للحين: {n}"},
   "gc_link_ask_the_phone_again": {"en": "Ask the phone again", "ar": "اطلب من الجوال مرة ثانية"},

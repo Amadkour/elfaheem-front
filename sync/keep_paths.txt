@@ -136,3 +136,6 @@ landing/public/fonts/noto-naskh-arabic-600.woff2
 landing/public/fonts/noto-naskh-arabic-700.woff2
 landing/public/fonts/aref-ruqaa-700.woff2
 landing/public/fonts/OFL-NotoNaskhArabic.txt
+
+# Alfaheem checks Saudi wording, NextBrain formal Arabic: the word-list test is Alfaheem's own
+test/ui/dialect_words_test.dart
