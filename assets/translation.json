@@ -71225,6 +71225,10 @@
     "en": "Once the seat is confirmed, your course shows here.",
     "ar": "أول ما يتأكد مقعدك تطلع دورتك هنا."
   },
+  "my_bookings": {
+    "en": "My bookings",
+    "ar": "حجوزاتي"
+  },
   "learn_hint_my_bookings": {
     "en": "Your teachers' packages: status and payment",
     "ar": "باقات معلميك: الحالة والدفع"
