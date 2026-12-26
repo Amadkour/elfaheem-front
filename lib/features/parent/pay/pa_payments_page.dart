@@ -125,10 +125,11 @@ class PaPayment {
 
 String _amount(double a, String currency) => '${appNumber(a, decimals: a == a.roundToDouble() ? 0 : 2)}${currency.isEmpty ? '' : ' ${paCurrency(currency)}'}';
 
-/// The currency as a parent says it; the code for one we have no word for.
+/// The currency as the teacher's and the student's package pages write it (packagePriceLabel: «ر.س»), so the three
+/// sides read one amount; the code for one we have no word for.
 String paCurrency(String code) => switch (code.toUpperCase()) {
-      'EGP' => paT('جنيه', 'EGP'),
-      'SAR' => paT('ريال', 'SAR'),
+      'EGP' => paT('ج.م', 'EGP'),
+      'SAR' => paT('ر.س', 'SAR'),
       _ => code,
     };
 
