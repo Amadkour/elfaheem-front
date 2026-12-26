@@ -118,6 +118,13 @@ void main() {
     });
   });
 
+  testWidgets('a discounted package says the price before the discount; a plain one does not', (t) async {
+    await _pump(t, PackagesDesk.fromJson(_desk([_row(1)])));
+    expect(find.byKey(const ValueKey('pkd.package.1.was')), findsOneWidget, reason: '450 → 400');
+    await _pump(t, PackagesDesk.fromJson(_desk([_row(1)..['final_price'] = 450.0])));
+    expect(find.byKey(const ValueKey('pkd.package.1.was')), findsNothing);
+  });
+
   testWidgets('a package in review: the switch line says it opens after the approval', (t) async {
     await _pump(t, PackagesDesk.fromJson(_desk([_row(1, state: 'in_review')])));
     expect((t.widget(find.byKey(const ValueKey('pkd.package.1.switch_text'))) as Text).data, 'w28d_in_review_note'.tr);
@@ -147,12 +154,21 @@ void main() {
     expect((t.widget(find.byKey(const ValueKey('pkd.students_line'))) as Text).data, '${pkdStudentsText(3)} · ${pkdSeatsTakenText(4)}');
   });
 
+  test('a recorded package has no group / times chips', () {
+    expect(PkdPackage.fromJson(_row(1, mode: 'recorded')).chips, isEmpty);
+    expect(PkdPackage.fromJson(_row(1)).chips, isNotEmpty);
+  });
+
   test('the counts in plain Saudi words', () {
     expect(pkdRequestsText(0), 'ما فيه طلبات');
     expect(pkdRequestsText(2), 'طلبين');
     expect(pkdStudentsText(1), 'طالب واحد');
     expect(pkdStudentsText(2), 'طالبين');
     expect(pkdPaidText(2), 'دفعوا طالبين');
+    expect(pkdPayingText(1), 'طالب واحد يدفع الحين');
+    expect(pkdAcceptedUnpaidText(2), 'مقبولين ما دفعوا للحين');
+    expect(pkdBlockedText(1), contains('الباقة مكتملة'));
+    expect(pkdWaitlistedText(1), 'طالب واحد في قائمة الانتظار');
     AppConfig.lang = 'en';
     expect(pkdStudentsText(4), '4 students');
     expect(pkdSeatsTakenText(1), '1 seat taken');

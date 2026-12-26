@@ -285,8 +285,8 @@ class PackagesDeskView extends StatelessWidget {
         const SizedBox(height: AppSpace.xs),
         Text(
           [
-            if (t.counts.paying > 0) 'pkd_r2_paying_line'.tr.replaceAll('{n}', appNumber(t.counts.paying)),
-            if (t.counts.approvedBlocked > 0) 'pkd_r2_blocked_line'.tr.replaceAll('{n}', appNumber(t.counts.approvedBlocked)),
+            if (t.counts.paying > 0) pkdPayingText(t.counts.paying),
+            if (t.counts.approvedBlocked > 0) pkdBlockedText(t.counts.approvedBlocked),
           ].join(' · '),
           key: const ValueKey('pkd.paying_line'),
           style: AppType.meta(context),
@@ -466,24 +466,31 @@ class PkdPackageCard extends StatelessWidget {
             const SizedBox(height: AppSpace.sm),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(
-                child: Text(p.finalPrice <= 0 ? 'pkd_free'.tr : packagePriceLabel(p.finalPrice, p.currency),
-                    key: ValueKey('pkd.package.${p.id}.price'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.figure(context)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(p.finalPrice <= 0 ? 'pkd_free'.tr : packagePriceLabel(p.finalPrice, p.currency),
+                      key: ValueKey('pkd.package.${p.id}.price'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.figure(context)),
+                  // the price the student pays is the discounted one: the teacher's own price is said beside it
+                  if (p.price > p.finalPrice && p.finalPrice > 0)
+                    Text('w28d_was_price'.tr.replaceAll('{price}', packagePriceLabel(p.price, p.currency)),
+                        key: ValueKey('pkd.package.${p.id}.was'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+                ]),
               ),
               if (p.seatsTotal > 0) ...[
                 const SizedBox(width: AppSpace.md),
-                Flexible(child: _PkdSeatsBar(taken: p.seatsTaken, total: p.seatsTotal)),
+                // at the row's end on a wide card too (the bar has its own width, the slot is half the row)
+                Flexible(child: Align(alignment: AlignmentDirectional.centerEnd, child: _PkdSeatsBar(taken: p.seatsTaken, total: p.seatsTotal))),
               ],
             ]),
             const SizedBox(height: AppSpace.xs),
             Text(counts, key: ValueKey('pkd.package.${p.id}.counts'), style: AppType.meta(context).copyWith(color: c.textDark)),
             if (p.counts.acceptedUnpaid > 0)
-              Text('pkd_r2_accepted_unpaid'.tr.replaceAll('{n}', appNumber(p.counts.acceptedUnpaid)),
+              Text(pkdAcceptedUnpaidText(p.counts.acceptedUnpaid),
                   key: ValueKey('pkd.package.${p.id}.accepted'), style: AppType.meta(context)),
             if (p.counts.paying > 0)
-              Text('pkd_r2_paying_line'.tr.replaceAll('{n}', appNumber(p.counts.paying)),
+              Text(pkdPayingText(p.counts.paying),
                   key: ValueKey('pkd.package.${p.id}.paying'), style: AppType.meta(context)),
             if (p.counts.approvedBlocked > 0)
-              Text('pkd_r2_blocked_line'.tr.replaceAll('{n}', appNumber(p.counts.approvedBlocked)),
+              Text(pkdBlockedText(p.counts.approvedBlocked),
                   key: ValueKey('pkd.package.${p.id}.blocked'), style: AppType.meta(context).copyWith(color: c.textDark)),
             if (p.counts.waitlisted > 0)
               Text(pkdWaitlistedText(p.counts.waitlisted), key: ValueKey('pkd.package.${p.id}.waitlisted'), style: AppType.meta(context)),

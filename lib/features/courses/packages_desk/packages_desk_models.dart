@@ -88,7 +88,28 @@ String pkdStateLabel(String s) => switch (s) {
     };
 
 /// The card's queue line: «٣ في قائمة الانتظار».
-String pkdWaitlistedText(int n) => 'pkd_card_waitlisted'.tr.replaceAll('{n}', appNumber(n));
+String pkdWaitlistedText(int n) => countText(n,
+    ar1: 'طالب واحد في قائمة الانتظار', arFew: '{n} في قائمة الانتظار', en1: '1 on the waiting list', en: '{n} on the waiting list');
+
+/// «طالب واحد يدفع الحين»: at the checkout without an acceptance (the strip's line and the card's).
+String pkdPayingText(int n) => countText(n,
+    ar1: 'طالب واحد يدفع الحين', ar2: 'طالبين يدفعون الحين', arFew: '{n} طلاب يدفعون الحين', arMany: '{n} طالب يدفعون الحين',
+    en1: '1 paying now', en: '{n} paying now');
+
+/// «مقبول واحد ما دفع للحين»: accepted by the teacher, not paid yet (the card's line).
+String pkdAcceptedUnpaidText(int n) => countText(n,
+    ar1: 'مقبول واحد ما دفع للحين', ar2: 'مقبولين ما دفعوا للحين', arFew: '{n} مقبولين ما دفعوا للحين', arMany: '{n} مقبول ما دفعوا للحين',
+    en1: '1 accepted, not paid yet', en: '{n} accepted, not paid yet');
+
+/// «مقبول واحد ما يقدر يدفع الحين: الباقة مكتملة»: an acceptance with no seat left to pay for (`approved_blocked`,
+/// the server counts only the ones the package's fullness stops).
+String pkdBlockedText(int n) => countText(n,
+    ar1: 'مقبول واحد ما يقدر يدفع الحين: الباقة مكتملة',
+    ar2: 'مقبولين ما يقدرون يدفعون الحين: الباقة مكتملة',
+    arFew: '{n} مقبولين ما يقدرون يدفعون الحين: الباقة مكتملة',
+    arMany: '{n} مقبول ما يقدرون يدفعون الحين: الباقة مكتملة',
+    en1: '1 accepted cannot pay now: the package is full',
+    en: '{n} accepted cannot pay now: the package is full');
 
 String pkdRequestsText(int n) => countText(n,
     ar0: 'ما فيه طلبات', en0: 'No requests',
@@ -307,8 +328,11 @@ class PkdPackage {
   /// What the card's state badge says: the admins' pause first, then the server's state.
   String get shownState => pausedByAdmin ? 'paused_admin' : state;
 
-  /// The chips of the card: type · place · times (empty labels are left out).
-  List<String> get chips => [
+  /// The chips of the card: type · place · times (empty labels are left out). A recorded package has no group and
+  /// no weekly times: its mode chip says it all.
+  List<String> get chips => mode == 'recorded'
+      ? const []
+      : [
         pkdGroupTypeLabel(groupType),
         if (mode == 'in_person') pkdPlaceLabel(place),
         pkdTimeModeLabel(timeMode),
