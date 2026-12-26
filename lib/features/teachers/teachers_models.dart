@@ -6,6 +6,7 @@
 // same table on the server, so this file replaces nothing there; the Quran pages link here.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_education_app/config/app_config.dart';
@@ -1015,7 +1016,7 @@ class TeacherPackage {
       overbook: _str(j['overbook']).isEmpty ? 'none' : _str(j['overbook']),
       overbookLimit: _intOrNull(j['overbook_limit']),
       price: price,
-      currency: _str(j['currency']).isEmpty ? 'EGP' : _str(j['currency']).toUpperCase(),
+      currency: _str(j['currency']).isEmpty ? AppMarket.currencyCode : _str(j['currency']).toUpperCase(),
       discountPercent: discount,
       finalPrice: j['final_price'] == null ? packageFinalPrice(price, discount) : _dbl(j['final_price']),
       status: _str(j['status']).isEmpty ? 'draft' : _str(j['status']),
@@ -1612,7 +1613,7 @@ class PackageEarningRow {
   factory PackageEarningRow.fromJson(Map<String, dynamic> j) => PackageEarningRow(
         packageId: _int(j['package_id']),
         title: _str(j['title']),
-        currency: _str(j['currency']).isEmpty ? 'EGP' : _str(j['currency']).toUpperCase(),
+        currency: _str(j['currency']).isEmpty ? AppMarket.currencyCode : _str(j['currency']).toUpperCase(),
         total: _dbl(j['total']),
         pending: _dbl(j['pending']),
         paidSeats: _int(j['paid_seats']),
@@ -1629,7 +1630,7 @@ class CurrencyEarning {
   const CurrencyEarning({required this.currency, this.total = 0, this.pending = 0, this.packagesTotal = 0, this.paidSeats = 0});
 
   factory CurrencyEarning.fromJson(Map<String, dynamic> j) => CurrencyEarning(
-        currency: _str(j['currency']).isEmpty ? 'EGP' : _str(j['currency']).toUpperCase(),
+        currency: _str(j['currency']).isEmpty ? AppMarket.currencyCode : _str(j['currency']).toUpperCase(),
         total: _dbl(j['total']),
         pending: _dbl(j['pending']),
         packagesTotal: _dbl(j['packages_total']),

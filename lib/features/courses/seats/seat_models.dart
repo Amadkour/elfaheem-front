@@ -12,6 +12,7 @@
 // Kill switch `courses.seat_requests`: off = nothing of this is drawn and no call is made.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
@@ -245,7 +246,7 @@ class SeatPlan {
       place: _strOrNull(j['place']),
       myRequest: j['my_request'] is Map ? SeatRequest.fromJson(j['my_request']) : null,
       enrolled: j['enrolled'] == true,
-      currency: _strOrNull(j['currency']) ?? 'EGP',
+      currency: _strOrNull(j['currency']) ?? AppMarket.currencyCode,
     );
   }
 

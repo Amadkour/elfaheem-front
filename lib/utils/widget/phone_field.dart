@@ -7,6 +7,7 @@
 // (e.g. +201012345678), or '' while the number part is empty — so the code that
 // already reads the phone controller (register, OTP screen) works unchanged.
 // ─────────────────────────────────────────────────────────────────────────────
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter_education_app/design/app_side_sheet.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter/material.dart';
@@ -91,7 +92,8 @@ class _PhoneInputFieldState extends State<PhoneInputField> {
   @override
   void initState() {
     super.initState();
-    _country = widget.countries.first;
+    // an empty field starts on the platform market's country (Saudi Arabia on a Saudi platform), not the list's first
+    _country = widget.countries.where((k) => k.dial == AppMarket.dialCode).firstOrNull ?? widget.countries.first;
     // Restore an existing full number (e.g. coming back to the screen).
     final existing = widget.controller.text.trim();
     if (existing.startsWith('+')) {

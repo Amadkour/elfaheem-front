@@ -30,7 +30,7 @@ import 'package:flutter_education_app/features/courses/category/subject_tiles.da
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/features/home/student/home_provider.dart' show InstructorData;
 import 'package:flutter_education_app/features/courses/course_price_seal.dart';
-import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency;
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
 
 /// A section's head: the title. No "show all" link: a row's way to everything is its last item, a dashed ghost of
 /// its own cards (_GhostFrame).
@@ -637,7 +637,7 @@ class HomeCardPrice {
     if (a is! num) return null;
     final o = j['original'];
     final code = '${j['currency'] ?? ''}'.toUpperCase();
-    final currency = AppCurrency.values.firstWhere((x) => x.name.toUpperCase() == code, orElse: () => AppCurrency.egp);
+    final currency = AppCurrency.values.firstWhere((x) => x.name.toUpperCase() == code, orElse: () => AppCurrencyX.market);
     return HomeCardPrice(
       amount: j['free'] == true ? 0 : a.toDouble(),
       currency: currency,

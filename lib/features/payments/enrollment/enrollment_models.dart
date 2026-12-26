@@ -1,3 +1,4 @@
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/features/payments/payer_methods.dart';
 import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
@@ -12,7 +13,7 @@ Map<String, dynamic>? asJsonMap(Object? raw) =>
 /// The currency's mark: the Arabic abbreviation in Arabic, the ISO code in English (an Arabic "ج.م" inside an
 /// English line breaks the reading order and falls back to a dot in a Latin-only font, D-751).
 String currencySymbolFor(String? code) {
-  final c = (code == null || code.trim().isEmpty) ? 'EGP' : code.trim().toUpperCase();
+  final c = (code == null || code.trim().isEmpty) ? AppMarket.currencyCode : code.trim().toUpperCase();
   if (c == 'USD') return r'$';
   if (AppConfig.lang != 'ar') return c;
   return switch (c) { 'SAR' => 'ر.س', 'EGP' => 'ج.م', _ => c };
@@ -437,7 +438,7 @@ class TransferMethodDetails {
     // No hard-coded fallback: the receiving account and its instructions belong to the admin.
     instapayInstructions: j['instapay_instructions'] as String?,
     instapayRequirements: TransferRequirements.fromJson(asJsonMap(j['instapay_requirements'])),
-    currency: j['currency'] as String? ?? 'EGP',
+    currency: j['currency'] as String? ?? AppMarket.currencyCode,
   );
 }
 
@@ -545,7 +546,7 @@ class PendingTransfer {
     studentLevel: j['student_level'] as String?,
     method: j['method'] as String? ?? 'bank_transfer',
     amount: (j['amount'] as num?)?.toDouble() ?? 0,
-    currency: j['currency'] as String? ?? 'EGP',
+    currency: j['currency'] as String? ?? AppMarket.currencyCode,
     senderName: j['sender_name'] as String? ?? '',
     senderPhone: j['sender_phone'] as String?,
     transferReference: j['transfer_reference'] as String?,

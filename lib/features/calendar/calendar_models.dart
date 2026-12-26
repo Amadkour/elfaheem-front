@@ -10,6 +10,7 @@
 // calSnap, calWeekStart.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -269,7 +270,10 @@ class CalEvent {
 DateTime calDay(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Arabic weeks start on Saturday, English ones on Monday.
-int calWeekStart([String? lang]) => (lang ?? AppConfig.lang) == 'ar' ? DateTime.saturday : DateTime.monday;
+/// The week's first day: the platform market's when it has one (Saudi Arabia: Sunday, in both languages), else by
+/// language as before.
+int calWeekStart([String? lang]) =>
+    AppMarket.weekStart ?? ((lang ?? AppConfig.lang) == 'ar' ? DateTime.saturday : DateTime.monday);
 
 DateTime _startOfWeek(DateTime d, int weekStart) => calDay(d).subtract(Duration(days: (d.weekday - weekStart + 7) % 7));
 

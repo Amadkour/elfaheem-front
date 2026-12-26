@@ -17,6 +17,7 @@
 //   GuestCodeGate        a coded link (D-2331): lock mark, heading, the video, ONE code field, "Open the video"
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
@@ -84,7 +85,7 @@ class GuestCourse {
       isFree: j['is_free'] == true || (price <= 0 && finalPrice <= 0),
       price: price,
       finalPrice: finalPrice,
-      currency: _str(j['currency']) ?? 'EGP',
+      currency: _str(j['currency']) ?? AppMarket.currencyCode,
     );
   }
 

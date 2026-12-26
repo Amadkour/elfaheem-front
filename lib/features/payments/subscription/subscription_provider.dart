@@ -1,6 +1,7 @@
 // lib/features/subscription/subscription_provider.dart — student side of the paywall.
 library;
 
+import 'package:flutter_education_app/core/app_market.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_education_app/core/api_client.dart';
@@ -16,7 +17,7 @@ class SubPlan {
         nameAr = '${j['name_ar'] ?? ''}',
         nameEn = '${j['name_en'] ?? ''}',
         price = _d(j['price']),
-        currency = '${j['currency'] ?? 'EGP'}',
+        currency = '${j['currency'] ?? AppMarket.currencyCode}',
         durationDays = _i(j['duration_days']),
         savingPercent = j['saving_percent'] is num ? (j['saving_percent'] as num).toInt() : null,
         mostChosen = j['most_chosen'] == true;
