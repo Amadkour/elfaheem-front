@@ -23,6 +23,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_mode.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
+import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX;
 
 const kRoadmapKey = 'roadmap';
@@ -131,8 +132,10 @@ class RmCourse {
     this.isPublished = true,
     this.isPrivate = false,
     this.isFree = false,
+    this.sellsByPackage = false,
+    this.bookingClosed = false,
     this.finalPrice = 0,
-    this.currency = AppCurrency.egp,
+    this.currency = AppCurrency.sar,
     this.state,
     this.progress = 0,
     this.order,
@@ -147,6 +150,9 @@ class RmCourse {
   final List<String> tags;
   final RmField? field;
   final bool isPublished, isPrivate, isFree;
+
+  /// Sold only through its packages ([finalPrice] = its cheapest open one); its booking switch.
+  final bool sellsByPackage, bookingClosed;
   final double finalPrice;
   final AppCurrency currency;
   final RmState? state;
@@ -164,6 +170,21 @@ class RmCourse {
   String get name => _pick(nameAr, nameEn);
   bool get done => state == RmState.completed;
 
+  /// Really free: never true for a course sold by package (its 0 means "no open package", not a free course).
+  bool get priceFree => !sellsByPackage && (isFree || finalPrice <= 0);
+
+  /// A state in place of a price (booking closed / not opened): drawn in quiet ink.
+  bool get priceMuted => sellsByPackage && (bookingClosed || finalPrice <= 0);
+
+  /// The one price text of a suggested / roadmap course: «مجاني», «٤٥٠ ر.س», and for a course sold by package «من ٣٠٠
+  /// ر.س» or its booking state.
+  String get priceLabel {
+    if (!sellsByPackage) return priceFree ? 'free'.tr : coursePriceLabel(currency, finalPrice);
+    if (bookingClosed) return 'pkb_row_closed'.tr;
+    if (finalPrice <= 0) return 'pkb_row_not_open'.tr;
+    return 'pkb_from'.tr.replaceAll('{price}', coursePriceLabel(currency, finalPrice));
+  }
+
   factory RmCourse.fromJson(Map<String, dynamic> m) => RmCourse(
     id: _int(m['id']),
     nameAr: _str(m['name_ar']),
@@ -176,6 +197,8 @@ class RmCourse {
     isPublished: m['is_published'] != false,
     isPrivate: m['is_private'] == true,
     isFree: m['is_free'] == true,
+    sellsByPackage: m['sells_by_package'] == true,
+    bookingClosed: m['booking_closed'] == true,
     finalPrice: _dbl(m['final_price']),
     currency: AppCurrencyX.fromCode(_str(m['currency'])),
     state: _state(m['state']),

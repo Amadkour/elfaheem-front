@@ -30,7 +30,7 @@ import 'package:flutter_education_app/features/courses/category/subject_tiles.da
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/features/home/student/home_provider.dart' show InstructorData;
 import 'package:flutter_education_app/features/courses/course_price_seal.dart';
-import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency;
+import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrency, AppCurrencyX, CourseModel, DiscountInfoX;
 
 /// A section's head: the title. No "show all" link: a row's way to everything is its last item, a dashed ghost of
 /// its own cards (_GhostFrame).
@@ -628,28 +628,45 @@ class HomeExploreItem {
 
 /// The price a home card shows as a seal (D-2311): set only for a course whose teacher turned the price on.
 class HomeCardPrice {
-  const HomeCardPrice({required this.amount, required this.currency, this.original});
+  const HomeCardPrice({required this.amount, required this.currency, this.original, this.from = false});
 
-  /// From /me/home's `price` {amount, original, currency, free}; null when absent.
+  /// From /me/home's `price` {amount, original, currency, free, from}; null when absent. `from` = the course sells by
+  /// package and [amount] is its cheapest open one: such a seal never reads "Free" (a free amount draws no seal).
   static HomeCardPrice? fromJson(Object? j) {
     if (j is! Map) return null;
     final a = j['amount'];
     if (a is! num) return null;
     final o = j['original'];
-    final code = '${j['currency'] ?? ''}'.toUpperCase();
-    final currency = AppCurrency.values.firstWhere((x) => x.name.toUpperCase() == code, orElse: () => AppCurrency.egp);
+    final from = j['from'] == true;
+    final amount = j['free'] == true ? 0.0 : a.toDouble();
+    if (from && amount <= 0) return null;
     return HomeCardPrice(
-      amount: j['free'] == true ? 0 : a.toDouble(),
-      currency: currency,
-      original: o is num ? o.toDouble() : null,
+      amount: amount,
+      currency: AppCurrencyX.fromCode('${j['currency'] ?? ''}'),
+      original: from ? null : (o is num ? o.toDouble() : null),
+      from: from,
     );
   }
+
+  /// The seal of a catalogue course on the home ("Learning courses"): its price, or for a course sold by package where
+  /// its packages start («من ٣٠٠ ر.س»). None for a package course whose booking is not open or that has no paid
+  /// package to name: the seal never says «مجاني» by mistake.
+  static HomeCardPrice? ofCourse(CourseModel x) {
+    if (x.sellsByPackage) {
+      if (x.bookingClosed || x.bookingState != 'open' || x.effectivePrice <= 0) return null;
+      return HomeCardPrice(amount: x.effectivePrice, currency: x.currency, from: true);
+    }
+    return HomeCardPrice(amount: x.finalPrice ?? x.price, currency: x.currency, original: (x.discountActive ?? false) ? x.price : null);
+  }
+
+  /// A course sold by package: «من» over the amount.
+  final bool from;
 
   final double amount;
   final double? original;
   final AppCurrency currency;
 
-  Widget seal() => CoursePriceSeal(amount: amount, currency: currency, original: original, compact: true);
+  Widget seal() => CoursePriceSeal(amount: amount, currency: currency, original: original, compact: true, from: from);
 }
 
 class HomeExploreGrid extends StatelessWidget {

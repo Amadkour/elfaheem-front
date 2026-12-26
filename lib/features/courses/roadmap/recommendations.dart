@@ -33,7 +33,6 @@ import 'package:flutter_education_app/utils/widget/base_page.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart';
-import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 
 /// The profile block; draws nothing for an account / state that has no recommendations.
 class ProfileRecommendations extends StatefulWidget {
@@ -473,7 +472,7 @@ class RecommendationCard extends StatelessWidget {
             size: AppButtonSize.sm,
             onPressed: onDismiss,
           ),
-        CoursePriceFooter(price: coursePriceLabel(co.currency, co.isFree ? 0 : co.finalPrice), free: co.isFree || co.finalPrice == 0),
+        CoursePriceFooter(price: co.priceLabel, free: co.priceFree, muted: co.priceMuted),
       ],
     );
     return CourseListCard(

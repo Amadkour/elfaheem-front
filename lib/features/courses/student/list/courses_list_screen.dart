@@ -379,7 +379,23 @@ class _CoursesListScreenState extends State<CoursesListScreen> {
                   : AppCard(
                       child: error
                           ? AppErrorState(message: errorText, onRetry: refresh)
-                          : AppEmpty(icon: Icons.menu_book_rounded, title: 'sv_no_courses_in_section'.tr),
+                          // a search / filter that found nothing says so and offers the way back; an empty
+                          // catalogue is not "this section"
+                          : searching
+                              ? AppEmpty(
+                                  key: const ValueKey('explore.empty.search'),
+                                  icon: Icons.search_off_rounded,
+                                  title: 'sv_course_list_not_found'.tr,
+                                  actionLabel: 'course_list_clear_search'.tr,
+                                  onAction: () {
+                                    _searchCtrl.clear();
+                                    _onQuery('');
+                                  },
+                                )
+                              : AppEmpty(
+                                  icon: Icons.menu_book_rounded,
+                                  title: (_filters.isEmpty ? 'sv_course_list_empty' : 'sv_course_list_not_found').tr,
+                                ),
                     ),
             ),
             if (!loading && cta != null) cta,

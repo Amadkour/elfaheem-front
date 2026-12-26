@@ -21,7 +21,11 @@ class CoursePriceSeal extends StatelessWidget {
     required this.currency,
     this.original,
     this.compact = false,
+    this.from = false,
   });
+
+  /// A course sold by package: [amount] is where its packages start, so «من» is written over it («من ٣٠٠ ر.س»).
+  final bool from;
 
   /// What the student pays now; 0 draws "Free".
   final double amount;
@@ -42,7 +46,7 @@ class CoursePriceSeal extends StatelessWidget {
   String semanticLabel() {
     final now = coursePriceLabel(currency, amount);
     if (_free) return now;
-    final base = now;
+    final base = from ? 'pkb_from'.tr.replaceAll('{price}', now) : now;
     return _discounted ? '$base, ${'price_seal_was'.tr} ${coursePriceLabel(currency, original!)}' : base;
   }
 
@@ -95,7 +99,10 @@ class CoursePriceSeal extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (_discounted) Text(coursePriceLabel(currency, original!), maxLines: 1, style: old),
+                          if (from && !_free)
+                            Text('price_seal_from'.tr, maxLines: 1, style: old.copyWith(decoration: TextDecoration.none))
+                          else if (_discounted)
+                            Text(coursePriceLabel(currency, original!), maxLines: 1, style: old),
                           Text(coursePriceLabel(currency, amount), maxLines: 1, textAlign: TextAlign.center, style: style),
                         ],
                       ),

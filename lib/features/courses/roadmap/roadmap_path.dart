@@ -27,7 +27,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
-import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/courses/course_space/course_space_parts.dart' show CourseProgressBar;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart';
 
@@ -350,7 +349,7 @@ class _StopBody extends StatelessWidget {
       if (co.level != null && co.level!.isNotEmpty) roadmapLevelLabel(co.level),
       if (here && !staff && co.state == RmState.inProgress) t('${co.progress.round()}٪ مكتمل', '${co.progress.round()}% done'),
       if (!staff && stop.role == RoadmapStopRole.next && co.state == RmState.notStarted)
-        co.isFree || co.finalPrice <= 0 ? t('مجاني', 'Free') : coursePriceLabel(co.currency, co.finalPrice),
+        co.priceLabel,
     ].join(' · ');
     final showBar = !staff && co.state == RmState.inProgress;
     return Column(

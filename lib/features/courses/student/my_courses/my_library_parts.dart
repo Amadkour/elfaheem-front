@@ -25,7 +25,6 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/stu_home_tokens.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart';
-import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
 import 'package:flutter_education_app/features/courses/roadmap/recommendations.dart' show showInterestsSheet;
 import 'package:flutter_education_app/features/courses/roadmap/roadmap_api.dart';
 import 'package:flutter_education_app/features/courses/student/student_course_facts.dart' show studentNextLessonOf;
@@ -464,7 +463,7 @@ class LibraryAddRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final co = item.course;
-    final price = co.isFree ? 'free'.tr : coursePriceLabel(co.currency, co.finalPrice);
+    final price = co.priceLabel;
     final teacher = (co.teacherName ?? '').trim();
     final facts = [if (teacher.isNotEmpty) teacher, price].join(' · ');
     final button = saved

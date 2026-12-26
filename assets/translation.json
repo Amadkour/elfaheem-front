@@ -1095,7 +1095,7 @@
   },
   "no_courses_yet": {
     "en": "No courses yet",
-    "ar": "لا توجد دورات بعد"
+    "ar": "ما فيه دورات للحين"
   },
   "add_course_first_hint": {
     "en": "Add a course first from My Courses tab",
@@ -19249,7 +19249,7 @@
   },
   "course_list_more": {
     "en": "More options",
-    "ar": "خيارات أخرى"
+    "ar": "خيارات أكثر"
   },
   "course_list_new": {
     "en": "New course",
@@ -25461,9 +25461,9 @@
     "en": "Couldn't open the link. Try again.",
     "ar": "تعذّر فتح الرابط. حاول مرة أخرى."
   },
-  "home_caught_up": {"en": "You're all caught up", "ar": "لا شيء ينتظرك"},
-  "home_caught_up_hint": {"en": "New work will show up here.", "ar": "سيظهر هنا كل ما يحتاجك."},
-  "home_nothing_waiting": {"en": "Nothing waiting", "ar": "لا شيء بانتظارك"},
+  "home_caught_up": {"en": "You're all caught up", "ar": "ما فيه شي ينتظرك"},
+  "home_caught_up_hint": {"en": "New work will show up here.", "ar": "كل شي يحتاجك بيطلع لك هنا."},
+  "home_nothing_waiting": {"en": "Nothing waiting", "ar": "ما فيه شي ينتظرك"},
   "stat_no_activity": {"en": "No activity yet", "ar": "لا نشاط بعد"},
   "home_week_sessions": {"en": "Sessions this week", "ar": "جلسات هذا الأسبوع"},
   "home_week_sessions_hint": {"en": "Monday to Sunday", "ar": "من السبت إلى الجمعة"},
@@ -25881,7 +25881,7 @@
   "sa_home_chip_done": {"en": "{n} finished", "ar": "خلّصت {n}"},
   "sa_home_chip_streak": {"en": "{n} days in a row", "ar": "{n} أيام ورا بعض"},
   "sa_course_progress": {"en": "Your progress", "ar": "تقدّمك"},
-  "sa_course_done": {"en": "Finished", "ar": "أنهيتها"},
+  "sa_course_done": {"en": "Finished", "ar": "خلّصتها"},
   "sa_forgot_kicker": {"en": "No worries", "ar": "لا تقلق"},
   "sa_forgot_hero": {"en": "Your account back in two steps", "ar": "استعد حسابك بخطوتين"},
   "sa_forgot_squiggle": {"en": "two", "ar": "بخطوتين"},
@@ -25929,10 +25929,10 @@
   "sa_fee_pay": {"en": "Pay {price}", "ar": "ادفع {price}"},
   "sa_fee_check": {"en": "Paid? Check now", "ar": "هل دفعت؟ تحقّق الآن"},
   "sa_my_kicker": {"en": "My courses", "ar": "دوراتي"},
-  "sa_my_hero_none": {"en": "You finished all your courses", "ar": "أنهيت كل دوراتك"},
-  "sa_my_progress_line": {"en": "{n}% done so far", "ar": "أنهيت {n}٪ منها"},
-  "sa_my_continue": {"en": "Continue the lesson", "ar": "تابع الدرس"},
-  "sa_explore_kicker": {"en": "What do you want to learn today?", "ar": "ماذا تودّ أن تتعلّم اليوم؟"},
+  "sa_my_hero_none": {"en": "You finished all your courses", "ar": "خلّصت كل دوراتك"},
+  "sa_my_progress_line": {"en": "{n}% done so far", "ar": "خلّصت {n}٪ منها"},
+  "sa_my_continue": {"en": "Continue the lesson", "ar": "كمّل الدرس"},
+  "sa_explore_kicker": {"en": "What do you want to learn today?", "ar": "وش ودّك تتعلّم اليوم؟"},
   "sa_explore_title": {"en": "Explore subjects", "ar": "استكشف المواد"},
   "sa_explore_search_hint": {"en": "Search for a subject or teacher…", "ar": "ابحث عن مادة أو معلم…"},
   "sa_explore_subjects": {"en": "Subjects", "ar": "المواد"},
@@ -27318,7 +27318,7 @@
   },
   "sv_no_courses_in_section": {
     "en": "No courses in this section",
-    "ar": "لا توجد دورات في هذا القسم"
+    "ar": "ما فيه دورات في هذا القسم"
   },
   "sv_course_hero_private": {
     "en": "Private",
@@ -27342,11 +27342,11 @@
   },
   "sv_home_s_no_courses": {
     "en": "No courses yet",
-    "ar": "لا دورات بعد"
+    "ar": "ما عندك دورات للحين"
   },
   "sv_home_s_no_courses_hint": {
     "en": "Enroll in a course and it shows up here",
-    "ar": "اشترك في دورة وسيظهر هنا"
+    "ar": "اشترك في دورة وبتطلع لك هنا"
   },
   "sv_home_s_browse": {
     "en": "Browse courses",
@@ -27354,7 +27354,7 @@
   },
   "sv_home_s_done_courses": {
     "en": "Courses finished",
-    "ar": "دورات أنهيتها"
+    "ar": "دورات خلّصتها"
   },
   "sv_home_courses_all": {
     "en": "All courses ({n})",
@@ -27382,11 +27382,11 @@
   },
   "sv_course_list_empty": {
     "en": "No courses here yet",
-    "ar": "لا توجد دورات هنا بعد"
+    "ar": "ما فيه دورات هنا للحين"
   },
   "sv_course_list_not_found": {
     "en": "No courses match your search",
-    "ar": "لا توجد دورات مطابقة"
+    "ar": "ما لقينا دورات مطابقة"
   },
   "sv_course_pay_review_hint": {
     "en": "The course opens as soon as the payment is confirmed",
@@ -28755,8 +28755,8 @@
   "s7d_explore_title": {"en": "Explore", "ar": "استكشف"},
   "s7d_explore_courses": {"en": "New courses for you", "ar": "دورات جديدة لك"},
   "s7d_explore_all_courses": {"en": "All courses", "ar": "كل الدورات"},
-  "s7d_explore_cta_title": {"en": "Not sure where to start?", "ar": "لا تدري من أين تبدأ؟"},
-  "s7d_explore_cta_sub": {"en": "Tell us what interests you and we will lay out the way", "ar": "أخبرنا بما يهمّك، ونرتّب لك الطريق"},
+  "s7d_explore_cta_title": {"en": "Not sure where to start?", "ar": "ما تدري من وين تبدأ؟"},
+  "s7d_explore_cta_sub": {"en": "Tell us what interests you and we will lay out the way", "ar": "علّمنا وش يهمّك، ونرتّب لك الطريق"},
   "s7d_explore_cta_btn": {"en": "Build my path", "ar": "ابنِ مساري"},
   "s7d_teachers_sub": {"en": "Teachers for students, remote and in person", "ar": "معلمون للطلاب، عن بُعد وحضوريًا"},
   "stu_games_dress": {"en": "Dress up your player", "ar": "زيّن شخصيتك"},
@@ -29455,7 +29455,7 @@
   "t1_hm_rating_hint": {"en": "After your students' first rating", "ar": "بعد أول تقييم من طلابك"},
   "t1_hm_earnings_hint": {"en": "Your courses' earnings show here", "ar": "تظهر هنا أرباح دوراتك"},
   "sb_subj_browsing": {"en": "Browsing the subject", "ar": "تصفّح المادة"},
-  "sa_home_guest_sub": {"en": "Browse at your own pace and watch the first lesson of any course.", "ar": "تصفّح بحرّية، وشاهد الدرس الأول من أي دورة."},
+  "sa_home_guest_sub": {"en": "Browse at your own pace and watch the first lesson of any course.", "ar": "تصفّح براحتك، وشوف أول درس من أي دورة."},
   "sa_guest_promo_sub": {"en": "Keep your progress, favourites and timetable.", "ar": "لتحفظ تقدّمك ومفضّلتك وجدولك."},
   "sa_guest_courses": {"en": "Courses for your grade", "ar": "دورات لصفّك"},
   "sa_guest_all_courses": {"en": "All courses", "ar": "كل الدورات"},
@@ -29567,10 +29567,10 @@
   "t5_col_source_q": {"en": "Where does its value come from?", "ar": "من أين تأتي قيمته؟"},
   "t5_col_weights_sub": {"en": "The average of other columns, each with its weight", "ar": "متوسط أعمدة أخرى لكل منها وزنه"},
   "t5_sch_upcoming": {"en": "Upcoming meetings", "ar": "الاجتماعات القادمة"},
-  "s7r_my_going_1": {"en": "You have 1 course going", "ar": "لديك دورة جارية"},
-  "s7r_my_going_2": {"en": "You have 2 courses going", "ar": "لديك دورتان جاريتان"},
-  "s7r_my_going_few": {"en": "You have {n} courses going", "ar": "لديك {n} دورات جارية"},
-  "s7r_my_going_many": {"en": "You have {n} courses going", "ar": "لديك {n} دورة جارية"},
+  "s7r_my_going_1": {"en": "You have 1 course going", "ar": "عندك دورة جارية"},
+  "s7r_my_going_2": {"en": "You have 2 courses going", "ar": "عندك دورتين جاريتين"},
+  "s7r_my_going_few": {"en": "You have {n} courses going", "ar": "عندك {n} دورات جارية"},
+  "s7r_my_going_many": {"en": "You have {n} courses going", "ar": "عندك {n} دورة جارية"},
   "pa2_consent_notice": {"en": "{name} is under the legal age, and we need your consent so you can see their games, Quran and grammar.", "ar": "{name} دون السن النظامية، ونحتاج إلى موافقتك لتطّلع على ألعابها وحفظها ونحوها."},
   "pa2_consent_notice_generic": {"en": "Under the legal age: games, Quran and grammar show after you consent.", "ar": "دون السن النظامية: تُعرض الألعاب والحفظ والنحو بعد موافقتك."},
   "pa2_consent_need_title": {"en": "We need your consent first", "ar": "نحتاج إلى موافقتك أولًا"},
@@ -29617,7 +29617,7 @@
   "p5x_all_courses": {"en": "All courses", "ar": "جميع الدورات"},
   "p5x_all_courses_sub": {"en": "The whole catalogue, by subject", "ar": "الدليل كاملًا حسب المادة"},
   "p5x_prompt_title": {"en": "Suggestions that suit you", "ar": "اقتراحات تناسبك"},
-  "p5x_prompt_body": {"en": "Add your grade and your interests, and we will show you the courses and books for your grade and the next one.", "ar": "أضف صفّك الدراسي واهتماماتك، لنعرض لك الدورات والكتب المناسبة لصفّك وللصف الذي يليه."},
+  "p5x_prompt_body": {"en": "Add your grade and your interests, and we will show you the courses and books for your grade and the next one.", "ar": "أضف صفّك واهتماماتك، عشان نعرض لك الدورات والكتب اللي تناسب صفّك والصف اللي بعده."},
   "p5x_prompt_action": {"en": "Complete my study details", "ar": "أكمل بياناتي الدراسية"},
   "stu_more_title": {"en": "More", "ar": "المزيد"},
   "stu_more_stat_downloads": {"en": "Saved lessons", "ar": "دروس محفوظة"},
@@ -31435,14 +31435,14 @@
   "hv2_road_more": {"en": "Add your next course", "ar": "أضف دورتك التالية"},
   "hv2_nudge_profile": {"en": "Complete your profile", "ar": "أكمل ملفك"},
   "hv2_nudge_path": {"en": "Plan your path", "ar": "خطّط لمسارك"},
-  "hv2_teachers_title": {"en": "Teachers who match your interests", "ar": "المعلمون الذين يناسبون اهتماماتك"},
+  "hv2_teachers_title": {"en": "Teachers who match your interests", "ar": "معلمين يناسبون اهتماماتك"},
   "hv2_explore_all": {"en": "All courses", "ar": "كل الدورات"},
   "hv2_books_title": {"en": "Books", "ar": "الكتب"},
   "hv2_books_more": {"en": "More", "ar": "المزيد"},
   "hv2_more": {"en": "More", "ar": "المزيد"},
   "hv2_more_teachers": {"en": "More teachers", "ar": "المزيد من المعلمين"},
   "hv2_teachers_all": {"en": "Teachers", "ar": "المعلمون"},
-  "hv2_teachers_none": {"en": "No teachers yet", "ar": "لا يوجد معلمون بعد"},
+  "hv2_teachers_none": {"en": "No teachers yet", "ar": "ما فيه معلمين للحين"},
   "hv2_gs_title": {"en": "{grade} subjects", "ar": "مواد {grade}"},
   "hv2_gs_next": {"en": "Next level: {grade}", "ar": "المستوى القادم: {grade}"},
   "hv2_gs_next_hint": {"en": "Subjects of your next level, to prepare early and excel", "ar": "مواد المستوى القادم، للتحضير المبكر والتفوق"},
@@ -31729,6 +31729,7 @@
   "th_wz_more": {"en": "More options", "ar": "خيارات إضافية"},
   "th_wz_more_hint": {"en": "Privacy, weekly times and extras. Leave them for now and come back any time.", "ar": "الخصوصية والمواعيد والإضافات؛ تقدر تخليها الحين وترجع لها متى ما بغيت."},
   "price_seal_was": {"en": "was", "ar": "بدلًا من"},
+  "price_seal_from": {"en": "from", "ar": "من"},
   "th2_needs_title": {"en": "Needs your attention", "ar": "يبي انتباهك"},
   "th2_today_title": {"en": "Today's schedule", "ar": "جدول اليوم"},
   "th2_needs_chip_a11y": {"en": "Needs your attention, {n}", "ar": "يبي انتباهك، {n}"},

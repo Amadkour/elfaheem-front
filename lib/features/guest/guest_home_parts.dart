@@ -13,6 +13,7 @@ import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show CourseBookCover, CourseCardShape, CourseListCard, coursePrimaryInk, courseSubjectKeyOf, courseToneKeyOf;
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePeriodLabel, coursePriceLabel;
+import 'package:flutter_education_app/features/courses/course_row.dart' show coursePackagesOpen, coursePackagesPriceLabel;
 import 'package:flutter_education_app/features/courses/category/subject_tiles.dart' show subjectToneKeys;
 import 'package:flutter_education_app/features/courses/student/student_course_facts.dart' show studentLessonsLabel;
 import 'package:flutter_education_app/features/home/student/models.dart' show CourseModel, DiscountInfoX;
@@ -150,6 +151,11 @@ class _GuestCoursesCardState extends State<GuestCoursesCard> {
     final rating = c.rateSummary?.average ?? 0;
     final price = c.effectivePrice;
     final colors = context.colors;
+    // sold by package: «من ٣٠٠ ر.س», never a plain price or a «مجاني» the course does not mean; a closed / not opened
+    // booking reads as a state in quiet ink
+    final byPackage = c.sellsByPackage;
+    final open = !byPackage || coursePackagesOpen(c);
+    final period = byPackage ? null : coursePeriodLabel(c.billingPeriod);
     return CourseListCard(
       shape: CourseCardShape.row,
       bookKey: tone,
@@ -166,14 +172,14 @@ class _GuestCoursesCardState extends State<GuestCoursesCard> {
         ],
         Expanded(
           child: Text.rich(
-              TextSpan(text: coursePriceLabel(c.currency, price), children: [
-                if (price > 0 && coursePeriodLabel(c.billingPeriod) != null)
-                  TextSpan(text: ' ${coursePeriodLabel(c.billingPeriod)}', style: AppType.meta(context)),
+              TextSpan(text: byPackage ? coursePackagesPriceLabel(c) : coursePriceLabel(c.currency, price), children: [
+                if (price > 0 && period != null) TextSpan(text: ' $period', style: AppType.meta(context)),
               ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
-              style: AppType.bodyStrong(context).copyWith(color: price == 0 ? colors.success : coursePrimaryInk(context))),
+              style: AppType.bodyStrong(context)
+                  .copyWith(color: !open ? colors.textMedium : (price == 0 ? colors.success : coursePrimaryInk(context)))),
         ),
       ]),
     );

@@ -20,6 +20,16 @@ String coursePackagesPriceLabel(CourseModel c) {
   return 'pkb_from'.tr.replaceAll('{price}', coursePriceLabel(c.currency, c.effectivePrice));
 }
 
+/// Whether a course sold by package can be booked now (its card shows a price, not a state).
+bool coursePackagesOpen(CourseModel c) => !c.bookingClosed && c.bookingState == 'open';
+
+/// The price footer of a course sold by package, one look in every list: «من ٣٠٠ ر.س» in the price's ink, «فيه باقة
+/// مجانية» in the free green, a closed / not opened booking in quiet ink (a state, not a price).
+CoursePriceFooter coursePackagesFooter(CourseModel c) {
+  final open = coursePackagesOpen(c);
+  return CoursePriceFooter(price: coursePackagesPriceLabel(c), free: open && c.effectivePrice <= 0, muted: !open);
+}
+
 class CoursesRow extends StatelessWidget {
   final List<CourseModel> courses;
   final bool isTeacher;
@@ -181,7 +191,7 @@ class CourseCard extends StatelessWidget {
         certified: c.certificates.isNotEmpty,
       );
     } else if (c.sellsByPackage) {
-      footer = CoursePriceFooter(price: coursePackagesPriceLabel(c), free: false);
+      footer = coursePackagesFooter(c);
     } else {
       final off = c.hasDiscount ? c.discountPercentage?.round() : null;
       footer = CoursePriceFooter(
@@ -209,7 +219,10 @@ class CourseCard extends StatelessWidget {
                   ? (studentLiveToday(c) || c.liveToday ? CourseCoverChip(label: 'sa_my_live_today'.tr, dot: context.colors.danger) : null)
                   : c.liveToday
                       ? CourseCoverChip(label: 'sa_my_live_today'.tr, dot: context.colors.danger)
-                      : CourseCoverChip.type(context, live: c.type == 'live'),
+                      // sold by package = classes with the teacher: how it is taught, never "Recorded lessons"
+                      : c.sellsByPackage
+                          ? CourseCoverChip.delivery(context, mode: c.setup.deliveryMode)
+                          : CourseCoverChip.type(context, live: c.type == 'live'),
       corner: !isTeacher && c.isFavorite && !courseFeatureOff('course_card.favorite') ? const CourseFavoriteMark() : null,
       meta: meta,
       metaLead: badge,
