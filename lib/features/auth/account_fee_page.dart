@@ -35,11 +35,11 @@ import 'auth_gate.dart';
 import 'auth_shell.dart';
 import 'auth_widgets.dart' show AuthAlert, AuthGhostButton, AuthLink, AuthLinks;
 
-/// The currency as the reader says it ("جنيه"), the code in English.
+/// The currency as the reader says it ("ر.س"), the code in English.
 String _currency(Object? code) {
   final c = '${code ?? ''}'.trim().toUpperCase();
   if (AppConfig.lang != 'ar') return c;
-  return switch (c) { 'EGP' => 'جنيه', 'SAR' => 'ريال', 'AED' => 'درهم', _ => c };
+  return switch (c) { 'EGP' => 'جنيه', 'SAR' => 'ر.س', 'AED' => 'درهم', _ => c };
 }
 
 const accountFeePath = '/api/v1/account-fee';
