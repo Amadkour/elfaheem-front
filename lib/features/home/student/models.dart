@@ -627,7 +627,11 @@ class CourseModel with DiscountInfo {
   final bool sellsByPackage, bookingClosed;
   final String bookingState;
 
+  /// My own open booking of one of its packages: to_pay | requested | waitlisted; null = none (course lists only, D-3125).
+  final String? myBooking;
+
   CourseModel({
+    this.myBooking,
     this.sellsByPackage = false,
     this.bookingClosed = false,
     this.bookingState = 'open',
@@ -747,6 +751,7 @@ class CourseModel with DiscountInfo {
         .map((e) => CoursePrerequisite.fromJson(e as Map<String, dynamic>))
         .toList(),
     sellsByPackage: j['sells_by_package'] == true,
+    myBooking: j['my_booking'] as String?,
     bookingClosed: j['booking_closed'] == true,
     bookingState: (j['booking_state'] as String?) ?? (j['booking_closed'] == true ? 'closed' : 'open'),
     isEnrolled: j['is_enrolled'],
@@ -882,6 +887,7 @@ class CourseModel with DiscountInfo {
     setup: setup,
     entryExam: entryExam,
     sellsByPackage: sellsByPackage,
+    myBooking: myBooking,
     bookingClosed: bookingClosed,
     bookingState: bookingState,
   );

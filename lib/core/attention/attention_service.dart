@@ -70,6 +70,9 @@ class AttentionTabs {
   /// Package booking requests waiting for the teacher on his course packages (D-2944, server TABS key).
   static const teacherPackageRequests = 'teacher.package_requests';
 
+  /// Package bookings waiting for a payment: a student's own, or a parent's linked children's (D-3125, server TABS key).
+  static const packagesToPay = 'packages.to_pay';
+
   /// The teacher's / student's Exams tab (engine to-do items + live exams; the server's TABS key `exams`).
   static const exams = 'exams';
 
@@ -106,7 +109,7 @@ class AttentionTabs {
   static const adminLearning = 'admin.learning';
 
   static const all = [home, profile, parentLink, parentAlerts, adminSupport, adminFinance, orgPeople, orgAcademics,
-    orgTimetable, orgServices, orgSettings, orgOnboarding, teacherTodo, teacherPackageRequests, chat, adminUsers, adminApprovals, adminLearning];
+    orgTimetable, orgServices, orgSettings, orgOnboarding, teacherTodo, teacherPackageRequests, packagesToPay, chat, adminUsers, adminApprovals, adminLearning];
 }
 
 class AttentionItem {

@@ -23,9 +23,23 @@ String coursePackagesPriceLabel(CourseModel c) {
 /// Whether a course sold by package can be booked now (its card shows a price, not a state).
 bool coursePackagesOpen(CourseModel c) => !c.bookingClosed && c.bookingState == 'open';
 
+/// What a course I already booked says in the price's place (D-3125): my next step, never «من ٣٠٠ ر.س» again. Null = no
+/// open booking of mine, or the packages are switched off.
+String? courseMyBookingLabel(CourseModel c) => AppConfig.disableList.contains('packages')
+    ? null
+    : switch (c.myBooking) {
+        'to_pay' => 'pkb_pay_now'.tr,
+        'requested' => 'mbk_wait_teacher'.tr,
+        'waitlisted' => 'pkp_st_waitlisted'.tr,
+        _ => null,
+      };
+
 /// The price footer of a course sold by package, one look in every list: «من ٣٠٠ ر.س» in the price's ink, «فيه باقة
-/// مجانية» in the free green, a closed / not opened booking in quiet ink (a state, not a price).
+/// مجانية» in the free green, a closed / not opened booking in quiet ink (a state, not a price); my own booking's next
+/// step first.
 CoursePriceFooter coursePackagesFooter(CourseModel c) {
+  final mine = courseMyBookingLabel(c);
+  if (mine != null) return CoursePriceFooter(price: mine, muted: c.myBooking != 'to_pay');
   final open = coursePackagesOpen(c);
   return CoursePriceFooter(price: coursePackagesPriceLabel(c), free: open && c.effectivePrice <= 0, muted: !open);
 }

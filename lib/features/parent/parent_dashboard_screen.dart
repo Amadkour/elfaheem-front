@@ -271,6 +271,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
             child: ParentChildrenPage(onOpenLinkTab: () => _go('link'), onAddChild: _addChild),
           ),
         ),
+        attentionKeys: const [AttentionTabs.packagesToPay], // a child's booking waits for my payment (D-3125)
         glyph: 'kids',
       ),
       'reports': DashboardItem(

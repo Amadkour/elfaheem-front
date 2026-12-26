@@ -762,6 +762,9 @@ Widget deferredTeacherHub() =>
 
 Widget deferredTeachersTab() =>
     DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.TeachersTab());
+/// My teachers, with my open package bookings on top (D-3125).
+Widget deferredMyTeachersPage() =>
+    DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.MyTeachersPage());
 /// A package's page: what the student sees before booking it, and its booking flow (join, hold, pay).
 /// [autoJoin]: the booking starts at once (a package card's button, D-2920). [fromCourse]: opened from its course's
 /// page, so «افتح الدورة» on a paid seat is one Back away. [autoPay]: opened from the «انقبل طلبك» / «فضى مقعد» notice:
