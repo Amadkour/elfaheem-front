@@ -1587,10 +1587,10 @@ List<(String, String, String)> packageClassRows(TeacherPackage p) {
   final first = r?.firstDate();
   if (r == null || first == null) return const [];
   final out = <(String, String, String)>[];
-  final m = r.startTime;
   for (var i = 0; i < 70 && out.length < 3 && out.length < p.sessionsCount; i++) {
     final d = DateTime(first.year, first.month, first.day + i);
     if (!r.matches(d)) continue;
+    final m = r.startOn(d.weekday - 1); // each weekday may have its own time (fx1229)
     final n = out.length + 1;
     final topic = p.outline.length >= n ? p.outline[n - 1].title : '';
     out.add((

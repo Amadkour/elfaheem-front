@@ -3,7 +3,8 @@
 //
 //   RecurrenceRule      freq · interval · weekdays · skip_weekdays · skip_dates · start / end date · time · tz;
 //                       toJson / fromJson in the contract's wire shape (weekday 0 = Monday, dates "YYYY-MM-DD",
-//                       times "HH:MM" wall clock in [tz])
+//                       times "HH:MM" wall clock in [tz]); a rule in weeks may give each weekday its own start
+//                       ([dayTimes], wire `day_times` [{day, start, end}], sent only when the days differ)
 //   describeRule        "Every day except Fri and Sat, 10:00 to 11:00, until further notice" (ar / en); a package's
 //                       rule says "for 8 sessions" ([sessions]) and, read in another zone, names the rule's zone
 //   RecurrenceRule.matches / firstDate   the server's occurrence test (calendar_series._matches), so a page can show
@@ -78,6 +79,7 @@ class RecurrenceRule {
     this.startTime,
     this.endTime,
     this.tz = '',
+    this.dayTimes = const {},
   });
 
   /// A [freq] rule from [start] (its date, weekday and clock) to [end]'s clock, with no end date.
@@ -124,6 +126,41 @@ class RecurrenceRule {
   /// The creator's AppTime zone; the wall times are in it.
   final String tz;
 
+  /// A rule in weeks: the start of each weekday that has its own (wire weekday → minutes after midnight). A weekday
+  /// without an entry starts at [startTime]. Every day lasts [lengthMinutes].
+  final Map<int, int> dayTimes;
+
+  /// One occurrence's length in minutes (from [startTime] to [endTime], over midnight too); 60 without a clock.
+  int get lengthMinutes {
+    final a = startTime, b = endTime;
+    if (a == null || b == null) return 60;
+    final n = (b - a) % 1440;
+    return n == 0 ? 60 : n;
+  }
+
+  /// The weekdays the rule meets on, sorted on the wire scale (a rule in weeks with none named meets on its start
+  /// date's weekday); empty for a rule in days.
+  List<int> get meetingDays => unit != RecurrenceUnit.weeks
+      ? const []
+      : ((weekdays.isEmpty ? [recurrenceWeekdayOf(startDate)] : weekdays.toSet().toList())..sort());
+
+  /// The start (minutes after midnight) on a wire weekday: its own time, else [startTime]. Null for an any-time rule.
+  int? startOn(int weekday) => allDay ? null : (unit == RecurrenceUnit.weeks ? dayTimes[weekday] : null) ?? startTime;
+
+  /// True when the weekdays do not all start at the same time (the rule then carries `day_times`).
+  bool get perDay => !allDay && startTime != null && {for (final d in meetingDays) startOn(d)}.length > 1;
+
+  /// The rule with [times] as its weekdays' starts (weekday → minutes), kept whole: [startTime] / [endTime] become
+  /// the first weekday's (what the server stores, and what a reader that knows one time shows), the length stays.
+  RecurrenceRule withDayTimes(Map<int, int> times) {
+    final len = lengthMinutes;
+    final days = meetingDays;
+    final full = {for (final d in days) d: times[d] ?? startOn(d) ?? 0};
+    if (days.isEmpty || allDay) return copyWith(dayTimes: const {});
+    final first = full[days.first]!;
+    return copyWith(dayTimes: full, startTime: first, endTime: (first + len) % 1440);
+  }
+
   /// A custom rule counts in weeks when it names weekdays, in days otherwise (D-1571).
   RecurrenceUnit get unit => freq == RecurrenceFreq.weekly || (freq == RecurrenceFreq.custom && weekdays.isNotEmpty)
       ? RecurrenceUnit.weeks
@@ -144,6 +181,7 @@ class RecurrenceRule {
     int? startTime,
     int? endTime,
     String? tz,
+    Map<int, int>? dayTimes,
   }) =>
       RecurrenceRule(
         freq: freq ?? this.freq,
@@ -158,6 +196,7 @@ class RecurrenceRule {
         startTime: startTime ?? this.startTime,
         endTime: endTime ?? this.endTime,
         tz: tz ?? this.tz,
+        dayTimes: dayTimes ?? this.dayTimes,
       );
 
   /// The rule starting on [day] instead (D-1642): a weekly rule that only held the old first weekday follows the
@@ -165,9 +204,11 @@ class RecurrenceRule {
   RecurrenceRule startingOn(DateTime day) {
     final d = DateTime(day.year, day.month, day.day);
     final oldDay = recurrenceWeekdayOf(startDate), newDay = recurrenceWeekdayOf(d);
+    final follows = unit == RecurrenceUnit.weeks && weekdays.length == 1 && weekdays.first == oldDay;
     return copyWith(
       startDate: d,
-      weekdays: unit == RecurrenceUnit.weeks && weekdays.length == 1 && weekdays.first == oldDay ? [newDay] : null,
+      weekdays: follows ? [newDay] : null,
+      dayTimes: follows && dayTimes.containsKey(oldDay) ? {newDay: dayTimes[oldDay]!} : null,
       clearEnd: endDate != null && endDate!.isBefore(d),
     );
   }
@@ -204,10 +245,35 @@ class RecurrenceRule {
     return null;
   }
 
-  /// The rule in the contract's wire shape. A daily rule sends no weekdays; [allDay] sends null times.
+  /// The last date of a rule that ends: its [count]-th date (the server's `count_end`, cancelled dates aside) or the
+  /// last one on / before [endDate]. Null for a rule with no end.
+  DateTime? lastDate() {
+    final n = count;
+    if ((n == null || n <= 0) && endDate == null) return null;
+    final start = DateTime(startDate.year, startDate.month, startDate.day);
+    DateTime? last;
+    var seen = 0;
+    for (var i = 0; i < 366 * 12; i++) {
+      final d = DateTime(start.year, start.month, start.day + i);
+      if (endDate != null && d.isAfter(endDate!)) break;
+      if (!matches(d)) continue;
+      last = d;
+      if (n != null && n > 0 && ++seen >= n) break;
+    }
+    return last;
+  }
+
+  /// The rule in the contract's wire shape. A daily rule sends no weekdays; [allDay] sends null times. `day_times`
+  /// is sent only when the weekdays start at different times, so a one-time rule keeps the older shape.
   Map<String, dynamic> toJson() {
     final days = unit == RecurrenceUnit.weeks ? (weekdays.toSet().toList()..sort()) : const <int>[];
+    final len = lengthMinutes;
     return {
+      if (perDay)
+        'day_times': [
+          for (final d in meetingDays)
+            {'day': d, 'start': recurrenceTimeWire(startOn(d)!), 'end': recurrenceTimeWire((startOn(d)! + len) % 1440)},
+        ],
       'freq': freq.name,
       'interval': interval.clamp(1, 30),
       'weekdays': days,
@@ -240,6 +306,14 @@ class RecurrenceRule {
     ]..sort();
     final allDay = j['all_day'] == true;
     final iv = j['interval'], cn = j['count'];
+    final own = <int, int>{};
+    if (!allDay && j['day_times'] is List) {
+      for (final x in j['day_times'] as List) {
+        if (x is! Map) continue;
+        final d = x['day'], m = recurrenceTimeParse(x['start']);
+        if (d is num && d >= 0 && d <= 6 && m != null) own[d.toInt()] = m;
+      }
+    }
     return RecurrenceRule(
       freq: freq,
       interval: (iv is num ? iv.toInt() : int.tryParse('$iv') ?? 1).clamp(1, 30),
@@ -253,6 +327,7 @@ class RecurrenceRule {
       startTime: allDay ? null : recurrenceTimeParse(j['start_time']),
       endTime: allDay ? null : recurrenceTimeParse(j['end_time']),
       tz: '${j['tz'] ?? ''}',
+      dayTimes: own,
     );
   }
 }
@@ -266,6 +341,21 @@ const _dayAr = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'ال�
 
 /// The short name of a wire weekday (0 = Monday) in [lang].
 String recurrenceDayName(int wire, [String? lang]) => ((lang ?? AppConfig.lang) == 'ar' ? _dayAr : _dayEn)[wire % 7];
+
+/// One "day time" per weekday of a rule in weeks, in the sentence's day order («السبت 5:00 م», "Sat 5:00 PM"); [range]
+/// adds the end («السبت 5:00 م – 7:00 م»). Empty for a rule in days or an any-time rule. Read in [lang] when the open
+/// language is [lang] (describeRule switches it); the clock follows AppTime's 12h / 24h unless [h24] says.
+List<String> recurrenceDayTimes(RecurrenceRule r, String lang, {bool? h24, bool range = false}) {
+  if (r.allDay || r.startTime == null) return const [];
+  final order = lang == 'ar' ? const [6, 0, 1, 2, 3, 4, 5] : recurrenceWeekOrder(lang);
+  final on = r.meetingDays.toSet();
+  return [
+    for (final d in order)
+      if (on.contains(d))
+        '${recurrenceDayName(d, lang)} ${AppTime.clockMinutes(r.startOn(d)!, h24: h24)}'
+            '${range ? ' – ${AppTime.clockMinutes(r.startOn(d)! + r.lengthMinutes, h24: h24)}' : ''}',
+  ];
+}
 
 /// "A, B and C" / "أ، ب وج".
 String _join(List<String> items, bool ar) {
@@ -325,6 +415,17 @@ String _describe(RecurrenceRule r, bool ar, bool? h24, {bool sessions = false, b
   // the time
   if (r.allDay || r.startTime == null) {
     parts.add(ar ? 'في أي وقت' : 'any time');
+  } else if (r.perDay) {
+    // each weekday with its own start: «كل أسبوع، الأحد 5:00 م · الثلاثاء 10:00 ص» (the days are named here, so the
+    // step says only how often)
+    parts[0] = countText(n,
+        ar1: 'كل أسبوع', ar2: 'كل أسبوعين', arFew: 'كل {n} أسابيع', arMany: 'كل {n} أسبوعًا',
+        en1: 'Every week', en: 'Every {n} weeks');
+    parts.add(recurrenceDayTimes(r, lang, h24: h24).join(' · '));
+    if (withZone && r.tz.isNotEmpty && r.tz != AppTime.zoneId) {
+      final z = AppTime.zoneInfo(r.tz);
+      parts.add(ar ? 'بتوقيت ${z.ar}' : '${z.en} time');
+    }
   } else {
     final a = AppTime.clockMinutes(r.startTime!, h24: h24);
     final b = r.endTime == null ? null : AppTime.clockMinutes(r.endTime!, h24: h24);

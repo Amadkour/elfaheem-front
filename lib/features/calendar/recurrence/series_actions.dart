@@ -127,6 +127,8 @@ Future<bool> seriesMove(BuildContext context, CalendarApi api,
 /// in that zone, which may differ from the viewer's AppTime zone.
 RecurrenceRule seriesRuleAtClock(RecurrenceRule rule, DateTime startUtc, DateTime endUtc) {
   final s = AppTime.toZone(startUtc, zone: rule.tz), e = AppTime.toZone(endUtc, zone: rule.tz);
+  // a rule with a time per weekday (fx1229): the moved class changes ITS weekday's time, the other days keep theirs
+  if (rule.perDay) return rule.withDayTimes({...rule.dayTimes, s.weekday - 1: s.hour * 60 + s.minute});
   return rule.copyWith(allDay: false, startTime: s.hour * 60 + s.minute, endTime: e.hour * 60 + e.minute);
 }
 
