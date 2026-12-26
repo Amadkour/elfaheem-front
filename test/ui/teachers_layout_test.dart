@@ -234,6 +234,45 @@ void main() {
     expect(teacherDocExtensionsFor(['jpg', 'pdf']), ['jpg', 'jpeg', 'pdf']);
   });
 
+  testWidgets('documents step with no specialty: the one certificate is asked for, not "choose a specialty"', (tester) async {
+    final specs = specialtiesFixture();
+    Widget step([List<TeacherDoc> docs = const []]) => SingleChildScrollView(
+          child: TeacherDocumentsStep(subjects: const [], specialties: specs, documents: docs, onUpload: (_, _) {}, onUploadOther: () {}),
+        );
+    await expectNoLayoutErrors(tester, step);
+    for (final lang in ['ar', 'en']) {
+      AppConfig.lang = lang;
+      await tester.pumpWidget(layoutHost(step()));
+      expect(find.text('tp28_docs_intro_plain'.tr), findsOneWidget);
+      expect(find.text('tp28_docs_own'.tr), findsOneWidget);
+      expect(find.text('tp28_docs_upload_own'.tr), findsOneWidget);
+      expect(find.byKey(const ValueKey('teacher.wizard.adddoc')), findsOneWidget);
+      expect(find.text('Choose a specialty first'), findsNothing);
+    }
+    // once a file is there the box offers one more
+    await tester.pumpWidget(layoutHost(step([TeacherDoc.fromJson({'id': 10, 'doc_type': 'certificate', 'file_name': 'degree.pdf', 'status': 'pending'})])));
+    expect(find.text('tp28_docs_upload_own'.tr), findsNothing);
+    // with a specialty the free files are the optional extras
+    await tester.pumpWidget(layoutHost(SingleChildScrollView(child: TeacherDocumentsStep(subjects: const ['quran'], specialties: specs, documents: const []))));
+    expect(find.text('tp28_docs_own'.tr), findsNothing);
+    expect(find.text('tp28_docs_other_hint'.tr), findsOneWidget);
+  });
+
+  testWidgets('the review step says where the teacher teaches in person', (tester) async {
+    TeacherProfileDraft draft(List<String> delivery) => TeacherProfileDraft.of(_profile(status: 'draft'))
+      ..delivery = delivery
+      ..inpersonPlace = 'حي الملقا، الرياض';
+    Widget view(List<String> delivery) =>
+        SingleChildScrollView(child: TeacherReviewSummary(draft: draft(delivery), documents: const [], onEdit: (_) {}));
+    await expectNoLayoutErrors(tester, () => view(const ['online', 'offline']));
+    AppConfig.lang = 'ar';
+    await tester.pumpWidget(layoutHost(view(const ['online', 'offline'])));
+    expect(find.text('tp28_review_place'.tr), findsOneWidget);
+    expect(find.text('حي الملقا، الرياض'), findsOneWidget);
+    await tester.pumpWidget(layoutHost(view(const ['online'])));
+    expect(find.text('حي الملقا، الرياض'), findsNothing, reason: 'online only: the place is not shown to students');
+  });
+
   testWidgets('verified badge: the server\'s words per specialty, ar and en', (tester) async {
     final p = TeacherProfile.fromJson({
       ...profileJson(),
