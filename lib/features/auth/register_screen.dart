@@ -111,20 +111,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// The optional photo (D-2231): kept on the device until the first sign-in uploads it.
   Uint8List? _photo;
 
-  /// The optional details (photo, date of birth, a phone nothing needs, username, who invited me) are folded under one
-  /// button: the first screen asks only what the server requires.
+  /// The optional details (photo, date of birth, username, who invited me, and the way to verify when there is a choice)
+  /// are folded under one button. The first screen asks the name, the mobile (a Saudi product's main identity, QA29
+  /// D18), the e-mail (the server's `gmail` is required and gets the code), the role and the password.
   bool _moreOpen = false;
 
   /// The date of birth is asked up front only when the study step's settings require it (the server refuses the study
   /// step without it); hidden by its kill switch, the server decides.
   bool _dobRequired(MyAuthProvider p) =>
       _hasStudyStep(p) && p.studySettings.required.contains('dob') && !AppConfig.disableList.contains('register.dob');
-
-  /// The phone sits on the first screen while it is needed (or not known yet), and when one is already filled in;
-  /// otherwise with the optional details, under the way to verify that may ask for it.
-  bool _phoneFirst(MyAuthProvider p, List<VerifyWay> ways) =>
-      !p.policyLoaded || p.verifyByPhone || ways.isEmpty || ways.first.isPhone ||
-      (!_moreOpen && (_phoneController.text.trim().isNotEmpty || (_pickedWay?.isPhone ?? false)));
 
   DateTime selectedDate = DateTime.now().subtract(
     const Duration(days: 360 * 20),
@@ -501,7 +496,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ],
               ),
             );
-    final dobFirst = _dobRequired(provider), phoneFirst = _phoneFirst(provider, ways);
+    final dobFirst = _dobRequired(provider);
     final submit = AuthButton(
           loading: provider.isLoadingRegistration,
           label: 'auth_create_my_account'.tr,
@@ -519,15 +514,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
               gap,
               _gateRoles(provider),
               gap,
-              if (phoneFirst) ...[
-                GatePair(first: nameField, second: phoneField),
-                gap,
-                GatePair(first: emailField, second: passwordField),
-              ] else ...[
-                GatePair(first: nameField, second: emailField),
-                gap,
-                passwordField,
-              ],
+              GatePair(first: nameField, second: phoneField),
+              gap,
+              GatePair(first: emailField, second: passwordField),
               passwordMore,
               gap,
               // the gate's tiles can switch to a student, whose study step may require the date
@@ -543,9 +532,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const GoogleAuthSection(joining: true),
               nameField,
               gap,
+              phoneField,
+              gap,
               emailField,
               gap,
-              if (phoneFirst) ...[phoneField, gap],
               if (dobFirst) ...[dobField, gap],
             // Role: only when the page was not opened for one (the join flow asked it first)
             if (widget.initialRole == null) ParentComponent(
@@ -568,7 +558,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ],
             const SizedBox(height: AppSpace.xxs),
 
-            // the optional details, folded: the way to verify (the next page can still switch it), the phone, the photo
+            // the optional details, folded: the way to verify when there are two or more (the next page can still switch
+            // it; a single way is no question), the photo
             // (students and parents; a teacher's photo goes with the documents), the date of birth, @username, who invited me
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -585,7 +576,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: !_moreOpen
                   ? const SizedBox(width: double.infinity)
                   : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      if (ways.isNotEmpty)
+                      if (ways.length > 1)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpace.md),
                           child: VerifyWayPicker(
@@ -596,7 +587,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             onChanged: (w) => setState(() => _pickedWay = w),
                           ),
                         ),
-                      if (!phoneFirst) ...[phoneField, gap],
                       ...photo,
                       if (!dobFirst) ...[dobField, gap],
                       // @username — optional, checked while typing (kill switch auth.username)

@@ -16,6 +16,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppPressScale;
+import 'package:flutter_education_app/design/assistant_quiet.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
 
 /// Gives [child] the teacher role's accent unless a scope (the shell's, an organization's) is already above it.
@@ -68,7 +69,7 @@ class T2HeroPage extends StatelessWidget {
     Widget scroll = T2HeroScroll(hero: hero, width: width, children: children);
     if (onRefresh != null) scroll = AppRefresh(onRefresh: onRefresh!, child: scroll);
     if (bottom != null) {
-      scroll = Column(children: [Expanded(child: scroll), bottom!]);
+      scroll = Column(children: [Expanded(child: scroll), AssistantQuiet(child: bottom!)]);
     }
     final t = title;
     return T2Scope(

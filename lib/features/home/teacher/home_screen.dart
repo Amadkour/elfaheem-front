@@ -263,6 +263,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> with AutomaticKee
         : teacherHeroLine(
             name: user?.name ?? 'sir'.tr,
             schedule: provider.schedule,
+            today: provider.extra?.today,
             courses: _sideCourses(provider),
             pending: provider.pending,
             liveMeetings: provider.liveNow.length,
@@ -401,19 +402,25 @@ int _orgTodo() {
 /// counts the page's pills show ([orgTodo]: the open organization's on an older server without /me/home, M6), never
 /// "nothing waiting" next to them.
 String teacherDaySummary(List<ScheduleSession> schedule, Map<String, int> pending, int liveMeetings,
-    {bool payoutWaiting = false, int orgTodo = 0, int? todoCount}) {
+    {bool payoutWaiting = false, int orgTodo = 0, int? todoCount, List<CalEvent>? dayEvents}) {
   final today = [...schedule.where((s) => s.isToday)]..sort((a, b) => a.startMin.compareTo(b.startMin));
   final live = schedule.where((s) => s.isOngoing || s.isLive).length + liveMeetings;
   final now = DateTime.now().toUtc();
-  final next = today.where((s) => teacherSessionUtc(s, s.startTime).isAfter(now)).firstOrNull;
+  // the day is the one "Today's appointments" counts (QA29 D17): /me/home today[], the package lessons included; the
+  // weekly schedule only for an older server
+  final events = dayEvents == null ? null : teacherTodayEvents(dayEvents);
+  final next = events != null
+      ? events.where((e) => e.start.isAfter(now)).firstOrNull?.start
+      : today.where((s) => teacherSessionUtc(s, s.startTime).isAfter(now)).map((s) => teacherSessionUtc(s, s.startTime)).firstOrNull;
   int p(String k) => pending[k] ?? 0;
   return homeDaySummary(
-    sessions: today.length,
+    sessions: events?.length ?? today.length,
+    sessionsText: events == null || events.isEmpty ? null : teacherAppointmentsToday(events.length),
     live: live,
     // D-1100: the queue card's own count when the automatic to-do list is on (every count once, the same number)
     todo: todoCount ?? p('attendance_missing') + p('grading') + p('materials_missing') + p('enrollment_requests') + orgTodo,
     othersWaiting: payoutWaiting,
-    nextAt: next == null ? null : AppTime.time(teacherSessionUtc(next, next.startTime)),
+    nextAt: next == null ? null : AppTime.time(next),
   );
 }
 
@@ -639,6 +646,11 @@ class TeacherGreeting extends StatelessWidget {
   }
 }
 
+/// "Two appointments today" (sessions, package lessons, exams and meetings together).
+String teacherAppointmentsToday(int n) => countText(n,
+        ar1: 'عندك موعد واحد اليوم', ar2: 'عندك موعدين اليوم', arFew: 'عندك {n} مواعيد اليوم', arMany: 'عندك {n} موعد اليوم', en1: '1 appointment today', en: '{n} appointments today')
+    .replaceAll('{n}', appDigits('$n'));
+
 /// The hero's headline and line by the day's state (Tea1Home: a room running · a calm day · a first visit; else the
 /// greeting and the day summary as before). [live] / [first] / [calm] say which one drew it.
 class TeacherHeroLine {
@@ -651,6 +663,7 @@ class TeacherHeroLine {
 TeacherHeroLine teacherHeroLine({
   required String name,
   required List<ScheduleSession> schedule,
+  List<CalEvent>? today, // /me/home today[], what the "Today's appointments" figure counts; null = an older server
   required List<TeacherCourse> courses,
   required Map<String, int> pending,
   int liveMeetings = 0,
@@ -663,13 +676,16 @@ TeacherHeroLine teacherHeroLine({
   // Tea1Home: the line names the to-dos ("4 tasks wait for you, 2 of them urgent.") when the list is on
   final tasks = (todoCount ?? 0) > 0 ? teacherTasksLine(todoCount!, todoHigh) : null;
   final summary = loaded
-      ? tasks ?? teacherDaySummary(schedule, pending, liveMeetings, payoutWaiting: payoutWaiting, orgTodo: orgTodo, todoCount: todoCount)
+      ? tasks ?? teacherDaySummary(schedule, pending, liveMeetings, payoutWaiting: payoutWaiting, orgTodo: orgTodo, todoCount: todoCount, dayEvents: today)
       : null;
   if (!loaded) return TeacherHeroLine(title: HomeHeader.greetingLine(name));
-  final today = teacherTodaySessions(schedule);
-  final running = today.where((s) => s.isOngoing || s.isLive).firstOrNull;
+  final sessions = teacherTodaySessions(schedule);
+  final running = sessions.where((s) => s.isOngoing || s.isLive).firstOrNull;
   if (running != null) {
-    final after = today.where((s) => s != running && !(s.isOngoing || s.isLive) && s.startMin >= running.startMin).length;
+    final now = DateTime.now().toUtc();
+    final after = today != null
+        ? teacherTodayEvents(today).where((e) => teacherEventKind(e) == 'session' && e.start.isAfter(now)).length
+        : sessions.where((s) => s != running && !(s.isOngoing || s.isLive) && s.startMin >= running.startMin).length;
     final title = after > 0
         ? countText(after,
                 ar1: 'حصة {c} شغّالة الحين، وعندك حصة بعدها',
@@ -684,7 +700,7 @@ TeacherHeroLine teacherHeroLine({
   }
   if (courses.isEmpty) return TeacherHeroLine(title: _firstHeadline(), subtitle: 't1_hm_h_first_sub'.tr, first: true);
   final waiting = todoCount ?? pending.values.fold<int>(0, (a, b) => a + b);
-  if (today.isEmpty && liveMeetings == 0 && waiting == 0) {
+  if (teacherTodayFacts(today, fallback: schedule).count == 0 && liveMeetings == 0 && waiting == 0) {
     final coming = [...schedule.where((s) => !s.isToday)]..sort((a, b) => teacherSessionUtc(a, a.startTime).compareTo(teacherSessionUtc(b, b.startTime)));
     final at = coming.isEmpty ? null : teacherSessionUtc(coming.first, coming.first.startTime);
     return TeacherHeroLine(
@@ -1021,7 +1037,21 @@ class TeacherHomeBody extends StatelessWidget {
     final todayPanel = ParentComponent(
       key: const ValueKey('teacher_home_schedule'),
       child: TeacherTodayPanel(
-        slots: [
+        // the same day as the figure (D17): the events' rows, or the weekly schedule of an older server
+        slots: dayEvents != null
+            ? [
+                for (final r in dayRows)
+                  TeacherTodaySlot(
+                    time: r.start,
+                    title: r.title,
+                    sub: r.live ? 't1_hm_live_short'.tr : r.subtitle ?? '',
+                    live: r.live,
+                    onTap: r.onTap,
+                    onEnter: r.onEnter,
+                    onGuestLink: r.onEnterLongPress,
+                  ),
+              ]
+            : [
           for (final x in today)
             TeacherTodaySlot(
               time: AppTime.clockOf(teacherSessionUtc(x, x.startTime)),
@@ -1169,6 +1199,7 @@ class TeacherHomeBody extends StatelessWidget {
             featureKey: kTeacherLibraryFeatureKey,
             child: TeacherShelfSection(
               shelf: shelf,
+              known: courses,
               onOpenCourse: onOpenCourseId,
               onOpenBook: onOpenBook,
               onNewCourse: onNewCourse,

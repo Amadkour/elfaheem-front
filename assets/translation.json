@@ -10646,8 +10646,8 @@
     "ar": "البريد"
   },
   "verify_way_email_sub": {
-    "en": "We send a 4-digit code to your inbox.",
-    "ar": "بنرسل رمز من ٤ أرقام على بريدك الإلكتروني."
+    "en": "We send a 6-digit code to your inbox.",
+    "ar": "بنرسل رمز من ٦ أرقام على بريدك الإلكتروني."
   },
   "verify_way_telegram": {
     "en": "Telegram",
@@ -10666,16 +10666,16 @@
     "ar": "اضغط إرسال على رسالة جاهزة، بدون ما تكتب رمز."
   },
   "verify_way_whatsapp_code_sub": {
-    "en": "We send a 4-digit code to your WhatsApp.",
-    "ar": "بنرسل رمز من ٤ أرقام على واتساب."
+    "en": "We send a 6-digit code to your WhatsApp.",
+    "ar": "بنرسل رمز من ٦ أرقام على واتساب."
   },
   "verify_way_sms": {
     "en": "SMS",
     "ar": "رسالة"
   },
   "verify_way_sms_sub": {
-    "en": "We send a 4-digit code by text message.",
-    "ar": "بنرسل رمز من ٤ أرقام في رسالة نصية."
+    "en": "We send a 6-digit code by text message.",
+    "ar": "بنرسل رمز من ٦ أرقام في رسالة نصية."
   },
   "verify_way_badge_fast": {
     "en": "Fastest",

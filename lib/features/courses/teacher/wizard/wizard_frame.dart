@@ -12,6 +12,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/assistant_quiet.dart';
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
 import 'package:flutter_education_app/design/stu_home_tokens.dart' show StuHome;
 import 'package:flutter_education_app/features/courses/course_list_card.dart' show courseSubjectIcon;
@@ -795,13 +796,15 @@ class WzFoot extends StatelessWidget {
         ),
       ]);
     }
-    return Container(
-      padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm + bottom),
-      decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: AppWidth.wide.inside(MediaQuery.sizeOf(context).width)),
-          child: row,
+    return AssistantQuiet(
+      child: Container(
+        padding: EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm + bottom),
+        decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: AppWidth.wide.inside(MediaQuery.sizeOf(context).width)),
+            child: row,
+          ),
         ),
       ),
     );

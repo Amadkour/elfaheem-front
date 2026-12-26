@@ -20,6 +20,20 @@ String _pick(String ar, String en) {
   return first.isNotEmpty ? first : (AppConfig.lang == 'ar' ? en : ar);
 }
 
+/// The kind written on a course's cover, the ONE rule of the teacher's home shelf and of My courses (QA29 D30): a study
+/// subject is a subject however it is taught; a course sold by package, taught in person or both ways is a plain
+/// "course" (its packages say live / recorded / in person); only an online course of one way names it. [type] empty =
+/// the server did not say.
+String courseKindLabel({required String programKind, String type = '', String deliveryMode = 'online', bool byPackage = false}) {
+  if (programKind == 'subject') return 'hv2_kind_subject'.tr;
+  if (byPackage || deliveryMode != 'online') return 'hv2_kind_course'.tr;
+  return switch (type) {
+    'live' => 'cd_kind_live'.tr,
+    'recorded' => 'cd_kind_recorded'.tr,
+    _ => 'hv2_kind_course'.tr,
+  };
+}
+
 /// One audience of a course: a whole stage ([gradeId] null) or one grade of a stage.
 class CourseTarget {
   const CourseTarget({

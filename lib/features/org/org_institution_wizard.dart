@@ -23,6 +23,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/design/assistant_quiet.dart';
 import 'package:flutter_education_app/design/app_motion_kit.dart' show AppFill;
 import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
@@ -449,7 +450,7 @@ class WizardNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return DecoratedBox(
+    return AssistantQuiet(child: DecoratedBox(
       decoration: BoxDecoration(color: c.cardBg, border: Border(top: BorderSide(color: c.divider, width: AppBorder.hairline))),
       child: SafeArea(
         top: false,
@@ -474,7 +475,7 @@ class WizardNavBar extends StatelessWidget {
           }),
         ),
       ),
-    );
+    ));
   }
 }
 

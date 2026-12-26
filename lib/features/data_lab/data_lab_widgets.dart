@@ -241,12 +241,15 @@ class _RenderDlTapTarget extends RenderShiftedBox {
 
 /// A thin progress bar with a value, coloured by how good the number is.
 class DlBar extends StatelessWidget {
-  const DlBar({super.key, required this.value, this.max = 100, this.height = 7, this.color, this.marker});
+  const DlBar({super.key, required this.value, this.max = 100, this.height = 7, this.color, this.track, this.marker});
 
   final double? value;
   final double max;
   final double height;
   final Color? color;
+
+  /// The unfilled part; null = the kit's track (made for paper: on a hero pass a veil of the on-hero ink).
+  final Color? track;
 
   /// Optional marker (class average), same scale as [value].
   final double? marker;
@@ -264,7 +267,7 @@ class DlBar extends StatelessWidget {
       return SizedBox(
         height: height + AppSpace.xs,
         child: Stack(alignment: AlignmentDirectional.centerStart, children: [
-          Container(height: height, decoration: BoxDecoration(color: c.kit.track, borderRadius: r)),
+          Container(height: height, decoration: BoxDecoration(color: track ?? c.kit.track, borderRadius: r)),
           // fills from 0 the first time, glides on a change (D-582)
           AppFill(
             value: pct,

@@ -33,6 +33,7 @@ import 'package:flutter_education_app/core/plural.dart' show countText;
 import 'package:flutter_education_app/design/context_switcher.dart' show contextSwitchVisible, openOrgDashboard, showContextSwitcherSheet;
 import 'package:flutter_education_app/features/courses/course_list_card.dart';
 import 'package:flutter_education_app/features/courses/course_price_tag.dart' show coursePriceLabel;
+import 'package:flutter_education_app/features/courses/course_setup.dart' show courseKindLabel;
 import 'package:flutter_education_app/features/courses/course_scope.dart';
 import 'package:flutter_education_app/features/courses/course_scope_bar.dart';
 import 'package:flutter_education_app/core/entities/entity_models.dart';
@@ -526,7 +527,7 @@ class _CourseListState extends State<_CourseList> {
       ),
       // room for the floating "Add course" button
       SliverPadding(
-        padding: const EdgeInsets.only(bottom: AppSpace.xxl * 2),
+        padding: EdgeInsets.only(bottom: AppSpace.xxl * 2 + MediaQuery.paddingOf(context).bottom),
         sliver: SliverToBoxAdapter(child: footer),
       ),
     ]);
@@ -626,7 +627,8 @@ StudentShelfBook teacherCourseBook(BuildContext context, TeacherCourse c, {int? 
     ribbon: teacherCourseRequestsRibbon(packageRequests) ?? teacherCourseRibbon(c),
     statusIcon: packageRequests != null ? Icons.mark_email_unread_outlined : teacherCourseStatusIcon(c),
     kindAtFoot: true,
-    kindLabel: c.type == 'live' ? 'cd_kind_live'.tr : 'cd_kind_recorded'.tr,
+    subject: c.setup.programKind == 'subject',
+    kindLabel: courseKindLabel(programKind: c.setup.programKind, type: c.type, deliveryMode: c.setup.deliveryMode, byPackage: c.sellsByPackage),
     imageUrl: c.imageUrl.isEmpty ? null : c.imageUrl,
     onOpen: () => openTeacherCoursePage(context, c),
     actions: a.menu(context),

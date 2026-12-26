@@ -27,6 +27,8 @@ import 'package:flutter_education_app/features/home/student/home_sections.dart' 
 import 'package:flutter_education_app/features/home/student/library_cabinet_page.dart' show libraryCabinetRoute, playCabinetDoors;
 import 'package:flutter_education_app/features/home/teacher/teacher_home_extra.dart';
 import 'package:flutter_education_app/features/home/teacher/teacher_library_page.dart';
+import 'package:flutter_education_app/features/courses/course_setup.dart' show courseKindLabel;
+import 'package:flutter_education_app/features/home/teacher/teacher_models.dart' show TeacherCourse;
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_models.dart' show TodoItem, TodoList;
 import 'package:flutter_education_app/features/home/teacher/todo/teacher_todo_widgets.dart' show todoHomeIcon;
 
@@ -61,19 +63,16 @@ IconData teacherBookStatusIcon(String status) => switch (status) {
       _ => Icons.edit_rounded,
     };
 
-/// The type band of a course: «دورة مباشرة» / «دورة مسجّلة» when the server told the type, else the plain kind.
-String teacherCourseKind(TeacherShelfCourse x) {
-  if (x.isSubject) return 'hv2_kind_subject'.tr;
-  return switch (x.type) {
-    'live' => 'cd_kind_live'.tr,
-    'recorded' => 'cd_kind_recorded'.tr,
-    _ => 'hv2_kind_course'.tr,
-  };
-}
+/// The type band of a course ([courseKindLabel], the rule My courses uses too). The shelf's rows say only the program
+/// kind; [full] = the same course in the home's own course list, when it is there, says how it is taught.
+String teacherCourseKind(TeacherShelfCourse x, [TeacherCourse? full]) => full == null
+    ? courseKindLabel(programKind: x.programKind, type: x.type)
+    : courseKindLabel(
+        programKind: x.programKind, type: full.type, deliveryMode: full.setup.deliveryMode, byPackage: full.sellsByPackage);
 
 /// My courses and study subjects as spines: the students at the foot, "Draft" across an unpublished one. Pure but
 /// for the language.
-List<StudentShelfBook> teacherShelfCourses(TeacherShelf shelf, {required ValueChanged<int> onOpen}) => [
+List<StudentShelfBook> teacherShelfCourses(TeacherShelf shelf, {required ValueChanged<int> onOpen, List<TeacherCourse> known = const []}) => [
       for (final x in shelf.courses)
         StudentShelfBook(
           title: _pick(x.nameAr, x.nameEn),
@@ -84,7 +83,7 @@ List<StudentShelfBook> teacherShelfCourses(TeacherShelf shelf, {required ValueCh
           footLabel: teacherShelfStudents(x.students),
           ribbon: x.published ? null : 'status_draft'.tr,
           kindAtFoot: true,
-          kindLabel: teacherCourseKind(x),
+          kindLabel: teacherCourseKind(x, known.where((c) => c.id == x.id).firstOrNull),
           imageUrl: x.imageUrl.isEmpty ? null : x.imageUrl,
           onOpen: () => onOpen(x.id),
         ),
@@ -120,9 +119,13 @@ class TeacherShelfSection extends StatelessWidget {
     this.onNewCourse,
     this.onNewBook,
     this.onAllCourses,
+    this.known = const [],
   });
 
   final TeacherShelf shelf;
+
+  /// The home's own course list: how each course is taught, for its label.
+  final List<TeacherCourse> known;
   final ValueChanged<int> onOpenCourse;
   final ValueChanged<int>? onOpenBook;
   final VoidCallback? onNewCourse, onNewBook;
@@ -132,7 +135,7 @@ class TeacherShelfSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final courses = teacherShelfCourses(shelf, onOpen: onOpenCourse);
+    final courses = teacherShelfCourses(shelf, onOpen: onOpenCourse, known: known);
     final books = teacherShelfBooks(shelf, onOpen: onOpenBook ?? (_) {});
     final newBook = shelf.storeEnabled ? onNewBook : null;
     return StudentShelfCard(
