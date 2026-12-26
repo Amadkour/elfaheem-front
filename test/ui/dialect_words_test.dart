@@ -1,7 +1,7 @@
 // Alfaheem speaks polite, simple SAUDI Arabic (sync/translation_alfaheem.json holds its wording per key), so Saudi
 // words are right here: «الحين», «تقدر», «وش», «اللي», «عشان», «دقايق». What must not come back is Egyptian or
 // Levantine colloquial, a loan word that has an Arabic one, and «كورس» (the product says «دورة»).
-// NextBrain's copy of this test checks formal فصحى instead; this file is Alfaheem's own (sync/keep_paths.txt).
+// The upstream copy of this test checks formal فصحى instead; this file is Alfaheem's own (sync/keep_paths.txt).
 import 'dart:convert';
 import 'dart:io';
 
