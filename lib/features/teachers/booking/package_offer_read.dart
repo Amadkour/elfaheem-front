@@ -58,6 +58,7 @@ class BkMine {
     this.byParent = false,
     this.seriesId,
     this.payBy,
+    this.approvalUntil,
     this.timesChanged = false,
     this.priceDue,
     this.payable,
@@ -77,6 +78,7 @@ class BkMine {
       byParent: j['by_parent'] == true,
       seriesId: j['series_id'] is num ? (j['series_id'] as num).toInt() : null,
       payBy: teachersParseUtc(j['pay_by']),
+      approvalUntil: teachersParseUtc(j['approval_until']),
       timesChanged: j['times_changed'] == true,
       priceDue: _num(j['price_due']),
       payable: j['payable'] is bool ? j['payable'] as bool : null,
@@ -97,6 +99,10 @@ class BkMine {
 
   /// An accepted, unpaid request: pay before this instant or it ends (D-2939).
   final DateTime? payBy;
+
+  /// My seat is held for the payment now: until when the teacher's yes stays valid after the hold (D-3142); null =
+  /// nothing outlives the hold.
+  final DateTime? approvalUntil;
 
   /// The teacher confirmed other times than the ones I proposed.
   final bool timesChanged;

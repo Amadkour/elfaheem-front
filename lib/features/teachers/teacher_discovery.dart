@@ -1872,7 +1872,7 @@ class PackageView extends StatelessWidget {
           k.accent(AppAccent.sky).ink,
           (p.isFree ? 'pkb_pv_wait_free' : 'pkb_pv_wait_paid').tr,
         ),
-      PackageJoinState.pendingPayment => (PackageBoxTone.on, 'pkb_pv_held'.tr, null, k.warmTone.ink, (unconfirmed ? 'u6_hold_wait' : 'u6_hold_body').tr),
+      PackageJoinState.pendingPayment => (PackageBoxTone.on, 'pkb_pv_held'.tr, null, k.warmTone.ink, unconfirmed ? 'u6_hold_wait'.tr : bkHoldBody(bk)),
       PackageJoinState.offered => (PackageBoxTone.on, 'pkb_pv_offered'.tr, null, k.warmTone.ink, null),
       PackageJoinState.full => (PackageBoxTone.plain, 'u6_full'.tr, null, c.textMedium, [if (p.hub.retryPayment) 'u6_full_after_decline'.tr, 'u6_full_body'.tr].join(' ')),
       PackageJoinState.joinWaitlist => (PackageBoxTone.plain, 'u6_full'.tr, null, c.textMedium, '${p.hub.retryPayment ? '${'u6_full_after_decline'.tr} ' : ''}${'pkb_pv_join_wait_body'.tr}'),

@@ -47353,6 +47353,10 @@
     "en": "Finish paying before the time runs out to keep the seat. After that it goes to someone else.",
     "ar": "كمّل الدفع قبل ما يخلص الوقت عشان يثبت مقعدك. إذا خلص الوقت يروح المقعد لغيرك."
   },
+  "pkb_hold_body_accepted": {
+    "en": "Finish paying before the time runs out to keep the seat. If it runs out, the teacher's approval stays valid until {until} and you can pay while a seat is free.",
+    "ar": "كمّل الدفع قبل ما يخلص الوقت عشان يثبت مقعدك. لو خلص، موافقة المعلم سارية إلى {until} وتقدر تدفع دام فيه مقعد فاضي."
+  },
   "u6_hold_wait": {
     "en": "We are waiting for the bank to confirm. If you have paid, do not pay again: your seat appears here once it is confirmed.",
     "ar": "ننتظر تأكيد الدفع من البنك. إذا دفعت لا تدفع مرة ثانية: اشتراكك يظهر هنا أول ما يوصل التأكيد."
@@ -69349,6 +69353,10 @@
     "en": "Your seat is held for 30 minutes while you pay.",
     "ar": "مقعدك محجوز لك ٣٠ دقيقة لين تدفع."
   },
+  "pkb_pay_note_accepted": {
+    "en": "Your seat is held for 30 minutes once you continue to payment, and the teacher's approval stays valid until {until}.",
+    "ar": "أول ما تكمل للدفع ينحجز مقعدك ٣٠ دقيقة، وموافقة المعلم سارية إلى {until}."
+  },
   "pkb_pay_now": {
     "en": "Pay now",
     "ar": "ادفع الحين"
@@ -69897,6 +69905,10 @@
     "en": "The teacher accepted; payment is left",
     "ar": "المعلم وافق، باقي الدفع"
   },
+  "mbk_held": {
+    "en": "Your seat is held; payment is left",
+    "ar": "مقعدك محجوز، باقي الدفع"
+  },
   "mbk_offered": {
     "en": "A seat is free for you",
     "ar": "فضى لك مقعد"
@@ -70096,6 +70108,10 @@
   "pkp_pay_before": {
     "en": "Pay before {when} or the seat is freed",
     "ar": "ادفع قبل {when} وإلا ينفك المقعد"
+  },
+  "pkp_held_until_accept": {
+    "en": "The seat is held until {when}, and the teacher's approval stays valid until {until}",
+    "ar": "المقعد محجوز إلى {when}، وموافقة المعلم سارية إلى {until}"
   },
   "pkp_by_you": {
     "en": "You booked it",
@@ -70355,7 +70371,7 @@
   },
   "pkb_pay_by": {
     "en": "Pay before {when} or the acceptance ends",
-    "ar": "ادفع قبل {when} وإلا ينتهي القبول"
+    "ar": "ادفع قبل {when}، وإلا تنتهي الموافقة"
   },
   "pkb_amount_due": {
     "en": "Amount due",

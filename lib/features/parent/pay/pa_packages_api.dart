@@ -204,6 +204,7 @@ class PaChildBooking {
     this.bookedByMe,
     this.bookedByName,
     this.payBy,
+    this.approvalUntil,
     this.position,
     this.priceDue,
     this.timesChanged = false,
@@ -241,6 +242,7 @@ class PaChildBooking {
       bookedByMe: j['booked_by_me'] is bool ? j['booked_by_me'] as bool : null,
       bookedByName: _sn(j['booked_by_name']),
       payBy: parseUtc(_sn(j['pay_by'])),
+      approvalUntil: parseUtc(_sn(j['approval_until'])),
       position: _i(j['position'] ?? j['waitlist_position']),
       priceDue: j['price_due'] is num || _s(j['price_due']).isNotEmpty ? _d(j['price_due']) : null,
       timesChanged: j['times_changed'] == true,
@@ -277,6 +279,10 @@ class PaChildBooking {
   /// 72 hours after the acceptance (D-2939).
   final DateTime? payBy;
 
+  /// While the seat is held for the payment (30 minutes): until when the teacher's yes stays valid after the hold
+  /// (D-3142); null = nothing outlives the hold (a package that books directly).
+  final DateTime? approvalUntil;
+
   /// The child's place in the waiting list (waitlisted only).
   final int? position;
 
@@ -305,6 +311,19 @@ class PaChildBooking {
     if (payBy != null) return payBy;
     if (status != 'approved') return holdUntil;
     return approvedAt?.add(const Duration(hours: 72));
+  }
+
+  /// The ONE line about time under a booking that waits for its payment: the acceptance's end, or the running hold's
+  /// (and then that the teacher's yes outlives it, when it does). Null without a deadline.
+  String? get payDeadlineText {
+    final at = payDeadline;
+    if (at == null) return null;
+    if (status == 'approved') return 'pkp_pay_by_accept'.tr.replaceAll('{when}', AppTime.dateTime(at));
+    final yes = approvalUntil;
+    if (status == 'pending_payment' && yes != null) {
+      return 'pkp_held_until_accept'.tr.replaceAll('{when}', AppTime.time(at)).replaceAll('{until}', AppTime.dateTime(yes));
+    }
+    return 'pkp_pay_before'.tr.replaceAll('{when}', AppTime.dateTime(at));
   }
 
   /// "You booked it" / "Booked by …" / null (the server did not say).
