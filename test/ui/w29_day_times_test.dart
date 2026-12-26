@@ -62,12 +62,12 @@ void main() {
     });
 
     test('the sentence names each day with its own time', () {
-      expect(describeRule(satMon(), 'en', h24: false, sessions: true), 'Every week, Mon 10:00 AM · Sat 5:00 PM, for 8 sessions');
-      expect(describeRule(satMon(), 'ar', h24: false, sessions: true), 'كل أسبوع، الاثنين 10:00 ص · السبت 5:00 م، لـ8 حصص');
+      expect(describeRule(satMon(), 'en', h24: false, sessions: true), 'Every week, Mon 10:00\u00A0AM, Sat 5:00\u00A0PM, for 8 sessions');
+      expect(describeRule(satMon(), 'ar', h24: false, sessions: true), 'كل أسبوع، الاثنين 10:00\u00A0ص، السبت 5:00\u00A0م، لـ8 حصص');
       // what the package card, the booking summary and the review page print
       AppConfig.lang = 'ar';
-      expect(packageScheduleText(satMon().toJson(), 8), contains('الاثنين 10:00 ص · السبت 5:00 م'));
-      expect(recurrenceDayTimes(satMon(), 'ar', range: true), ['الاثنين 10:00 ص – 12:00 م', 'السبت 5:00 م – 7:00 م']);
+      expect(packageScheduleText(satMon().toJson(), 8), contains('الاثنين 10:00\u00A0ص، السبت 5:00\u00A0م'));
+      expect(recurrenceDayTimes(satMon(), 'ar', range: true), ['الاثنين 10:00\u00A0ص – 12:00\u00A0م', 'السبت 5:00\u00A0م – 7:00\u00A0م']);
     });
 
     test('the end: the last class is the count-th date, and the line says weeks, classes and that day', () {
@@ -130,7 +130,7 @@ void main() {
       tester.widget<RecurrencePicker>(find.byType(RecurrencePicker)).onChanged(got!.withDayTimes({...got!.dayTimes, mon: 10 * 60}));
       await tester.pump();
       expect((got!.startOn(mon), got!.startOn(sat), got!.perDay), (10 * 60, 17 * 60, true));
-      expect(find.textContaining('Mon 10:00 AM · Sat 5:00 PM'), findsOneWidget, reason: 'the live summary');
+      expect(find.textContaining('Mon 10:00\u00A0AM, Sat 5:00\u00A0PM'), findsOneWidget, reason: 'the live summary');
       expect(tester.widget<RecurrenceDayTimeRow>(find.byKey(const ValueKey('recurrence.day_time.$sat'))).start, 17 * 60);
 
       // a third day starts with the last day's time; taking Monday off drops its row and its time

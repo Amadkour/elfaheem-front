@@ -65,7 +65,7 @@ class ProctorMoment {
 }
 
 /// The hour without ص / م: the card's line says the half of the day.
-String _hour(DateTime at) => AppTime.time(at).split(' ').first;
+String _hour(DateTime at) => AppTime.time(at).split(AppTime.nbsp).first;
 
 String _span(int s) => s < 60 ? xwFill('xw_p4_rep_sec', {'n': '$s'}) : xwFill('xw_p4_rep_min', {'n': '${(s / 60).round()}'});
 

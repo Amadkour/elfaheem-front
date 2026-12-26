@@ -32,6 +32,8 @@ import 'package:flutter_education_app/features/calendar/calendar_models.dart';
 enum CalCat { classes, exams, live, meetings }
 
 CalCat calCatOf(CalEvent e) => switch (e.source) {
+      // a package's lesson sits with the teacher's other classes, not with the meetings
+      _ when e.isPackageClass => CalCat.live,
       'exam' => CalCat.exams,
       'course_session' || 'course_weekly' => CalCat.live,
       'meeting' => CalCat.meetings,
@@ -423,7 +425,7 @@ String calIcs(Iterable<CalEvent> events, {required String name, DateTime? stamp}
   for (final e in events) {
     if (e.cancelled) continue;
     final desc = [
-      calSourceLabel(e.source),
+      e.isPackageClass ? t('حصة', 'Class') : calSourceLabel(e.source),
       if ((e.subtitle ?? '').isNotEmpty) e.subtitle!,
       if ((e.orgName ?? '').isNotEmpty) e.orgName!,
     ].join(' · ');

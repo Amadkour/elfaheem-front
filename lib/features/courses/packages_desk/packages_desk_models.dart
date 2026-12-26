@@ -7,6 +7,9 @@ library;
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceWeekOrder;
+import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart' show packageTimesLine;
+import 'package:flutter_education_app/features/teachers/offer/package_offer.dart' show PackageOffer, PackageTime;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 import 'package:flutter_education_app/features/sessions/teacher/students/course_students_logic.dart' show parseServerUtc;
 
@@ -50,7 +53,13 @@ class PkdTime {
   int get hashCode => Object.hash(day, start);
 }
 
-List<PkdTime> pkdTimes(Object? v) => [for (final m in _maps(v)) PkdTime.fromJson(m)];
+List<PkdTime> pkdTimes(Object? v) => pkdSortTimes([for (final m in _maps(v)) PkdTime.fromJson(m)]);
+
+/// [l] by day as the week is read ([recurrenceWeekOrder]), then start (a new list).
+List<PkdTime> pkdSortTimes(Iterable<PkdTime> l) {
+  final order = recurrenceWeekOrder();
+  return [...l]..sort((a, b) => a.day != b.day ? order.indexOf(a.day) - order.indexOf(b.day) : a.start.compareTo(b.start));
+}
 
 /// The weekday name of [day] (0 = Monday): 1 Jan 2024 was a Monday.
 String pkdWeekday(int day) => AppTime.wall(DateTime(2024, 1, 1 + day.clamp(0, 6)), pattern: 'EEEE');
@@ -260,6 +269,9 @@ class PkdPackage {
     this.lastRequestAt,
     this.pausedByAdmin = false,
     this.hasSchedule,
+    this.schedule,
+    this.timeSlots = const [],
+    this.sessionsCount = 0,
     this.noSeatLimit = false,
     this.keepsWaitlist = false,
     this.reviewReason,
@@ -294,6 +306,9 @@ class PkdPackage {
           (_str(j['status']) == 'paused' && (j['paused_by'] == 'admin' || j['paused_by'] is num)),
       // D-3102: the row says whether a group has its weekly schedule (`has_schedule`, or the `schedule` itself)
       hasSchedule: j['has_schedule'] is bool ? j['has_schedule'] as bool : (j.containsKey('schedule') ? j['schedule'] is Map : null),
+      schedule: j['schedule'] is Map ? _map(j['schedule']) : null,
+      timeSlots: PackageTime.listFrom(j['time_slots']),
+      sessionsCount: _int(j['sessions_count']),
       noSeatLimit: j.containsKey('seats_total') && j['seats_total'] == null,
       // an older server does not say it: someone already waiting means the package keeps a list
       keepsWaitlist: j['keeps_waitlist'] is bool ? j['keeps_waitlist'] as bool : _int(_map(j['counts'])['waitlisted']) > 0,
@@ -316,6 +331,21 @@ class PkdPackage {
 
   /// A group's weekly schedule is set (D-3102); null = the server did not say.
   final bool? hasSchedule;
+
+  /// A group's weekly rule, and the times of an individual package (the imposed ones when `fixed`), as sent.
+  final Map<String, dynamic>? schedule;
+  final List<PackageTime> timeSlots;
+  final int sessionsCount;
+
+  /// The days and times the teacher set, in the same words the student and the parent read; null when there are none
+  /// yet (the nudge says so) or the student chooses them (the chips say so).
+  String? get timesLine {
+    if (mode == 'recorded') return null;
+    final set = groupType == 'group' ? schedule != null : groupType == 'individual' && timeMode == 'fixed' && timeSlots.isNotEmpty;
+    if (!set) return null;
+    final l = packageTimesLine(PackageOffer(groupType: groupType, timeMode: timeMode, timeSlots: timeSlots), schedule: schedule, sessionsCount: sessionsCount);
+    return l.isEmpty ? null : l;
+  }
 
   /// The server said the package has no seat limit (`seats_total` null: a recorded package, open overbooking):
   /// its free seats are not a number.
@@ -371,6 +401,9 @@ class PkdPackage {
         lastRequestAt: lastRequestAt,
         pausedByAdmin: pausedByAdmin,
         hasSchedule: hasSchedule,
+        schedule: schedule,
+        timeSlots: timeSlots,
+        sessionsCount: sessionsCount,
         noSeatLimit: noSeatLimit,
         keepsWaitlist: keepsWaitlist,
         reviewReason: reviewReason,

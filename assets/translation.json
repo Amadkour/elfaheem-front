@@ -70886,16 +70886,24 @@
     "ar": "اضغط لتغيير الوقت"
   },
   "w29d_end_label": {
-    "en": "End of the course",
-    "ar": "نهاية الدورة"
+    "en": "End of the package",
+    "ar": "نهاية الباقة"
   },
   "w29d_last_class": {
     "en": "last class {d}",
     "ar": "آخر حصة {d}"
   },
   "w29d_hint": {
-    "en": "Pick the days; each day has its own time. Classes repeat every week until the course ends, and no new classes are created after that.",
-    "ar": "اختر الأيام، وكل يوم له وقته. الحصص تتكرر كل أسبوع لين نهاية الدورة، وبعدها ما ننشئ حصص جديدة."
+    "en": "Each day has its own time. Classes repeat every week until the package ends.",
+    "ar": "كل يوم له وقته، والحصص تتكرر كل أسبوع لين تنتهي الباقة."
+  },
+  "w30p_clash_plain": {
+    "en": "{time}: you already teach then in another package. Pick another time.",
+    "ar": "{time}: عندك حصة ثانية في هالوقت. اختر وقت ثاني."
+  },
+  "w30p_clash": {
+    "en": "{time}: you already teach “{package}” on {with}. Pick another time.",
+    "ar": "{time}: عندك حصة من باقة «{package}» يوم {with}. اختر وقت ثاني."
   },
   "w27t_first_set_note": {
     "en": "Students have joined: you can set the schedule once now, and we will tell them",

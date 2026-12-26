@@ -212,13 +212,16 @@ class AppTime {
   static String get _am => AppConfig.lang == 'ar' ? 'ص' : 'AM';
   static String get _pm => AppConfig.lang == 'ar' ? 'م' : 'PM';
 
+  /// Between a clock and its AM / PM (ص / م): a line never breaks there («٦:٠٠» then «م»).
+  static const String nbsp = '\u{00A0}';
+
   /// Minutes after midnight → "8:30 AM" / "08:30" (follows the effective 12h/24h setting).
   static String clockMinutes(int minutes, {bool? h24}) {
     final m = ((minutes % 1440) + 1440) % 1440;
     final h = m ~/ 60, mm = (m % 60).toString().padLeft(2, '0');
     if (h24 ?? use24h) return appDigits('${h.toString().padLeft(2, '0')}:$mm');
     final h12 = h % 12 == 0 ? 12 : h % 12;
-    return appDigits('$h12:$mm ${h < 12 ? _am : _pm}');
+    return appDigits('$h12:$mm$nbsp${h < 12 ? _am : _pm}');
   }
 
   /// Test override of the current instant (golden tests freeze the time with it); null = the real clock.
@@ -245,12 +248,12 @@ class AppTime {
     final h12 = w.hour % 12 == 0 ? 12 : w.hour % 12;
     final n = w.minute == 0 ? '$h12' : '$h12:${w.minute.toString().padLeft(2, '0')}';
     final pm = w.hour >= 12;
-    if (AppConfig.lang != 'ar') return '$n ${pm ? 'PM' : 'AM'}';
+    if (AppConfig.lang != 'ar') return '$n$nbsp${pm ? 'PM' : 'AM'}';
     String word(String key, String fallback) {
       final t = translate(key);
       return t == key ? fallback : t;
     }
-    return appDigits('$n ${pm ? word('time_part_pm', 'المساء') : word('time_part_am', 'الصباح')}');
+    return appDigits('$n$nbsp${pm ? word('time_part_pm', 'المساء') : word('time_part_am', 'الصباح')}');
   }
 
   /// "HH:MM" (or "HH:MM:SS") wall-clock string → display. Unparseable input is returned as is.
@@ -268,7 +271,7 @@ class AppTime {
     final a = clock(from), b = clock(to);
     if (a.isEmpty || b.isEmpty) return a.isEmpty ? b : a;
     if (!use24h) {
-      final sa = a.split(' '), sb = b.split(' ');
+      final sa = a.split(nbsp), sb = b.split(nbsp);
       if (sa.length == 2 && sb.length == 2 && sa[1] == sb[1]) return '${sa[0]} – $b';
     }
     return '$a – $b';

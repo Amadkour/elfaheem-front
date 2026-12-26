@@ -227,7 +227,7 @@ void main() {
       ];
       final all = examTableExport(title: 'Finals', exams: exams, names: names);
       expect(all.rows, hasLength(1));
-      expect(all.rows.single['from'], '9:00 AM');
+      expect(all.rows.single['from'], '9:00\u00A0AM');
       expect(all.rows.single['rooms'], contains('H2'));
       expect(examTableExport(title: 'Finals', exams: exams, names: names, by: 'invigilator').rows.map((r) => r['group']), ['Dr A', 'Dr B']);
     });
@@ -236,9 +236,9 @@ void main() {
   group('times', () {
     test('12-hour by default, 24-hour when the organization says so', () {
       final p = {'label': 'P1', 'start_time': '08:00', 'end_time': '09:30'};
-      expect(periodRange(p), '8:00 – 9:30 AM');
-      expect(periodHeader(p), 'P1\n8:00 – 9:30 AM');
-      expect(clockOf('13:05'), '1:05 PM');
+      expect(periodRange(p), '8:00 – 9:30\u00A0AM');
+      expect(periodHeader(p), 'P1\n8:00 – 9:30\u00A0AM');
+      expect(clockOf('13:05'), '1:05\u00A0PM');
       AppTime.configureOrg(null, '24h');
       expect(periodRange(p), '08:00 – 09:30');
       expect(clockOf('13:05'), '13:05');
@@ -257,7 +257,7 @@ void main() {
       ], [
         {'id': 1, 'start_time': '13:00', 'end_time': '14:00'}
       ]);
-      expect(AppTime.clockRange(s.first, s.last), '1:00 – 2:00 PM');
+      expect(AppTime.clockRange(s.first, s.last), '1:00 – 2:00\u00A0PM');
     });
   });
 }

@@ -120,8 +120,8 @@ void main() {
 
     test('12-hour clock follows the language', () {
       final r = daily();
-      expect(describeRule(r, 'en', h24: false), 'Every day, 10:00 AM to 11:00 AM, until further notice');
-      expect(describeRule(r, 'ar', h24: false), 'كل يوم، من 10:00 ص إلى 11:00 ص، حتى إشعار آخر');
+      expect(describeRule(r, 'en', h24: false), 'Every day, 10:00\u00A0AM to 11:00\u00A0AM, until further notice');
+      expect(describeRule(r, 'ar', h24: false), 'كل يوم، من 10:00\u00A0ص إلى 11:00\u00A0ص، حتى إشعار آخر');
     });
 
     test('weekly every 2 weeks, ordered by the locale week, with an end date', () {

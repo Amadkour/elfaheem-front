@@ -19,6 +19,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/edu/edu_catalog.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/auth/world_phone_field.dart' show WorldCountries;
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceWeekOrder;
 
 import '../admin_common.dart' show trp;
 import '../cfg_common.dart';
@@ -1063,7 +1064,7 @@ class _GroupSheetState extends State<_GroupSheet> {
         gap,
         AppFieldLabel('a2_bk_days'.tr),
         Wrap(spacing: AppSpace.xs, runSpacing: AppSpace.xs, children: [
-          for (final d in const [5, 6, 0, 1, 2, 3, 4])
+          for (final d in recurrenceWeekOrder())
             AppChip(
               label: consoleWeekday(d),
               selected: _days.contains(d),

@@ -168,6 +168,7 @@ class CalEvent {
     this.status,
     this.seriesId,
     this.occurrenceDate,
+    this.packageId,
   });
 
   final String id, source, title;
@@ -191,6 +192,10 @@ class CalEvent {
   /// still listed ([cancelled]) and struck through.
   final int? seriesId;
   final String? occurrenceDate;
+
+  /// The teacher's package this class belongs to: a lesson («حصة»), though the server keeps it as a meeting.
+  final int? packageId;
+  bool get isPackageClass => isMeeting && packageId != null;
 
   /// A date of a repeating meeting (the small repeat mark).
   bool get recurring => seriesId != null;
@@ -231,6 +236,7 @@ class CalEvent {
       status: j['status']?.toString(),
       seriesId: _int(j['series_id']) ?? _int(RegExp(r'^s(\d+):').firstMatch('${j['id']}')?.group(1)),
       occurrenceDate: j['occurrence_date']?.toString(),
+      packageId: _int(j['package_id']),
     );
   }
 
@@ -247,7 +253,7 @@ class CalEvent {
         orgId: orgId, deptId: deptId, courseId: courseId, meetingId: meetingId, location: location, mode: mode,
         myStatus: myStatus ?? this.myStatus, kind: kind, color: color, orgName: orgName, isOwner: isOwner,
         editable: editable, counts: counts, cancelled: cancelled, change: change ?? this.change, slotId: slotId, status: status,
-        seriesId: seriesId, occurrenceDate: occurrenceDate);
+        seriesId: seriesId, occurrenceDate: occurrenceDate, packageId: packageId);
 
   /// The course session's id (`session:<id>`), null for every other source.
   int? get sessionId => source == 'course_session' && id.startsWith('session:') ? int.tryParse(id.substring(8)) : null;

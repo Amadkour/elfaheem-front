@@ -86,6 +86,17 @@ List<String> packageOfferChips(PackageOffer o, {bool forStudent = false}) => [
 String packageTimesListText(List<PackageTime> times) =>
     packageTimesInWeekOrder(times).map(packageTimeText).join(AppConfig.lang == 'ar' ? '، ' : ', ');
 
+/// «السبت 5:00 م: عندك حصة في باقة «س» السبت 5:00 م. اختر وقت ثاني.» (without the package's name when it is not told).
+String packageClashText(PackageClash x) {
+  final other = x.other, title = x.packageTitle;
+  if (other == null || title == null) return 'w30p_clash_plain'.tr.replaceAll('{time}', packageTimeText(x.time));
+  return 'w30p_clash'
+      .tr
+      .replaceAll('{time}', packageTimeText(x.time))
+      .replaceAll('{with}', packageTimeText(other))
+      .replaceAll('{package}', title);
+}
+
 /// The teacher's one line for «who sets the times» (D-3101, D-3107), the same on every teacher screen:
 ///   group                the schedule in words, or «ما حددت مواعيد المجموعة» while it has none;
 ///   individual fixed     the imposed times ("Sunday 5:00 PM, Tuesday 5:00 PM");

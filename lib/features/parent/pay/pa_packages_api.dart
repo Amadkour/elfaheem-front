@@ -20,6 +20,7 @@ import 'package:flutter_education_app/core/api_client.dart';
 import 'package:flutter_education_app/core/app_time.dart';
 import 'package:flutter_education_app/core/course_access.dart' show parseUtc;
 import 'package:flutter_education_app/core/plural.dart';
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceWeekOrder;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show teachersErrorText;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show PackageEnrollResult;
@@ -63,8 +64,12 @@ class PaTime {
   int get hashCode => Object.hash(day, start);
 }
 
-/// "Sunday 4:00 PM · Tuesday 5:00 PM".
-String paTimesLabel(List<PaTime> times) => times.map((t) => t.label).join(' · ');
+/// "Sunday 4:00 PM, Tuesday 5:00 PM", as the week is read: the same order and separator as the student's side.
+String paTimesLabel(List<PaTime> times) {
+  final order = recurrenceWeekOrder();
+  final l = [...times]..sort((a, b) => a.day != b.day ? order.indexOf(a.day) - order.indexOf(b.day) : a.start.compareTo(b.start));
+  return l.map((t) => t.label).join(AppConfig.lang == 'ar' ? '، ' : ', ');
+}
 
 /// How a package is taught and where, as the parent reads it (the chips of a card).
 class PaPackageShape {

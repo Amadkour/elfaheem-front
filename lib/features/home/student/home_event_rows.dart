@@ -61,6 +61,7 @@ void openHomeEvent(BuildContext context, CalEvent e, {bool inOrg = false}) {
 
 /// The tag of an event (lab · exam · meeting · online), null for a plain lecture.
 String? homeEventTag(CalEvent e) => switch (e.source) {
+      _ when e.isPackageClass => 'sc2_tag_class'.tr,
       'exam' => 'home_exam'.tr,
       'meeting' => 'home_meeting'.tr,
       'extra' => 'home_extra_session'.tr,

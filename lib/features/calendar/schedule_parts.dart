@@ -1169,7 +1169,7 @@ List<Widget> calTagsOf(BuildContext context, CalEvent e, {required bool live, re
     if (e.isMeeting && e.mode == 'online' && !live && !e.ended) CalTag(t('أونلاين', 'Online'), c.primary, icon: Icons.videocam_rounded),
     if (e.isMeeting && !e.isOwner && e.myStatus != null && e.myStatus != 'owner' && !e.ended)
       CalTag(calStatusLabel(e.myStatus), calStatusColor(c, e.myStatus), icon: calStatusIcon(e.myStatus)),
-    if (e.isMeeting && e.isOwner) CalTag(t('أنت المنظّم', 'You organize'), c.textMedium, icon: Icons.star_rounded),
+    if (e.isMeeting && e.isOwner && !e.isPackageClass) CalTag(t('أنت المنظّم', 'You organize'), c.textMedium, icon: Icons.star_rounded),
   ];
 }
 
@@ -1357,6 +1357,7 @@ class CalAgendaTile extends StatelessWidget {
 
 /// "Lecture" · "Exam" · "Meeting" · "Live session" — the first word of a row's meta line.
 String calSourceLabelShort(CalEvent e) => switch (e.source) {
+      _ when e.isPackageClass => t('حصة', 'Class'),
       'timetable' => e.kind == 'lab' ? t('معمل', 'Lab') : (e.kind == 'section' ? t('سكشن', 'Section') : t('محاضرة', 'Lecture')),
       'extra' => t('فترة خاصة', 'Special period'),
       'exam' => t('امتحان', 'Exam'),

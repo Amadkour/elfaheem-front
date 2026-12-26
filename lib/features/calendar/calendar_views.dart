@@ -181,7 +181,7 @@ extension on CalEventBlock {
     final kind = e.source == 'exam'
         ? 'sa_home_tag_exam'.tr
         : e.isMeeting
-            ? 'sc2_tag_meeting'.tr
+            ? (e.isPackageClass ? 'sc2_tag_class' : 'sc2_tag_meeting').tr
             : '';
     final line = [AppTime.time(e.start), if (live) 'sc2_live'.tr else if (kind.isNotEmpty) kind].join(AppConfig.lang == 'ar' ? '، ' : ', ');
     Widget body = Container(

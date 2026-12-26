@@ -13,6 +13,7 @@
 library;
 
 import 'package:flutter_education_app/config/app_config.dart';
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceWeekOrder;
 
 /// individual = one student in each session (several students may each book one-to-one); group = together.
 const List<String> kPackageGroupTypes = ['individual', 'group'];
@@ -103,6 +104,37 @@ class PackageTime {
   String toString() => 'PackageTime($day $start${taken ? ' taken' : ''})';
 }
 
+/// One of the package's own times that clashes with a class the teacher already gives in another package (the owner's
+/// 409 `time_taken`: `clashes` [{day, start, package_title, with: {day, start}}]).
+class PackageClash {
+  const PackageClash({required this.time, this.other, this.packageTitle});
+
+  /// The time of the package being saved.
+  final PackageTime time;
+
+  /// The other package's class, and its name; null when an older server named only the time.
+  final PackageTime? other;
+  final String? packageTitle;
+
+  /// The clashes of a 409's detail, one per own time; an older server's `taken` list gives the times alone.
+  static List<PackageClash> listFrom(Map<Object?, Object?> detail) {
+    final out = <PackageClash>[];
+    void add(Object? raw, {Object? other, Object? title}) {
+      final t = PackageTime.listFrom([raw]).firstOrNull;
+      if (t == null || out.any((c) => c.time.same(t))) return;
+      out.add(PackageClash(time: t, other: PackageTime.listFrom([other]).firstOrNull, packageTitle: _str(title)));
+    }
+
+    if (detail['clashes'] case final List l) {
+      for (final x in l) {
+        if (x is Map) add(x, other: x['with'], title: x['package_title']);
+      }
+    }
+    if (detail['taken'] case final List l) l.forEach(add);
+    return out;
+  }
+}
+
 /// Two of [times] overlap for classes of [minutes] (the server's rule, `package_times.overlaps`): they start closer than
 /// one class, the week wrapping from Sunday night to Monday.
 bool packageTimesOverlap(List<PackageTime> times, int minutes) {
@@ -118,10 +150,8 @@ bool packageTimesOverlap(List<PackageTime> times, int minutes) {
   return false;
 }
 
-/// The weekdays in the order a week is read (0 = Monday on the wire): Sunday first in Arabic (the Saudi week),
-/// Monday first in English.
-List<int> packageWeekOrder([String? lang]) =>
-    (lang ?? AppConfig.lang) == 'ar' ? const [6, 0, 1, 2, 3, 4, 5] : const [0, 1, 2, 3, 4, 5, 6];
+/// The weekdays in the order a week is read (0 = Monday on the wire): the app's one order ([recurrenceWeekOrder]).
+List<int> packageWeekOrder([String? lang]) => recurrenceWeekOrder(lang);
 
 /// [l] as a week is read ([packageWeekOrder]), then by start (a new list): what every screen lists.
 List<PackageTime> packageTimesInWeekOrder(Iterable<PackageTime> l, [String? lang]) {

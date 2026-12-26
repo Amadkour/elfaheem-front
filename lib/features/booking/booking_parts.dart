@@ -54,7 +54,7 @@ String bkDaysOf(List<DateTime> times) {
 /// "7:30 إلى 8:20 م" in the viewer's zone: the first mark is dropped when both ends share it.
 String bkTimeRange(DateTime utc, int minutes) {
   final a = AppTime.time(utc), b = AppTime.time(utc.add(Duration(minutes: minutes)));
-  final pa = a.split(' '), pb = b.split(' ');
+  final pa = a.split(AppTime.nbsp), pb = b.split(AppTime.nbsp);
   final from = pa.length == 2 && pb.length == 2 && pa[1] == pb[1] ? pa[0] : a;
   return appDigits(bkFill('bk_time_range', {'from': from, 'to': b}));
 }

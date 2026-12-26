@@ -324,7 +324,7 @@ class T3ListRow extends StatelessWidget {
     final e = event;
     final struck = e.cancelled || e.declined;
     final sub = [
-      if (e.isMeeting && e.isOwner) _tr('أنت المنظّم', 'You organize it'),
+      if (e.isMeeting && e.isOwner && !e.isPackageClass) _tr('أنت المنظّم', 'You organize it'),
       if ((e.subtitle ?? '').isNotEmpty) e.subtitle!,
       if (e.online) 't5_online'.tr else if ((e.location ?? '').isNotEmpty && e.location != 'online') e.location!,
     ].join(_comma());
@@ -615,7 +615,7 @@ class T3RailRow extends StatelessWidget {
     final struck = e.cancelled || e.declined;
     final muted = struck || e.ended;
     final sub = [
-      if (e.isMeeting && e.isOwner) _tr('أنت المنظّم', 'You organize it'),
+      if (e.isMeeting && e.isOwner && !e.isPackageClass) _tr('أنت المنظّم', 'You organize it'),
       if ((e.subtitle ?? '').isNotEmpty) e.subtitle!,
       if (e.online) 't5_online'.tr else if ((e.location ?? '').isNotEmpty && e.location != 'online') e.location!,
     ].join(_comma());

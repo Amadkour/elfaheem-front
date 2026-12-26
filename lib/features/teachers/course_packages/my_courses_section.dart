@@ -520,8 +520,18 @@ class _CoursePackageRowState extends State<CoursePackageRow> {
       if (p.mode != null) packageModeLabel(p.mode!),
       if (p.mode == 'in_person' && p.place != null) packagePlaceLabel(p.place!),
     ].join(' · ');
-    final stepper = seats == null
+    // a one-to-one package whose times take fewer students than its limit: the seats follow the times, no stepper
+    final byTimes = seats != null && seats < p.maxStudents;
+    final count = seats == null
         ? null
+        : Text(
+            '${appNumber(p.seatsTaken)} / ${appNumber(seats)}',
+            textAlign: TextAlign.center,
+            semanticsLabel: _t('محجوز ${p.seatsTaken} من $seats', '${p.seatsTaken} of $seats booked'),
+            style: AppType.label(context).copyWith(fontWeight: FontWeight.w700),
+          );
+    final stepper = seats == null || byTimes
+        ? count
         : Row(mainAxisSize: MainAxisSize.min, children: [
             AppIconButton(
               key: ValueKey('mycourses.seats_minus.${p.id}'),
@@ -531,12 +541,7 @@ class _CoursePackageRowState extends State<CoursePackageRow> {
             ),
             ConstrainedBox(
               constraints: const BoxConstraints(minWidth: AppTouch.min),
-              child: Text(
-                '${appNumber(p.seatsTaken)} / ${appNumber(seats)}',
-                textAlign: TextAlign.center,
-                semanticsLabel: _t('محجوز ${p.seatsTaken} من $seats', '${p.seatsTaken} of $seats booked'),
-                style: AppType.label(context).copyWith(fontWeight: FontWeight.w700),
-              ),
+              child: count,
             ),
             AppIconButton(
               key: ValueKey('mycourses.seats_plus.${p.id}'),
