@@ -108,7 +108,8 @@ void main() {
     expect(label, findsOneWidget);
     final p = tester.renderObject<RenderParagraph>(find.descendant(of: label, matching: find.byType(RichText)));
     expect(p.didExceedMaxLines, isFalse, reason: 'the time is never cut to «…»');
-    expect(find.descendant(of: button, matching: find.byIcon(Icons.schedule_rounded)), findsNothing);
+    expect(tester.getSize(button).width, greaterThan(tester.getSize(find.byKey(const ValueKey('pkd.accept_times.day.0'))).width - 1),
+        reason: 'under the day, as wide as it');
   });
 
   testWidgets('the older roster: who booked, the decline reason, a Saudi empty text', (tester) async {
