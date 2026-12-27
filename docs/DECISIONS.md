@@ -7076,3 +7076,19 @@ phone rebuilds the builder and used to clear the picked times. The typed time pi
 The package form compares with what it filled by itself, so a keyboard or screen-reader change also asks before leaving.
 `/teacher/courses/:courseId/bookings` is a registered page. The home's «browse courses» opens Explore. A question that
 cancels something says «back», not «cancel», on its way out.
+
+**D-3170 (2026-12-27) — teachers' centres in the app.** `lib/features/teachers/centers/` («بيانات المركز» on the
+teacher's profile, routes and inbox kind behind `teachers.centers`; the server's half is D-3170 in the back's
+DECISIONS). Creating a centre is immediate, joining another teacher's waits for an admin, and a package at a pending
+centre is saved closed. The package form fills itself with the main centre; «another address» stays possible. The form
+marks closed and busy hours from `/availability` as they are picked, and the server has the last word: `center_busy` and
+`center_closed` reuse the clash question (`resolvePackageClash`). With the switch off the address field is as before.
+
+**D-3171 (2026-12-27) — the package form fills itself.** Courses are a horizontal strip and the form's box is topped by
+the course's name. Group is chosen by default (one-to-one starts at 1 student, a group at 10) and the name is «course -
+type place» until the teacher types one; an existing package is never renamed. The course wizard uses the same form.
+
+**D-3172 (2026-12-27) — «جدولي» is a weekly timetable.** A teacher's schedule opens on a grid of Saturday to Friday by
+hour, one colour per subject (`lib/features/calendar/timetable/`, `GET /me/teacher/timetable`), then the calendar, then
+what is next. Links left the tabs for the ⋮ menu. One refresh per layout. `AppSplitButton` keeps the arrow inside the
+button. Students, parents and organizations keep their tabs.

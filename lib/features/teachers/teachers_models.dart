@@ -17,6 +17,7 @@ import 'package:flutter_education_app/features/courses/course_price_tag.dart' sh
 import 'package:flutter_education_app/features/home/student/models.dart' show AppCurrencyX, CourseModel;
 import 'package:flutter_education_app/features/hubs/packages_hub.dart' show PackageArea, PackageHubInfo, TeacherFromPrice, packageHubBody, packagesPhoneOff, teacherFromPrice;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact, seatRequestsOff;
+import 'package:flutter_education_app/features/teachers/centers/centers_models.dart' show TeachCenter;
 import 'package:flutter_education_app/features/teachers/offer/package_offer.dart';
 import 'anon_reviews.dart';
 
@@ -984,6 +985,8 @@ class TeacherPackage {
     this.offer = const PackageOffer(),
     this.pausedByAdmin = false,
     this.endedBooking,
+    this.centerId,
+    this.centerName,
   })  : _state = state,
         _isOpen = isOpen,
         _approved = approved,
@@ -1049,9 +1052,16 @@ class TeacherPackage {
       deletable: j['deletable'] == true,
       offer: PackageOffer.fromJson(j['offer'], package: j),
       pausedByAdmin: j['paused_by_admin'] == true || _map(j['offer'])['paused_by_admin'] == true,
+      centerId: _intOrNull(j['center_id']) ?? _intOrNull(_map(_map(j['offer'])['center'])['id']),
+      centerName: _strOrNull(_map(_map(j['offer'])['center'])['name']) ?? _strOrNull(_map(j['offer'])['center_name']),
       endedBooking: PackageEndedBooking.fromJson(j['ended_booking']) ?? PackageEndedBooking.fromJson(_map(j['my_enrollment'])['ended_booking']),
     );
   }
+
+  /// The teacher's centre it is given at (plan W32): null = a typed address, or not at a centre. The name is told only
+  /// to those who may see the address.
+  final int? centerId;
+  final String? centerName;
 
   /// The super admin paused it (D-2930 post-moderation): the teacher cannot reopen it himself.
   final bool pausedByAdmin;
@@ -1821,6 +1831,7 @@ class PackageDraft {
     if (place == 'agreed') arrangeWithStudent = true;
     final addr = o.placeAddress?.trim() ?? '';
     if (place == 'center' && addr.isNotEmpty) location = addr;
+    centerId = place == 'center' ? p.centerId : null;
   }
 
   factory PackageDraft._plain(TeacherPackage p) => PackageDraft(
@@ -1869,6 +1880,12 @@ class PackageDraft {
   final List<PackageTime> timeSlots;
   String? approval;
   bool saveCenterAddress;
+
+  /// The teacher's centre the package is given at (plan W32), with what is known of it; null = the typed address.
+  /// [centersKnown]: the server has the centres, so «no centre» is said too. Without either the key is left out.
+  int? centerId;
+  TeachCenter? center;
+  bool centersKnown = false;
 
   /// An edit of a saved package ([PackageDraft.of]): its stored approval ([storedApproval], null = not set: the
   /// teacher's policy decides) is sent back as it is until the teacher moves the switch ([approvalTouched]).
@@ -1989,8 +2006,14 @@ class PackageDraft {
       j['arrange_with_student'] = place == 'agreed';
       j['location'] = place == 'center' && location.trim().isNotEmpty ? location.trim() : null;
       if (place == 'agreed') j['area_id'] = null;
-      j['save_center_address'] = place == 'center' && saveCenterAddress;
+      j['save_center_address'] = place == 'center' && centerId == null && saveCenterAddress;
+      // the centre's own address and area go with it; a typed address stays the draft's for «another address»
+      if (place == 'center' && centerId != null) {
+        if (center?.address case final a?) j['location'] = a;
+        if (center?.areaId case final a?) j['area_id'] = a;
+      }
     }
+    if (centersKnown || centerId != null) j['center_id'] = mode == 'in_person' && place == 'center' ? centerId : null;
     final tm = effectiveTimeMode;
     j['group_type'] = kind;
     j['time_mode'] = tm;

@@ -107,7 +107,7 @@ class PackageTime {
 /// One of the package's own times that clashes with a class the teacher already gives in another package (the owner's
 /// 409 `time_taken`: `clashes` [{day, start, package_title, with: {day, start}}]).
 class PackageClash {
-  const PackageClash({required this.time, this.other, this.packageTitle});
+  const PackageClash({required this.time, this.other, this.packageTitle, this.note});
 
   /// The time of the package being saved.
   final PackageTime time;
@@ -116,13 +116,17 @@ class PackageClash {
   final PackageTime? other;
   final String? packageTitle;
 
-  /// The clashes of a 409's detail, one per own time; an older server's `taken` list gives the times alone.
-  static List<PackageClash> listFrom(Map<Object?, Object?> detail) {
+  /// The centre refused the time (409 `center_closed` / `center_busy`): the server's words, never whose class it is.
+  final String? note;
+
+  /// The clashes of a 409's detail, one per own time; an older server's `taken` list gives the times alone. [note]: a
+  /// refusal of the centre.
+  static List<PackageClash> listFrom(Map<Object?, Object?> detail, {String? note}) {
     final out = <PackageClash>[];
     void add(Object? raw, {Object? other, Object? title}) {
       final t = PackageTime.listFrom([raw]).firstOrNull;
       if (t == null || out.any((c) => c.time.same(t))) return;
-      out.add(PackageClash(time: t, other: PackageTime.listFrom([other]).firstOrNull, packageTitle: _str(title)));
+      out.add(PackageClash(time: t, other: PackageTime.listFrom([other]).firstOrNull, packageTitle: _str(title), note: note));
     }
 
     if (detail['clashes'] case final List l) {
