@@ -71548,5 +71548,21 @@
   "ttb_add_pkg": {
     "en": "Add a package",
     "ar": "أضف باقة"
+  },
+  "ctr_kind": {
+    "en": "Joining a centre",
+    "ar": "انضمام لمركز"
+  },
+  "ctr_kind_note": {
+    "en": "Once approved, the teacher can open packages at this centre. If you refuse, the teacher gets the reason.",
+    "ar": "إذا وافقت يقدر المعلم يفتح باقاته في هالمركز. وإذا رفضت يوصله السبب."
+  },
+  "ctr_time_busy": {
+    "en": "The centre is in use at this time",
+    "ar": "المركز مشغول في هالوقت"
+  },
+  "ctr_time_closed": {
+    "en": "The centre is closed at this time",
+    "ar": "المركز مقفل في هالوقت"
   }
 }
