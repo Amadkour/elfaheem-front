@@ -126,7 +126,7 @@ class _State extends State<TeacherDashboardScreen> {
         Icons.calendar_month_outlined,
         Icons.calendar_month_rounded,
         'my_schedule',
-        () async => CalendarStore.instance.invalidate(), // the one schedule page (D-085) reloads its range
+        CalendarStore.instance.reloadPages, // the page's one refresh: its range and the timetable, asked again now
         const SchedulePage(asTab: true),
         glyph: 'schedule',
       ),

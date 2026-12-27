@@ -16,6 +16,7 @@ import 'package:flutter_education_app/features/calendar/schedule_store.dart';
 import 'package:flutter_education_app/features/calendar/teacher_schedule_parts.dart' show T3RailRow;
 import 'package:flutter_education_app/features/calendar/schedule_links.dart' show SchLinkButton;
 import 'package:flutter_education_app/features/live/meeting_links.dart';
+import 'package:flutter_education_app/features/live/meeting_links_page.dart' show MeetingLinksPage;
 import 'package:flutter_education_app/features/live/meeting_links_view.dart' show MeetingLinksView;
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show LivePlan;
 import 'package:flutter_education_app/features/calendar/student_schedule_parts.dart' show StuSchRow;
@@ -523,7 +524,8 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('cal.more')));
         await _settle(tester);
         expect(find.byKey(const ValueKey('cal.more.ics')), findsOneWidget);
-        expect(find.byKey(const ValueKey('cal.more.refresh')), findsOneWidget);
+        expect(find.byKey(const ValueKey('cal.more.refresh')), findsNothing, reason: 'the one refresh is the visible button');
+        expect(find.byKey(const ValueKey('cal.more.links')), findsOneWidget);
         await tester.tapAt(const Offset(2, 2));
         await _settle(tester);
       });
@@ -568,7 +570,7 @@ void main() {
           linksPlan: () async => const LivePlan(dailyFreeMinutes: 30, dailyFreeLeft: 12),
         );
 
-    for (final role in ['teacher', 'student', null]) {
+    for (final role in ['student', null]) {
       testWidgets('${role ?? 'others'}: Links loads only when opened, with no second feed call', (tester) async {
         final links = _LinksApi(), api = _Api();
         await _pumpPage(tester, page(links, role: role, api: api), size: const Size(1360, 900));
@@ -645,17 +647,10 @@ void main() {
       expect(find.byType(SchLinkButton), findsNothing);
     });
 
-    testWidgets('the teacher picks another pill and leaves Links; Meet now is the hero\'s filled button there', (tester) async {
+    testWidgets('a teacher asked for the links gets their own page, not a tab (W32)', (tester) async {
       await _pumpPage(tester, page(_LinksApi(), role: 'teacher', initialLinks: true));
-      expect(find.byType(MeetingLinksView), findsOneWidget);
-      expect(find.byKey(const ValueKey('links.meet_now')), findsOneWidget);
-      expect(find.byKey(const ValueKey('cal.new_meeting')), findsNothing);
-      await tester.ensureVisible(find.byKey(const ValueKey('cal.tab.list')));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.byKey(const ValueKey('cal.tab.list')));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(MeetingLinksView), findsNothing);
-      expect(find.byKey(const ValueKey('cal.new_meeting')), findsOneWidget);
+      expect(find.byType(MeetingLinksPage), findsOneWidget);
+      expect(find.byType(T2bScheduleHero), findsNothing);
     });
 
     for (final role in ['teacher', 'student', null]) {

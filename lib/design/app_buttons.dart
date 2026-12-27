@@ -14,6 +14,8 @@
 //   AppButton.onHero(...)    glass on a coloured hero, the on-hero ink (`.k-btn.light`)
 //   `glyph` / `trailingGlyph` draw a kit line icon (KitLineIcon) instead of `icon` / `trailingIcon`
 //   AppIconButton(icon: Icons.edit, tooltip: 'edit'.tr, onPressed: …, badge: 3)
+//   AppSplitButton(label:, icon:, onPressed:, items: [AppSplitItem(...)])   one filled pill with its other ways in a
+//                             menu behind the arrow INSIDE it; with one item or none it is a plain primary button
 //   AppButtonRow(primary: …, secondary: [...])   the primary at the END in both directions, wraps at 320 px
 //
 // Geometry: sizes sm / md / lg are 38 / 48 / 56 high (sm keeps a 48 high hit area; lg is a phone's hero action),
@@ -834,6 +836,132 @@ class AppButtonRow extends StatelessWidget {
       spacing: AppSpace.sm,
       runSpacing: AppSpace.xs,
       children: [...secondary, primary],
+    );
+  }
+}
+
+/// One entry of an [AppSplitButton]'s menu.
+class AppSplitItem {
+  const AppSplitItem({required this.icon, required this.label, required this.onTap, this.itemKey});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  /// On the entry's label (tests).
+  final Key? itemKey;
+}
+
+/// The primary button with its other ways inside it (W32): ONE stadium in the area set's button gradient, the label
+/// zone running [onPressed], a hairline, and the arrow zone (a full touch target) opening [items]. The two zones are
+/// two controls to a keyboard and a screen reader. With one item or none there is nothing to choose: a plain
+/// [AppButton.primary].
+class AppSplitButton extends StatelessWidget {
+  const AppSplitButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    required this.items,
+    this.icon,
+    this.mainKey,
+    this.menuKey,
+    this.menuTooltip,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback onPressed;
+  final List<AppSplitItem> items;
+
+  /// On the label zone and on the arrow zone (tests).
+  final Key? mainKey, menuKey;
+
+  /// The arrow's name for a mouse and a screen reader.
+  final String? menuTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.length < 2) return AppButton.primary(key: mainKey, label: label, icon: icon, onPressed: onPressed);
+    final set = AppAreaScope.of(context);
+    final ink = set.btnFg;
+    const pill = Radius.circular(AppRadius.pill);
+    final dir = Directionality.of(context);
+    final start = const BorderRadiusDirectional.horizontal(start: pill).resolve(dir);
+    final end = const BorderRadiusDirectional.horizontal(end: pill).resolve(dir);
+    final over = WidgetStateProperty.resolveWith<Color?>((s) => s.contains(WidgetState.pressed)
+        ? ink.withValues(alpha: .18)
+        : s.contains(WidgetState.focused)
+            ? ink.withValues(alpha: .24)
+            : s.contains(WidgetState.hovered)
+                ? ink.withValues(alpha: .10)
+                : null);
+    final style = AppType.row(context).copyWith(color: ink, fontWeight: FontWeight.w700, fontSize: 15, height: 1.2);
+    return Container(
+      constraints: const BoxConstraints(minHeight: AppTouch.min),
+      decoration: BoxDecoration(
+        gradient: _threeStop(set.btnA, set.btnB),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        boxShadow: AppShadow.button(context, set.btnB),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SizedBox(
+          height: AppTouch.min,
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Flexible(
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  key: mainKey,
+                  onTap: onPressed,
+                  borderRadius: start,
+                  overlayColor: over,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: AppSpace.ml, end: AppSpace.md),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (icon != null) ...[Icon(icon, size: AppIconSize.md, color: ink), const SizedBox(width: AppSpace.xs)],
+                      Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: style)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: SizedBox(width: AppBorder.hairline, child: ColoredBox(color: ink.withValues(alpha: .38))),
+            ),
+            Theme(
+              data: Theme.of(context).copyWith(splashFactory: NoSplash.splashFactory),
+              child: PopupMenuButton<int>(
+                key: menuKey,
+                tooltip: menuTooltip,
+                position: PopupMenuPosition.under,
+                shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
+                borderRadius: end,
+                onSelected: (i) => items[i].onTap(),
+                itemBuilder: (_) => [
+                  for (final (i, it) in items.indexed)
+                    PopupMenuItem(
+                      value: i,
+                      child: Row(children: [
+                        Icon(it.icon, size: AppIconSize.md),
+                        const SizedBox(width: AppSpace.sm),
+                        Flexible(child: Text(it.label, key: it.itemKey)),
+                      ]),
+                    ),
+                ],
+                child: SizedBox(
+                  width: AppTouch.min,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: AppSpace.xxs),
+                    child: Icon(Icons.expand_more_rounded, color: ink, size: AppIconSize.lg),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

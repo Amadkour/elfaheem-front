@@ -11,7 +11,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart' show translation;
-import 'package:flutter_education_app/features/live/meeting_links.dart';
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart';
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Scope;
 import 'package:flutter_education_app/config/storage_service.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_education_app/features/calendar/schedule_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/redesign/t2b_fakes.dart';
+import '../../../support/teacher_timetable_fakes.dart';
 import '../kit_golden_harness.dart';
 
 void main() {
@@ -33,29 +33,30 @@ void main() {
     }
   });
 
-  // «القادمة» · «التقويم» · «الروابط» (D-2325): the teacher on Links (live now, coming, guest links, the share card)
-  testWidgets('schedule links', (tester) async {
-    await kitRender(
-      tester,
-      't2b_schedule_links',
-      () => SchedulePage(
-        key: UniqueKey(),
-        api: const T2bCalApi(),
-        store: CalendarStore(),
-        now: t2bNow,
-        liveKeys: const {'session:2'},
-        weeklyGet: t2bWeekly,
-        role: 'teacher',
-        initialView: CalView.agenda,
-        asTab: true,
-        initialLinks: true,
-        linksApi: const _TeacherLinks(),
-      ),
-      storage: storage,
-      modes: const [false],
-      langs: const ['ar'],
-    );
-  });
+  // «جدولي» · «التقويم» · «القادمة» (W32): the weekly timetable, its first tab
+  for (final (name, api) in [('week', () => FakeTimetableApi()), ('empty', () => FakeTimetableApi(json: const {'items': []})), ('crowded', () => FakeTimetableApi(json: crowdedTimetableJson()))]) {
+    testWidgets('schedule timetable $name', (tester) async {
+      await kitRender(
+        tester,
+        't2b_timetable_$name',
+        () => SchedulePage(
+          key: UniqueKey(),
+          api: const T2bCalApi(),
+          store: CalendarStore(),
+          now: t2bNow,
+          liveKeys: const {'session:2'},
+          weeklyGet: t2bWeekly,
+          role: 'teacher',
+          asTab: true,
+          timetableApi: api(),
+        ),
+        storage: storage,
+        sizes: const [Size(390, 844), Size(1366, 900)],
+        modes: name == 'week' ? const [false, true] : const [false],
+        langs: const ['ar'],
+      );
+    });
+  }
 
   for (final (name, view) in [('week', CalView.week), ('month', CalView.month), ('list', CalView.agenda)]) {
     testWidgets('schedule $name', (tester) async {
@@ -98,23 +99,4 @@ void main() {
     await kitRender(tester, 't2b_schedule_meet', () => sheet(const MeetingSheet(api: T2bCalApi(), meetingId: 5)),
         storage: storage, modes: const [false], grow: false);
   });
-}
-
-class _TeacherLinks extends MeetingLinksApi {
-  const _TeacherLinks();
-
-  @override
-  Future<MeetingLinksData> load() async {
-    final n = DateTime.now().toUtc();
-    String at(int minutes) => n.add(Duration(minutes: minutes)).toIso8601String();
-    Map<String, dynamic> guest(String id) => {'url': 'https://alfheemacademy.com/live/$id', 'has_pin': true, 'direct': true, 'guests_joined': 4, 'active': true};
-    return MeetingLinksData.fromJson({
-      'items': [
-        {'kind': 'session', 'ref_id': 2, 'title': 'الرياضيات للصف الثالث الثانوي: الدوال الأسية', 'subtitle': 'دورة الرياضيات', 'status': 'live', 'starts_at': at(-12), 'ends_at': at(38), 'is_host': true, 'course_id': 4},
-        {'kind': 'meeting', 'ref_id': 5, 'title': 'لقاء أولياء الأمور', 'status': 'scheduled', 'starts_at': at(60 * 20), 'ends_at': at(60 * 21), 'is_host': true, 'guest_link': guest('p5')},
-        {'kind': 'meeting', 'ref_id': 6, 'title': 'اجتماع قسم الرياضيات', 'subtitle': 'أ. منى العتيبي', 'status': 'scheduled', 'starts_at': at(60 * 44), 'ends_at': at(60 * 45), 'is_host': false},
-        {'kind': 'meeting', 'ref_id': 7, 'title': 'مراجعة الاختبار القصير', 'status': 'ended', 'starts_at': at(-60 * 30), 'ends_at': at(-60 * 29), 'is_host': true, 'guest_link': {...guest('q7'), 'active': false}},
-      ],
-    });
-  }
 }
