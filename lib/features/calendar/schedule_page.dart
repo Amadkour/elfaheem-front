@@ -64,7 +64,6 @@ import 'package:flutter_education_app/features/calendar/student_schedule_parts.d
 import 'package:flutter_education_app/features/home/teacher/queue_work_items.dart' show openTeacherCourseSessions;
 import 'package:flutter_education_app/utils/widget/app_navigator.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
-import 'package:flutter_education_app/utils/widget/parent_component.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_education_app/core/share/external_link.dart';
@@ -2235,7 +2234,7 @@ class _TodayButton extends StatelessWidget {
 }
 
 class _MoreMenu extends StatelessWidget {
-  const _MoreMenu({required this.onRefresh, required this.onExport, this.color, this.links = true, this.teacher = false, this.round = false});
+  const _MoreMenu({required this.onRefresh, required this.onExport, this.color, this.teacher = false, this.round = false});
 
   /// Drawn as a card-coloured circle beside the hero's "New meeting" pill (the pair reads as one set).
   final bool round;
@@ -2247,7 +2246,7 @@ class _MoreMenu extends StatelessWidget {
   final Color? color;
 
   /// Lists "Meeting links" while the schedule has no Links tab of its own; [teacher]: always (a teacher's has none).
-  final bool links, teacher;
+  final bool teacher;
 
   @override
   Widget build(BuildContext context) {
@@ -2264,7 +2263,7 @@ class _MoreMenu extends StatelessWidget {
         if (v == 'links') openMeetingLinks(context);
       },
       itemBuilder: (_) => [
-        if (links && !AppConfig.disableList.contains(kMeetingLinksFeatureKey) && (teacher || !scheduleLinksOn))
+        if (!AppConfig.disableList.contains(kMeetingLinksFeatureKey) && (teacher || !scheduleLinksOn))
           PopupMenuItem(
             key: const ValueKey('cal.more.links'),
             value: 'links',
