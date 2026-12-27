@@ -71320,5 +71320,233 @@
   "w32_busy_note": {
     "en": "Your other packages took its times: change them to take bookings",
     "ar": "أوقاتها أخذتها باقاتك الثانية: غيّرها عشان تستقبل حجوزات"
+  },
+  "pkn_pick_course": {
+    "en": "Choose the course",
+    "ar": "اختر الدورة"
+  },
+  "pkn_in_course": {
+    "en": "Package in: {course}",
+    "ar": "باقة في: {course}"
+  },
+  "pkn_at_center": {
+    "en": "at the centre",
+    "ar": "في المركز"
+  },
+  "pkn_at_home": {
+    "en": "at home",
+    "ar": "في البيت"
+  },
+  "pkn_by_agreement": {
+    "en": "by agreement",
+    "ar": "بالاتفاق"
+  },
+  "pkn_recorded": {
+    "en": "Recorded",
+    "ar": "مسجّلة"
+  },
+  "pkn_title_auto": {
+    "en": "The name fills itself; you can change it",
+    "ar": "الاسم يتعبّى لحاله، وتقدر تغيّره"
+  },
+  "ctr_title": {
+    "en": "Centre details",
+    "ar": "بيانات المركز"
+  },
+  "ctr_sub": {
+    "en": "Name, location and opening hours",
+    "ar": "الاسم والموقع وساعات الدوام"
+  },
+  "ctr_create": {
+    "en": "Create a centre",
+    "ar": "إنشاء مركز"
+  },
+  "ctr_search": {
+    "en": "Find a centre",
+    "ar": "ابحث عن مركز"
+  },
+  "ctr_name": {
+    "en": "Centre name",
+    "ar": "اسم المركز"
+  },
+  "ctr_hours": {
+    "en": "Open from .. to",
+    "ar": "مفتوح من .. إلى"
+  },
+  "ctr_days": {
+    "en": "Open days",
+    "ar": "أيام الدوام"
+  },
+  "ctr_per_day": {
+    "en": "A different time per day",
+    "ar": "وقت مختلف لكل يوم"
+  },
+  "ctr_rooms": {
+    "en": "How many classes can run at once?",
+    "ar": "كم حصة تمشي في نفس الوقت؟"
+  },
+  "ctr_join": {
+    "en": "Join",
+    "ar": "انضم"
+  },
+  "ctr_pending": {
+    "en": "Waiting for approval",
+    "ar": "بانتظار موافقة الإدارة"
+  },
+  "ctr_pending_note": {
+    "en": "We will tell you once approved. You can prepare the package and save it closed",
+    "ar": "نبلغك أول ما توافق الإدارة. تقدر تجهّز باقتك وتحفظها مقفلة"
+  },
+  "ctr_other_address": {
+    "en": "Another address",
+    "ar": "عنوان آخر"
+  },
+  "ctr_default": {
+    "en": "My main centre",
+    "ar": "مركزي الأساسي"
+  },
+  "ctr_empty": {
+    "en": "No centre yet",
+    "ar": "ما أضفت مركز للحين"
+  },
+  "ctr_admin_title": {
+    "en": "Teachers asking to join centres",
+    "ar": "معلمون يطلبون الانضمام لمراكز"
+  },
+  "ttb_tab": {
+    "en": "My timetable",
+    "ar": "جدولي"
+  },
+  "ttb_empty": {
+    "en": "Your timetable is empty",
+    "ar": "جدولك فاضي"
+  },
+  "ttb_empty_sub": {
+    "en": "Add a package with its times and it shows here",
+    "ar": "أضف باقة بمواعيدها وتظهر هنا"
+  },
+  "ttb_free": {
+    "en": "Free time",
+    "ar": "وقت متاح"
+  },
+  "ttb_draft": {
+    "en": "Draft",
+    "ar": "مسودة"
+  },
+  "ttb_more": {
+    "en": "+{n}",
+    "ar": "+{n}"
+  },
+  "ttb_edit_times": {
+    "en": "Change the times",
+    "ar": "عدّل المواعيد"
+  },
+  "ttb_open_pkg": {
+    "en": "Open the package",
+    "ar": "افتح الباقة"
+  },
+  "ctr_two_same": {
+    "en": "Two classes at the same time",
+    "ar": "حصتين في نفس الوقت"
+  },
+  "ctr_search_hint": {
+    "en": "Type two letters or more of the centre name",
+    "ar": "اكتب حرفين أو أكثر من اسم المركز"
+  },
+  "ctr_search_none": {
+    "en": "No centre with this name",
+    "ar": "ما لقينا مركز بهالاسم"
+  },
+  "ctr_edit": {
+    "en": "Edit the centre",
+    "ar": "تعديل بيانات المركز"
+  },
+  "ctr_address": {
+    "en": "Centre address",
+    "ar": "عنوان المركز"
+  },
+  "ctr_map": {
+    "en": "Set it on the map",
+    "ar": "حدّده على الخريطة"
+  },
+  "ctr_saved": {
+    "en": "Centre saved",
+    "ar": "انحفظت بيانات المركز"
+  },
+  "ctr_joined": {
+    "en": "Your request was sent to the admins",
+    "ar": "أرسلنا طلبك للإدارة"
+  },
+  "ctr_similar_new": {
+    "en": "No, create a new centre",
+    "ar": "لا، أنشئ مركز جديد"
+  },
+  "ctr_make_default": {
+    "en": "Make it my main centre",
+    "ar": "خلّه مركزي الأساسي"
+  },
+  "ctr_leave": {
+    "en": "Remove from my list",
+    "ar": "إزالة المركز من قائمتي"
+  },
+  "ctr_leave_q": {
+    "en": "Remove this centre from your list?",
+    "ar": "تشيل هالمركز من قائمتك؟"
+  },
+  "ctr_rejected": {
+    "en": "The admins did not approve the request",
+    "ar": "ما وافقت الإدارة على الطلب"
+  },
+  "ctr_closed_day": {
+    "en": "Closed",
+    "ar": "مقفل"
+  },
+  "ctr_new": {
+    "en": "New centre",
+    "ar": "مركز جديد"
+  },
+  "ctr_choose": {
+    "en": "Choose the centre",
+    "ar": "اختر المركز"
+  },
+  "ctr_affected": {
+    "en": "These packages now fall outside the opening hours: {list}",
+    "ar": "عندك باقات مواعيدها صارت خارج دوام المركز: {list}"
+  },
+  "ctr_admin_empty": {
+    "en": "No requests",
+    "ar": "ما فيه طلبات انضمام"
+  },
+  "ctr_approve": {
+    "en": "Approve",
+    "ar": "موافقة"
+  },
+  "ctr_reject": {
+    "en": "Reject",
+    "ar": "رفض"
+  },
+  "ctr_reject_reason": {
+    "en": "Reason (optional)",
+    "ar": "سبب الرفض (اختياري)"
+  },
+  "pkn_new_course": {
+    "en": "New course",
+    "ar": "دورة جديدة"
+  },
+  "ttb_paused": {
+    "en": "Paused",
+    "ar": "موقوفة"
+  },
+  "ttb_same_time": {
+    "en": "Classes at the same time",
+    "ar": "حصص في نفس الوقت"
+  },
+  "ttb_day": {
+    "en": "Day",
+    "ar": "اليوم"
+  },
+  "ttb_add_pkg": {
+    "en": "Add a package",
+    "ar": "أضف باقة"
   }
 }
