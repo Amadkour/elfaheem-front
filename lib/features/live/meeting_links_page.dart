@@ -12,7 +12,8 @@
 // switch `live.meeting_links`. Parts (plain values, layout-tested): meeting_links_parts.dart.
 //
 // «جدولي» holds the links now (D-2325): while `schedule.links_tab` is on, [openMeetingLinks] and the route open the
-// schedule on its Links tab (meeting_links_view.dart); this page stays as the fallback when that switch is off.
+// schedule on its Links tab (meeting_links_view.dart); this page stays as the fallback when that switch is off, and as
+// a teacher's links page always (their schedule has no Links tab, W32).
 library;
 
 import 'dart:async';
@@ -54,8 +55,9 @@ const kMeetingLinksFeatureKey = 'live.meeting_links';
 /// The route of the page (route registry id `meetings.links`).
 const kMeetingLinksRoute = '/meeting-links';
 
-/// The links: the schedule on its Links tab (D-2325), or this page while `schedule.links_tab` is off.
-void openMeetingLinks(BuildContext context) => scheduleLinksOn
+/// The links: the schedule on its Links tab (D-2325), or this page for a teacher (their schedule has no such tab, W32)
+/// and while `schedule.links_tab` is off.
+void openMeetingLinks(BuildContext context) => scheduleLinksOn && Provider.of<MyAuthProvider?>(context, listen: false)?.currentUser?.role != 'teacher'
     ? Navigator.of(context).pushNamed('/calendar', arguments: const {'tab': 'links'})
     : Navigator.of(context).pushNamed(kMeetingLinksRoute);
 

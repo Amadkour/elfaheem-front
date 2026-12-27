@@ -19,6 +19,11 @@
 //   invitations, filters. Filters: the four kinds + the organizations, as chips on phones, remembered on the device.
 //   "New meeting" / "Meet now" are the primary actions.
 //
+//   A teacher's own schedule (W32) opens on «جدولي»: the weekly timetable of their packages (timetable/, one GET
+//   /me/teacher/timetable, kept while the page lives), then «التقويم», then «القادمة». The timetable is not a CalView
+//   and is never remembered; a server without it (404) leaves the other two. No Links tab: the ⋮ menu opens the links
+//   page. One refresh: the shell bar's or the pushed page's header, else the hero's own (a phone's tab has no header).
+//
 //   Data: ONE GET /me/calendar?detail=true per visible range through CalendarStore (cached; the list and the day
 //   view fetch whole weeks so switching views reuses it), plus — student / teacher only — the weekly appointments of
 //   personal courses (GET /student|teacher/schedules, cached, never failing the page). Live: the store reloads on
@@ -31,6 +36,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:file_saver/file_saver.dart';
@@ -65,7 +71,7 @@ import 'package:flutter_education_app/core/share/external_link.dart';
 
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t, asMap;
 import 'package:flutter_education_app/config/app_config.dart';
-import 'package:flutter_education_app/features/live/meeting_links_page.dart' show MeetingLinksIcon, kMeetingLinksFeatureKey, kMeetingLinksRoute, openMeetingLinks;
+import 'package:flutter_education_app/features/live/meeting_links_page.dart' show MeetingLinksIcon, MeetingLinksPage, kMeetingLinksFeatureKey, kMeetingLinksRoute, openMeetingLinks;
 import 'package:flutter_education_app/features/live/meeting_links.dart' show MeetingLinksApi;
 import 'package:flutter_education_app/features/live/meeting_links_view.dart';
 import 'package:flutter_education_app/features/calendar/schedule_links.dart';
@@ -82,7 +88,11 @@ import 'package:flutter_education_app/features/calendar/recurrence/series_action
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show LivePlan, kQuickMeetingFeatureKey;
 import 'package:flutter_education_app/features/profile/teacher/t2_frame.dart' show T2Columns, T2HeroScroll, T2Scope;
 import 'package:flutter_education_app/features/profile/teacher/t2b_parts.dart';
+import 'package:flutter_education_app/design/app_contrast.dart' show ensureContrast;
 import 'package:flutter_education_app/design/app_responsive.dart' show Breakpoints;
+import 'package:flutter_education_app/design/app_shell_nav.dart' show ShellChrome;
+import 'package:flutter_education_app/features/calendar/timetable/teacher_timetable_api.dart';
+import 'package:flutter_education_app/features/calendar/timetable/teacher_timetable_view.dart';
 
 /// The width from which the page shows its sidebar (mini month, filters, up next, invitations).
 const calWideBreakpoint = 1000.0;
@@ -108,6 +118,7 @@ class SchedulePage extends StatefulWidget {
     this.initialLinks = false,
     this.linksApi,
     this.linksPlan,
+    this.timetableApi = const TeacherTimetableApi(),
   });
 
   final int? orgId, deptId, openMeetingId;
@@ -130,6 +141,9 @@ class SchedulePage extends StatefulWidget {
   /// Tests / renders: the Links view's GET and the student's live plan (null: the server's).
   final MeetingLinksApi? linksApi;
   final Future<LivePlan> Function()? linksPlan;
+
+  /// The teacher's weekly timetable (tests give their own).
+  final TeacherTimetableApi timetableApi;
 
   @override
   State<SchedulePage> createState() => _SchedulePageState();
@@ -166,6 +180,23 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   bool _links = false;
   final _linksKey = GlobalKey<MeetingLinksViewState>();
   bool _routeRead = false;
+
+  /// The teacher's timetable tab is open: the first tab on every open, unless the page was opened on a view, a meeting
+  /// or the links. Only drawn for a teacher's own schedule.
+  late bool _timetable = widget.initialView == null && widget.openMeetingId == null;
+  late final _tt = TeacherTimetableController(api: widget.timetableApi, onUnsupported: _noTimetable);
+
+  /// An older server has no timetable: its tab goes and the calendar opens.
+  void _noTimetable() {
+    if (!mounted) return;
+    final open = _timetable;
+    setState(() => _timetable = false);
+    if (open && _view != null) _openGrid(wide: MediaQuery.sizeOf(context).width >= calWideBreakpoint);
+  }
+
+  void _openGrid({required bool wide}) {
+    if (_view == CalView.agenda) _go(_gridView ?? (wide ? CalView.week : CalView.month), _anchor);
+  }
 
   bool get _dept => widget.deptId != null;
 
@@ -210,6 +241,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     if (widget.initialView != CalView.agenda) _gridView = widget.initialView;
     WidgetsBinding.instance.addObserver(this);
     _store.bind();
+    _store.attach(_refresh);
     _store.changes.addListener(_onStoreChanged);
     if (widget.liveKeys == null) MeHomeService.instance.addListener(_onLiveRooms);
     if (widget.now == null) {
@@ -251,7 +283,9 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _store.changes.removeListener(_onStoreChanged);
+    _store.detach(_refresh);
     _store.release();
+    _tt.dispose();
     if (widget.liveKeys == null) MeHomeService.instance.removeListener(_onLiveRooms);
     if (widget.now == null) LiveEventsClient.instance.release();
     _clock?.cancel();
@@ -264,7 +298,9 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
   }
 
   void _onStoreChanged() {
-    if (mounted) _load();
+    if (!mounted) return;
+    _load();
+    if (_tt.data != null) _tt.reload();
   }
 
   void _onLiveRooms() {
@@ -325,6 +361,13 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     }();
   }
 
+  /// The teacher's three tabs.
+  void _setTeacherTab(T2bScheduleTab tab, {required bool wide}) {
+    if (_timetable != (tab == T2bScheduleTab.timetable)) setState(() => _timetable = tab == T2bScheduleTab.timetable);
+    if (tab == T2bScheduleTab.calendar) _setTab(1, wide: wide);
+    if (tab == T2bScheduleTab.upcoming) _setTab(0, wide: wide);
+  }
+
   /// Flips between the two tabs; the grid keeps the date and the view it was on.
   void _setTab(int index, {required bool wide}) {
     if (index == 2) {
@@ -335,8 +378,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     if (index == 0 && _view != CalView.agenda) {
       _pickerOpen = false;
       _go(CalView.agenda, _anchor);
-    } else if (index == 1 && _view == CalView.agenda) {
-      _go(_gridView ?? (wide ? CalView.week : CalView.month), _anchor);
+    } else if (index == 1) {
+      _openGrid(wide: wide);
     }
   }
 
@@ -406,7 +449,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
 
   Future<void> _refresh() async {
     final links = _links ? _linksKey.currentState?.reload() : null;
-    await Future.wait([_load(force: true), ?links]);
+    final timetable = _tt.asked && !_tt.unsupported ? _tt.reload() : null;
+    await Future.wait([_load(force: true), ?links, ?timetable]);
   }
 
   /// A coming online row's copy-link action (D-2325): none for a row with no member link, a cancelled, ended or
@@ -731,6 +775,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
     _t2b = role == 'teacher' && !_dept && widget.orgId == null;
     // a student's own schedule wears the student hero (redesign Stu2Schedule); an organization's calendar keeps its own
     _s2 = student && !_dept && widget.orgId == null;
+    // a teacher's links are a page of their own (W32), whatever route asked for them
+    if (_t2b && _links) return MeetingLinksPage(api: widget.linksApi ?? const MeetingLinksApi(), role: 'teacher');
     final page = _page(context);
     if (_t2b) return T2Scope(child: page);
     return student ? AppAreaScope(area: AppArea.sched, child: page) : page;
@@ -1031,17 +1077,21 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       meetings: count(CalCat.meetings),
       exams: count(CalCat.exams),
       invites: _chunk?.pending ?? 0,
-      calendar: view != CalView.agenda,
-      onTab: (cal) => _setTab(cal ? 1 : 0, wide: wide),
-      linksOpen: _links,
-      onLinks: scheduleLinksOn ? () => _setTab(2, wide: wide) : null,
+      tab: _timetable
+          ? T2bScheduleTab.timetable
+          : view == CalView.agenda
+              ? T2bScheduleTab.upcoming
+              : T2bScheduleTab.calendar,
+      timetable: !_tt.unsupported,
+      onTab: (tab) => _setTeacherTab(tab, wide: wide),
       onNew: () => _add(),
       onMeetNow: () async {
         final m = await startQuickMeeting(context, orgId: widget.orgId, api: widget.api);
         if (m != null && mounted) unawaited(_refresh());
       },
       onExport: _export,
-      onRefresh: _refresh,
+      // ONE refresh: the shell's bar or this page's own header has it; only a page with neither keeps it on the hero
+      onRefresh: ShellChrome.ownsHeaderOf(context) || _pushed ? null : _refresh,
     );
   }
 
@@ -1088,8 +1138,8 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
         if (!e.cancelled && !e.declined && !calIsLive(e, now, liveKeys: keys)) e
     ]..sort((a, b) => a.start.compareTo(b.start));
     final Widget main;
-    if (_links) {
-      main = _linksView('teacher');
+    if (_timetable) {
+      main = TeacherTimetableView(key: const ValueKey('cal.timetable'), controller: _tt, today: _nowWall.weekday - 1);
     } else if (_chunk == null) {
       main = AppCard(
         child: _error != null
@@ -1100,7 +1150,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       main = grid ? _teacherGrid(context, view, all, shown, wide: wide) : _teacherMeetings(context, shown, wide: wide);
     }
     final days = _daysOf(view);
-    final side = _links ? const <Widget>[] : <Widget>[
+    final side = _timetable ? const <Widget>[] : <Widget>[
       if (wide && grid)
         AppCard(
           child: CalMonthPicker(
@@ -1121,30 +1171,11 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
           events: ahead.take(3).toList(),
           dayOf: (e) => _dayTitleOf(calDay(e.wallStart)),
           onTap: _tap,
-          onAll: () => _setTab(0, wide: wide),
-        ),
-      // the links live in the page's own Links tab while `schedule.links_tab` is on (D-2325)
-      if (!grid && !scheduleLinksOn)
-        ParentComponent(
-          featureKey: kMeetingLinksFeatureKey,
-          child: AppCard(
-            title: t('روابط القاعات', 'Room links'),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(t('كل قاعة يمكنك فتحها، مع رابط الضيوف ورمز الدخول.', 'Every room you can open, with its guest link and PIN.'), style: AppType.meta(context)),
-              const SizedBox(height: AppSpace.sm),
-              AppButton.secondary(
-                key: const ValueKey('meeting_links.entry'),
-                label: t('اعرض الروابط ورموز QR', 'Show the links and QR codes'),
-                icon: Icons.qr_code_2_rounded,
-                expand: true,
-                onPressed: () => openMeetingLinks(context),
-              ),
-            ]),
-          ),
+          onAll: () => _setTeacherTab(T2bScheduleTab.upcoming, wide: wide),
         ),
     ];
     return BasePage(
-      appBar: !widget.asTab && Navigator.of(context).canPop() ? AppHeader(title: _pageTitle) : null,
+      appBar: _pushed ? AppHeader(title: _pageTitle, onRefresh: _refresh) : null,
       child: SafeArea(
         bottom: false,
         child: AppRefresh(
@@ -1153,7 +1184,7 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
             hero: _teacherHero(context, view, all, wide: wide),
             width: AppWidth.full,
             children: [
-              if (_error != null && _chunk != null)
+              if (_error != null && _chunk != null && !_timetable)
                 AppBanner(
                   icon: Icons.cloud_off_rounded,
                   text: _error!,
@@ -1478,6 +1509,9 @@ class _SchedulePageState extends State<SchedulePage> with WidgetsBindingObserver
       );
     });
   }
+
+  /// Opened over another page: it wears its own header.
+  bool get _pushed => !widget.asTab && Navigator.of(context).canPop();
 
   String get _pageTitle =>
       widget.title ?? (_dept ? t('تقويم الإدارة', 'Department calendar') : t('جدولي', 'My schedule'));
@@ -2201,7 +2235,7 @@ class _TodayButton extends StatelessWidget {
 }
 
 class _MoreMenu extends StatelessWidget {
-  const _MoreMenu({required this.onRefresh, required this.onExport, this.color, this.links = true, this.round = false});
+  const _MoreMenu({required this.onRefresh, required this.onExport, this.color, this.links = true, this.teacher = false, this.round = false});
 
   /// Drawn as a card-coloured circle beside the hero's "New meeting" pill (the pair reads as one set).
   final bool round;
@@ -2212,12 +2246,13 @@ class _MoreMenu extends StatelessWidget {
   /// The icon's colour (on a hero: the on-hero ink); default the medium text.
   final Color? color;
 
-  /// Lists "Meeting links" (when the schedule has no Links tab of its own).
-  final bool links;
+  /// Lists "Meeting links" while the schedule has no Links tab of its own; [teacher]: always (a teacher's has none).
+  final bool links, teacher;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final set = AppAreaScope.of(context);
     final menu = PopupMenuButton<String>(
       key: const ValueKey('cal.more'),
       tooltip: t('المزيد', 'More'),
@@ -2229,7 +2264,7 @@ class _MoreMenu extends StatelessWidget {
         if (v == 'links') openMeetingLinks(context);
       },
       itemBuilder: (_) => [
-        if (links && !AppConfig.disableList.contains(kMeetingLinksFeatureKey) && !scheduleLinksOn)
+        if (links && !AppConfig.disableList.contains(kMeetingLinksFeatureKey) && (teacher || !scheduleLinksOn))
           PopupMenuItem(
             key: const ValueKey('cal.more.links'),
             value: 'links',
@@ -2239,7 +2274,7 @@ class _MoreMenu extends StatelessWidget {
               Flexible(child: Text(t('روابط الاجتماعات', 'Meeting links'))),
             ]),
           ),
-        if (onRefresh != null)
+        if (onRefresh != null && !teacher)
           PopupMenuItem(
           key: const ValueKey('cal.more.refresh'),
           value: 'refresh',
@@ -2271,7 +2306,7 @@ class _MoreMenu extends StatelessWidget {
     }
     if (onRefresh == null) return menu;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      AppRefreshAction(key: const ValueKey('cal.refresh'), onRefresh: () async => onRefresh!(), color: color == null ? null : refreshInk(context, onHero: true)),
+      AppRefreshAction(key: const ValueKey('cal.refresh'), onRefresh: () async => onRefresh!(), color: color == null ? null : (teacher ? ensureContrast(c.accent2, [set.heroA, set.heroMid, set.heroEnd], min: 4) : refreshInk(context, onHero: true))),
       menu,
     ]);
   }
@@ -2356,12 +2391,14 @@ class ScScheduleHero extends StatelessWidget {
 ///
 ///   wide   My schedule / the week · the week's counts as quiet glass chips at the end / what is on now
 ///          ───────────────────────────────────────────────────────
-///          [ Coming up | Calendar | Links ]                [ + New meeting ▾ ] [ ⋮ ]
+///          [ My timetable | Calendar | Coming up ]          [ + New meeting ▾ ] [ ⋮ ]
 ///   phone  the title (⋮ at its end) → the chips (one scrolling row) → [ + New meeting ▾ ] → the tabs
 ///
-/// The split primary's main part schedules a meeting; ▾ lists "Schedule a meeting" and "Start a meeting now". ⋮
-/// holds the .ics export and Refresh. A zero count draws no chip. "Links" opens the meeting-links page (a page of
-/// its own, not a tab of this one).
+/// The split primary's main part schedules a meeting; ▾ (inside the button) lists "Schedule a meeting" and "Start a
+/// meeting now". ⋮ holds "Meeting links" (a page of its own) and the .ics export. [onRefresh] is given only where no
+/// header above has the refresh. A zero count draws no chip.
+enum T2bScheduleTab { timetable, calendar, upcoming }
+
 class T2bScheduleHero extends StatelessWidget {
   const T2bScheduleHero({
     super.key,
@@ -2371,33 +2408,30 @@ class T2bScheduleHero extends StatelessWidget {
     required this.meetings,
     required this.exams,
     required this.invites,
-    required this.calendar,
+    required this.tab,
     required this.onTab,
+    this.timetable = true,
     this.kicker,
     this.line,
     this.onNew,
     this.onMeetNow,
     this.onExport,
     this.onRefresh,
-    this.linksOpen = false,
-    this.onLinks,
   });
 
   /// The first and last day of the week shown ("22", "28 November").
   final String from, to;
   final int live, meetings, exams, invites;
 
-  /// The Calendar tab is open (else Coming up).
-  final bool calendar;
-  final ValueChanged<bool> onTab;
+  final T2bScheduleTab tab;
+  final ValueChanged<T2bScheduleTab> onTab;
+
+  /// The timetable has a tab (not on a server without one).
+  final bool timetable;
 
   /// [kicker] is no longer drawn (the week line carries the dates); kept for callers.
   final String? kicker, line;
   final VoidCallback? onNew, onMeetNow, onExport, onRefresh;
-
-  /// The Links tab is open (D-2325); [onLinks] opens it (null: no Links pill, `schedule.links_tab` off).
-  final bool linksOpen;
-  final VoidCallback? onLinks;
 
   @override
   Widget build(BuildContext context) {
@@ -2429,20 +2463,36 @@ class T2bScheduleHero extends StatelessWidget {
               en: '{n} invitations waiting')),
         ),
     ];
-    // «القادمة» · «التقويم» · «الروابط» (D-2325); without the links the first two
+    // «جدولي» · «التقويم» · «القادمة» (W32)
+    final order = [if (timetable) T2bScheduleTab.timetable, T2bScheduleTab.calendar, T2bScheduleTab.upcoming];
     final tabs = T2bHeroPills(
-      index: linksOpen && onLinks != null ? 2 : (calendar ? 1 : 0),
-      onChanged: (i) => i == 2 ? onLinks?.call() : onTab(i == 1),
+      index: math.max(0, order.indexOf(tab)),
+      onChanged: (i) => onTab(order[i]),
       items: [
-        T2bPill('sch_tab_upcoming'.tr, icon: Icons.groups_outlined, count: invites, key: 'cal.tab.list'),
+        if (timetable) T2bPill('ttb_tab'.tr, icon: Icons.calendar_view_week_rounded, key: 'cal.tab.timetable'),
         T2bPill('t2_sch_tab_cal'.tr, icon: Icons.calendar_month_outlined, key: 'cal.tab.calendar'),
-        if (onLinks != null) T2bPill('sch_tab_links'.tr, icon: Icons.link_rounded, key: 'cal.tab.links'),
+        T2bPill('sch_tab_upcoming'.tr, icon: Icons.groups_outlined, count: invites, key: 'cal.tab.list'),
       ],
     );
-    final split = onNew == null ? null : _NewMeetingSplit(onNew: onNew!, onMeetNow: onMeetNow, meetFirst: linksOpen);
+    final meetNow = onMeetNow != null && !AppConfig.disableList.contains(kQuickMeetingFeatureKey);
+    final split = onNew == null
+        ? null
+        : AppSplitButton(
+            mainKey: const ValueKey('cal.new_meeting'),
+            menuKey: const ValueKey('cal.new_meeting.more'),
+            label: 't2_sch_new_meeting'.tr,
+            icon: Icons.add_rounded,
+            menuTooltip: 'r2_sch_new_options'.tr,
+            onPressed: onNew!,
+            items: [
+              AppSplitItem(itemKey: const ValueKey('cal.new_meeting.schedule'), icon: Icons.event_rounded, label: 'r2_sch_schedule'.tr, onTap: onNew!),
+              if (meetNow)
+                AppSplitItem(itemKey: const ValueKey('cal.meet_now'), icon: Icons.sensors_rounded, label: 'r2_sch_meet_now'.tr, onTap: onMeetNow!),
+            ],
+          );
     final more = onExport == null && onRefresh == null
         ? null
-        : _MoreMenu(onRefresh: onRefresh, onExport: onExport, color: c.onHero, links: false);
+        : _MoreMenu(onRefresh: onRefresh, onExport: onExport, color: c.onHero, teacher: true);
     final week = 'r2_sch_week'.tr.replaceAll('{from}', from).replaceAll('{to}', to);
 
     if (wide) {
@@ -2522,59 +2572,5 @@ class _HeroCountChip extends StatelessWidget {
         Text(label, maxLines: 1, style: AppType.label(context).copyWith(color: c.onHero, fontWeight: FontWeight.w600)),
       ]),
     );
-  }
-}
-
-/// The page's ONE filled button, split: "New meeting" schedules one (on the Links tab, [meetFirst]: "Meet now"
-/// starts one); ▾ lists "Schedule a meeting" and "Start a meeting now" (the latter under its kill switch).
-class _NewMeetingSplit extends StatelessWidget {
-  const _NewMeetingSplit({required this.onNew, this.onMeetNow, this.meetFirst = false});
-
-  final VoidCallback onNew;
-  final VoidCallback? onMeetNow;
-  final bool meetFirst;
-
-  @override
-  Widget build(BuildContext context) {
-    final set = AppAreaScope.of(context);
-    final meetNow = onMeetNow != null && !AppConfig.disableList.contains(kQuickMeetingFeatureKey);
-    // the main part's own fill and ink (AppButton.primary: the set's btnA -> btnB -> btnA, `btnFg`)
-    final ink = set.btnFg;
-    const inner = Radius.circular(AppRadius.chip);
-    const outer = Radius.circular(AppRadius.pill);
-    Widget item(String key, IconData icon, String label) => Row(children: [
-          Icon(icon, size: AppIconSize.md),
-          const SizedBox(width: AppSpace.sm),
-          Flexible(child: Text(label, key: ValueKey(key))),
-        ]);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Flexible(
-        child: meetFirst && meetNow
-            ? AppButton.primary(key: const ValueKey('links.meet_now'), label: 't2_sch_meet_now'.tr, icon: Icons.sensors_rounded, onPressed: onMeetNow)
-            : AppButton.primary(key: const ValueKey('cal.new_meeting'), label: 't2_sch_new_meeting'.tr, icon: Icons.add_rounded, onPressed: onNew),
-      ),
-      const SizedBox(width: AppBorder.strong),
-      PopupMenuButton<String>(
-        key: const ValueKey('cal.new_meeting.more'),
-        tooltip: 'r2_sch_new_options'.tr,
-        position: PopupMenuPosition.under,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
-        onSelected: (v) => v == 'now' ? onMeetNow?.call() : onNew(),
-        itemBuilder: (_) => [
-          PopupMenuItem(value: 'new', child: item('cal.new_meeting.schedule', Icons.event_rounded, 'r2_sch_schedule'.tr)),
-          if (meetNow) PopupMenuItem(value: 'now', child: item('cal.meet_now', Icons.sensors_rounded, 'r2_sch_meet_now'.tr)),
-        ],
-        child: Container(
-          width: AppTouch.min - AppSpace.xs,
-          height: AppTouch.min,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: set.btnA,
-            borderRadius: BorderRadiusDirectional.horizontal(start: inner, end: outer).resolve(Directionality.of(context)),
-          ),
-          child: Icon(Icons.expand_more_rounded, color: ink, size: AppIconSize.lg),
-        ),
-      ),
-    ]);
   }
 }

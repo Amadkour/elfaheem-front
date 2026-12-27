@@ -8,6 +8,7 @@
 //     fresh(chunk)          younger than [ttl] and not marked stale by a live event
 //     weekly(path)          a personal course's weekly appointments (GET /student|teacher/schedules), 15 min,
 //                           never throws (a failure shows none: it must never fail the page)
+//     reloadPages()         the shell bar's refresh: every open page reloads now (attach / detach)
 //     patch(fn)             an optimistic change (an answer) applied to every cached chunk
 //     changes               bumps when a live event says the calendar changed: open pages reload their range
 //
@@ -91,6 +92,20 @@ class CalendarStore {
     _weekly = null;
     _weeklyAt = null;
     _weeklyPath = null;
+  }
+
+  // ── the open pages ───────────────────────────────────────────────────────
+  final _pages = <Future<void> Function()>[];
+
+  /// An open schedule page's own reload ([reloadPages]); [detach] when it closes.
+  void attach(Future<void> Function() reload) => _pages.add(reload);
+  void detach(Future<void> Function() reload) => _pages.remove(reload);
+
+  /// A shell bar's refresh: every open page asks again now, and the future ends when they have their answers. With no
+  /// page open the cache goes stale, so the next one asks.
+  Future<void> reloadPages() async {
+    if (_pages.isEmpty) return invalidate();
+    await Future.wait([for (final p in [..._pages]) p()]);
   }
 
   // ── the feed ─────────────────────────────────────────────────────────────

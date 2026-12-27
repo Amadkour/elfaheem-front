@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/features/calendar/calendar_meeting.dart' show T2bProposalCard;
-import 'package:flutter_education_app/features/calendar/schedule_page.dart' show T2bScheduleHero;
+import 'package:flutter_education_app/features/calendar/schedule_page.dart' show T2bScheduleHero, T2bScheduleTab;
 import 'package:flutter_education_app/features/messaging/chat/chat_page.dart' show T2bChatHero;
 import 'package:flutter_education_app/features/messaging/chat/chat_store.dart';
 import 'package:flutter_education_app/features/profile/compalints/complaints_hub_model.dart';
@@ -36,15 +36,14 @@ void main() {
           meetings: 4,
           exams: 2,
           invites: 1,
-          calendar: true,
+          tab: T2bScheduleTab.timetable,
           onTab: (_) {},
           onNew: () {},
           onMeetNow: () {},
           onExport: () {},
           onRefresh: () {},
-          onLinks: () {},
         )));
-    // the Links tab (Meet now leads the split button) and a quiet week (no chips)
+    // a server with no timetable and a quiet week (no chips)
     await expectNoLayoutErrors(t, () => _scroll(T2bScheduleHero(
           from: '22',
           to: '28 نوفمبر',
@@ -52,12 +51,11 @@ void main() {
           meetings: 0,
           exams: 0,
           invites: 0,
-          calendar: false,
-          linksOpen: true,
+          tab: T2bScheduleTab.upcoming,
+          timetable: false,
           onTab: (_) {},
           onNew: () {},
           onMeetNow: () {},
-          onLinks: () {},
         )));
   });
 
