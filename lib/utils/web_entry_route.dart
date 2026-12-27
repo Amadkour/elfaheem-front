@@ -32,7 +32,7 @@ const kWebUrlRouteIds = {
   'course', 'org.member', 'org.onboarding_case', 'org.memberships', 'exports', 'exports.log', 'exports.schedules', 'exports.links',
   'entity.view', 'meetings.links', 'store.item', 'store.library',
   'games.progress', 'games.play', 'games.challenge', 'nahw.lesson', 'self_learning', 'quran.progress', 'quran.teacher',
-  'package.page', 'teachers.mine', 'teacher.course_bookings', 'parent.packages', 'parent.child_packages',
+  'package.page', 'teachers.mine', 'teacher.course_bookings', 'teacher.centers', 'admin.center_links', 'parent.packages', 'parent.child_packages',
 };
 
 /// `/exams/<id>/result` (`?attempt=<aid>`): a student's own exam result, the link of the «answer key sent» e-mail

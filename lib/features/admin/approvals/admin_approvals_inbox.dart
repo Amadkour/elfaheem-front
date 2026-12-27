@@ -15,6 +15,7 @@
 //   GET /api/v1/admin/publish-queue?status=pending_review          courses to publish (admin.publish_queue)
 //   GET /api/v1/admin/packages/review?status=pending               teacher packages, new and edited (kill switch
 //                                                                  packages; only who holds packages.review)
+//   GET /api/v1/admin/teachers/center-links?status=pending         teachers asking to join a centre (teachers.centers)
 //   GET /api/v1/admin/parent-link/requests?status=pending          parent ⇄ student links
 //   GET /api/v1/admin/hub/approvals                                the week's decisions and the answer time (optional)
 library;
@@ -34,6 +35,10 @@ import 'package:flutter_education_app/features/payments/enrollment_request/teach
 import 'package:flutter_education_app/features/payments/enrollment_request/teacher_transfers_screen.dart';
 import 'package:flutter_education_app/features/payments/points/points_api.dart' show PointsApi, kAdminPointsFeatureKey;
 import 'package:flutter_education_app/features/profile/teacher/switch_device_requests/teacher_device_requests_provider.dart';
+import 'package:flutter_education_app/features/teachers/centers/center_links_admin.dart' show CenterLinksAdminPage, centerRequestedAt;
+import 'package:flutter_education_app/features/teachers/centers/centers_api.dart' show CentersApi;
+import 'package:flutter_education_app/features/teachers/centers/centers_models.dart' show kTeachCentersFeature;
+import 'package:flutter_education_app/features/teachers/centers/centers_parts.dart' show centerHoursLines;
 import 'package:flutter_education_app/features/teachers/package_review_admin.dart';
 import 'package:flutter_education_app/features/teachers/teachers_api.dart' show kPackagesFeature, teachersErrorCode, teachersErrorText;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show packageHowLabel, packageSubjectParts;
@@ -162,6 +167,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
       _into(AdmRequestKind.certificate, featureKey: kCertQueueKey, () => _certificates(gov)),
       _into(AdmRequestKind.course, featureKey: kPublishQueueKey, () => _courses(gov)),
       _into(AdmRequestKind.package, featureKey: kPackagesFeature, _packages),
+      _into(AdmRequestKind.center, featureKey: kTeachCentersFeature, _centers),
       _into(AdmRequestKind.parentLink, () async {
         final r = await api.get('/api/v1/admin/parent-link/requests', queryParams: {'status': 'pending', 'page': 1, 'size': 50});
         return [for (final x in _maps(r)) _link(api, x)];
@@ -347,6 +353,29 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
     }
   }
 
+  Future<List<AdmRequest>> _centers() async {
+    final api = CentersApi();
+    return [
+      for (final x in await api.linkRequests())
+        AdmRequest(
+          kind: AdmRequestKind.center,
+          id: x.id,
+          title: x.teacherName.isEmpty ? '#${x.id}' : x.teacherName,
+          subtitle: _join([x.center.name, x.center.area]),
+          at: centerRequestedAt(x),
+          facts: [
+            ('ad6_teacher'.tr, x.teacherName),
+            ('ctr_name'.tr, x.center.name),
+            ('ctr_address'.tr, _join([x.center.address, x.center.area])),
+            ('ctr_days'.tr, [for (final l in centerHoursLines(x.center.hours)) '${l.days} ${l.time}'].join('\n')),
+          ],
+          approveLabel: 'ctr_approve'.tr,
+          approve: () => api.approve(x.id),
+          reject: (r) => api.reject(x.id, reason: r),
+        ),
+    ];
+  }
+
   AdmRequest _link(ApiClient api, Map<String, dynamic> r) {
     final id = _int(r['id']);
     return AdmRequest(
@@ -433,6 +462,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
       ...?_lists[AdmRequestKind.certificate],
       ...?_lists[AdmRequestKind.course],
       ...?_lists[AdmRequestKind.package],
+      ...?_lists[AdmRequestKind.center],
       ...?_lists[AdmRequestKind.parentLink],
     ];
   }
@@ -448,6 +478,7 @@ class _AdminApprovalsInboxPageState extends State<AdminApprovalsInboxPage> {
       AdmRequestKind.parentLink => const AdminParentRequestsPage(),
       AdmRequestKind.course => const AdminPublishQueuePage(),
       AdmRequestKind.package => const PackageReviewQueuePage(),
+      AdmRequestKind.center => const CenterLinksAdminPage(),
     };
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
     if (mounted) unawaited(_load());
