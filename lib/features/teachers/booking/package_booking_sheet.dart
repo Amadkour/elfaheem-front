@@ -419,12 +419,12 @@ Future<PackageEnrollResult?> showPackageBookingSheet(
   String? country,
 }) {
   if (package.asksDetails) seatLoadPhoneCountries();
+  // made ONCE, outside the builder: the sheet is built again when the phone turns, and the picked times must stay
+  final controller = PackageBookingController(package,
+      enroll: enroll, reload: reload, closesOn: closesOn, prefillName: prefillName, prefillPhone: prefillPhone, loadAreas: seatAreaLoader(country));
   return showAppSheet<PackageEnrollResult>(
       context,
-      (_) => _PackageBookingSheet(
-        controller: PackageBookingController(package,
-            enroll: enroll, reload: reload, closesOn: closesOn, prefillName: prefillName, prefillPhone: prefillPhone, loadAreas: seatAreaLoader(country)),
-      ),
+      (_) => _PackageBookingSheet(controller: controller),
     );
 }
 

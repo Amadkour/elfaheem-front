@@ -181,14 +181,14 @@ Future<T?> showAppSheet<T>(BuildContext context, Widget Function(BuildContext) b
 /// "Are you sure?" with one message. The paper dialog (radius 28, the warm scrim, `AppPopIn`, D-612) with a tinted
 /// mark on top, the message centred in the body role, and two equal buttons: Cancel, then Confirm — the danger fill
 /// when [danger]. Resolves true only on Confirm.
-Future<bool> appConfirm(BuildContext context, {required String message, bool danger = false, String? confirmLabel}) async {
+Future<bool> appConfirm(BuildContext context, {required String message, bool danger = false, String? confirmLabel, String? cancelLabel}) async {
   final scoped = AppAreaScope.keeper(context);
   final r = await showDialog<bool>(
     context: context,
     barrierColor: appScrimColor(context),
     builder: (ctx) => scoped(Directionality(
         textDirection: admin.dir,
-        child: AppConfirmDialog(message: message, danger: danger, confirmLabel: confirmLabel),
+        child: AppConfirmDialog(message: message, danger: danger, confirmLabel: confirmLabel, cancelLabel: cancelLabel),
       ),
     ),
   );
@@ -199,11 +199,14 @@ void appToast(String message, {bool error = false}) => admin.toast(message, erro
 
 /// The confirm dialog's panel from plain values (public so a layout test can pump it). Pops `true` / `false`.
 class AppConfirmDialog extends StatelessWidget {
-  const AppConfirmDialog({super.key, required this.message, this.danger = false, this.confirmLabel});
+  const AppConfirmDialog({super.key, required this.message, this.danger = false, this.confirmLabel, this.cancelLabel});
 
   final String message;
   final bool danger;
   final String? confirmLabel;
+
+  /// The way out's label (null = «Cancel»): a question that itself cancels something says «Back» (`ds_back`).
+  final String? cancelLabel;
 
   /// The widest a question gets: two buttons side by side and a short measure.
   static const double maxWidth = 440;
@@ -270,7 +273,7 @@ class AppConfirmDialog extends StatelessWidget {
                       Expanded(
                         child: AppButton.secondary(
                           key: const ValueKey('app.confirm.cancel'),
-                          label: 'exam_cancel'.tr,
+                          label: cancelLabel ?? 'exam_cancel'.tr,
                           expand: true,
                           onPressed: () => Navigator.pop(context, false),
                         ),

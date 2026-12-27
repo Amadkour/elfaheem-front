@@ -16,6 +16,7 @@ import 'package:flutter_education_app/config/app_config.dart';
 import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart' show appNumber;
 import 'package:flutter_education_app/design/app_kit.dart';
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceWeekOrder;
 import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart';
 import 'package:flutter_education_app/features/teachers/offer/offer_times_editor.dart' show PackageTimePicker, pickPackageTime;
 
@@ -162,7 +163,7 @@ class _BookingAcceptTimesSheetState extends State<BookingAcceptTimesSheet> {
           value: t.day,
           decoration: InputDecoration(hintText: 'pkd_accept_day'.tr),
           items: [
-            for (var d = 0; d < 7; d++)
+            for (final d in recurrenceWeekOrder())
               DropdownMenuItem(value: d, child: Text(pkdWeekday(d), maxLines: 1, overflow: TextOverflow.ellipsis)),
           ],
           onChanged: _busy ? null : (v) => v == null ? null : _set(i, PkdTime(v, t.start)),

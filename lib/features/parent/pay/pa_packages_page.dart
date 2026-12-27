@@ -36,6 +36,7 @@ import 'package:flutter_education_app/features/auth/auth_provider.dart';
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatContact;
 import 'package:flutter_education_app/features/payments/points/points_card_checkout.dart' show openPointsPaymentPage;
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show PackageEnrollResult;
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceWeekOrder;
 import 'package:flutter_education_app/utils/live_events.dart' show LiveEvents;
 import 'package:flutter_education_app/utils/widget/app_bar.dart';
 import 'package:flutter_education_app/utils/widget/base_page.dart';
@@ -262,6 +263,7 @@ class _PaPackagesPageState extends State<PaPackagesPage> with _OwnChildren {
       message: (b.status == 'active' ? 'pkp_cancel_paid_confirm' : 'pkp_cancel_confirm').tr,
       danger: true,
       confirmLabel: paCancelLabel(b.status),
+      cancelLabel: 'ds_back'.tr,
     );
     if (!ok || !mounted) return;
     try {
@@ -824,7 +826,7 @@ class _PaTimesProposerState extends State<PaTimesProposer> {
             value: _days[i],
             hint: Text('pkp_pick_day'.tr, maxLines: 1, overflow: TextOverflow.ellipsis),
             items: [
-              for (var d = 0; d < 7; d++)
+              for (final d in recurrenceWeekOrder())
                 DropdownMenuItem(value: d, child: Text(AppTime.wall(DateTime(2024, 1, 1 + d), pattern: 'EEEE'), maxLines: 1, overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (d) => d == null ? null : _set(i, day: d),

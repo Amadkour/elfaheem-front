@@ -254,16 +254,55 @@ Future<TeacherPackage?> openPackageForm(
   TeacherPackage? package,
   TeachersApi? api,
   RecurrenceSlotBuilder? recurrenceSlot,
+  List<PackageClash> clashes = const [],
 }) =>
     Navigator.of(context).push<TeacherPackage>(MaterialPageRoute(
       settings: RouteSettings(name: package == null ? '/teacher/packages/new' : '/teacher/packages/${package.id}'),
-      builder: (_) => PackageWizardPage(api: api, initial: package, course: course, recurrenceSlot: recurrenceSlot),
+      builder: (_) => PackageWizardPage(api: api, initial: package, course: course, recurrenceSlot: recurrenceSlot, clashes: clashes),
     ));
+
+/// Opening a package was refused because the teacher already teaches at its times (409 `time_taken`, D-3111).
+bool isPackageClash(Object e) => teachersErrorCode(e) == 'time_taken';
+
+/// The refusal stays on screen until it is answered (D-3160): which time clashes with which package, and «change the
+/// times», which opens the form on the clashing days; once saved, the package is opened as the teacher asked. Returns
+/// the package as last saved, or null when nothing changed.
+Future<TeacherPackage?> resolvePackageClash(BuildContext context, {required TeachersApi api, required int packageId, required Object error}) async {
+  TeacherPackage? last;
+  var refusal = error;
+  while (context.mounted) {
+    final go = await appConfirm(context,
+        message: 'w32_clash_open'.tr.replaceAll('{clash}', teachersErrorText(refusal)), confirmLabel: 'w32_clash_edit'.tr, cancelLabel: 'ds_back'.tr);
+    if (!go || !context.mounted) return last;
+    try {
+      final full = await api.package(packageId);
+      if (!context.mounted) return last;
+      final clashes = refusal is ApiException ? PackageClash.listFrom(refusal.detail) : const <PackageClash>[];
+      final saved = await openPackageForm(context, api: api, package: full, clashes: clashes);
+      if (saved == null) return last;
+      last = saved;
+      if (saved.isOpenNow) return saved;
+      last = await api.quickPackage(packageId, open: true);
+      showAppNotice('pkd_package_opened'.tr);
+      return last;
+    } catch (e) {
+      if (!isPackageClash(e)) {
+        showAppNotice(teachersErrorText(e), error: true);
+        return last;
+      }
+      refusal = e;
+    }
+  }
+  return last;
+}
 
 /// The package form's page: the form over a [PackageDraft], with the teacher's courses for its first question.
 /// [course] = the course it belongs to (fixed); null = ask (or, when editing, find it from [initial]).
 class PackageWizardPage extends StatefulWidget {
-  const PackageWizardPage({super.key, this.api, this.initial, this.course, this.recurrenceSlot, this.seatsApi});
+  const PackageWizardPage({super.key, this.api, this.initial, this.course, this.recurrenceSlot, this.seatsApi, this.clashes = const []});
+
+  /// The times a refused opening named ([resolvePackageClash]): marked on their days as soon as the form shows.
+  final List<PackageClash> clashes;
 
   final TeachersApi? api;
 
@@ -287,24 +326,46 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   bool _busy = false;
   bool _loading = false;
   String? _error;
-  Map<String, String> _serverErrs = const {};
+  late Map<String, String> _serverErrs = widget.clashes.isEmpty
+      ? const {}
+      : {_d.kind == 'group' ? 'schedule' : 'time_slots': widget.clashes.map(packageClashText).join('\n')};
 
-  /// The days of the last save that clash with another package of mine (409 `time_taken`).
-  List<PackageClash> _clashes = const [];
+  /// The days of the last save (or of the refused opening) that clash with another package of mine (409 `time_taken`).
+  late List<PackageClash> _clashes = widget.clashes;
   CourseBrief? _course;
   List<CourseBrief> _courses = const [];
 
   /// The package as the server last answered (a failed cover after a save edits this one, not a new copy).
   late TeacherPackage? _saved = widget.initial;
 
-  /// The draft before the teacher's first touch (what the form filled by itself is not a change of theirs).
+  /// The draft as the form filled it by itself: anything else is the teacher's change, whether by touch, keyboard or a
+  /// screen reader.
   String? _untouched;
+  bool _filling = false;
+  bool get _clean => _filling || _untouched == null || _untouched == _snapshot();
+
+  /// A change the page makes by itself (the course, the centre, the policy arrived): an unchanged form stays unchanged.
+  void _fill(VoidCallback f) {
+    final clean = _clean;
+    setState(f);
+    if (clean) _markClean();
+  }
+
+  /// Once the form has drawn what it was given (it fills its own defaults then).
+  void _markClean() {
+    if (_filling) return;
+    _filling = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _filling = false;
+      if (mounted) _untouched = _snapshot();
+    });
+  }
+
   String _snapshot() => jsonEncode([_d.toLinkedJson(), _d.coverBytes?.length]);
 
   Future<void> _leave(bool didPop, Object? _) async {
     if (didPop || _busy) return;
-    final clean = _untouched == null || _untouched == _snapshot();
-    if (!clean && !await appConfirmDiscard(context)) return;
+    if (!_clean && !await appConfirmDiscard(context)) return;
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -331,7 +392,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
     try {
       final a = await _api.centerAddress();
       if (mounted) {
-        setState(() {
+        _fill(() {
           _defaultCenter = a.address.isEmpty ? null : a.address;
           _centerSource = a.address.isEmpty ? null : a.source;
           _canSaveCenter = a.canSave;
@@ -350,7 +411,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
     try {
       final p = await (widget.seatsApi ?? SeatsApi()).explicitPolicy();
       if (mounted) {
-        setState(() {
+        _fill(() {
           _d.approvalPolicy = p;
           _policyLoaded = true;
         });
@@ -367,6 +428,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   @override
   void initState() {
     super.initState();
+    _markClean();
     // the profile's centre: a new centre package starts on it, and a profile without one offers to save it
     _loadDefaultCenter();
     if (!_editing) _loadPolicy();
@@ -386,7 +448,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
     try {
       final all = await _api.coursesPackages();
       if (!mounted) return;
-      setState(() {
+      _fill(() {
         _loading = false;
         _courses = [for (final c in all) c.course];
         if (_editing) {
@@ -539,9 +601,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
                     onAction: _newCourse,
                   ),
                 )
-              : Listener(
-                  onPointerDown: (_) => _untouched ??= _snapshot(),
-                  child: PackageWizardForm(
+              : PackageWizardForm(
                   draft: _d,
                   package: _saved,
                   course: _course,
@@ -567,7 +627,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
                   canSaveCenter: _canSaveCenter,
                   lockedFields: _saved?.offer.lockedFields ?? const [],
                   onSave: _save,
-                )),
+                ),
         ),
       ),
       ),
@@ -753,6 +813,16 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     super.initState();
     _adoptDefaultCenter();
     _proposeWeekly();
+    if (widget.course != null) _showOpeningClash();
+  }
+
+  /// The form was opened on a clash ([resolvePackageClash]): it starts at the clashing days, once the course is known
+  /// (the times are drawn then).
+  void _showOpeningClash() {
+    if (widget.clashes.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showFirstError(widget.errors);
+    });
   }
 
   @override
@@ -761,7 +831,11 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     if (old.defaultCenter != widget.defaultCenter) _adoptDefaultCenter();
     _proposeWeekly(); // the page set the course's mode
     // the server refused a field: show it
-    if (widget.errors.isNotEmpty && !identical(old.errors, widget.errors)) _showFirstError(widget.errors);
+    if (widget.errors.isNotEmpty && !identical(old.errors, widget.errors)) {
+      _showFirstError(widget.errors);
+    } else if (old.course == null && widget.course != null) {
+      _showOpeningClash();
+    }
   }
 
   /// The group's schedule while the form is on «انفرادي» (a one-to-one package sends none).

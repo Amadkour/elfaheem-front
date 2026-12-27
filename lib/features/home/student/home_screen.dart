@@ -804,7 +804,7 @@ class _Sections extends StatelessWidget {
             icon: Icons.auto_stories_rounded,
             count: 0,
             actionLabel: 'sv_home_s_browse'.tr,
-            onAction: () => body.onTab('my_courses'),
+            onAction: () => openExplore(context),
             child: booked.isNotEmpty
                 ? AppEmpty(
                     key: const ValueKey('home.booked'),
@@ -819,7 +819,7 @@ class _Sections extends StatelessWidget {
                     title: 'sv_home_s_no_courses'.tr,
                     message: 'sv_home_s_no_courses_hint'.tr,
                     actionLabel: 'sv_home_s_browse'.tr,
-                    onAction: () => body.onTab('my_courses'),
+                    onAction: () => openExplore(context),
                   ),
           );
     final j = homeJourney(home.journey);

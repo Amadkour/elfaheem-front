@@ -108,6 +108,7 @@ import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' 
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' deferred as teacher_onboarding;
 import 'package:flutter_education_app/features/analytics/student/student_analytics_screen.dart' deferred as student_analytics;
 import 'package:flutter_education_app/features/live/meeting_links_page.dart' deferred as meeting_links;
+import 'package:flutter_education_app/features/courses/packages_desk/package_bookings_page.dart' deferred as package_bookings;
 import 'package:flutter_education_app/features/parent/pay/pa_packages_page.dart' deferred as pa_packages;
 import 'package:flutter_education_app/features/rewards/my_rewards_page.dart' deferred as my_rewards;
 import 'package:flutter_education_app/features/payments/points/points_wallet_page.dart' deferred as points_wallet;
@@ -767,6 +768,9 @@ Widget deferredTeachersTab() =>
 /// [asTab]: a tab of the student home (no page under it, so "New teacher" opens the Teachers tab).
 Widget deferredMyTeachersPage({bool asTab = false}) =>
     DeferredPage(id: 'teacher_discovery', load: teacher_discovery.loadLibrary, builder: (_) => teacher_discovery.MyTeachersPage(asTab: asTab));
+/// A course's package bookings by URL (D-3160): the teacher's page.
+Widget deferredPackageBookingsPage(int courseId) => DeferredPage(
+    id: 'package_bookings', load: package_bookings.loadLibrary, builder: (_) => package_bookings.PackageBookingsPage(courseId: courseId));
 /// A parent's child's package bookings by URL (D-2965); null = the first child.
 Widget deferredParentPackagesPage({int? childId}) =>
     DeferredPage(id: 'pa_packages_page', load: pa_packages.loadLibrary, builder: (_) => pa_packages.PaPackagesPage(childId: childId));

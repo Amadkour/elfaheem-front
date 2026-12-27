@@ -13,7 +13,7 @@ import 'package:flutter_education_app/config/theme/theme_config_provider.dart';
 import 'package:flutter_education_app/core/app_digits.dart';
 import 'package:flutter_education_app/core/plural.dart';
 import 'package:flutter_education_app/design/app_kit.dart';
-import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName;
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show recurrenceDayName, recurrenceWeekOrder;
 import 'package:flutter_education_app/features/teachers/booking/package_offer_read.dart';
 
 /// The times a student may propose in `agreed` mode: every half hour from 07:00 to 22:30.
@@ -123,7 +123,7 @@ class PackageTimesPicker extends StatelessWidget {
             key: ValueKey('pkb.row.$i.day'),
             value: rows[i]?.day,
             decoration: InputDecoration(labelText: 'pkb_day'.tr),
-            items: [for (var d = 0; d < 7; d++) DropdownMenuItem(value: d, child: Text(recurrenceDayName(d)))],
+            items: [for (final d in recurrenceWeekOrder()) DropdownMenuItem(value: d, child: Text(recurrenceDayName(d)))],
             onChanged: (d) => d == null ? null : set(i, bkTime(d, rows[i]?.start ?? '17:00')),
           );
           final time = AppDropdown<String>(

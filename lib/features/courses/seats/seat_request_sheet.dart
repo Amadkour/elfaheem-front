@@ -147,7 +147,7 @@ class _SeatRequestSheetState extends State<_SeatRequestSheet> {
   Future<void> _cancel() async {
     final accepted = _plan?.myRequest?.accepted ?? false;
     if (!await appConfirm(context,
-        message: accepted ? 'seat_giveup_confirm'.tr : 'seat_cancel_confirm'.tr, danger: true, confirmLabel: 'seat_cancel_yes'.tr)) {
+        message: accepted ? 'seat_giveup_confirm'.tr : 'seat_cancel_confirm'.tr, danger: true, confirmLabel: 'seat_cancel_yes'.tr, cancelLabel: 'ds_back'.tr)) {
       return;
     }
     await _run(() async {

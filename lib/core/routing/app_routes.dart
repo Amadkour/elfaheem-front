@@ -118,6 +118,8 @@ class AppRoutes {
       description: "One teacher's package: what it offers, my booking's status and Book / Pay / Cancel (D-2930); a reload reopens it");
   static const myTeachers = AppRouteDef('teachers.mine', '/me/teachers',
       description: "My teachers, with my open package bookings on top (D-3125); a student's page");
+  static const courseBookings = AppRouteDef('teacher.course_bookings', '/teacher/courses/:courseId/bookings',
+      description: "A course's package bookings: accept, decline, message (D-2940); a teacher's page");
   static const parentPackages = AppRouteDef('parent.packages', '/parent/packages',
       description: "A parent's children's bookings of teachers' packages, on the first child");
   static const parentChildPackages = AppRouteDef('parent.child_packages', '/parent/children/:childId/packages',
@@ -159,7 +161,7 @@ class AppRoutes {
     studentHome, teacherHome, adminHome, parentHome, orgHome,
     course, orgMember, orgOnboardingCase, orgShowcaseProject, orgMemberships, calendar, inbox, notifications, subscription, editAccount, changePassword, profile,
     downloads, exports, exportLog, exportSchedules, exportLinks, entityView, meetingLinks, storeLibrary, storeItem,
-    gamesProgress, gamesChallenge, gamePlay, nahwLesson, selfLearning, quranProgress, quranTeacher, packagePage, myTeachers, parentPackages, parentChildPackages, gradeCamLink,
+    gamesProgress, gamesChallenge, gamePlay, nahwLesson, selfLearning, quranProgress, quranTeacher, packagePage, myTeachers, courseBookings, parentPackages, parentChildPackages, gradeCamLink,
     courseLink, profileLink, liveLink, verifyHome, verifyLink, exportLink, orgJoinLink, orgInvitationLink, onboardIntakeLink, shareLink, govJoinLink,
     privacy, terms, kitGallery,
   ];

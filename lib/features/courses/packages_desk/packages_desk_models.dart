@@ -366,6 +366,11 @@ class PkdPackage {
   /// No seat left, or (slots) not enough free times.
   bool get isFull => (seatsTotal > 0 && seatsLeft <= 0) || slotsShort;
 
+  /// Full with nobody in it: a one-to-one package whose times my other packages took (D-3160). «Full» would read as
+  /// a student who does not exist.
+  bool get busyElsewhere =>
+      groupType == 'individual' && isOpen && seatsTaken == 0 && counts.active == 0 && counts.acceptedUnpaid == 0 && counts.paying == 0;
+
   /// What the card's state badge says: the admins' pause first, then the server's state.
   String get shownState => pausedByAdmin ? 'paused_admin' : state;
 

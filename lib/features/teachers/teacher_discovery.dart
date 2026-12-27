@@ -1390,7 +1390,7 @@ class _PackagePageState extends State<PackagePage> {
   Future<void> _cancelRequest() async {
     final p = _p;
     if (p == null || _busy) return;
-    if (!await appConfirm(context, message: 'pkr_cancel_confirm'.tr, danger: true, confirmLabel: 'pkr_cancel'.tr)) return;
+    if (!await appConfirm(context, message: 'pkr_cancel_confirm'.tr, danger: true, confirmLabel: 'pkr_cancel'.tr, cancelLabel: 'ds_back'.tr)) return;
     if (!mounted) return;
     setState(() => _busy = true);
     try {
@@ -2133,7 +2133,7 @@ class _MyTeachersPageState extends State<MyTeachersPage> {
   Future<void> _cancelBooking(PaChildBooking b) async {
     final request = const {'requested', 'waitlisted'}.contains(b.status);
     final ok = await appConfirm(context,
-        message: (request ? 'pkr_cancel_confirm' : 'pkp_cancel_confirm').tr, danger: true, confirmLabel: (request ? 'pkp_cancel_request' : 'pkp_cancel_booking').tr);
+        message: (request ? 'pkr_cancel_confirm' : 'pkp_cancel_confirm').tr, danger: true, confirmLabel: (request ? 'pkp_cancel_request' : 'pkp_cancel_booking').tr, cancelLabel: 'ds_back'.tr);
     if (!ok || !mounted) return;
     try {
       await _api.leave(b.package.id);

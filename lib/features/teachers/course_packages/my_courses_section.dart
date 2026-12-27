@@ -19,7 +19,7 @@ import 'package:flutter_education_app/features/home/teacher/queue_work_items.dar
 import 'package:flutter_education_app/features/courses/teacher/wizard/package_flow.dart' show PackageMiniRow;
 import 'package:flutter_education_app/features/home/teacher/teacher_models.dart' show TeacherCourse;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
-import 'package:flutter_education_app/features/teachers/package_wizard.dart' show RecurrenceSlotBuilder, openPackageForm;
+import 'package:flutter_education_app/features/teachers/package_wizard.dart' show RecurrenceSlotBuilder, isPackageClash, openPackageForm, resolvePackageClash;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart';
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart';
@@ -148,7 +148,14 @@ class MyCoursesSectionState extends State<MyCoursesSection> {
         );
       }
     } catch (e) {
-      if (mounted) showAppNotice(teachersErrorText(e), error: true);
+      if (!mounted) return;
+      if (open == true && isPackageClash(e)) {
+        final saved = await resolvePackageClash(context, api: _api, packageId: p.id, error: e);
+        final cur = saved == null || !mounted ? null : _find(c.course.id);
+        if (cur != null) _replace(cur.withPackage(saved!));
+      } else {
+        showAppNotice(teachersErrorText(e), error: true);
+      }
     } finally {
       if (mounted) setState(() => _busy.remove(p.id));
     }

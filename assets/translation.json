@@ -69742,8 +69742,8 @@
     "ar": "هذا الطلب انرد عليه أو انلغى: حدّثنا القائمة"
   },
   "pkd_err_time_taken": {
-    "en": "One of these times is now held by another student: agree another time with the student",
-    "ar": "واحد من هالمواعيد صار محجوز لطالب ثاني: اتفق مع الطالب على موعد ثاني"
+    "en": "You already have a class at one of these times: agree another time with the student",
+    "ar": "عندك حصة ثانية في واحد من هالمواعيد: اتفق مع الطالب على موعد ثاني"
   },
   "pkd_err_full": {
     "en": "The package is full",
@@ -70051,7 +70051,7 @@
   },
   "pkp_st_offered": {
     "en": "A seat is free for your child: pay to confirm it",
-    "ar": "فيه مقعد فاضي لابنك، ادفع وأكده"
+    "ar": "فيه مقعد فاضي لطفلك، ادفع وأكده"
   },
   "pkp_st_active": {
     "en": "Paid and confirmed",
@@ -70187,7 +70187,7 @@
   },
   "pkp_step_agreed": {
     "en": "The times that suit your child",
-    "ar": "المواعيد المناسبة لابنك"
+    "ar": "المواعيد المناسبة لطفلك"
   },
   "pkp_step_details": {
     "en": "Who the teacher calls",
@@ -70215,7 +70215,7 @@
   },
   "pkp_agreed_hint": {
     "en": "Suggest the times that suit your child; the teacher confirms them or offers others.",
-    "ar": "اقترح المواعيد المناسبة لابنك، والمعلم يأكّدها أو يقترح غيرها."
+    "ar": "اقترح المواعيد المناسبة لطفلك، والمعلم يأكّدها أو يقترح غيرها."
   },
   "pkp_session_n": {
     "en": "Session {n}",
@@ -70762,20 +70762,20 @@
     "ar": "من آخر باقة لك، وتقدر تغيّره لهالباقة."
   },
   "pkd_r2_time_taken_at": {
-    "en": "{times} is now held by another student: pick another time",
-    "ar": "{times} صار محجوز لطالب ثاني، اختر موعد ثاني"
+    "en": "You already have a class at {times}: pick another time",
+    "ar": "{times} عندك فيه حصة ثانية، اختر موعد ثاني"
   },
   "pkd_r2_clash": {
-    "en": "These times clash with another student's booking",
-    "ar": "هالمواعيد تتعارض مع حجز طالب ثاني"
+    "en": "These times clash with another class of yours",
+    "ar": "هالمواعيد تتعارض مع حصة ثانية عندك"
   },
   "pkd_r2_clash_times": {
-    "en": "Clashes with another student's booking: {times}",
-    "ar": "يتعارض مع حجز طالب ثاني: {times}"
+    "en": "Clashes with another class of yours: {times}",
+    "ar": "يتعارض مع حصة ثانية عندك: {times}"
   },
   "pkd_r2_clash_row": {
-    "en": "This time clashes with another booking",
-    "ar": "هالموعد يتعارض مع حجز ثاني"
+    "en": "This time clashes with another class of yours",
+    "ar": "هالموعد يتعارض مع حصة ثانية عندك"
   },
   "pkd_r2_needs_times": {
     "en": "No times picked",
@@ -71304,5 +71304,21 @@
   "w31_edit_contact": {
     "en": "Edit name and phone",
     "ar": "تعديل الاسم والجوال"
+  },
+  "w32_clash_open": {
+    "en": "The package cannot open yet.\n{clash}",
+    "ar": "ما نقدر نفتح الباقة الحين.\n{clash}"
+  },
+  "w32_clash_edit": {
+    "en": "Change the times",
+    "ar": "غيّر المواعيد"
+  },
+  "w32_state_busy": {
+    "en": "Times taken",
+    "ar": "أوقاتها مشغولة"
+  },
+  "w32_busy_note": {
+    "en": "Your other packages took its times: change them to take bookings",
+    "ar": "أوقاتها أخذتها باقاتك الثانية: غيّرها عشان تستقبل حجوزات"
   }
 }

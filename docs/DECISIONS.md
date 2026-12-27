@@ -7067,3 +7067,12 @@ is required at the student's home and asked nowhere else (a course seat request 
 only); a group at a home stays refused. A parent whose name and phone are known goes straight to confirm, with an edit
 link. The `calendar.recurring` switch hides meetings' repeats, never a group's days. Pinned by the back's
 `tests/hubs/e2e_package_rules_w31.py`.
+
+**D-3160 (2026-12-27) — small booking defects.** Opening a package whose times clash with another of the teacher's is a
+question that stays («change the times» opens the form on the clashing days, and saving opens the package), not a toast
+(`resolvePackageClash`). A one-to-one package filled only by the teacher's other packages reads «times taken», never
+«full» (`PkdPackage.busyElsewhere`). The booking sheet's controller is made outside the sheet's builder: turning the
+phone rebuilds the builder and used to clear the picked times. The typed time picker takes smaller margins under 360 px.
+The package form compares with what it filled by itself, so a keyboard or screen-reader change also asks before leaving.
+`/teacher/courses/:courseId/bookings` is a registered page. The home's «browse courses» opens Explore. A question that
+cancels something says «back», not «cancel», on its way out.

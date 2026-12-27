@@ -33,7 +33,7 @@ import 'package:flutter_education_app/features/courses/packages_desk/package_boo
 import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_api.dart';
 import 'package:flutter_education_app/features/courses/packages_desk/packages_desk_models.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart' show CourseWithPackages, packageModeLabel;
-import 'package:flutter_education_app/features/teachers/package_wizard.dart' show openPackageForm;
+import 'package:flutter_education_app/features/teachers/package_wizard.dart' show isPackageClash, openPackageForm, resolvePackageClash;
 import 'package:flutter_education_app/features/teachers/teachers_api.dart';
 import 'package:flutter_education_app/features/teachers/teachers_models.dart' show packagePriceLabel;
 import 'package:flutter_education_app/features/teachers/teachers_parts.dart' show UserText;
@@ -202,7 +202,11 @@ class _CoursePackagesDeskState extends State<CoursePackagesDesk> {
       showAppNotice(open ? 'pkd_package_opened'.tr : 'pkd_package_closed'.tr);
     } catch (e) {
       _c.setLocal(p);
-      showAppNotice(teachersErrorText(e), error: true);
+      if (open && isPackageClash(e) && mounted) {
+        await resolvePackageClash(context, api: _teachers, packageId: p.id, error: e);
+      } else {
+        showAppNotice(teachersErrorText(e), error: true);
+      }
     }
     if (mounted) setState(() => _busy.remove(p.id));
     unawaited(_c.load());
@@ -472,7 +476,7 @@ class PkdPackageCard extends StatelessWidget {
                   Text(p.title.isEmpty ? 'pkd_untitled'.tr : p.title,
                       maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.tileTitle(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark)),
                   const SizedBox(height: AppSpace.xxs),
-                  AppStatusBadge(key: ValueKey('pkd.package.${p.id}.state'), label: pkdStateLabel(state), tone: stateTone, dense: true),
+                  AppStatusBadge(key: ValueKey('pkd.package.${p.id}.state'), label: state == 'full' && p.busyElsewhere ? 'w32_state_busy'.tr : pkdStateLabel(state), tone: stateTone, dense: true),
                 ]),
               ),
               const SizedBox(width: AppSpace.xs),
@@ -552,7 +556,7 @@ class PkdPackageCard extends StatelessWidget {
                                 ? 'w28d_in_review_note'.tr
                                 // full: who comes now waits in the list, or cannot book until a place frees
                                 : state == 'full'
-                                    ? (p.keepsWaitlist ? 'pkd_full_waitlist' : 'pkd_full_closed').tr
+                                    ? (p.busyElsewhere ? 'w32_busy_note' : p.keepsWaitlist ? 'pkd_full_waitlist' : 'pkd_full_closed').tr
                                     : 'pkd_booking_open'.tr,
                     key: ValueKey('pkd.package.${p.id}.switch_text'), style: AppType.meta(context)),
               ),
