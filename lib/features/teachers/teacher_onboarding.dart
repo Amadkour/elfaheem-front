@@ -38,6 +38,8 @@ import 'package:flutter_education_app/features/exams/hub/tea_kit.dart';
 import 'package:flutter_education_app/features/courses/teacher/wizard/wizard_kit.dart' show WzDashedBox;
 import 'package:flutter_education_app/features/profile/public_profile/public_profile_page.dart' show TeacherVisibilityCard;
 import 'package:flutter_education_app/features/profile/public_profile/public_profile.dart' show kMyProfileFeatureKey;
+import 'package:flutter_education_app/features/teachers/centers/centers_models.dart' show kTeachCentersFeature;
+import 'package:flutter_education_app/features/teachers/centers/centers_page.dart' show TeacherCentersPage;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
 import 'package:flutter_education_app/features/teachers/course_packages/my_courses_section.dart';
 import 'package:flutter_education_app/features/teachers/package_wizard.dart';
@@ -205,6 +207,19 @@ class _TeacherHubPageState extends State<TeacherHubPage> {
     final c = context.colors;
     final go = Icon(Icons.chevron_right_rounded, size: AppIconSize.md, color: c.textLight);
     return [
+      // where the in-person classes are: new packages take the centre from here (W32)
+      ParentComponent(
+        featureKey: kTeachCentersFeature,
+        child: TeaRow(
+          key: const ValueKey('teacher.hub.centers'),
+          icon: Icons.storefront_outlined,
+          tone: c.kit.primaryTone,
+          title: 'ctr_title'.tr,
+          subtitle: 'ctr_sub'.tr,
+          trailing: go,
+          onTap: () => _push('/teacher/centers', const TeacherCentersPage()),
+        ),
+      ),
       // one way in (D-1665): the Quran record sheet and programs open from here, not from a second Profile entry
       ParentComponent(
         featureKey: kQuranTabKey,

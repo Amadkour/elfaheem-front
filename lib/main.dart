@@ -1025,6 +1025,16 @@ class _AlfaheemAppState extends State<AlfaheemApp> with WidgetsBindingObserver {
           return _fade(_Guard(child: deferredPackageBookingsPage(bookingsOf)), settings);
         }
         return _fade(const _Guard(child: _RedirectHome()), settings);
+      case 'teacher.centers': // my centres by URL / a reload: a teacher's page, any other role goes home (W32)
+        if (AppConfig.disableList.contains('teachers.centers')) break;
+        if (_roleIs(context, 'teacher')) return _fade(_Guard(child: deferredTeacherCentersPage()), settings);
+        return _fade(const _Guard(child: _RedirectHome()), settings);
+      case 'admin.center_links': // the teachers who ask to join a centre: an admin's page (W32)
+        if (AppConfig.disableList.contains('teachers.centers')) break;
+        if (const ['admin', 'super-admin', 'developer'].any((r) => _roleIs(context, r))) {
+          return _fade(_Guard(child: deferredCenterLinksAdminPage()), settings);
+        }
+        return _fade(const _Guard(child: _RedirectHome()), settings);
       case 'parent.packages': // a child's bookings by URL / a reload: a parent's page, any other role goes home
       case 'parent.child_packages':
         if (AppConfig.disableList.contains('packages')) break;

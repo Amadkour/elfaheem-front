@@ -15,7 +15,7 @@ import '../adm_kit.dart';
 import '../sup/sup_parts_k.dart' show SupReceiptCanvas, showSupReceipt;
 
 /// The kinds of request the inbox gathers, in the order of its chips.
-enum AdmRequestKind { account, transfer, subscription, points, device, certificate, course, package, parentLink }
+enum AdmRequestKind { account, transfer, subscription, points, device, certificate, course, package, center, parentLink }
 
 /// One request of the inbox (plain values and its two decisions).
 class AdmRequest {
@@ -82,6 +82,7 @@ String admRequestKindLabel(AdmRequestKind k) => switch (k) {
       AdmRequestKind.parentLink => 'a1_kind_parent_link'.tr,
       AdmRequestKind.course => 'ow_kind_course'.tr,
       AdmRequestKind.package => 'cm_kind_package'.tr,
+      AdmRequestKind.center => 'ctr_kind'.tr,
     };
 
 IconData admRequestKindIcon(AdmRequestKind k) => switch (k) {
@@ -94,6 +95,7 @@ IconData admRequestKindIcon(AdmRequestKind k) => switch (k) {
       AdmRequestKind.parentLink => Icons.link_rounded,
       AdmRequestKind.course => Icons.menu_book_rounded,
       AdmRequestKind.package => Icons.inventory_2_outlined,
+      AdmRequestKind.center => Icons.storefront_outlined,
     };
 
 KitTone admRequestKindTone(BuildContext context, AdmRequestKind k) {
@@ -107,6 +109,7 @@ KitTone admRequestKindTone(BuildContext context, AdmRequestKind k) {
     AdmRequestKind.certificate => kit.ok,
     AdmRequestKind.parentLink || AdmRequestKind.course => kit.accent(AppAccent.mint),
     AdmRequestKind.package => kit.accent(AppAccent.grape),
+    AdmRequestKind.center => kit.accent(AppAccent.sky),
   };
 }
 
@@ -225,7 +228,7 @@ class _AdmRequestPaneState extends State<AdmRequestPane> {
             const SizedBox(height: AppSpace.xxs),
             AdmBeforeAfter(before: appDigits(x.$2), after: appDigits(x.$3)),
           ]),
-        Text((r.kind == AdmRequestKind.package ? 'cm_note_package' : 'ad6_note_${r.kind.name}').tr, style: AppType.meta(context)),
+        Text(switch (r.kind) { AdmRequestKind.package => 'cm_note_package', AdmRequestKind.center => 'ctr_kind_note', _ => 'ad6_note_${r.kind.name}' }.tr, style: AppType.meta(context)),
         Align(alignment: AlignmentDirectional.centerStart, child: AdmLink(label: 'ad6_open_full'.tr, onTap: widget.onFull)),
         if (r.approve == null && r.reject == null)
           Text('cm_who_decides'.tr, key: const ValueKey('inbox.who'), style: AppType.meta(context))

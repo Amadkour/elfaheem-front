@@ -105,6 +105,8 @@ import 'package:flutter_education_app/features/quran/quran_progress.dart' deferr
 import 'package:flutter_education_app/features/quran/quran_teacher_page.dart' deferred as quran_teacher;
 import 'package:flutter_education_app/features/self_learning/self_learning_page.dart' deferred as self_learning;
 import 'package:flutter_education_app/features/teachers/teacher_discovery.dart' deferred as teacher_discovery;
+import 'package:flutter_education_app/features/teachers/centers/center_links_admin.dart' deferred as center_links_admin;
+import 'package:flutter_education_app/features/teachers/centers/centers_page.dart' deferred as teacher_centers;
 import 'package:flutter_education_app/features/teachers/teacher_onboarding.dart' deferred as teacher_onboarding;
 import 'package:flutter_education_app/features/analytics/student/student_analytics_screen.dart' deferred as student_analytics;
 import 'package:flutter_education_app/features/live/meeting_links_page.dart' deferred as meeting_links;
@@ -771,6 +773,12 @@ Widget deferredMyTeachersPage({bool asTab = false}) =>
 /// A course's package bookings by URL (D-3160): the teacher's page.
 Widget deferredPackageBookingsPage(int courseId) => DeferredPage(
     id: 'package_bookings', load: package_bookings.loadLibrary, builder: (_) => package_bookings.PackageBookingsPage(courseId: courseId));
+/// The centres a teacher gives classes at (W32).
+Widget deferredTeacherCentersPage() =>
+    DeferredPage(id: 'teacher_centers', load: teacher_centers.loadLibrary, builder: (_) => teacher_centers.TeacherCentersPage());
+/// The admins' queue of teachers asking to join a centre (W32).
+Widget deferredCenterLinksAdminPage() =>
+    DeferredPage(id: 'center_links_admin', load: center_links_admin.loadLibrary, builder: (_) => center_links_admin.CenterLinksAdminPage());
 /// A parent's child's package bookings by URL (D-2965); null = the first child.
 Widget deferredParentPackagesPage({int? childId}) =>
     DeferredPage(id: 'pa_packages_page', load: pa_packages.loadLibrary, builder: (_) => pa_packages.PaPackagesPage(childId: childId));

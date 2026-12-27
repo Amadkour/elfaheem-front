@@ -643,6 +643,7 @@ class AppNavigator {
       case 'teacher_profile': // V5: my teacher card changed state → my teacher profile and packages
       case 'teacher_review': // V5: a teacher card waits for review (admins) → the review queue
       case 'package_review': // V5: super admin → the package queue on it; the package's teacher → that package
+      case 'teacher_center': // W32: a teacher asks to join a centre (admins) → the queue; the answer (the teacher) → my centres
         await _deferred('teachers_links', teachers_links.loadLibrary,
             () => teachers_links.openTeachersModule(nav, module, targetId: targetId, role: ctx.read<MyAuthProvider>().currentUser?.role));
         return;
@@ -703,7 +704,7 @@ class AppNavigator {
   /// The teachers / packages notification types (V5) are their own modules: the server's target names none for them.
   static String? _teachersModule(Object? type) {
     final t = '${type ?? ''}'.toLowerCase();
-    return const {'teacher_profile', 'teacher_review', 'package_review'}.contains(t) ? t : null;
+    return const {'teacher_profile', 'teacher_review', 'package_review', 'teacher_center'}.contains(t) ? t : null;
   }
 
   /// A package notification (type `package`, or the event's name): a PARENT's is the child's «حجوزات المعلمين»
