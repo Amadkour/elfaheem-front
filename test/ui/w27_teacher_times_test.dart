@@ -139,7 +139,7 @@ void main() {
       // slots and agreed are unchanged
       final slots = _individual('slots', slots: _sunTue)..weeklySessions = 2;
       expect(slots.toLinkedJson()['time_mode'], 'slots');
-      expect(slots.toLinkedJson()['max_students'], 5);
+      expect(slots.toLinkedJson()['max_students'], 1);
       final agreed = _individual('agreed', slots: _sunTue)..weeklySessions = 1;
       expect((agreed.toLinkedJson()['time_mode'], agreed.approvalForced), ('agreed', true));
       expect(agreed.toLinkedJson()['time_slots'], isEmpty);

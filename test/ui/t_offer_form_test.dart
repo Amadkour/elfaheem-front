@@ -98,9 +98,9 @@ void main() {
       expect(packageFirstMoreField(const {'overbook': 'x'}), isNull);
     });
 
-    testWidgets('Save with no name scrolls the name field into view', (t) async {
+    testWidgets('Save with a name too short scrolls the name field into view', (t) async {
       var saved = 0;
-      await _phone(t, PackageWizardForm(draft: _draft(title: ''), course: _course, onSave: () => saved++));
+      await _phone(t, PackageWizardForm(draft: _draft(title: 'ab'), course: _course, onSave: () => saved++));
       final save = find.byKey(const ValueKey('package.save'));
       await t.ensureVisible(save);
       await t.pump(const Duration(milliseconds: 100));

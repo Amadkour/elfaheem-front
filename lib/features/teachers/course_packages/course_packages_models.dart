@@ -214,11 +214,11 @@ class PackageSeatRule {
   static int? minSeats(String? mode) => usesSeats(mode) ? 1 : null;
 
   /// The seats a new package starts with: in person at home = 1, recorded = none, else the usual 10. An individual
-  /// package (D-2937) counts the students the teacher takes, each one-to-one: 1 at the student's home, else 5.
+  /// package (D-2937) counts the students the teacher takes, each one-to-one: 1 until he raises it (plan W32, A6).
   static int? defaultSeats(String? mode, String? place, {String? groupType}) {
     if (!usesSeats(mode)) return null;
     if (mode == 'in_person' && place == 'home') return 1;
-    return groupType == 'individual' ? 5 : 10;
+    return groupType == 'individual' ? 1 : 10;
   }
 
   /// The seats value to send: null for recorded (the server stores no seats).
@@ -262,7 +262,7 @@ Map<String, String> packageFormErrors(PackageDraft d, {DateTime? today, bool loc
   } else if (d.mode == 'in_person' && d.place == 'home' && d.kind == 'group') {
     e['place'] = 'pko_home_individual'.tr;
   }
-  if (d.mode == 'in_person' && d.place == 'center' && d.location.trim().isEmpty) e['location'] = 'pko_address_required'.tr;
+  if (d.mode == 'in_person' && d.place == 'center' && d.centerId == null && d.location.trim().isEmpty) e['location'] = 'pko_address_required'.tr;
   // D-3101: the teacher imposes the times of a one-to-one package: 1..7 of them, the weekly number is their count
   if (d.isIndividualFixed) {
     if (d.timeSlots.isEmpty) e['time_slots'] = 'w27t_err_fixed_none'.tr;

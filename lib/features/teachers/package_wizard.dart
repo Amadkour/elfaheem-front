@@ -30,7 +30,10 @@
 // package's currency and the seats; the optional weeks and the currency moved under «خيارات أكثر»; Save with a
 // problem scrolls to the first marked block ([packageFirstErrorBlock]) and opens the folded options when it is
 // inside; on a phone the type and place options stack with the glyph beside the words; the week is read Sunday
-// first in Arabic ([packageWeekOrder]). A course package is never pre-reviewed (D-2930): its one button is «احفظ وافتح
+// first in Arabic ([packageWeekOrder]). Plan W32: the courses are one horizontal strip (offer/package_course_strip) and
+// the form is a box whose top names the course; the way of teaching and «جماعي» are chosen by themselves; the name
+// fills itself (offer_labels' packageAutoTitle) until the teacher types his own; a package at the centre names one of
+// his centres (offer/package_center_pick), whose hours and other classes are said on the times at once. A course package is never pre-reviewed (D-2930): its one button is «احفظ وافتح
 // الحجز», and the review wording and panels stay only for an old package with no course.
 library;
 
@@ -51,7 +54,7 @@ import 'package:flutter_education_app/design/app_kit.dart';
 import 'package:flutter_education_app/design/map_picker/app_map_picker.dart' show showAppMapPicker;
 import 'package:flutter_education_app/design/app_depth.dart' show AppExpandCard;
 import 'package:flutter_education_app/features/calendar/recurrence/recurrence_picker.dart' show RecurrencePicker;
-import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule;
+import 'package:flutter_education_app/features/calendar/recurrence/recurrence_rule.dart' show RecurrenceRule, recurrenceTimeWire;
 import 'package:flutter_education_app/features/admin/admin_common.dart' show t;
 import 'package:flutter_education_app/core/routing/deferred_screens.dart' show deferredCourseForm;
 import 'package:flutter_education_app/features/teachers/course_packages/course_packages_models.dart';
@@ -61,7 +64,12 @@ import 'package:flutter_education_app/features/courses/seats/seat_inbox.dart' sh
 import 'package:flutter_education_app/features/profile/student_open.dart' show StudentTap;
 import 'package:flutter_education_app/features/courses/seats/seat_models.dart' show SeatsApi, seatRequestsOff;
 import 'package:flutter_education_app/core/api_client.dart' show ApiException;
+import 'package:flutter_education_app/features/teachers/centers/center_form_sheet.dart' show showCenterForm;
+import 'package:flutter_education_app/features/teachers/centers/centers_api.dart';
+import 'package:flutter_education_app/features/teachers/centers/centers_models.dart';
 import 'package:flutter_education_app/features/teachers/offer/offer_labels.dart';
+import 'package:flutter_education_app/features/teachers/offer/package_center_pick.dart';
+import 'package:flutter_education_app/features/teachers/offer/package_course_strip.dart';
 import 'package:flutter_education_app/features/teachers/offer/offer_place_fields.dart';
 import 'package:flutter_education_app/features/teachers/offer/offer_times_editor.dart';
 import 'package:flutter_education_app/features/teachers/offer/offer_type_fields.dart';
@@ -189,6 +197,10 @@ void applyPackageMode(PackageDraft d, CourseBrief c, String? mode) {
   d.seats = PackageSeatRule.usesSeats(mode) ? (d.seats ?? PackageSeatRule.defaultSeats(mode, d.place, groupType: d.kind)) : null;
 }
 
+/// The way of teaching a new package starts on: the first the course offers of live → in person → recorded, so «جماعي»
+/// shows at once (plan W32, A3).
+String? preferredPackageMode(CourseBrief c) => const ['live', 'in_person', 'recorded'].where(allowedPackageModes(c).contains).firstOrNull;
+
 /// The course wizard's currency switch: off = every price is in riyals.
 const String kCourseCurrencyFeatureKey = 'course_form.currency';
 
@@ -211,6 +223,7 @@ const List<(String, String)> kPackageErrorOrder = [
   ('place', 'place'),
   ('location', 'place'),
   ('area', 'place'),
+  ('center', 'place'),
   ('sessions_count', 'numbers'),
   ('session_minutes', 'numbers'),
   ('time_mode', 'times'),
@@ -241,6 +254,7 @@ String? packageFirstMoreField(Map<String, String> errs) => kPackageMoreFields.wh
 String packageErrorBlock(String field) => switch (field) {
       'arrange_with_student' => 'place',
       'area_id' => 'area',
+      'center_id' => 'center',
       'max_students' => 'max_students',
       _ => field,
     };
@@ -261,8 +275,21 @@ Future<TeacherPackage?> openPackageForm(
       builder: (_) => PackageWizardPage(api: api, initial: package, course: course, recurrenceSlot: recurrenceSlot, clashes: clashes),
     ));
 
-/// Opening a package was refused because the teacher already teaches at its times (409 `time_taken`, D-3111).
-bool isPackageClash(Object e) => teachersErrorCode(e) == 'time_taken';
+/// The centre refused a time (plan W32): outside its hours, or every room is in use.
+bool _isCenterTime(Object e) => const {'center_closed', 'center_busy'}.contains(teachersErrorCode(e));
+
+/// Opening a package was refused for its times: the teacher already teaches then (409 `time_taken`, D-3111), or the
+/// centre is closed or in use.
+bool isPackageClash(Object e) => teachersErrorCode(e) == 'time_taken' || _isCenterTime(e);
+
+/// The times a refusal ([isPackageClash]) named.
+List<PackageClash> packageClashesOf(Object e) =>
+    e is ApiException ? PackageClash.listFrom(e.detail, note: _isCenterTime(e) ? teachersErrorText(e) : null) : const [];
+
+String _refusalText(Object e) {
+  final l = _isCenterTime(e) ? packageClashesOf(e) : const <PackageClash>[];
+  return l.isEmpty ? teachersErrorText(e) : l.map(packageClashText).join('\n');
+}
 
 /// The refusal stays on screen until it is answered (D-3160): which time clashes with which package, and «change the
 /// times», which opens the form on the clashing days; once saved, the package is opened as the teacher asked. Returns
@@ -272,12 +299,12 @@ Future<TeacherPackage?> resolvePackageClash(BuildContext context, {required Teac
   var refusal = error;
   while (context.mounted) {
     final go = await appConfirm(context,
-        message: 'w32_clash_open'.tr.replaceAll('{clash}', teachersErrorText(refusal)), confirmLabel: 'w32_clash_edit'.tr, cancelLabel: 'ds_back'.tr);
+        message: 'w32_clash_open'.tr.replaceAll('{clash}', _refusalText(refusal)), confirmLabel: 'w32_clash_edit'.tr, cancelLabel: 'ds_back'.tr);
     if (!go || !context.mounted) return last;
     try {
       final full = await api.package(packageId);
       if (!context.mounted) return last;
-      final clashes = refusal is ApiException ? PackageClash.listFrom(refusal.detail) : const <PackageClash>[];
+      final clashes = packageClashesOf(refusal);
       final saved = await openPackageForm(context, api: api, package: full, clashes: clashes);
       if (saved == null) return last;
       last = saved;
@@ -299,7 +326,7 @@ Future<TeacherPackage?> resolvePackageClash(BuildContext context, {required Teac
 /// The package form's page: the form over a [PackageDraft], with the teacher's courses for its first question.
 /// [course] = the course it belongs to (fixed); null = ask (or, when editing, find it from [initial]).
 class PackageWizardPage extends StatefulWidget {
-  const PackageWizardPage({super.key, this.api, this.initial, this.course, this.recurrenceSlot, this.seatsApi, this.clashes = const []});
+  const PackageWizardPage({super.key, this.api, this.initial, this.course, this.recurrenceSlot, this.seatsApi, this.centersApi, this.clashes = const []});
 
   /// The times a refused opening named ([resolvePackageClash]): marked on their days as soon as the form shows.
   final List<PackageClash> clashes;
@@ -308,6 +335,9 @@ class PackageWizardPage extends StatefulWidget {
 
   /// The teacher's seat policy (the default approval of a new package).
   final SeatsApi? seatsApi;
+
+  /// The teacher's centres (tests).
+  final CentersApi? centersApi;
 
   /// null = a new package.
   final TeacherPackage? initial;
@@ -334,6 +364,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
   late List<PackageClash> _clashes = widget.clashes;
   CourseBrief? _course;
   List<CourseBrief> _courses = const [];
+  Map<int, (int, int)> _counts = const {};
 
   /// The package as the server last answered (a failed cover after a save edits this one, not a new copy).
   late TeacherPackage? _saved = widget.initial;
@@ -401,6 +432,65 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
     } catch (_) {}
   }
 
+  // ── my centres (plan W32, B) ──
+
+  late final CentersApi _centersApi = widget.centersApi ?? CentersApi();
+
+  /// The form asks for a centre: the switch is on and the server knows the centres.
+  bool _centersOn = !teachCentersOff();
+  bool _centersLoading = true;
+  String? _centersError;
+  List<TeachCenter> _centers = const [];
+  final Map<int, CenterAvailability> _availability = {};
+  final Set<int> _asked = {};
+
+  Future<void> _loadCenters() async {
+    try {
+      final l = await _centersApi.mine();
+      if (!mounted) return;
+      _fill(() {
+        _centers = l;
+        _centersLoading = false;
+        _centersError = null;
+        _d.centersKnown = true;
+        _d.center = l.where((c) => c.id == _d.centerId).firstOrNull;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      final status = e is ApiException ? e.statusCode : null;
+      _fill(() {
+        _centersLoading = false;
+        // switched off, or an older server: the typed address, as before the centres
+        _centersOn = !const {403, 404, 405}.contains(status);
+        _centersError = _centersOn ? teachersErrorText(e) : null;
+      });
+    }
+  }
+
+  /// The chosen centre's hours and the times other teachers fill, read once ([again] after its hours changed).
+  Future<void> _needCenter(int id, {bool again = false}) async {
+    if (!_asked.add(id) && !again) return;
+    try {
+      final a = await _centersApi.availability(id, packageId: _saved?.id);
+      if (mounted) setState(() => _availability[id] = a);
+    } catch (_) {
+      _asked.remove(id); // the centre's own hours still warn; the server checks on opening
+    }
+  }
+
+  Future<TeachCenter?> _centerForm([TeachCenter? edit]) async {
+    final saved = await showCenterForm(context, center: edit, api: _centersApi);
+    if (saved == null || !mounted) return null;
+    setState(() {
+      final i = _centers.indexWhere((c) => c.id == saved.id);
+      _centers = i < 0 ? [..._centers, saved] : ([..._centers]..[i] = saved);
+      if (_d.centerId == saved.id) _d.center = saved;
+      _availability.remove(saved.id);
+    });
+    unawaited(_needCenter(saved.id, again: true));
+    return saved;
+  }
+
   /// The policy answered (a failed or pending read leaves the new package's approval to the server's default).
   bool _policyLoaded = false;
 
@@ -432,6 +522,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
     // the profile's centre: a new centre package starts on it, and a profile without one offers to save it
     _loadDefaultCenter();
     if (!_editing) _loadPolicy();
+    if (_centersOn) _loadCenters();
     _course = widget.course?.course;
     if (_course != null) {
       if (!_editing) _applyCourse(_course!);
@@ -451,6 +542,7 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
       _fill(() {
         _loading = false;
         _courses = [for (final c in all) c.course];
+        _counts = {for (final c in all) c.course.id: (c.packagesTotal, c.packagesOpen)};
         if (_editing) {
           _course = _courses.where((c) => c.id == widget.initial!.courseId).firstOrNull;
         } else if (_courses.length == 1) {
@@ -467,16 +559,21 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
     }
   }
 
-  /// A new package takes the course's currency and, when the course teaches one way only, that way.
+  /// The way of teaching and the type the last course gave: another course gives its own, unless the teacher chose.
+  String? _givenMode, _givenType;
+
+  /// A new package takes the course's currency, its first way of teaching ([preferredPackageMode]) and «جماعي».
   void _applyCourse(CourseBrief c) {
     _d.courseId = c.id;
     _d.currency = kPackageCurrencies.contains(c.currency) ? c.currency : _d.currency;
-    final modes = allowedPackageModes(c);
-    if (!modes.contains(_d.mode)) {
-      applyPackageMode(_d, c, modes.length == 1 ? modes.first : null);
-    } else {
-      applyPackageMode(_d, c, _d.mode);
-    }
+    final chosen = _d.mode != null && _d.mode != _givenMode && allowedPackageModes(c).contains(_d.mode);
+    // one-to-one stays only when the teacher chose it: a course taught at the student's home gave it by itself
+    if (_d.groupType == (_givenType ?? 'group')) _d.groupType = null;
+    applyPackageMode(_d, c, chosen ? _d.mode : preferredPackageMode(c));
+    // a group never meets at the student's home: a course offering nothing else is one-to-one
+    if (_d.place == 'home' && _d.groupType == 'group') _d.groupType = 'individual';
+    if (!chosen) _givenMode = _d.mode;
+    _givenType = _d.groupType;
   }
 
   Future<void> _newCourse() async {
@@ -537,11 +634,13 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
       final lockedFields = [if (detail['fields'] case final List l) for (final f in l) if (f is String) f else if (f is Map && f['field'] != null) '${f['field']}'];
       setState(() {
         _busy = false;
-        _clashes = code == 'time_taken' ? PackageClash.listFrom(detail) : const [];
+        _clashes = isPackageClash(e) ? packageClashesOf(e) : const [];
         _serverErrs = switch (code) {
           // D-3111: I already teach then: said on the clashing day's own row
-          'time_taken' => {_d.kind == 'group' ? 'schedule' : 'time_slots': text},
+          'time_taken' || 'center_closed' || 'center_busy' => {_d.kind == 'group' ? 'schedule' : 'time_slots': text},
           'seats_below_booked' || 'seats_required' || 'seats_not_used' => {'max_students': text},
+          // the centre itself: the link waits for the admins, or it is gone
+          'center_pending' || 'center_not_found' => {'center': text},
           'mode_not_offered' => {'mode': text},
           'course_required' || 'course_not_found' => {'course': text},
           // D-2954: the offer's problems land on their block
@@ -607,6 +706,25 @@ class _PackageWizardPageState extends State<PackageWizardPage> {
                   course: _course,
                   courses: _courses,
                   coursesLoading: _loading,
+                  packageCounts: _counts,
+                  centers: !_centersOn
+                      ? null
+                      : PackageCenters(
+                          items: _centers,
+                          loading: _centersLoading,
+                          error: _centersError,
+                          availability: _availability,
+                          onNeed: _needCenter,
+                          onCreate: _centerForm,
+                          onEdit: _centerForm,
+                          onRetry: () {
+                            setState(() {
+                              _centersLoading = true;
+                              _centersError = null;
+                            });
+                            _loadCenters();
+                          },
+                        ),
                   onPickCourse: (c) => setState(() {
                     _course = c;
                     _serverErrs = const {};
@@ -645,6 +763,8 @@ class PackageWizardForm extends StatefulWidget {
     this.course,
     this.courses = const [],
     this.coursesLoading = false,
+    this.packageCounts = const {},
+    this.centers,
     this.onPickCourse,
     this.onNewCourse,
     this.locked = false,
@@ -667,7 +787,13 @@ class PackageWizardForm extends StatefulWidget {
     this.clashes = const [],
   });
 
-  /// The times the server refused because the teacher is busy then (409 `time_taken`), each said on its own day.
+  /// My centres (plan W32); null = switched off: the typed address alone.
+  final PackageCenters? centers;
+
+  /// Course id → (its packages, the open ones), on the strip's cards.
+  final Map<int, (int, int)> packageCounts;
+
+  /// The times the server refused because the teacher or the centre is busy then, each said on its own day.
   final List<PackageClash> clashes;
 
   /// The teacher's centre address (GET /me/teacher/center-address): a new package held at the centre starts on it.
@@ -771,19 +897,24 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     final rule = _d.kind == 'group' ? RecurrenceRule.fromJson(_d.schedule) : null;
     return [
       for (final x in widget.clashes)
-        if (_d.kind == 'group'
-            ? rule != null && rule.startOn(x.time.day) == x.time.minutes && (rule.meetingDays.isEmpty || rule.meetingDays.contains(x.time.day))
-            : _d.timeSlots.any(x.time.same))
+        if ((x.note == null || _refusedHere) &&
+            (_d.kind == 'group'
+                ? rule != null && rule.startOn(x.time.day) == x.time.minutes && (rule.meetingDays.isEmpty || rule.meetingDays.contains(x.time.day))
+                : _d.timeSlots.any(x.time.same)))
           x,
     ];
   }
+
+  /// The centre the server's last answer spoke of: its refusals leave with it.
+  int? _refusedCenter;
+  bool get _refusedHere => _atCenter && _d.centerId == _refusedCenter;
 
   final GlobalKey _clashKey = GlobalKey(debugLabel: 'package.clash');
 
   Map<String, String> get _all => {
         ..._errs,
         for (final MapEntry(:key, :value) in widget.errors.entries)
-          if (widget.clashes.isEmpty || (key != 'schedule' && key != 'time_slots') || _liveClashes.isNotEmpty) key: value,
+          if ((widget.clashes.isEmpty || (key != 'schedule' && key != 'time_slots') || _liveClashes.isNotEmpty) && (key != 'center' || _refusedHere)) key: value,
       };
 
   @override
@@ -802,17 +933,134 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   /// A new package held at the centre takes the teacher's default centre location while its own is empty.
   void _adoptDefaultCenter() {
     final v = widget.defaultCenter?.trim() ?? '';
-    if (_adopted || widget.package != null || v.isEmpty || !_atCenter || _location.text.trim().isNotEmpty) return;
+    if (_adopted || widget.package != null || v.isEmpty || !_atCenter || _d.centerId != null || _location.text.trim().isNotEmpty) return;
+    // the address of one of my centres is chosen by its name, not typed again
+    if (widget.centers?.items.any((x) => x.address?.trim() == v) ?? false) return;
     _adopted = true;
     _location.text = v;
     _d.location = v;
   }
 
+  // ── the name fills itself (A4, A5) ──
+
+  /// The last name the form gave. The name follows the choices while it is this one or empty.
+  String? _autoTitle;
+  bool get _titleFollows => widget.package == null && widget.course != null && (_d.title.trim().isEmpty || _d.title == _autoTitle);
+
+  void _syncTitle() {
+    final course = widget.course;
+    if (widget.package != null || course == null) return;
+    final next = packageAutoTitle(courseName: course.name, subject: course.subject, mode: _d.mode, groupType: _d.kind, place: _d.place);
+    if (_titleFollows && _d.title != next) {
+      _d.title = next;
+      _title.text = next;
+    }
+    _autoTitle = next;
+  }
+
+  // ── the seats (A6) ──
+
+  /// The number the teacher typed for each type; the other type keeps its own default.
+  final Map<String, int> _typedSeats = {};
+
+  void _followSeats() => _d.seats = !PackageSeatRule.usesSeats(_d.mode)
+      ? null
+      : _typedSeats[_d.kind] ?? PackageSeatRule.defaultSeats(_d.mode, _d.place, groupType: _d.kind);
+
+  // ── the centre (B10, B15) ──
+
+  /// The teacher chose a centre or «another address» here: the main centre is not put back.
+  bool _centerTouched = false;
+
+  /// «Open now» as it was before a centre still waiting for approval closed it.
+  bool? _openBefore;
+
+  void _adoptCenter() {
+    final own = widget.package, typed = _d.location.trim();
+    final untyped = typed.isEmpty || typed == widget.defaultCenter?.trim();
+    if (!_centerTouched && _d.centerId == null && _atCenter && (own == null || own.place != 'center') && untyped) {
+      if (widget.centers?.preferred case final x?) _useCenter(x);
+    }
+    if (_atCenter && widget.centers != null && _d.centerId != null) {
+      final id = _d.centerId!;
+      if (_needed != id) {
+        _needed = id;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.centers?.onNeed?.call(id);
+        });
+      }
+    }
+  }
+
+  /// The centre whose availability was asked for last.
+  int? _needed;
+
+  void _useCenter(TeachCenter? x) {
+    if (x == null && _d.centerId != null) {
+      // «another address» starts empty (or on my own typed one), never on the centre's
+      final was = _d.center?.address ?? widget.package?.offer.placeAddress;
+      if (_location.text.trim() == (was ?? '').trim()) {
+        _location.clear();
+        _d.location = '';
+      }
+    }
+    _d
+      ..centerId = x?.id
+      ..center = x;
+    // a package cannot open at a centre still waiting for approval: it is saved closed until then
+    if (widget.package == null) {
+      if (x?.pending ?? false) {
+        _openBefore ??= _d.open;
+        _d.open = false;
+      } else if (_openBefore != null) {
+        _d.open = _openBefore!;
+        _openBefore = null;
+      }
+    }
+  }
+
+  Future<void> _newCenter() async {
+    final x = await widget.centers?.onCreate?.call();
+    if (x == null || !mounted) return;
+    _set(() {
+      _centerTouched = true;
+      _useCenter(x);
+    });
+  }
+
+  Future<void> _editCenter(TeachCenter center) async {
+    final x = await widget.centers?.onEdit?.call(center);
+    if (x != null && mounted) _set(() => _useCenter(x));
+  }
+
+  /// Why the centre cannot take a class of the package then (null = it can, or no centre is chosen). A time the server
+  /// already refused is said once.
+  String? _centerProblem(int day, String start) {
+    if (!_atCenter || _d.sessionMinutes <= 0) return null;
+    if (_liveClashes.any((x) => x.time.day == day && x.time.start == start)) return null;
+    return centerTimeProblem(widget.centers?.availabilityOf(_d.centerId), day, start, _d.sessionMinutes);
+  }
+
+  Map<int, String> _centerDayProblems() {
+    final r = _d.kind == 'group' ? RecurrenceRule.fromJson(_d.schedule) : null;
+    if (r == null || r.allDay) return const {};
+    return {
+      for (final d in r.meetingDays)
+        if (r.startOn(d) case final at?)
+          if (_centerProblem(d, recurrenceTimeWire(at)) case final p?) d: p,
+    };
+  }
+
   @override
   void initState() {
     super.initState();
+    _refusedCenter = _d.centerId;
+    // a number that is not the default was typed before (a saved package, a draft handed in)
+    if ((_d.kind, _d.seats) case (final k?, final n?) when n != PackageSeatRule.defaultSeats(_d.mode, _d.place, groupType: k)) _typedSeats[k] = n;
+    _adoptCenter();
     _adoptDefaultCenter();
     _proposeWeekly();
+    _syncTitle();
     if (widget.course != null) _showOpeningClash();
   }
 
@@ -828,8 +1076,22 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
   @override
   void didUpdateWidget(covariant PackageWizardForm old) {
     super.didUpdateWidget(old);
+    if (!identical(old.clashes, widget.clashes) || !identical(old.errors, widget.errors)) _refusedCenter = _d.centerId;
+    if (old.course?.id != widget.course?.id && widget.package == null) {
+      // the course gave its way of teaching and its type: the seats and the group's days follow
+      _followSeats();
+      if (_d.kind != 'group') {
+        _groupSchedule = _d.schedule ?? _groupSchedule;
+        _d.schedule = null;
+      } else {
+        _d.schedule ??= packageScheduleSynced(_groupSchedule, sessionsCount: _d.sessionsCount, sessionMinutes: _d.sessionMinutes);
+      }
+      if (old.course != null) _errs = const {};
+    }
+    _adoptCenter();
     if (old.defaultCenter != widget.defaultCenter) _adoptDefaultCenter();
     _proposeWeekly(); // the page set the course's mode
+    _syncTitle();
     // the server refused a field: show it
     if (widget.errors.isNotEmpty && !identical(old.errors, widget.errors)) {
       _showFirstError(widget.errors);
@@ -867,10 +1129,12 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
 
   bool get _atCenter => _d.mode == 'in_person' && _d.place == 'center';
 
-  void _set(VoidCallback f) => setState(() {
+  void _set(VoidCallback f, {bool naming = false}) => setState(() {
         f();
+        _adoptCenter();
         _adoptDefaultCenter();
         _proposeWeekly();
+        if (!naming) _syncTitle(); // a name being typed (or cleared) is left alone
         if (_errs.isNotEmpty) _errs = packageFormErrors(_d, today: widget.today, locked: widget.locked, booked: widget.booked);
       });
 
@@ -889,6 +1153,18 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     for (final k in const ['course', 'mode', 'type', 'place', 'times', 'title', 'numbers', 'price', 'seats', 'more', ...kPackageMoreFields])
       k: GlobalKey(debugLabel: 'package.anchor.$k'),
   };
+
+  /// The top of the form's box: a picked course brings it into view, the strip still above it.
+  final GlobalKey _bandKey = GlobalKey(debugLabel: 'package.band');
+
+  void _pickCourse(CourseBrief course) {
+    widget.onPickCourse?.call(course);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _bandKey.currentContext;
+      if (!mounted || ctx == null || !ctx.mounted) return;
+      Scrollable.ensureVisible(ctx, alignment: .4, duration: AppMotion.of(context).slow, curve: AppMotion.curve);
+    });
+  }
 
   /// A problem inside the folded options opened them.
   bool _moreForced = false;
@@ -954,43 +1230,49 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
 
   // ── 1 · the course ─────────────────────────────────────────────────────────
 
-  Widget _courseQuestion(BuildContext context) {
-    final c = context.colors;
-    final fixed = widget.package != null || widget.courses.isEmpty;
-    if (widget.coursesLoading) return const AppListSkeleton(items: 2, withAvatar: false);
-    if (widget.course != null && fixed) {
-      return TeaLabeled(
-        t('الدورة', 'Course'),
-        Container(
-          key: const ValueKey('package.course.fixed'),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
-          decoration: BoxDecoration(color: c.inputBg, borderRadius: BorderRadius.circular(AppRadius.tile), border: Border.all(color: c.kit.line, width: AppBorder.strong)),
-          child: Row(children: [
-            Icon(Icons.menu_book_outlined, size: AppIconSize.md, color: c.textMedium),
-            const SizedBox(width: AppSpace.xs),
-            Expanded(child: Text(widget.course!.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.label(context).copyWith(fontWeight: FontWeight.w700, color: c.textDark))),
-          ]),
+  /// The strip is drawn while there is a course to choose: never when the package (or the page) fixed it.
+  bool get _choosing => widget.coursesLoading || (widget.package == null && widget.courses.isNotEmpty);
+
+  EdgeInsets get _inner => MediaQuery.sizeOf(context).width < 700 ? AppSpace.card : AppSpace.cardWide;
+
+  Widget _courseStrip(BuildContext context) => AppCard(
+        padding: const EdgeInsets.only(top: AppSpace.sm),
+        child: PackageCourseStrip(
+          inset: _inner.left,
+          courses: widget.courses,
+          selectedId: widget.course?.id,
+          packageCounts: widget.packageCounts,
+          loading: widget.coursesLoading,
+          onPick: _pickCourse,
+          onNewCourse: widget.onNewCourse,
+          error: _all['course'],
         ),
       );
-    }
-    return TeaLabeled(
-      t('هالباقة لأي دورة؟', 'Which course is this package for?'),
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        for (final course in widget.courses) ...[
-          TeaOption(
-            key: ValueKey('package.course.${course.id}'),
-            title: course.name,
-            hint: [course.subject, course.grade].where((x) => x.isNotEmpty).join(' · '),
-            selected: widget.course?.id == course.id,
-            onTap: () => widget.onPickCourse?.call(course),
-          ),
-          const SizedBox(height: AppSpace.xs),
-        ],
-        if (widget.onNewCourse != null)
-          AppButton.ghost(key: const ValueKey('package.course.new'), label: t('أنشئ دورة جديدة', 'Create a new course'), icon: Icons.add_rounded, onPressed: widget.onNewCourse),
-        _err(context, 'course'),
+
+  /// The top of the form's box: which course the package is in.
+  Widget _band(BuildContext context, CourseBrief course) {
+    final c = context.colors;
+    final tone = subjectColors(context, course.subjectAr.isNotEmpty ? course.subjectAr : course.subjectEn).tone;
+    final name = course.name.isEmpty ? course.subject : course.name;
+    final sub = [if (course.name.isNotEmpty) course.subject, course.grade].where((x) => x.isNotEmpty).join(' · ');
+    return Container(
+      key: _bandKey,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        color: Color.lerp(c.cardBg, tone.tint, .6),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.cardFor(MediaQuery.sizeOf(context).width))),
+        border: Border(bottom: BorderSide(color: c.kit.line, width: AppBorder.hairline)),
+      ),
+      child: Row(key: const ValueKey('package.course.band'), children: [
+        AppIconBox(icon: Icons.menu_book_rounded, tone: tone),
+        AppSpace.gapSm,
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('pkn_in_course'.tr.replaceAll('{course}', name), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppType.section(context)),
+            if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.meta(context)),
+          ]),
+        ),
       ]),
-      required: true,
     );
   }
 
@@ -1014,7 +1296,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             TeaGrid(min: 150, columns: 3, children: [
               for (final m in modes)
-                TeaOption(key: ValueKey('package.mode.$m'), title: packageModeLabel(m), selected: _d.mode == m, onTap: () => _set(() => applyPackageMode(_d, course, m))),
+                TeaOption(key: ValueKey('package.mode.$m'), title: packageModeLabel(m), selected: _d.mode == m, onTap: () => _set(() => _setMode(course, m))),
             ]),
             _err(context, 'mode'),
           ]),
@@ -1029,10 +1311,14 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
 
   // ── 2b · one-to-one or a group, 2c · where, 2d · the times (D-2950 .. D-2953) ──
 
+  void _setMode(CourseBrief course, String m) {
+    applyPackageMode(_d, course, m);
+    _followSeats();
+  }
+
   /// Switches between one-to-one and a group: a group never meets at the student's home, a one-to-one package
-  /// keeps no group schedule, and the untouched seats follow the type.
+  /// keeps no group schedule, and the seats are the type's own ([_followSeats]).
   void _setType(CourseBrief course, String k) {
-    final before = PackageSeatRule.defaultSeats(_d.mode, _d.place, groupType: _d.kind);
     _d.groupType = k;
     if (k == 'group' && _d.place == 'home') _d.place = course.placesFor('in_person').contains('center') ? 'center' : 'agreed';
     if (k == 'individual') {
@@ -1045,15 +1331,13 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       _typeSwitched = true;
     }
     _d.arrangeWithStudent = _d.place == 'agreed';
-    if (_d.seats == null || _d.seats == before) _d.seats = PackageSeatRule.defaultSeats(_d.mode, _d.place, groupType: k);
+    _followSeats();
   }
 
   void _setPlace(String p) {
-    final before = PackageSeatRule.defaultSeats(_d.mode, _d.place, groupType: _d.kind);
     _d.place = p;
     _d.arrangeWithStudent = p == 'agreed';
-    // the untouched seats follow the place (home = 1 student)
-    if (_d.seats == null || _d.seats == before) _d.seats = PackageSeatRule.defaultSeats(_d.mode, p, groupType: _d.kind);
+    _followSeats(); // the untouched seats follow the place (home = 1 student)
   }
 
   Widget _offerQuestions(BuildContext context, CourseBrief course) {
@@ -1078,7 +1362,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
               error: _all['place'],
               onChanged: (p) => _set(() => _setPlace(p)),
             ),
-            if (_atCenter) ...[_gap(), _centerFields(context)],
+            if (_atCenter) ...[_gap(), _centerBlock(context)],
             if (_d.place == 'home' && widget.areas != null) ...[_gap(), _areaField()],
           ]),
         ),
@@ -1097,12 +1381,39 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
         _err(context, 'area'),
       ]);
 
+  /// Which of my centres, its data on a card; «عنوان آخر» = the typed address. The address alone while the centres are
+  /// switched off.
+  Widget _centerBlock(BuildContext context) {
+    final centers = widget.centers;
+    if (centers == null) return _centerFields(context);
+    final id = _d.centerId, own = widget.package;
+    final chosen = id == null
+        ? null
+        : centers.byId(id) ??
+            _d.center ??
+            // a centre no longer in my list: what the package itself knows of it
+            TeachCenter(id: id, name: own?.centerName ?? 'pko_place_center'.tr, address: own?.offer.placeAddress);
+    return PackageCenterPick(
+      centers: centers,
+      value: chosen,
+      locked: _isLocked('place') || _isLocked('teach_center_id'),
+      error: _all['center'],
+      onPick: (x) => _set(() {
+        _centerTouched = true;
+        _useCenter(x);
+      }),
+      onCreate: centers.onCreate == null ? null : _newCenter,
+      onEdit: centers.onEdit == null ? null : _editCenter,
+      other: _centerFields(context),
+    );
+  }
+
   /// The centre's address (prefilled from the profile, editable, the map) and its area.
   Widget _centerFields(BuildContext context) {
     final profile = widget.defaultCenter?.trim() ?? '';
     return PackageCenterAddress(
       controller: _location,
-      onChanged: (v) => _set(() => _d.location = v),
+      onChanged: (v) => _set(() => _typeAddress(v)),
       area: widget.areas == null ? null : _areaField(),
       // «من ملفك» / «من آخر باقة لك» only while the prefilled address is unchanged (D-2935)
       source: profile.isNotEmpty && _location.text.trim() == profile ? (widget.defaultCenterSource ?? 'card') : null,
@@ -1114,12 +1425,24 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
     );
   }
 
+  void _typeAddress(String v) {
+    _d.location = v;
+    _centerTouched = true;
+    // the centres are switched off and the saved centre's address was changed: it is a typed address now
+    if (_d.centerId != null) {
+      _d
+        ..centerId = null
+        ..center = null
+        ..centersKnown = true;
+    }
+  }
+
   Future<void> _openMap() async {
     final r = await showAppMapPicker(context, typed: _location.text);
     if (r == null || !mounted) return;
     _set(() {
       _location.text = r.address;
-      _d.location = r.address;
+      _typeAddress(r.address);
     });
   }
 
@@ -1196,6 +1519,10 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           // the clashing times are said under their own days
           error: _liveClashes.isEmpty ? _all['time_slots'] : null,
           clashes: _liveClashes,
+          problems: [
+            for (final x in _d.timeSlots)
+              if (_centerProblem(x.day, x.start) case final p?) (x, p),
+          ],
           errorKey: _clashKey,
           pickTime: widget.pickTime,
           confirmRemove: (t) => appConfirm(context, message: 'pko_slot_requested_confirm'.tr.replaceAll('{t}', packageTimeText(t)), danger: true, confirmLabel: 'pko_remove_time'.tr),
@@ -1234,11 +1561,12 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           key: const ValueKey('package.title'),
           controller: _title,
           label: t('اسم الباقة', 'Package name'),
+          helper: _titleFollows ? 'pkn_title_auto'.tr : null,
           hint: appDigits('tof_title_hint'.tr),
           required: true,
           maxLength: 200,
           errorText: _all['title'],
-          onChanged: (v) => _set(() => _d.title = v),
+          onChanged: (v) => _set(() => _d.title = v, naming: true),
         ),
       );
 
@@ -1336,6 +1664,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             onChanged: (v) => _set(() {
               _d.seats = v?.toInt();
               if (v != null) _d.maxStudents = v.toInt();
+              if ((_d.kind, _d.seats) case (final k?, final n?)) _typedSeats[k] = n;
             }),
           )
         else
@@ -1434,7 +1763,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
       // each weekday its own time, the end of the course and the hint (fx1229)
       perDayTimes: true,
       hint: 'w29d_hint'.tr,
-      dayErrors: {for (final x in _liveClashes) x.time.day: packageClashText(x)},
+      dayErrors: {..._centerDayProblems(), for (final x in _liveClashes) x.time.day: packageClashText(x)},
       errorKey: _clashKey,
       onChanged: (r) {
         if (r != null) _d.startDate = r.startDate;
@@ -1588,7 +1917,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
             : t('إنشاء الباقة', 'Create the package');
     final hero = TeaHero(
       kicker: widget.package == null ? t('باقة جديدة', 'New package') : t('تعديل الباقة', 'Edit the package'),
-      title: widget.course == null ? t('باقة لدورتك', 'A package for your course') : widget.course!.name,
+      title: widget.package == null || widget.package!.title.isEmpty ? t('باقة لدورتك', 'A package for your course') : widget.package!.title,
       subtitle: 'tof_hero_sub'.tr,
     );
     final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -1598,11 +1927,17 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
           PackageReviewPanel(package: p),
           const SizedBox(height: AppSpace.sm),
         ],
-      AppCard(
+      if (_choosing) ...[
+        _anchor('course', _courseStrip(context)),
+        if (widget.course == null && widget.error != null) const SizedBox(height: AppSpace.md),
+      ],
+      if (_choosing && widget.course != null) const SizedBox(height: AppSpace.md),
+      if (widget.course != null || !_choosing || widget.error != null) AppCard(
+        padding: EdgeInsets.zero,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _anchor('course', _courseQuestion(context)),
+          if (widget.course case final course?) _band(context, course),
+          Padding(padding: _inner, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.course != null) ...[
-            _gap(),
             _titleField(context),
             _gap(),
             _anchor('mode', _modeQuestion(context)),
@@ -1642,6 +1977,7 @@ class _PackageWizardFormState extends State<PackageWizardForm> {
               onPressed: widget.busy || widget.course == null ? null : _press,
             ),
           ),
+          ])),
         ]),
       ),
     ]);

@@ -183,7 +183,7 @@ void main() {
         'time_slots': [for (final s in slots) s.toJson()], 'approval': 'auto', 'location': 'حي النخيل، شارع الأمير سلطان',
         'arrange_with_student': false, 'save_center_address': false,
       });
-      expect(d.toLinkedJson()['max_students'], 5, reason: 'D-2937: five one-to-one students by default');
+      expect(d.toLinkedJson()['max_students'], 1, reason: 'one student in a one-to-one package by default');
       // too few listed times for the weekly number
       expect(packageFormErrors(d..weeklySessions = 4).keys, ['time_slots']);
     });

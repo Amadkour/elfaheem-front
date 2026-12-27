@@ -18,6 +18,29 @@ String packageTypeLabel(String? groupType) => switch (groupType) {
       _ => '',
     };
 
+/// The name a new package gives itself (plan W32, A4): «<course> - جماعي في المركز». The course's [subject] when it has
+/// no name yet; the place only when it is taught in person. '' until it is known how it is taught.
+String packageAutoTitle({required String courseName, String subject = '', String? mode, String? groupType, String? place}) {
+  final label = switch (mode) {
+    null => '',
+    'recorded' => 'pkn_recorded'.tr,
+    'in_person' => [
+        packageTypeLabel(groupType),
+        switch (place) { 'center' => 'pkn_at_center'.tr, 'home' => 'pkn_at_home'.tr, 'agreed' => 'pkn_by_agreement'.tr, _ => '' },
+      ].where((x) => x.isNotEmpty).join(' '),
+    _ => packageTypeLabel(groupType),
+  };
+  if (label.isEmpty) return '';
+  var name = courseName.trim().isEmpty ? subject.trim() : courseName.trim();
+  if (name.isEmpty) return label;
+  final room = kPackageTitleMax - label.length - 3;
+  if (name.length > room) name = name.substring(0, room).trimRight();
+  return '$name - $label';
+}
+
+/// The longest name the server takes.
+const int kPackageTitleMax = 200;
+
 /// The place in a short chip: [forStudent] words it for the person booking it (the home visit «في بيتك», an agreed
 /// place «المكان بالاتفاق مع المعلم»); the teacher's own reading is «المكان بالاتفاق».
 String packagePlaceLabelV2(String? place, {bool forStudent = false}) => switch (place) {
@@ -88,6 +111,7 @@ String packageTimesListText(List<PackageTime> times) =>
 
 /// «السبت 5:00 م: عندك حصة في باقة «س» السبت 5:00 م. اختر وقت ثاني.» (without the package's name when it is not told).
 String packageClashText(PackageClash x) {
+  if (x.note != null) return '${packageTimeText(x.time)}: ${x.note}';
   final other = x.other, title = x.packageTitle;
   if (other == null || title == null) return 'w30p_clash_plain'.tr.replaceAll('{time}', packageTimeText(x.time));
   return 'w30p_clash'
