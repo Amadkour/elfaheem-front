@@ -17,10 +17,13 @@ import 'package:flutter_education_app/features/teachers/course_packages/course_p
 import 'package:flutter_education_app/features/teachers/course_packages/my_courses_section.dart' show packagesCountText;
 import 'package:flutter_education_app/utils/widget/app_network_image.dart';
 
-const double _cardWidth = 168, _newWidth = 124, _band = 76, _disc = 24;
+const double _newWidth = 124, _band = 76, _disc = 24;
 
 /// The arrows are drawn from this window width (a phone scrolls with the finger).
 const double _arrowsFrom = 700;
+
+/// A phone's cards are a little narrower: two of 168 filled a 390 px row to its edge, and the third course was not seen.
+double _cardWidth(BuildContext context) => MediaQuery.sizeOf(context).width >= _arrowsFrom ? 168 : 148;
 
 class PackageCourseStrip extends StatefulWidget {
   const PackageCourseStrip({
@@ -102,9 +105,9 @@ class _PackageCourseStripState extends State<PackageCourseStrip> {
     final i = widget.courses.indexWhere((c) => c.id == widget.selectedId);
     if (i < 0 || !_scroll.hasClients) return;
     final p = _scroll.position;
-    final start = widget.inset + i * (_cardWidth + AppSpace.sm);
-    if (start >= p.pixels && start + _cardWidth <= p.pixels + p.viewportDimension) return;
-    _go(start - (p.viewportDimension - _cardWidth) / 2, jump: jump);
+    final start = widget.inset + i * (_cardWidth(context) + AppSpace.sm);
+    if (start >= p.pixels && start + _cardWidth(context) <= p.pixels + p.viewportDimension) return;
+    _go(start - (p.viewportDimension - _cardWidth(context)) / 2, jump: jump);
   }
 
   void _go(double to, {bool jump = false}) {
@@ -240,7 +243,7 @@ class _CourseCard extends StatelessWidget {
       onTap: onTap,
       child: AppPressScale(
         child: Container(
-          width: _cardWidth,
+          width: _cardWidth(context),
           decoration: BoxDecoration(
             color: c.cardBg,
             borderRadius: radius,
@@ -328,15 +331,15 @@ class _SkeletonCard extends StatelessWidget {
   const _SkeletonCard();
 
   @override
-  Widget build(BuildContext context) => const SizedBox(
-        width: _cardWidth,
+  Widget build(BuildContext context) => SizedBox(
+        width: _cardWidth(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AppSkeletonBox(width: _cardWidth, height: _band, radius: AppRadius.tile),
-          SizedBox(height: AppSpace.sm),
-          AppSkeletonBox(width: _cardWidth * .8, height: AppSpace.md),
-          SizedBox(height: AppSpace.xs),
-          AppSkeletonBox(width: _cardWidth * .5),
-          SizedBox(height: AppSpace.sm),
+          AppSkeletonBox(width: _cardWidth(context), height: _band, radius: AppRadius.tile),
+          const SizedBox(height: AppSpace.sm),
+          AppSkeletonBox(width: _cardWidth(context) * .8, height: AppSpace.md),
+          const SizedBox(height: AppSpace.xs),
+          AppSkeletonBox(width: _cardWidth(context) * .5),
+          const SizedBox(height: AppSpace.sm),
         ]),
       );
 }

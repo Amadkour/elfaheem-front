@@ -138,6 +138,14 @@ void main() {
       expect(tester.getTopLeft(head).dy, closeTo(top, 2));
     });
 
+    testWidgets("a phone opens on today's first class, not on another day's early one", (tester) async {
+      const items = [TtbItem(day: 5, start: 6 * 60, minutes: 60), TtbItem(day: 1, start: 17 * 60, minutes: 60)];
+      await _pump(tester, _grid(items));
+      final bar = tester.widget<AppHScroll>(find.byKey(const ValueKey('ttb.scroll')));
+      expect(bar.controller!.offset, greaterThan(300));
+      await _pump(tester, _grid([items.first]), size: const Size(320, 640));
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('it fills a wide page', (tester) async {
       await _pump(tester, _grid([_at(5, 17)]), size: const Size(1400, 900));
       expect(tester.getSize(find.byKey(const ValueKey('ttb.block.5.1020.1'))).width, greaterThan(150));

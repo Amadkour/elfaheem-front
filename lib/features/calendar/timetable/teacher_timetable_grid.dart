@@ -209,6 +209,9 @@ class TeacherTimetableGrid extends StatelessWidget {
         );
 
         double at(int minute) => (minute - from) / 60 * hourW;
+        // it opens on today's first class, so an early class on another day never leaves today's row looking empty
+        final now = [for (final i in items) if (i.day == today) i.start];
+        final opensAt = scrolls && now.isNotEmpty ? math.max(0.0, at(now.reduce(math.min) ~/ 60 * 60)) : 0.0;
         Widget block(int row, TtbPlaced p) {
           final w = math.max(at(p.end) - at(p.start) - AppSpace.hair * 2, AppSpace.lg);
           return PositionedDirectional(
@@ -262,11 +265,15 @@ class TeacherTimetableGrid extends StatelessWidget {
               ]),
             ),
             Expanded(
-              child: AppHScroll(
-                key: const ValueKey('ttb.scroll'),
-                thumbVisibility: scrolls,
-                padding: scrolls ? null : EdgeInsets.zero,
-                child: table,
+              child: _OpensAt(
+                offset: opensAt,
+                builder: (controller) => AppHScroll(
+                  key: const ValueKey('ttb.scroll'),
+                  controller: controller,
+                  thumbVisibility: scrolls,
+                  padding: scrolls ? null : EdgeInsets.zero,
+                  child: table,
+                ),
               ),
             ),
           ]),
@@ -323,6 +330,30 @@ class _CellsPainter extends CustomPainter {
     }
     return true;
   }
+}
+
+/// A sideways scroller that starts at [offset]; where the reader moves it afterwards is kept.
+class _OpensAt extends StatefulWidget {
+  const _OpensAt({required this.offset, required this.builder});
+
+  final double offset;
+  final Widget Function(ScrollController) builder;
+
+  @override
+  State<_OpensAt> createState() => _OpensAtState();
+}
+
+class _OpensAtState extends State<_OpensAt> {
+  late final ScrollController _controller = ScrollController(initialScrollOffset: widget.offset);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_controller);
 }
 
 /// The head of the table: at its top, and at the top of the page's scroll view while the table runs under it.
